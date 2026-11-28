@@ -1,0 +1,93 @@
+package com.example.student_wallet.feature.assistant.ui
+
+import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.assistant.domain.IntentSource
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+
+enum class ChatRole {
+    USER,
+    ASSISTANT,
+}
+
+data class ChatMessage(
+    val id: String,
+    val role: ChatRole,
+    val text: String,
+    val cards: List<AnswerCard> = emptyList(),
+    /** null for local system messages (welcome, save confirmations): no badge is shown. */
+    val source: IntentSource? = null,
+    val timestampEpochMillis: Long,
+)
+
+/** Editable copy of a [AnswerCard.DraftTransaction] shown in the confirm sheet. */
+data class DraftEditorState(
+    val messageId: String,
+    val amountText: String,
+    val type: TransactionType,
+    val categoryId: Long?,
+    val note: String,
+    val paymentMethod: PaymentMethod,
+    val timestampEpochMillis: Long,
+    val error: String? = null,
+    val isSaving: Boolean = false,
+)
+
+data class AssistantUiState(
+    val messages: List<ChatMessage> = emptyList(),
+    val input: String = "",
+    val isThinking: Boolean = false,
+    val draft: DraftEditorState? = null,
+    /** Ids of messages whose draft card was already saved. */
+    val savedDraftMessageIds: Set<String> = emptySet(),
+    val categories: List<Category> = emptyList(),
+    val currency: CurrencyOption = CurrencyOption.VND,
+    val showConsentDialog: Boolean = false,
+    val voiceAvailable: Boolean = false,
+    val suggestions: List<String> = AssistantDefaults.SUGGESTIONS,
+)
+
+sealed interface AssistantUiIntent {
+    data class SendMessage(val text: String) : AssistantUiIntent
+    data class UpdateInput(val text: String) : AssistantUiIntent
+    data class SuggestionClicked(val text: String) : AssistantUiIntent
+
+    data class OpenDraft(val messageId: String, val draft: Transaction) : AssistantUiIntent
+    data class UpdateDraftAmount(val text: String) : AssistantUiIntent
+    data class UpdateDraftType(val type: TransactionType) : AssistantUiIntent
+    data class UpdateDraftCategory(val categoryId: Long) : AssistantUiIntent
+    data class UpdateDraftNote(val note: String) : AssistantUiIntent
+    data class UpdateDraftPaymentMethod(val method: PaymentMethod) : AssistantUiIntent
+    data object ConfirmDraft : AssistantUiIntent
+    data object DismissDraft : AssistantUiIntent
+
+    data class ReportMessage(val messageId: String) : AssistantUiIntent
+    data class ConsentAnswered(val granted: Boolean) : AssistantUiIntent
+
+    data class VoiceAvailabilityChanged(val available: Boolean) : AssistantUiIntent
+
+    /** Recognized speech; null or blank when recognition was cancelled. */
+    data class VoiceResult(val text: String?) : AssistantUiIntent
+}
+
+sealed interface AssistantEffect {
+    data class ShowSnackbar(val message: String) : AssistantEffect
+}
+
+object AssistantDefaults {
+    val SUGGESTIONS = listOf(
+        "Chi tiêu tháng này",
+        "So với tháng trước",
+        "Ăn trưa 35k",
+        "Tiêu nhiều nhất vào gì",
+    )
+
+    const val WELCOME_TEXT =
+        "Chào bạn! Mình là trợ lý tài chính. Bạn có thể hỏi về chi tiêu hoặc ghi nhanh một khoản, " +
+            "ví dụ \"ăn trưa 35k\". Mọi con số đều được tính ngay trên máy của bạn."
+
+    const val MAX_AMOUNT = 999_000_000L
+}
