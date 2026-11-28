@@ -1,0 +1,64 @@
+package com.example.student_wallet.feature.assistant.domain.answer
+
+import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import java.time.ZoneId
+
+/** Reply rendered in the chat: a short Vietnamese sentence plus optional rich cards. */
+data class AssistantAnswer(
+    val text: String,
+    val cards: List<AnswerCard> = emptyList(),
+)
+
+sealed interface AnswerCard {
+    data class Summary(
+        val title: String,
+        val amount: Long,
+        val subtitle: String? = null,
+    ) : AnswerCard
+
+    data class CategoryBreakdown(
+        val title: String,
+        val items: List<CategoryShare>,
+    ) : AnswerCard
+
+    data class TransactionList(
+        val title: String,
+        val items: List<Transaction>,
+    ) : AnswerCard
+
+    data class Comparison(
+        val currentLabel: String,
+        val currentAmount: Long,
+        val previousLabel: String,
+        val previousAmount: Long,
+        /** null when the previous amount is 0. */
+        val deltaPercent: Double?,
+    ) : AnswerCard
+
+    /** Pre-filled transaction waiting for the user to confirm or edit. */
+    data class DraftTransaction(
+        val draft: Transaction,
+    ) : AnswerCard
+}
+
+data class CategoryShare(
+    val name: String,
+    val emoji: String,
+    val amount: Long,
+    /** 0.0..1.0 of the period total. */
+    val ratio: Float,
+)
+
+/** Pure, deterministic: every number shown to the user is computed here, never by an LLM. */
+interface AnswerEngine {
+    fun answer(
+        intent: AssistantIntent,
+        transactions: List<Transaction>,
+        categories: List<Category>,
+        nowEpochMillis: Long,
+        zoneId: ZoneId,
+        formatMoney: (Long) -> String,
+    ): AssistantAnswer
+}

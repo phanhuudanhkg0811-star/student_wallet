@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.example.student_wallet.core.di.coreModule
+import com.example.student_wallet.feature.assistant.di.assistantModule
 import com.example.student_wallet.feature.budget.BudgetAlertMonitor
 import com.example.student_wallet.feature.budget.budgetModule
 import com.example.student_wallet.feature.group.di.groupModule
@@ -27,7 +28,7 @@ class StudentWalletApplication : Application() {
         startKoin {
             androidLogger()
             androidContext(this@StudentWalletApplication)
-            modules(coreModule, securityModule, scannerModule, transactionModule, budgetModule, groupModule)
+            modules(coreModule, securityModule, scannerModule, transactionModule, budgetModule, groupModule, assistantModule)
         }
 
         budgetAlertMonitor.start()

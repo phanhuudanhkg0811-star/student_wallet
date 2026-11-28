@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":feature:budget"))
     implementation(project(":feature:group"))
     implementation(project(":feature:security"))
+    implementation(project(":feature:assistant"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
