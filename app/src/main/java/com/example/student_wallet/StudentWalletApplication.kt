@@ -7,6 +7,7 @@ import com.example.student_wallet.core.di.coreModule
 import com.example.student_wallet.feature.assistant.di.assistantModule
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.lock.AppLockManager
+import com.google.firebase.FirebaseApp
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -19,6 +20,8 @@ class StudentWalletApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        FirebaseApp.initializeApp(this)
+        AppCheckInstaller.install()
         startKoin {
             androidLogger()
             androidContext(this@StudentWalletApplication)
