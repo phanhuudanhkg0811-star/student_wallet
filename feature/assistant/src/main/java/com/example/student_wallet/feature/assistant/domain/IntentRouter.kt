@@ -33,8 +33,8 @@ class IntentRouter(
     private val onDevice: AiProvider,
     private val cloud: AiProvider,
     private val threshold: Float = DEFAULT_THRESHOLD,
-    /** False until a real cloud provider is wired in; skips consent and cloud calls entirely. */
-    private val cloudEnabled: Boolean = true,
+    /** Evaluated per request (remote switch); when false, consent and cloud calls are skipped entirely. */
+    private val cloudEnabled: () -> Boolean = { true },
 ) {
 
     suspend fun route(text: String, context: ParseContext, cloudAccess: CloudAccess): RouteResult {
@@ -52,7 +52,7 @@ class IntentRouter(
             needsConsent = needsConsent,
         )
 
-        if (!cloudEnabled) return fallback(UnavailableReason.DISABLED)
+        if (!cloudEnabled()) return fallback(UnavailableReason.DISABLED)
 
         return when (cloudAccess) {
             CloudAccess.NEEDS_CONSENT -> fallback(UnavailableReason.NOT_CONSENTED, needsConsent = true)

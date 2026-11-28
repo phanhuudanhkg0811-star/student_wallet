@@ -48,7 +48,7 @@ class IntentRouterTest {
     @Test
     fun `disabled cloud never asks for consent nor calls cloud`() = runTest {
         val cloud = cloud()
-        val result = IntentRouter(local(0.4f), cloud, cloudEnabled = false)
+        val result = IntentRouter(local(0.4f), cloud, cloudEnabled = { false })
             .route("x", context, CloudAccess.NEEDS_CONSENT)
         assertEquals(localIntent, result.intent)
         assertFalse(result.needsConsent)
