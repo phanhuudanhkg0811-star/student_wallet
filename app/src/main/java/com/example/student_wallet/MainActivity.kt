@@ -7,7 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Security
@@ -25,10 +28,12 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -44,6 +49,7 @@ import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.assistant.ui.AssistantScreen
 import com.example.student_wallet.feature.budget.BudgetScreen
 import com.example.student_wallet.feature.group.GroupScreen
 import com.example.student_wallet.feature.scanner.ScannerScreen
@@ -63,6 +69,7 @@ private object AppRoutes {
     const val SECURITY = "security"
     const val SCANNER = "scanner"
     const val AUDIT_JOURNAL = "audit_journal"
+    const val ASSISTANT = "assistant"
 }
 
 private data class BottomNavTab(
@@ -148,18 +155,40 @@ fun StudentWalletMainScreen(settings: UserSettings) {
     }
 
     val showFab = currentDestination?.route in setOf(AppRoutes.HOME, AppRoutes.TRANSACTION)
+    val showAssistantFab = currentDestination?.route in setOf(
+        AppRoutes.HOME,
+        AppRoutes.TRANSACTION,
+        AppRoutes.BUDGET,
+        AppRoutes.GROUP,
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         floatingActionButton = {
-            if (showFab) {
-                FloatingActionButton(
-                    onClick = { navigateToTab(AppRoutes.TRANSACTION) },
-                    shape = RoundedCornerShape(20.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = "Thêm giao dịch")
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showAssistantFab) {
+                    SmallFloatingActionButton(
+                        onClick = {
+                            navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
+                        },
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = "Trợ lý AI")
+                    }
+                }
+                if (showFab) {
+                    FloatingActionButton(
+                        onClick = { navigateToTab(AppRoutes.TRANSACTION) },
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) {
+                        Icon(imageVector = Icons.Filled.Add, contentDescription = "Thêm giao dịch")
+                    }
                 }
             }
         },
@@ -211,6 +240,9 @@ fun StudentWalletMainScreen(settings: UserSettings) {
             composable(AppRoutes.SCANNER) { ScannerScreen() }
             composable(AppRoutes.AUDIT_JOURNAL) {
                 AuditJournalScreen(onBack = { navController.popBackStack() })
+            }
+            composable(AppRoutes.ASSISTANT) {
+                AssistantScreen(onBack = { navController.popBackStack() })
             }
         }
     }
