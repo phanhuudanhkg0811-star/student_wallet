@@ -1,0 +1,34 @@
+package com.example.student_wallet.feature.budget
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class BankNotificationParserTest {
+    private val allowed = setOf("demo.bank")
+    private fun parse(text: String, key: String = "id-1") = BankNotificationParser.parse("demo.bank", text, allowed, key)
+
+    @Test fun `debit message extracts amount and note`() {
+        val result = parse("TK 1234 giảm 50.000 VND. Nội dung: Ăn trưa")!!
+        assertEquals(50_000L, result.amount)
+        assertEquals(BankDirection.EXPENSE, result.direction)
+        assertEquals("Ăn trưa", result.note)
+    }
+    @Test fun `signed transfer ignores account balance`() {
+        val result = parse("TK +1,250,000 VND. So du 2,000,000 VND")!!
+        assertEquals(1_250_000L, result.amount)
+        assertEquals(BankDirection.INCOME, result.direction)
+    }
+    @Test fun `unknown packages otp marketing ambiguous amounts and decimals rejected`() {
+        assertNull(BankNotificationParser.parse("unknown", "TK giam 50000 VND", allowed, "id"))
+        listOf("OTP xac thuc thanh toan 50000 VND", "Uu dai thanh toan 50000 VND", "So du 50000 VND", "TK giam 50.50 VND", "TK giam 0 VND", "TK giam 1000000000 VND", "TK giam 50000 VND, so du 100000 VND").forEach { assertNull(it, parse(it)) }
+    }
+    @Test fun `same notification updates deduplicate but separate notification ids remain distinct`() {
+        val text = "TK giam 50000 VND"
+        assertEquals(parse(text)!!.fingerprint, parse(text)!!.fingerprint)
+        assertNotEquals(parse(text)!!.fingerprint, parse(text, "id-2")!!.fingerprint)
+    }
+    @Test fun `conflicting direction requires manual review`() {
+        assertNull(parse("TK tang -50000 VND"))
+        assertNull(parse("TK giam +50000 VND"))
+    }
+}
