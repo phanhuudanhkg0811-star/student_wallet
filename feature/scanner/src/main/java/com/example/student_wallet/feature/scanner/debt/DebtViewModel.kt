@@ -1,0 +1,308 @@
+package com.example.student_wallet.feature.scanner.debt
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+
+class DebtViewModel(
+    private val store: DebtStore,
+    private val imageStore: ReceiptImageStore,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val newId: () -> String = { UUID.randomUUID().toString() },
+) : ViewModel() {
+
+    private val localState = MutableStateFlow(LocalDebtState())
+
+    private val _effects = Channel<DebtEffect>(Channel.BUFFERED)
+    val effects = _effects.receiveAsFlow()
+
+    val uiState: StateFlow<DebtUiState> = combine(store.data, localState) { data, local ->
+        fun find(id: String?) = data.requests.firstOrNull { it.id == id }
+        val (paid, unpaid) = data.requests.partition { it.isPaid }
+        DebtUiState(
+            isLoading = false,
+            account = data.account,
+            unpaid = unpaid.sortedByDescending { it.createdAtEpochMillis },
+            paid = paid.sortedByDescending { it.paidAtEpochMillis },
+            tab = local.tab,
+            accountForm = local.accountForm,
+            accountError = local.accountError,
+            requestForm = local.requestForm,
+            requestError = local.requestError,
+            isSaving = local.isSaving,
+            selected = find(local.selectedId),
+            isAttaching = local.attachingId != null && local.attachingId == local.selectedId,
+            pendingDelete = find(local.pendingDeleteId),
+            pendingReceiptRemoval = find(local.pendingReceiptRemovalId),
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DebtUiState(),
+    )
+
+    fun onIntent(intent: DebtIntent) {
+        when (intent) {
+            is DebtIntent.SelectTab -> localState.update { it.copy(tab = intent.tab) }
+            DebtIntent.EditAccount -> openAccountForm()
+            is DebtIntent.ChangeAccountForm -> localState.update {
+                if (it.accountForm == null) it else it.copy(accountForm = intent.form, accountError = null)
+            }
+            DebtIntent.SaveAccount -> saveAccount()
+            DebtIntent.NewRequest -> openRequestForm()
+            is DebtIntent.ChangeRequestForm -> localState.update {
+                if (it.requestForm == null) it else it.copy(requestForm = intent.form, requestError = null)
+            }
+            DebtIntent.CreateRequest -> createRequest()
+            is DebtIntent.OpenRequest -> localState.update { it.copy(selectedId = intent.id) }
+            DebtIntent.Close -> closePage()
+            is DebtIntent.SetPaid -> setPaid(intent.id, intent.paid)
+            is DebtIntent.AttachReceipt -> attachReceipt(intent.requestId, intent.importCopy)
+            is DebtIntent.AskRemoveReceipt -> localState.update {
+                it.copy(pendingReceiptRemovalId = intent.id)
+            }
+            DebtIntent.ConfirmRemoveReceipt -> removeReceipt()
+            is DebtIntent.AskDelete -> localState.update { it.copy(pendingDeleteId = intent.id) }
+            DebtIntent.ConfirmDelete -> deleteRequest()
+            DebtIntent.DismissDialog -> localState.update {
+                it.copy(pendingDeleteId = null, pendingReceiptRemovalId = null)
+            }
+        }
+    }
+
+    private fun openAccountForm() {
+        val form = uiState.value.account?.let(DebtForms::toForm) ?: AccountForm()
+        localState.update { it.copy(accountForm = form, accountError = null) }
+    }
+
+    private fun openRequestForm() {
+        if (uiState.value.account == null) {
+            openAccountForm()
+            showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
+            return
+        }
+        localState.update { it.copy(requestForm = RequestForm(), requestError = null) }
+    }
+
+    private fun closePage() {
+        localState.update {
+            when {
+                it.accountForm != null -> it.copy(accountForm = null, accountError = null)
+                it.requestForm != null -> it.copy(requestForm = null, requestError = null)
+                else -> it.copy(selectedId = null)
+            }
+        }
+    }
+
+    private fun saveAccount() {
+        val local = localState.value
+        val form = local.accountForm ?: return
+        if (local.isSaving) return
+        val account = DebtForms.toAccount(form)
+        if (account == null) {
+            localState.update { it.copy(accountError = DebtForms.validate(form)) }
+            return
+        }
+        localState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            try {
+                store.update { it.copy(account = account) }
+                localState.update { it.copy(accountForm = null, accountError = null) }
+                showMessage("Đã lưu tài khoản nhận tiền.")
+            } catch (e: IOException) {
+                showMessage("Không lưu được tài khoản. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun createRequest() {
+        val local = localState.value
+        val form = local.requestForm ?: return
+        if (local.isSaving) return
+        val error = DebtForms.validate(form)
+        if (error != null) {
+            localState.update { it.copy(requestError = error) }
+            return
+        }
+        localState.update { it.copy(isSaving = true) }
+        val id = newId()
+        viewModelScope.launch {
+            try {
+                var created = false
+                store.update { data ->
+                    val request = data.account?.let { DebtForms.toRequest(form, it, id, now()) }
+                    created = request != null
+                    if (request == null) data else data.copy(requests = data.requests + request)
+                }
+                if (created) {
+                    // Opening the new request puts its QR code on screen right away.
+                    localState.update {
+                        it.copy(
+                            requestForm = null,
+                            requestError = null,
+                            selectedId = id,
+                            tab = DebtTab.UNPAID,
+                        )
+                    }
+                } else {
+                    showMessage("Chưa có tài khoản nhận tiền.")
+                }
+            } catch (e: IOException) {
+                showMessage("Không lưu được yêu cầu. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun setPaid(id: String, paid: Boolean) {
+        viewModelScope.launch {
+            try {
+                store.update { data ->
+                    data.updateRequest(id) { request ->
+                        val paidAt = if (paid) request.paidAtEpochMillis ?: now() else null
+                        request.copy(paidAtEpochMillis = paidAt)
+                    }
+                }
+                showMessage(if (paid) "Đã đánh dấu đã trả." else "Đã chuyển về chưa trả.")
+            } catch (e: IOException) {
+                showMessage("Không cập nhật được trạng thái. Vui lòng thử lại.")
+            }
+        }
+    }
+
+    private fun attachReceipt(requestId: String, importCopy: suspend (ReceiptImageStore) -> File?) {
+        if (localState.value.attachingId != null) {
+            showMessage("Đang lưu ảnh trước đó, vui lòng đợi.")
+            return
+        }
+        localState.update { it.copy(attachingId = requestId) }
+        viewModelScope.launch {
+            try {
+                // Leaving the screen must not strand a temporary copy or a saved picture that
+                // nothing points to; nothing cleans the capture cache later.
+                withContext(NonCancellable) {
+                    val temporary = importCopy(imageStore)
+                    if (temporary == null) {
+                        showMessage("Không đọc được ảnh đã chọn.")
+                        return@withContext
+                    }
+                    val saved = try {
+                        imageStore.saveAsReceipt(temporary)
+                    } finally {
+                        imageStore.delete(temporary.absolutePath)
+                    }
+                    linkReceipt(requestId, saved)
+                }
+            } catch (e: IOException) {
+                showMessage("Không lưu được ảnh biên lai. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(attachingId = null) }
+            }
+        }
+    }
+
+    private suspend fun linkReceipt(requestId: String, path: String) {
+        var found = false
+        var previous: String? = null
+        try {
+            store.update { data ->
+                found = false
+                previous = null
+                data.updateRequest(requestId) { request ->
+                    found = true
+                    previous = request.receiptPath
+                    request.copy(receiptPath = path)
+                }
+            }
+        } catch (e: IOException) {
+            imageStore.delete(path)
+            throw e
+        }
+        if (!found) {
+            imageStore.delete(path)
+            return
+        }
+        previous?.let { imageStore.delete(it) }
+        showMessage("Đã đính kèm ảnh biên lai.")
+    }
+
+    private fun removeReceipt() {
+        val id = localState.value.pendingReceiptRemovalId ?: return
+        localState.update { it.copy(pendingReceiptRemovalId = null) }
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) {
+                    var removed: String? = null
+                    store.update { data ->
+                        removed = null
+                        data.updateRequest(id) { request ->
+                            removed = request.receiptPath
+                            request.copy(receiptPath = null)
+                        }
+                    }
+                    removed?.let { imageStore.delete(it) }
+                }
+                showMessage("Đã gỡ ảnh biên lai.")
+            } catch (e: IOException) {
+                showMessage("Không gỡ được ảnh. Vui lòng thử lại.")
+            }
+        }
+    }
+
+    private fun deleteRequest() {
+        val id = localState.value.pendingDeleteId ?: return
+        localState.update { it.copy(pendingDeleteId = null) }
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) {
+                    var receipt: String? = null
+                    store.update { data ->
+                        receipt = data.requests.firstOrNull { it.id == id }?.receiptPath
+                        data.copy(requests = data.requests.filterNot { it.id == id })
+                    }
+                    receipt?.let { imageStore.delete(it) }
+                }
+                localState.update {
+                    if (it.selectedId == id) it.copy(selectedId = null) else it
+                }
+                showMessage("Đã xóa yêu cầu.")
+            } catch (e: IOException) {
+                showMessage("Không xóa được yêu cầu. Vui lòng thử lại.")
+            }
+        }
+    }
+
+    private fun showMessage(message: String) {
+        viewModelScope.launch { _effects.send(DebtEffect.ShowMessage(message)) }
+    }
+
+    private data class LocalDebtState(
+        val tab: DebtTab = DebtTab.UNPAID,
+        val accountForm: AccountForm? = null,
+        val accountError: AccountError? = null,
+        val requestForm: RequestForm? = null,
+        val requestError: RequestError? = null,
+        val isSaving: Boolean = false,
+        val selectedId: String? = null,
+        val attachingId: String? = null,
+        val pendingDeleteId: String? = null,
+        val pendingReceiptRemovalId: String? = null,
+    )
+}

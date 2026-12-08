@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.student_wallet.feature.scanner.capture.ReceiptCaptureRoute
+import com.example.student_wallet.feature.scanner.debt.DebtPaymentRoute
 import com.example.student_wallet.feature.scanner.qr.QrScanRoute
 import com.example.student_wallet.feature.scanner.receipt.ReceiptReviewRoute
 
@@ -16,6 +17,7 @@ object ScannerRoutes {
     const val HUB = "scanner"
     const val CAPTURE = "scanner/capture"
     const val QR = "scanner/qr"
+    const val DEBT = "scanner/debt"
 
     private const val REVIEW_BASE = "scanner/review"
     private const val ARG_IMAGE_PATH = "imagePath"
@@ -43,7 +45,7 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
             onOpenCapture = { open(ScannerRoutes.CAPTURE) },
             onOpenQr = { open(ScannerRoutes.QR) },
             onOpenLibrary = null,
-            onOpenDebt = null,
+            onOpenDebt = { open(ScannerRoutes.DEBT) },
         )
     }
     composable(ScannerRoutes.CAPTURE) {
@@ -65,4 +67,5 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
         )
     }
     composable(ScannerRoutes.QR) { QrScanRoute(onBack = back) }
+    composable(ScannerRoutes.DEBT) { DebtPaymentRoute(onBack = back) }
 }
