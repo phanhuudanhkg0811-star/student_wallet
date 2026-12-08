@@ -1,0 +1,343 @@
+package com.example.student_wallet.feature.scanner.debt
+
+import android.net.Uri
+import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
+import com.example.student_wallet.feature.scanner.common.image.StoredReceipt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DebtViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val store = DebtFakeStore()
+    private val images = DebtFakeImageStore()
+    private val messages = mutableListOf<String>()
+    private var clock = 1_000L
+    private var nextId = 0
+
+    private val account = ReceivingAccount("970436", "0123456789", "Nguyễn Văn A")
+    private val request = RepaymentRequest("r", "Bình", 50_000L, "Tiền ăn", account, 10L)
+    private val temporary = File("capture_test.jpg")
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun TestScope.createViewModel(): DebtViewModel {
+        val viewModel = DebtViewModel(
+            store = store,
+            imageStore = images,
+            now = { clock },
+            newId = { "id${++nextId}" },
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.collect { effect ->
+                when (effect) {
+                    is DebtEffect.ShowMessage -> messages.add(effect.message)
+                }
+            }
+        }
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    private fun TestScope.send(viewModel: DebtViewModel, intent: DebtIntent) {
+        viewModel.onIntent(intent)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun savingTheAccountStoresItAndClosesTheForm() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.EditAccount)
+        send(
+            viewModel,
+            DebtIntent.ChangeAccountForm(AccountForm("970436", "0123456789", "Nguyễn Văn A")),
+        )
+        send(viewModel, DebtIntent.SaveAccount)
+
+        assertEquals(account, store.state.value.account)
+        assertEquals(DebtPage.LIST, viewModel.uiState.value.page)
+    }
+
+    @Test
+    fun invalidAccountIsNotStored() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.EditAccount)
+        send(viewModel, DebtIntent.SaveAccount)
+
+        assertNull(store.state.value.account)
+        assertEquals(AccountError.MISSING_BANK, viewModel.uiState.value.accountError)
+    }
+
+    @Test
+    fun newRequestAsksForTheAccountFirst() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.NewRequest)
+
+        assertEquals(DebtPage.ACCOUNT_FORM, viewModel.uiState.value.page)
+        assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun creatingARequestStoresItAndShowsItsCode() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.NewRequest)
+        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("Bình", "50000", "Tiền ăn")))
+        viewModel.onIntent(DebtIntent.CreateRequest)
+        viewModel.onIntent(DebtIntent.CreateRequest)
+        advanceUntilIdle()
+
+        val created = store.state.value.requests.single()
+        assertEquals(RepaymentRequest("id1", "Bình", 50_000L, "Tiền ăn", account, 1_000L), created)
+        val state = viewModel.uiState.value
+        assertEquals(DebtPage.DETAIL, state.page)
+        assertEquals(created, state.selected)
+        assertEquals(50_000L, state.unpaidTotal)
+    }
+
+    @Test
+    fun invalidRequestShowsTheError() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.NewRequest)
+        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("Bình", "", "")))
+        send(viewModel, DebtIntent.CreateRequest)
+
+        assertTrue(store.state.value.requests.isEmpty())
+        assertEquals(RequestError.INVALID_AMOUNT, viewModel.uiState.value.requestError)
+    }
+
+    @Test
+    fun editingTheAccountKeepsExistingRequestsUnchanged() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.EditAccount)
+        send(
+            viewModel,
+            DebtIntent.ChangeAccountForm(AccountForm("970415", "999999", "Trần B")),
+        )
+        send(viewModel, DebtIntent.SaveAccount)
+
+        assertEquals("970415", store.state.value.account?.bankBin)
+        assertEquals(account, store.state.value.requests.single().account)
+    }
+
+    @Test
+    fun markingPaidMovesTheRequestAndCanBeUndone() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+
+        clock = 5_000L
+        send(viewModel, DebtIntent.SetPaid("r", paid = true))
+
+        assertEquals(5_000L, store.state.value.requests.single().paidAtEpochMillis)
+        assertEquals(50_000L, viewModel.uiState.value.paidTotal)
+        assertEquals(0L, viewModel.uiState.value.unpaidTotal)
+
+        send(viewModel, DebtIntent.SetPaid("r", paid = false))
+
+        assertNull(store.state.value.requests.single().paidAtEpochMillis)
+        assertEquals(50_000L, viewModel.uiState.value.unpaidTotal)
+        assertTrue(viewModel.uiState.value.paid.isEmpty())
+    }
+
+    @Test
+    fun attachingSavesThePictureAndDeletesTheTemporaryCopy() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+        send(viewModel, DebtIntent.OpenRequest("r"))
+
+        send(viewModel, DebtIntent.AttachReceipt("r") { temporary })
+
+        assertEquals(listOf(temporary), images.sources)
+        assertEquals("receipt_1.webp", store.state.value.requests.single().receiptPath)
+        assertEquals(listOf(temporary.absolutePath), images.deleted)
+        assertEquals(false, viewModel.uiState.value.isAttaching)
+    }
+
+    @Test
+    fun replacingThePictureDeletesTheOldFile() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AttachReceipt("r") { temporary })
+
+        assertEquals("receipt_1.webp", store.state.value.requests.single().receiptPath)
+        assertEquals(listOf(temporary.absolutePath, "old.webp"), images.deleted)
+    }
+
+    @Test
+    fun unreadablePictureLeavesTheRequestUnchanged() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
+        images.failSave = true
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AttachReceipt("r") { temporary })
+
+        assertEquals("old.webp", store.state.value.requests.single().receiptPath)
+        assertEquals(listOf(temporary.absolutePath), images.deleted)
+        assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun failedImportSavesNothing() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AttachReceipt("r") { null })
+
+        assertTrue(images.sources.isEmpty())
+        assertNull(store.state.value.requests.single().receiptPath)
+        assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun failedWriteDiscardsTheNewPicture() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+        store.failWrites = true
+
+        send(viewModel, DebtIntent.AttachReceipt("r") { temporary })
+
+        assertEquals(listOf(temporary.absolutePath, "receipt_1.webp"), images.deleted)
+        assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun pictureForAMissingRequestIsDiscarded() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AttachReceipt("gone") { temporary })
+
+        assertEquals(listOf(temporary.absolutePath, "receipt_1.webp"), images.deleted)
+    }
+
+    @Test
+    fun removingThePictureNeedsConfirmation() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AskRemoveReceipt("r"))
+        assertTrue(images.deleted.isEmpty())
+
+        send(viewModel, DebtIntent.ConfirmRemoveReceipt)
+
+        assertNull(store.state.value.requests.single().receiptPath)
+        assertEquals(listOf("old.webp"), images.deleted)
+    }
+
+    @Test
+    fun dismissingTheDeleteDialogKeepsTheRequest() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.AskDelete("r"))
+        assertEquals(request, viewModel.uiState.value.pendingDelete)
+        send(viewModel, DebtIntent.DismissDialog)
+        send(viewModel, DebtIntent.ConfirmDelete)
+
+        assertEquals(listOf(request), store.state.value.requests)
+    }
+
+    @Test
+    fun deletingARequestAlsoDeletesItsPicture() = runTest(dispatcher) {
+        val other = request.copy(id = "other", receiptPath = "other.webp")
+        store.state.value = DebtData(
+            account,
+            listOf(request.copy(receiptPath = "old.webp"), other),
+        )
+        val viewModel = createViewModel()
+        send(viewModel, DebtIntent.OpenRequest("r"))
+
+        send(viewModel, DebtIntent.AskDelete("r"))
+        send(viewModel, DebtIntent.ConfirmDelete)
+
+        assertEquals(listOf(other), store.state.value.requests)
+        assertEquals(listOf("old.webp"), images.deleted)
+        assertEquals(DebtPage.LIST, viewModel.uiState.value.page)
+    }
+
+    @Test
+    fun failedDeleteKeepsThePicture() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
+        val viewModel = createViewModel()
+        store.failWrites = true
+
+        send(viewModel, DebtIntent.AskDelete("r"))
+        send(viewModel, DebtIntent.ConfirmDelete)
+
+        assertEquals(1, store.state.value.requests.size)
+        assertTrue(images.deleted.isEmpty())
+        assertEquals(1, messages.size)
+    }
+}
+
+private class DebtFakeStore : DebtStore {
+    val state = MutableStateFlow(DebtData())
+    var failWrites = false
+
+    override val data = state
+
+    override suspend fun update(transform: (DebtData) -> DebtData) {
+        if (failWrites) throw IOException("write failed")
+        state.value = transform(state.value)
+    }
+}
+
+private class DebtFakeImageStore : ReceiptImageStore {
+    val sources = mutableListOf<File>()
+    val deleted = mutableListOf<String>()
+    var failSave = false
+
+    override fun newCaptureFile(): File = File("capture_new.jpg")
+
+    override suspend fun importFromUri(uri: Uri): File? = null
+
+    override suspend fun saveAsReceipt(source: File): String {
+        if (failSave) throw IOException("not an image")
+        sources += source
+        return "receipt_${sources.size}.webp"
+    }
+
+    override suspend fun listReceipts(): List<StoredReceipt> = emptyList()
+
+    override suspend fun delete(path: String): Boolean {
+        deleted += path
+        return true
+    }
+}
