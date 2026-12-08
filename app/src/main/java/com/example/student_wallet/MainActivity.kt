@@ -192,6 +192,9 @@ fun StudentWalletMainScreen(settings: UserSettings) {
                     onOpenScanner = {
                         navController.navigate(ScannerRoutes.HUB) { launchSingleTop = true }
                     },
+                    onOpenQrScanner = {
+                        navController.navigate(ScannerRoutes.QR) { launchSingleTop = true }
+                    },
                     onOpenGroup = { navigateToTab(AppRoutes.GROUP) },
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
                     onOpenTransaction = { navigateToTab(AppRoutes.TRANSACTION) },
