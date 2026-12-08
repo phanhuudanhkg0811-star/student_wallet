@@ -1,0 +1,128 @@
+package com.example.student_wallet.core.domain.payment
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VietQrTest {
+
+    private val request = VietQrRequest(
+        bankBin = "970436",
+        accountNumber = "0011001234567",
+        amount = 150_000L,
+        content = "Trả tiền ăn trưa",
+        accountName = "Nguyễn Văn Đức",
+    )
+
+    private fun signed(body: String): String {
+        val unsigned = "${body}6304"
+        return unsigned + Crc16.ccittFalseHex(unsigned)
+    }
+
+    private fun parsedPayment(raw: String): PaymentQr {
+        val result = PaymentQrParser.parse(raw)
+        assertTrue("Unexpected result: $result", result is PaymentQrResult.Success)
+        return (result as PaymentQrResult.Success).payment
+    }
+
+    @Test
+    fun `builds the NAPAS field layout`() {
+        val payload = VietQrBuilder.build(VietQrRequest("970436", "0011001234567"))
+
+        val body = "000201" + "010211" +
+            "38570010A000000727" + "012700069704360113001100123456702" + "08QRIBFTTA" +
+            "5303704" + "5802VN"
+        assertEquals(signed(body), payload)
+    }
+
+    @Test
+    fun `built payload parses back to the same transfer`() {
+        val payment = parsedPayment(VietQrBuilder.build(request))
+
+        assertEquals(PaymentQrSource.VIETQR, payment.source)
+        assertEquals("970436", payment.bankBin)
+        assertEquals("0011001234567", payment.accountNumber)
+        assertEquals(150_000L, payment.amount)
+        assertEquals("Tra tien an trua", payment.content)
+        assertEquals("Nguyen Van Duc", payment.recipientName)
+    }
+
+    @Test
+    fun `long content is cut to the bank limit`() {
+        val payload = VietQrBuilder.build(request.copy(content = "a".repeat(60)))
+
+        assertEquals(VietQrBuilder.MAX_CONTENT_LENGTH, parsedPayment(payload).content?.length)
+    }
+
+    @Test
+    fun `rejects invalid input`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VietQrBuilder.build(request.copy(bankBin = "123"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VietQrBuilder.build(request.copy(accountNumber = "12 34"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VietQrBuilder.build(request.copy(amount = 0L))
+        }
+    }
+
+    @Test
+    fun `tampered payload fails the checksum`() {
+        val tampered = VietQrBuilder.build(request).replace("150000", "950000")
+
+        assertEquals(PaymentQrResult.ChecksumMismatch, PaymentQrParser.parse(tampered))
+    }
+
+    @Test
+    fun `lower case checksum is accepted`() {
+        val payload = VietQrBuilder.build(request)
+
+        parsedPayment(payload.dropLast(4) + payload.takeLast(4).lowercase())
+    }
+
+    @Test
+    fun `payload without a checksum is not trusted`() {
+        assertEquals(PaymentQrResult.ChecksumMismatch, PaymentQrParser.parse("0002015802VN"))
+    }
+
+    @Test
+    fun `other merchant QR keeps name and amount only`() {
+        val payment = parsedPayment(signed("000201540550000" + "5908MY STORE"))
+
+        assertEquals(PaymentQrSource.EMVCO, payment.source)
+        assertEquals(50_000L, payment.amount)
+        assertEquals("MY STORE", payment.recipientName)
+        assertEquals(null, payment.accountNumber)
+    }
+
+    @Test
+    fun `VietQR of a MoMo wallet is reported as MoMo`() {
+        val payload = VietQrBuilder.build(VietQrRequest("970454", "99MM24011M12345678"))
+
+        assertEquals(PaymentQrSource.MOMO, parsedPayment(payload).source)
+    }
+
+    @Test
+    fun `reads the personal MoMo format`() {
+        val payment = parsedPayment("2|99|0901234567|TRAN THI B|b@example.com|0|0|35000|tien tra sua")
+
+        assertEquals(PaymentQrSource.MOMO, payment.source)
+        assertEquals("0901234567", payment.accountNumber)
+        assertEquals("TRAN THI B", payment.recipientName)
+        assertEquals(35_000L, payment.amount)
+        assertEquals("tien tra sua", payment.content)
+    }
+
+    @Test
+    fun `zero amount in MoMo code means no amount`() {
+        assertEquals(null, parsedPayment("2|99|0901234567|B||0|0|0").amount)
+    }
+
+    @Test
+    fun `plain text is unsupported`() {
+        assertEquals(PaymentQrResult.Unsupported, PaymentQrParser.parse("https://example.com"))
+        assertEquals(PaymentQrResult.Unsupported, PaymentQrParser.parse(""))
+    }
+}
