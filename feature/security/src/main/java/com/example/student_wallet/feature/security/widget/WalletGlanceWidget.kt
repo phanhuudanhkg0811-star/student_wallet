@@ -45,7 +45,8 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
-import kotlinx.coroutines.flow.combine
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import org.koin.core.context.GlobalContext
@@ -63,16 +64,10 @@ class WalletGlanceWidget : GlanceAppWidget() {
         val txRepo = koin?.let { runCatching { it.get<TransactionRepository>() }.getOrNull() }
         val settingsRepo = koin?.let { runCatching { it.get<SettingsRepository>() }.getOrNull() }
 
-        val summaryFlow = if (txRepo != null && settingsRepo != null) {
-            combine(
-                txRepo.observeTransactions(),
-                settingsRepo.observeSettings(),
-            ) { transactions, settings ->
-                WidgetSummaryCalculator.compute(
-                    transactions = transactions,
-                    settings = settings,
-                )
-            }
+        val budgetRepo = koin?.getOrNull<BudgetRepository>()
+        val savingRepo = koin?.getOrNull<SavingGoalRepository>()
+        val summaryFlow = if (txRepo != null && settingsRepo != null && budgetRepo != null && savingRepo != null) {
+            observeWidgetSummary(txRepo, settingsRepo, budgetRepo, savingRepo)
         } else {
             flowOf(WidgetSummaryCalculator.compute(emptyList(), UserSettings()))
         }
@@ -181,7 +176,7 @@ private fun WidgetLayout2x2(
         Spacer(modifier = GlanceModifier.height(6.dp))
 
         Text(
-            text = "Số dư ví",
+            text = "Số dư khả dụng",
             style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
         )
         Text(
@@ -290,7 +285,7 @@ private fun WidgetLayout4x2(
         ) {
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = "StudentWallet · Số dư hiện tại",
+                    text = "StudentWallet · Số dư khả dụng",
                     style = TextStyle(
                         color = WidgetPrimaryColor,
                         fontSize = 11.sp,

@@ -52,7 +52,7 @@ import com.example.student_wallet.feature.security.audit.AuditJournalScreen
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.ui.AppLockOverlayRoute
 import com.example.student_wallet.feature.transaction.TransactionScreen
-import com.example.student_wallet.ui.home.HomeScreen
+import com.example.student_wallet.ui.home.HomeWalletRoute
 import org.koin.compose.koinInject
 
 private object AppRoutes {
@@ -188,7 +188,7 @@ fun StudentWalletMainScreen(settings: UserSettings) {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(AppRoutes.HOME) {
-                HomeScreen(
+                HomeWalletRoute(
                     onOpenScanner = {
                         navController.navigate(AppRoutes.SCANNER) { launchSingleTop = true }
                     },

@@ -37,6 +37,8 @@ val securityModule = module {
             context = androidContext(),
             transactionRepository = get(),
             settingsRepository = get(),
+            budgetRepository = get(),
+            savingGoalRepository = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
     }

@@ -5,11 +5,11 @@ import com.example.student_wallet.core.domain.budget.budgetLevel
 import com.example.student_wallet.core.domain.budget.budgetProgress
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
-import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.budget.walletTotals
 import com.example.student_wallet.core.domain.model.UserSettings
-import java.time.Instant
+
 import java.time.LocalDate
-import java.time.YearMonth
+
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -37,55 +37,27 @@ object WidgetSummaryCalculator {
         monthlyBudgetOverride: Long? = null,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
+        totalSaved: Long = 0,
     ): WidgetSummary {
-        val active = transactions.filter { !it.isDeleted }
-        val targetMonth = YearMonth.from(today)
-
-        var totalIncome = 0L
-        var totalExpense = 0L
-        var todayExpense = 0L
-        var monthIncome = 0L
-        var monthExpense = 0L
-
-        for (tx in active) {
-            val txDate = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zoneId).toLocalDate()
-            val txMonth = YearMonth.from(txDate)
-            when (tx.type) {
-                TransactionType.INCOME -> {
-                    totalIncome += tx.amount
-                    if (txMonth == targetMonth) {
-                        monthIncome += tx.amount
-                    }
-                }
-                TransactionType.EXPENSE -> {
-                    totalExpense += tx.amount
-                    if (txDate == today) {
-                        todayExpense += tx.amount
-                    }
-                    if (txMonth == targetMonth) {
-                        monthExpense += tx.amount
-                    }
-                }
-            }
-        }
+        val totals = walletTotals(transactions, totalSaved, today, zoneId)
 
         val (effectiveLimit, isReference) = when {
             monthlyBudgetOverride != null && monthlyBudgetOverride > 0L -> monthlyBudgetOverride to false
-            monthIncome > 0L -> monthIncome to true
+            totals.monthlyIncome > 0L -> totals.monthlyIncome to true
             else -> DEFAULT_MONTHLY_REFERENCE_LIMIT to true
         }
 
-        val progress = budgetProgress(monthExpense, effectiveLimit)
-        val level = budgetLevel(monthExpense, effectiveLimit)
-        val percent = ((monthExpense.toDouble() / effectiveLimit.toDouble()) * 100.0)
+        val progress = budgetProgress(totals.monthlyExpense, effectiveLimit)
+        val level = budgetLevel(totals.monthlyExpense, effectiveLimit)
+        val percent = ((totals.monthlyExpense.toDouble() / effectiveLimit.toDouble()) * 100.0)
             .roundToInt()
             .coerceAtLeast(0)
 
         return WidgetSummary(
-            currentBalance = totalIncome - totalExpense,
-            todayExpense = todayExpense,
-            monthIncome = monthIncome,
-            monthExpense = monthExpense,
+            currentBalance = totals.available,
+            todayExpense = totals.todayExpense,
+            monthIncome = totals.monthlyIncome,
+            monthExpense = totals.monthlyExpense,
             budgetLimit = effectiveLimit,
             isReferenceBudget = isReference,
             budgetProgressFraction = progress,
