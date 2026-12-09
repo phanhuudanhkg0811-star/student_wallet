@@ -25,7 +25,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import org.koin.compose.viewmodel.koinViewModel
+import com.example.student_wallet.feature.budget.banklistener.BankReview
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.ui.components.BudgetProgressBar
@@ -42,7 +43,7 @@ private fun amount(value: String): Long = value.toLongOrNull()?.takeIf { it in 0
     ?: throw IllegalArgumentException("Nhập số nguyên từ 0 đến 999000000")
 
 @Composable
-fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewModel()) {
+fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val repository: TransactionRepository = koinInject()
     val transactions by remember(repository) { repository.observeTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -60,11 +61,10 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewMod
     Scaffold(modifier = modifier, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Text("Kế hoạch tài chính", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
-            Text("Bản nháp trên thiết bị • đọc giao dịch thật • chưa thay đổi ví", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tabs.forEachIndexed { index, title -> FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(title) }) }
             }
-            if (!state.ready) { Text(state.message ?: "Đang đọc bản nháp…", Modifier.padding(16.dp)); return@Column }
+            if (!state.ready) { Text(state.message ?: "Đang tải ngân sách…", Modifier.padding(16.dp)); return@Column }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 fun safely(block: () -> Unit) { runCatching(block).onFailure { model.message(it.message ?: "Dữ liệu không hợp lệ") } }
@@ -76,7 +76,7 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewMod
                         AmountField("Thu nhập kế hoạch (VND)", income) { income = it }
                         Field("Từ ngày (yyyy-MM-dd)", start) { start = it }
                         Field("Đến ngày (yyyy-MM-dd)", end) { end = it }
-                        Button(onClick = { safely { model.plan(amount(income), LocalDate.parse(start), LocalDate.parse(end)) } }, enabled = !state.busy) { Text("Lưu / chuyển kỳ ngân sách nháp") }
+                        Button(onClick = { safely { model.plan(amount(income), LocalDate.parse(start), LocalDate.parse(end)) } }, enabled = !state.busy) { Text("Lưu / chuyển kỳ ngân sách") }
                         Text("Đổi ngày để tạo kỳ khác. Hạn mức và lịch sử kỳ cũ được giữ lại.", style = MaterialTheme.typography.bodySmall)
                         workspace.otherPlans.forEach { saved ->
                             TextButton(onClick = {
@@ -97,7 +97,7 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewMod
                         Button(onClick = { safely {
                             val category = available.find { it.id == selected } ?: error("Chọn danh mục")
                             model.allocate(category.id, category.name, amount(limit))
-                        } }, enabled = !state.busy) { Text("Lưu hạn mức nháp") }
+                        } }, enabled = !state.busy) { Text("Lưu hạn mức") }
                         if (available.isEmpty()) Text("Chưa có danh mục. Không tự tạo dữ liệu giao dịch mẫu.")
                         workspace.allocations.forEach { allocation ->
                             val spent = periodSpending.filter { it.categoryId == allocation.categoryId }.sumOf { it.amount }
@@ -105,7 +105,11 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewMod
                         }
                     }
                     1 -> {
-                        Text("Nạp tiền ở đây là mô phỏng, không trừ số dư thật.", color = MaterialTheme.colorScheme.primary)
+                        val available = transactions.filter {
+                            !it.isDeleted && it.timestampEpochMillis <= System.currentTimeMillis()
+                        }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount } -
+                            workspace.goals.sumOf { it.saved }
+                        Text("Số dư khả dụng: ${money(available)}", color = MaterialTheme.colorScheme.primary)
                         var name by rememberSaveable { mutableStateOf("") }
                         var target by rememberSaveable { mutableStateOf("") }
                         var daily by rememberSaveable { mutableStateOf("") }
@@ -121,30 +125,27 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = viewMod
                                 Text("Dự kiến đạt: ${goal.forecast(today)?.toString() ?: "Chưa có mức tiết kiệm mỗi ngày"}")
                                 if (goal.saved == goal.target) {
                                     GoalCelebration()
-                                    Text("🎉 Đã đạt mục tiêu mô phỏng!", style = MaterialTheme.typography.titleLarge)
+                                    Text("🎉 Đã đạt mục tiêu!", style = MaterialTheme.typography.titleLarge)
                                 }
-                                else {
-                                    AmountField("Số tiền mô phỏng nạp", deposit) { deposit = it }
-                                    OutlinedButton(onClick = { safely { model.simulateDeposit(goal.id, amount(deposit)) } }, enabled = !state.busy) { Text("Mô phỏng nạp") }
+                                run {
+                                    AmountField("Số tiền nạp hoặc rút", deposit) { deposit = it }
+                                    OutlinedButton(onClick = { safely { model.contribute(goal.id, amount(deposit)) } }, enabled = !state.busy) { Text("Nạp vào hũ") }
+                                    OutlinedButton(onClick = { safely { model.contribute(goal.id, -amount(deposit)) } }, enabled = !state.busy && goal.saved > 0) { Text("Rút về ví") }
                                 }
                             } }
                         } }
                     }
                     2 -> {
-                        Text("Kiểm tra các mốc 80% / 90% / 100%. Chưa gửi thông báo nền; hiện cảnh báo trong màn hình.")
+                        Text("Tự kiểm tra các mốc 80% / 90% / 100% khi giao dịch hoặc hạn mức thay đổi.")
                         workspace.allocations.forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(row.name, Modifier.weight(1f).padding(top = 12.dp))
                             Switch(checked = row.alerts, onCheckedChange = { model.toggleAlert(row.categoryId) }, enabled = !state.busy)
                         } }
-                        val events = BudgetEngine.alerts(workspace.period, workspace.allocations, periodSpending, workspace.delivered)
-                        events.forEach { InfoCard("${it.category}: đạt ${it.threshold}%", "Kiểm tra lại mức chi và hạn mức còn lại.") }
-                        if (events.isEmpty()) Text("Không có cảnh báo mới.")
-                        BudgetAlertButton(events, state.busy, { model.markAlerts(events) }, { model.message(it) })
-                        Button(onClick = { model.markAlerts(events) }, enabled = events.isNotEmpty() && !state.busy) { Text("Đã đọc các cảnh báo") }
+                        BudgetAlertButton { model.message(it) }
                     }
                     3 -> TransferPanel(workspace, periodSpending, state.busy, model)
                     4 -> SpendingCharts(workspace.period, periodSpending)
-                    5 -> NotificationReview(workspace, state.busy, model)
+                    5 -> BankReview { model.message(it) }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -198,44 +199,10 @@ private fun TransferPanel(workspace: BudgetWorkspace, spending: List<Spending>, 
     }
     Text("Từ: ${workspace.allocations.find { it.categoryId == from }?.name ?: "Chưa chọn"} → ${workspace.allocations.find { it.categoryId == to }?.name ?: "Chưa chọn"}")
     AmountField("Số tiền điều chuyển", value) { value = it }
-    Button(onClick = { runCatching { model.transfer(from ?: error("Chọn nguồn"), to ?: error("Chọn đích"), amount(value), spending) }.onFailure { model.message(it.message) } }, enabled = !busy) { Text("Điều chuyển bản nháp") }
+    Button(onClick = { runCatching { model.transfer(from ?: error("Chọn nguồn"), to ?: error("Chọn đích"), amount(value)) }.onFailure { model.message(it.message) } }, enabled = !busy) { Text("Điều chuyển") }
     Text("Lịch sử", style = MaterialTheme.typography.titleMedium)
     workspace.history.asReversed().forEach { row ->
         Text("${row.date}: ${workspace.allocations.find { it.categoryId == row.from }?.name} → ${workspace.allocations.find { it.categoryId == row.to }?.name}: ${money(row.amount)}")
-    }
-}
-
-@Composable
-private fun NotificationReview(workspace: BudgetWorkspace, busy: Boolean, model: BudgetViewModel) {
-    Text("Thử bộ phân tích • chưa kết nối NotificationListenerService • không lưu giao dịch thật.")
-    var text by rememberSaveable { mutableStateOf("TK 1234 giam 50.000 VND. Noi dung: Thanh toan an trua") }
-    var source by rememberSaveable { mutableStateOf("demo.bank") }
-    var notificationId by rememberSaveable { mutableStateOf("sample-1") }
-    var draft by remember { mutableStateOf<BankDraft?>(null) }
-    var editedAmount by rememberSaveable { mutableStateOf("") }
-    var editedNote by rememberSaveable { mutableStateOf("") }
-    var income by rememberSaveable { mutableStateOf(false) }
-    Field("Ứng dụng nguồn thử nghiệm (không phải xác minh ngân hàng)", source) { source = it; draft = null }
-    Field("Khóa thông báo (giữ nguyên khi kiểm tra trùng)", notificationId) { notificationId = it; draft = null }
-    Field("Nội dung thông báo thử nghiệm", text) { text = it; draft = null }
-    Button(onClick = {
-        draft = BankNotificationParser.parse(source, text, setOf(source), notificationId)
-        draft?.let { editedAmount = it.amount.toString(); editedNote = it.note; income = it.direction == BankDirection.INCOME }
-        if (draft == null) model.message("Không nhận diện chắc chắn: cần một khoản VND và dấu hiệu thu/chi rõ ràng")
-    }) { Text("Phân tích") }
-    draft?.let { parsed ->
-        AmountField("Số tiền nhận diện", editedAmount) { editedAmount = it }
-        Field("Nội dung giao dịch", editedNote) { editedNote = it }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(income, { income = true }, label = { Text("Thu") })
-            FilterChip(!income, { income = false }, label = { Text("Chi") })
-        }
-        val duplicate = parsed.fingerprint in workspace.reviewed
-        if (duplicate) Text("Thông báo này đã được kiểm tra.")
-        Button(onClick = { runCatching {
-            val value = amount(editedAmount); require(value > 0) { "Số tiền phải lớn hơn 0" }
-            model.review(parsed.copy(amount = value, note = editedNote, direction = if (income) BankDirection.INCOME else BankDirection.EXPENSE))
-        }.onFailure { model.message(it.message) } }, enabled = !busy && !duplicate) { Text("Đánh dấu đã kiểm tra (chưa lưu giao dịch)") }
     }
 }
 

@@ -1,72 +1,100 @@
 package com.example.student_wallet.feature.budget
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.example.student_wallet.core.domain.repository.BudgetLimit
+import com.example.student_wallet.core.domain.repository.BudgetPlan
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-data class BudgetUiState(val workspace: BudgetWorkspace = BudgetWorkspace(), val ready: Boolean = false, val busy: Boolean = false, val message: String? = null)
+data class BudgetUiState(
+    val workspace: BudgetWorkspace = BudgetWorkspace(),
+    val ready: Boolean = false,
+    val busy: Boolean = false,
+    val message: String? = null,
+)
 
-class BudgetViewModel(application: Application) : AndroidViewModel(application) {
-    private val store = BudgetDraftStore(application)
-    private val mutableState = MutableStateFlow(BudgetUiState())
-    val state = mutableState.asStateFlow()
-    init {
+class BudgetViewModel(
+    private val budgets: BudgetRepository,
+    private val savings: SavingGoalRepository,
+) : ViewModel() {
+    private val selection = MutableStateFlow<String?>(null)
+    private val action = MutableStateFlow(BudgetUiState())
+    private val workspace = combine(
+        budgets.observePlans(), budgets.observeBudgets(), budgets.observeMoves(), savings.observeGoals(), selection,
+    ) { plans, limits, moves, goals, selected ->
+        val today = LocalDate.now()
+        fun snapshot(plan: BudgetPlan) = SavedBudgetPlan(
+            BudgetPeriod(plan.start, plan.end), plan.income,
+            limits.filter { it.periodKey == plan.key }.map { Allocation(it.categoryId, it.name, it.amount, it.alerts) },
+            moves.filter { it.periodKey == plan.key }.map {
+                Reallocation(it.from, it.to, it.amount, Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate())
+            },
+        )
+        val active = plans.find { it.key == selected }
+            ?: plans.find { !today.isBefore(it.start) && !today.isAfter(it.end) }
+            ?: plans.firstOrNull()
+        val current = active?.let(::snapshot)
+        BudgetWorkspace(
+            period = current?.period ?: BudgetWorkspace().period,
+            income = current?.income ?: 0,
+            allocations = current?.allocations.orEmpty(),
+            history = current?.history.orEmpty(),
+            goals = goals.map { SavingGoal(it.id, it.name, it.target, it.saved, it.daily) },
+            otherPlans = plans.filterNot { it == active }.map(::snapshot),
+        )
+    }
+
+    val state = combine(workspace, action) { data, status ->
+        status.copy(workspace = data, ready = true)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetUiState())
+
+    fun message(value: String?) { action.value = action.value.copy(message = value) }
+
+    private fun change(success: String, operation: suspend () -> Unit) {
+        if (action.value.busy || !state.value.ready) return
+        action.value = BudgetUiState(busy = true)
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { store.load() } }
-                .onSuccess { mutableState.value = BudgetUiState(workspace = it, ready = true) }
-                .onFailure { mutableState.value = BudgetUiState(message = "Không đọc được bản nháp. Chưa cho phép ghi đè dữ liệu.") }
+            try {
+                operation()
+                action.value = BudgetUiState(message = success)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                action.value = BudgetUiState(message = error.message ?: "Không lưu được thay đổi")
+            }
         }
     }
-    fun message(value: String?) { mutableState.value = mutableState.value.copy(message = value) }
-    private fun change(success: String, update: (BudgetWorkspace) -> BudgetWorkspace) {
-        if (!mutableState.value.ready || mutableState.value.busy) return
-        val next = runCatching { update(mutableState.value.workspace) }.getOrElse { message(it.message ?: "Dữ liệu không hợp lệ"); return }
-        mutableState.value = mutableState.value.copy(busy = true)
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { store.save(next) } }
-                .onSuccess { mutableState.value = BudgetUiState(next, ready = true, message = success) }
-                .onFailure { mutableState.value = mutableState.value.copy(busy = false, message = it.message ?: "Lỗi lưu bản nháp") }
-        }
+
+    private fun activeKey(): String = state.value.workspace.period.let { "${it.start}/${it.end}" }
+
+    fun plan(income: Long, start: LocalDate, end: LocalDate) = change("Đã lưu kỳ ngân sách") {
+        val plan = BudgetPlan(start, end, income)
+        budgets.savePlan(plan)
+        selection.value = plan.key
     }
-    fun plan(income: Long, start: LocalDate, end: LocalDate) = change("Đã lưu kỳ ngân sách nháp") { old ->
-        old.selectPlan(BudgetPeriod(start, end), income)
+    fun allocate(id: Long, name: String, limit: Long) = change("Đã lưu hạn mức") {
+        budgets.setLimit(BudgetLimit(activeKey(), id, name, limit))
     }
-    fun allocate(id: Long, name: String, limit: Long) = change("Đã lưu hạn mức nháp") { old ->
-        val allocations = old.allocations.filterNot { it.categoryId == id } + Allocation(id, name, limit, old.allocations.find { it.categoryId == id }?.alerts ?: true)
-        BudgetEngine.validate(old.income, allocations)
-        old.copy(allocations = allocations)
+    fun toggleAlert(id: Long) = change("Đã cập nhật cảnh báo") {
+        budgets.toggleAlerts(activeKey(), id)
     }
-    fun toggleAlert(id: Long) = change("Đã cập nhật cảnh báo") { old ->
-        old.copy(allocations = old.allocations.map { if (it.categoryId == id) it.copy(alerts = !it.alerts) else it })
+    fun transfer(from: Long, to: Long, amount: Long) = change("Đã điều chuyển hạn mức") {
+        budgets.transfer(activeKey(), from, to, amount)
     }
-    fun transfer(from: Long, to: Long, amount: Long, spending: List<Spending>) = change("Đã điều chuyển hạn mức nháp") { old ->
-        val rows = spending.filter { old.period.contains(it.date) && !it.date.isAfter(LocalDate.now()) }
-        old.copy(allocations = BudgetEngine.transfer(old.allocations, rows, from, to, amount), history = old.history + Reallocation(from, to, amount, LocalDate.now()))
+    fun goal(name: String, target: Long, daily: Long) = change("Đã tạo hũ tiết kiệm") {
+        savings.createGoal(name, target, daily)
     }
-    fun goal(name: String, target: Long, daily: Long) = change("Đã tạo mục tiêu kế hoạch") { old ->
-        require(name.isNotBlank() && name.length <= 100) { "Tên mục tiêu từ 1 đến 100 ký tự" }
-        require(target in 1..BudgetEngine.MAX_AMOUNT && daily in 0..BudgetEngine.MAX_AMOUNT) { "Số tiền phải trong khoảng 0–999 triệu" }
-        old.copy(goals = old.goals + SavingGoal((old.goals.maxOfOrNull { it.id } ?: 0) + 1, name.trim(), target, dailyDeposit = daily))
-    }
-    fun simulateDeposit(id: Long, amount: Long) = change("Đã cập nhật mô phỏng; ví thật không bị trừ tiền") { old ->
-        require(amount > 0) { "Số tiền phải lớn hơn 0" }
-        old.copy(goals = old.goals.map { goal -> if (goal.id != id) goal else {
-            require(amount <= goal.target - goal.saved) { "Số tiền vượt phần còn thiếu của mục tiêu" }
-            goal.copy(saved = goal.saved + amount)
-        } })
-    }
-    fun markAlerts(events: List<AlertEvent>) = change("Đã ghi nhận các cảnh báo đang hiển thị") { old ->
-        val keys = events.flatMap { event -> listOf(80, 90, 100).filter { it <= event.threshold }.map { event.key.substringBeforeLast('/') + "/$it" } }
-        old.copy(delivered = old.delivered + keys)
-    }
-    fun review(draft: BankDraft) = change("Đã đánh dấu đã kiểm tra; chưa tạo giao dịch thật") { old ->
-        require(draft.fingerprint !in old.reviewed) { "Thông báo này đã được kiểm tra" }
-        old.copy(reviewed = old.reviewed + draft.fingerprint)
+    fun contribute(id: Long, amount: Long) = change(if (amount < 0) "Đã rút về ví" else "Đã nạp vào hũ") {
+        savings.contribute(id, amount)
     }
 }

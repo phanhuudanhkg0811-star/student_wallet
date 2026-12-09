@@ -1,4 +1,6 @@
-package com.example.student_wallet.feature.budget
+package com.example.student_wallet.feature.budget.banklistener
+
+import com.example.student_wallet.feature.budget.BudgetEngine
 
 import java.security.MessageDigest
 import java.text.Normalizer
@@ -31,7 +33,7 @@ object BankNotificationParser {
             sign.isEmpty() && credit && !debit -> BankDirection.INCOME
             else -> return null
         }
-        val note = text.substringAfter(Regex("(?:noi dung|nội dung|ND)\\s*:", RegexOption.IGNORE_CASE).find(text)?.value ?: "\u0000", text).trim().take(500)
+        val note = text.substringAfter(Regex("(?:noi dung|nội dung|ND)\\s*:", RegexOption.IGNORE_CASE).find(text)?.value ?: "\u0000", "").trim().take(500)
         val hash = MessageDigest.getInstance("SHA-256").digest("$packageName|$notificationKey|${text.trim()}".toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         return BankDraft(amount, direction, note, hash)

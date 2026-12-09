@@ -1,0 +1,109 @@
+package com.example.student_wallet.feature.budget
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.repository.BudgetLimit
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.TransactionRepository
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+
+internal object BudgetAlertEvaluator {
+    fun evaluate(
+        budgets: List<BudgetLimit>, transactions: List<Transaction>, now: Instant, zone: ZoneId,
+    ): List<Pair<BudgetLimit, Int>> {
+        val today = now.atZone(zone).toLocalDate()
+        val expenses = transactions.filter {
+            !it.isDeleted && it.type == TransactionType.EXPENSE && it.timestampEpochMillis <= now.toEpochMilli()
+        }.groupBy { it.categoryId }
+        return budgets.mapNotNull { budget ->
+            if (!budget.alerts || budget.amount <= 0) return@mapNotNull null
+            val start = LocalDate.parse(budget.periodKey.substringBefore('/'))
+            val end = LocalDate.parse(budget.periodKey.substringAfter('/'))
+            if (today !in start..end) return@mapNotNull null
+            val spent = expenses[budget.categoryId].orEmpty().filter {
+                Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() in start..end
+            }.sumOf { it.amount }
+            val tier = listOf(100, 90, 80).firstOrNull { spent >= (budget.amount * it + 99) / 100 }
+            tier?.takeIf { it > budget.lastNotifiedTier }?.let { budget to it }
+        }
+    }
+}
+
+class BudgetAlertMonitor(
+    private val context: Context,
+    private val budgets: BudgetRepository,
+    private val transactions: TransactionRepository,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    @Synchronized fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            val timer = flow {
+                while (true) {
+                    emit(Unit)
+                    delay(60_000)
+                }
+            }
+            combine(transactions.observeTransactions(), budgets.observeBudgets(), merge(timer, refresh)) { rows, limits, _ ->
+                BudgetAlertEvaluator.evaluate(limits, rows, Instant.now(), ZoneId.systemDefault())
+            }.collect { events ->
+                for ((budget, tier) in events) {
+                    try {
+                        if (send(budget, tier)) budgets.markNotified(budget.periodKey, budget.categoryId, tier)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w("BudgetAlertMonitor", "Could not deliver budget alert", error)
+                    }
+                }
+            }
+        }
+    }
+
+    fun checkNow() { refresh.tryEmit(Unit) }
+
+    private fun send(budget: BudgetLimit, tier: Int): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val channel = "budget_threshold_alerts"
+        manager.createNotificationChannel(NotificationChannel(channel, "Cảnh báo ngân sách", NotificationManager.IMPORTANCE_DEFAULT))
+        if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Cảnh báo ngân sách")
+            .setContentText("${budget.name}: đã dùng ít nhất $tier% hạn mức.")
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .build()
+        manager.notify("${budget.periodKey}/${budget.categoryId}/$tier", 0, notification)
+        return true
+    }
+
+    private var started = false
+}
