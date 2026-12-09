@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.example.student_wallet.core.di.coreModule
+import com.example.student_wallet.feature.scanner.di.scannerModule
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import org.koin.android.ext.android.inject
@@ -21,7 +22,7 @@ class StudentWalletApplication : Application() {
         startKoin {
             androidLogger()
             androidContext(this@StudentWalletApplication)
-            modules(coreModule, securityModule)
+            modules(coreModule, securityModule, scannerModule)
         }
 
         registerActivityLifecycleCallbacks(
