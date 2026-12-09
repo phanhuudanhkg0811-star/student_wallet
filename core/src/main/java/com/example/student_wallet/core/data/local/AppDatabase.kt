@@ -1,22 +1,32 @@
 package com.example.student_wallet.core.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.student_wallet.core.data.local.dao.BudgetDao
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
-import com.example.student_wallet.core.data.local.entity.CategoryEntity
-import com.example.student_wallet.core.data.local.entity.TransactionEntity
+import com.example.student_wallet.core.data.local.entity.*
+
 
 @Database(
     entities = [
         TransactionEntity::class,
         CategoryEntity::class,
+        BudgetPlanEntity::class,
+        BudgetEntity::class,
+        BudgetReallocationEntity::class,
+        SavingGoalEntity::class,
+        SavingContributionEntity::class,
+        BankImportEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun budgetDao(): BudgetDao
     abstract fun transactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
 }
