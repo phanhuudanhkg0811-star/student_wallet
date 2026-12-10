@@ -28,7 +28,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -102,7 +105,7 @@ class MainActivity : FragmentActivity() {
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (lockState.isInitialized) {
-                        StudentWalletMainScreen(settings = settings)
+                        StudentWalletMainScreen(settings = settings, isAppLocked = lockState.isLocked)
                     } else {
                         Box(
                             modifier = Modifier
@@ -132,8 +135,9 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-fun StudentWalletMainScreen(settings: UserSettings) {
+fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false) {
     val navController = rememberNavController()
+    var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
@@ -154,7 +158,10 @@ fun StudentWalletMainScreen(settings: UserSettings) {
         floatingActionButton = {
             if (showFab) {
                 FloatingActionButton(
-                    onClick = { navigateToTab(AppRoutes.TRANSACTION) },
+                    onClick = {
+                        transactionEntryRequest++
+                        navigateToTab(AppRoutes.TRANSACTION)
+                    },
                     shape = RoundedCornerShape(20.dp),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -198,7 +205,9 @@ fun StudentWalletMainScreen(settings: UserSettings) {
                     currency = settings.currency,
                 )
             }
-            composable(AppRoutes.TRANSACTION) { TransactionScreen() }
+            composable(AppRoutes.TRANSACTION) {
+                TransactionScreen(openEntryRequest = transactionEntryRequest, isAppLocked = isAppLocked)
+            }
             composable(AppRoutes.BUDGET) { BudgetScreen() }
             composable(AppRoutes.GROUP) { GroupScreen() }
             composable(AppRoutes.SECURITY) {
