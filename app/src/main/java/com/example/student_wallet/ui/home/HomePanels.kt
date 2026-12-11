@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Laptop
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
@@ -53,9 +57,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.R
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.budget.budgetProgress
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
+import com.example.student_wallet.core.ui.theme.financeColors
+import kotlin.math.roundToInt
 
 internal data class HomeColors(
     val background: Color,
@@ -282,13 +289,20 @@ private fun HomeTransactionRow(
 
 @Composable
 internal fun HomeBudgetPanel(
-    remaining: Long,
+    spent: Long,
     limit: Long,
     isReferenceBudget: Boolean,
-    progress: Float,
+    spending: List<HomeSpendingCategory>,
+    categoryColors: Map<Long, Long>,
     currency: CurrencyOption,
     colors: HomeColors,
 ) {
+    val progress = budgetProgress(spent, limit)
+    val remaining = limit - spent
+    val remainingLabel = if (remaining >= 0L) "Còn lại" else "Vượt hạn mức"
+    val limitLabel = if (isReferenceBudget) "Hạn mức tham chiếu" else "Hạn mức tháng"
+    val percent = if (limit > 0L) (spent.toDouble() * 100 / limit).roundToInt() else 0
+    val accent = if (remaining < 0L) MaterialTheme.colorScheme.error else colors.primary
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
     val fraction by animateFloatAsState(
@@ -296,51 +310,106 @@ internal fun HomeBudgetPanel(
         animationSpec = tween(durationMillis = 450),
         label = "homeBudgetProgress",
     )
-    val barShape = RoundedCornerShape(2.dp)
-    HomePanel(colors) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    val barShape = RoundedCornerShape(4.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.edge),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Text(
-                    "Còn lại",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.muted,
-                )
-                Text(
-                    MoneyFormatter.format(remaining, currency),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.ink,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(7.dp)
-                    .progressSemantics(progress)
-                    .semantics {
-                        val label = if (isReferenceBudget) "Hạn mức tham chiếu" else "Hạn mức tháng"
-                        contentDescription = "$label ${MoneyFormatter.format(limit, currency)}"
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(remainingLabel, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            MoneyFormatter.format(kotlin.math.abs(remaining), currency),
+                            color = accent,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
                     }
-                    .clip(barShape)
-                    .background(colors.soft),
-            ) {
+                    Text(
+                        "$percent% đã dùng",
+                        modifier = Modifier.background(accent.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        color = accent,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .height(7.dp)
-                        .clip(barShape)
-                        .background(colors.primary),
-                )
+                    Modifier.fillMaxWidth().height(7.dp).progressSemantics(progress)
+                        .clip(barShape).background(colors.soft),
+                ) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(barShape).background(accent))
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(colors.soft, RoundedCornerShape(9.dp)).padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    HomeAmountColumn("Đã chi", spent, currency, colors.muted, colors.ink, Modifier.weight(1f))
+                    HomeAmountColumn(limitLabel, limit, currency, colors.muted, colors.ink, Modifier.weight(1f))
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 15.dp), color = colors.edge)
+            HomeBudgetBreakdown(spending, categoryColors, currency, colors)
+        }
+    }
+}
+
+@Composable
+private fun HomeBudgetBreakdown(
+    spending: List<HomeSpendingCategory>,
+    categoryColors: Map<Long, Long>,
+    currency: CurrencyOption,
+    colors: HomeColors,
+) {
+    val dark = colors.surface.luminance() < 0.5f
+    val tints = spending.map { category ->
+        val stored = categoryColors[category.id]?.let { Color(it) }
+        if (stored == null) colors.muted else if (dark) lerp(stored, Color.White, 0.36f) else stored
+    }
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Chi tiêu theo danh mục", color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        if (spending.isEmpty()) {
+            Text("Chưa có khoản chi trong tháng này", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            spending.forEachIndexed { index, category ->
+                Box(Modifier.weight(category.amount.toFloat()).fillMaxHeight().background(tints[index]))
             }
         }
+        spending.forEachIndexed { index, category ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(tints[index]))
+                Text(category.label, modifier = Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                Text(MoneyFormatter.format(category.amount, currency), color = colors.ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeAmountColumn(
+    label: String,
+    amount: Long,
+    currency: CurrencyOption,
+    labelColor: Color,
+    amountColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = labelColor, style = MaterialTheme.typography.labelSmall)
+        Text(MoneyFormatter.format(amount, currency), color = amountColor, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -352,48 +421,47 @@ internal fun HomeSavingsGoal(
 ) {
     val savedAmount = 6_800_000L
     val goalAmount = 10_000_000L
+    val shape = RoundedCornerShape(20.dp)
     Column {
         HomeSectionLabel("Mục tiêu tiết kiệm", "Quản lý", colors, onOpenBudget)
-        HomePanel(colors) {
-            Row(
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            border = BorderStroke(1.dp, colors.edge),
+            color = colors.surface,
+        ) {
+            Column(
                 modifier = Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onOpenBudget)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .background(Brush.linearGradient(listOf(colors.soft, colors.surface)))
+                    .pressScaleClickable(pressedScale = 0.98f, onClick = onOpenBudget)
+                    .padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                AnimatedCircularScoreRing(
-                    progress = savedAmount.toFloat() / goalAmount,
-                    displayValue = (savedAmount * 100 / goalAmount).toInt(),
-                    size = 62.dp,
-                    strokeWidth = 6.dp,
-                    activeColor = colors.primary,
-                    trackColor = colors.soft,
-                    textColor = colors.ink,
-                    valueTextStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text("Mục tiêu mẫu", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        "💻 Mua laptop mới",
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.Laptop, null, tint = colors.primary, modifier = Modifier.size(16.dp))
+                            Text("Mục tiêu mẫu", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text("Mua laptop mới", color = colors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text("Dự kiến đạt 15/02", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    AnimatedCircularScoreRing(
+                        progress = savedAmount.toFloat() / goalAmount,
+                        displayValue = (savedAmount * 100 / goalAmount).toInt(),
+                        size = 64.dp,
+                        strokeWidth = 5.dp,
+                        activeColor = colors.primary,
+                        activeAccentColor = MaterialTheme.financeColors.budgetOk,
+                        trackColor = colors.edge,
+                        textColor = colors.primary,
+                        valueTextStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                     )
-                    Text(
-                        "${MoneyFormatter.format(savedAmount, currency)} / ${MoneyFormatter.format(goalAmount, currency)}",
-                        color = colors.primary,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        "Dự kiến đạt mục tiêu: 15/02",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                }
+                HorizontalDivider(color = colors.edge)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeAmountColumn("Đã tiết kiệm", savedAmount, currency, colors.muted, colors.primary, Modifier.weight(1f))
+                    HomeAmountColumn("Mục tiêu", goalAmount, currency, colors.muted, colors.ink, Modifier.weight(1f))
                 }
             }
         }

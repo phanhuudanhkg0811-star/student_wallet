@@ -37,6 +37,7 @@ import com.example.student_wallet.feature.security.widget.WidgetSummaryCalculato
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -60,9 +61,13 @@ fun HomeScreen(
     val transactionRepository: TransactionRepository = koinInject()
     val transactions by transactionRepository.observeTransactions()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val categories by transactionRepository.observeCategories()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val categoryColors = remember(categories) { categories.associate { it.id to it.colorHex } }
 
     HomeScreenContent(
         transactions = transactions,
+        categoryColors = categoryColors,
         currency = currency,
         onOpenScanner = onOpenScanner,
         onOpenQrScanner = onOpenQrScanner,
@@ -85,6 +90,7 @@ private fun HomeScreenContent(
     onOpenTransaction: () -> Unit,
     onOpenSecurity: () -> Unit,
     modifier: Modifier = Modifier,
+    categoryColors: Map<Long, Long> = emptyMap(),
 ) {
     val colors = homeColors()
     val zone = ZoneId.systemDefault()
@@ -92,6 +98,7 @@ private fun HomeScreenContent(
     val summary = remember(transactions, currency, today, zone) {
         WidgetSummaryCalculator.compute(transactions, UserSettings(currency = currency), today = today, zoneId = zone)
     }
+    val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
     val recentItems = remember(transactions, today, zone) {
         transactions.asSequence()
             .filterNot { it.isDeleted }
@@ -114,8 +121,6 @@ private fun HomeScreenContent(
             }
             .toList()
     }
-    val monthRemaining = (summary.budgetLimit - summary.monthExpense).coerceAtLeast(0L)
-
     LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.background),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 76.dp),
@@ -146,10 +151,11 @@ private fun HomeScreenContent(
             Column {
                 HomeSectionLabel("Ngân sách tháng", "Chi tiết", colors, onOpenBudget)
                 HomeBudgetPanel(
-                    remaining = monthRemaining,
+                    spent = summary.monthExpense,
                     limit = summary.budgetLimit,
                     isReferenceBudget = summary.isReferenceBudget,
-                    progress = summary.budgetProgressFraction,
+                    spending = spending,
+                    categoryColors = categoryColors,
                     currency = currency,
                     colors = colors,
                 )
@@ -159,6 +165,29 @@ private fun HomeScreenContent(
             HomeSavingsGoal(currency = currency, colors = colors, onOpenBudget = onOpenBudget)
         }
     }
+}
+
+internal data class HomeSpendingCategory(val id: Long?, val label: String, val amount: Long)
+
+internal fun monthlyHomeSpending(
+    transactions: List<Transaction>,
+    today: LocalDate,
+    zone: ZoneId,
+): List<HomeSpendingCategory> {
+    val month = YearMonth.from(today)
+    val start = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    val end = month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    val ranked = transactions.asSequence()
+        .filter { !it.isDeleted && it.type == TransactionType.EXPENSE && it.timestampEpochMillis in start..<end }
+        .groupBy { it.categoryId }
+        .map { (id, entries) ->
+            HomeSpendingCategory(id, entries.first().categoryName.ifBlank { "Chưa phân loại" }, entries.sumOf { it.amount })
+        }
+        .filter { it.amount > 0L }
+        .sortedWith(compareByDescending<HomeSpendingCategory> { it.amount }.thenBy { it.id })
+
+    return if (ranked.size <= 4) ranked else ranked.take(3) +
+        HomeSpendingCategory(null, "Danh mục khác", ranked.drop(3).sumOf { it.amount })
 }
 
 @Composable
@@ -192,10 +221,10 @@ private fun HomeGreeting(today: LocalDate, colors: HomeColors, onOpenSecurity: (
 @Preview(showBackground = true)
 @Composable
 private fun HomeScreenPreview() {
-    val now = System.currentTimeMillis()
+    val now = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val sample = listOf(
         Transaction(
-            id = 1L, amount = 42_000L, type = TransactionType.EXPENSE, categoryId = 1L,
+            id = 1L, amount = 172_000L, type = TransactionType.EXPENSE, categoryId = 1L,
             categoryName = "Ăn uống", categoryEmoji = "🍜", note = "Cơm trưa căn tin",
             paymentMethod = PaymentMethod.CASH, timestampEpochMillis = now,
         ),
@@ -204,10 +233,21 @@ private fun HomeScreenPreview() {
             categoryName = "Thu nhập", categoryEmoji = "💸", note = "Lương làm thêm",
             paymentMethod = PaymentMethod.BANK_TRANSFER, timestampEpochMillis = now - 8_400_000L,
         ),
+        Transaction(
+            id = 3L, amount = 87_000L, type = TransactionType.EXPENSE, categoryId = 3L,
+            categoryName = "Di chuyển", categoryEmoji = "🚌", note = "Vé xe buýt",
+            paymentMethod = PaymentMethod.CASH, timestampEpochMillis = now - 3_600_000L,
+        ),
+        Transaction(
+            id = 4L, amount = 38_000L, type = TransactionType.EXPENSE, categoryId = 4L,
+            categoryName = "Cà phê", categoryEmoji = "☕", note = "Cà phê cùng bạn",
+            paymentMethod = PaymentMethod.CASH, timestampEpochMillis = now - 7_200_000L,
+        ),
     )
     Student_walletTheme {
         HomeScreenContent(
             transactions = sample,
+            categoryColors = mapOf(1L to 0xFF00654CL, 3L to 0xFF3A7495L, 4L to 0xFF9B731FL),
             currency = CurrencyOption.VND,
             onOpenScanner = {},
             onOpenQrScanner = {},
