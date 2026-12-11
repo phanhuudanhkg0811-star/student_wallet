@@ -1,0 +1,214 @@
+package com.example.student_wallet.feature.transaction
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.domain.repository.TransactionEditor
+import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.feature.transaction.entry.AmountException
+import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
+import com.example.student_wallet.feature.transaction.entry.MissingCategoryException
+import com.example.student_wallet.feature.transaction.entry.TransactionDraft
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TransactionViewModel(
+    private val repository: TransactionRepository,
+    private val editor: TransactionEditor,
+    settings: SettingsRepository,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+) : ViewModel() {
+    private data class LocalState(
+        val filter: TransactionFilter = TransactionFilter.ALL,
+        val draft: TransactionDraft? = null,
+        val selectedId: Long? = null,
+        val formError: TransactionMessage? = null,
+        val isMutating: Boolean = false,
+        val pending: List<PendingDeletion> = emptyList(),
+    )
+
+    private data class Snapshot(
+        val transactions: List<Transaction> = emptyList(),
+        val categories: List<Category> = emptyList(),
+        val settings: UserSettings = UserSettings(),
+        val failed: Boolean = false,
+    )
+
+    private val local = MutableStateFlow(LocalState())
+    private val reload = MutableStateFlow(0)
+    private val deletionJobs = mutableMapOf<Long, Job>()
+    private var lastEntryRequest = 0
+    private val notices = Channel<TransactionMessage>(Channel.BUFFERED)
+    val messages = notices.receiveAsFlow()
+
+    private val snapshot = reload.flatMapLatest {
+        combine(repository.observeTransactions(), repository.observeCategories(), settings.observeSettings()) { rows, categories, preferences ->
+            Snapshot(rows.filterNot { it.isDeleted }.sortedWith(compareByDescending<Transaction> { it.timestampEpochMillis }.thenByDescending { it.id }), categories, preferences)
+        }.catch { error ->
+            if (error is CancellationException) throw error
+            emit(Snapshot(failed = true))
+        }
+    }
+
+    val uiState = combine(snapshot, local) { data, state ->
+        TransactionUiState(
+            isLoading = false, loadFailed = data.failed, transactions = data.transactions,
+            categories = data.categories, currency = data.settings.currency, filter = state.filter,
+            draft = state.draft, selected = data.transactions.find { it.id == state.selectedId },
+            formError = state.formError, isMutating = state.isMutating, pendingDeletions = state.pending,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionUiState())
+
+    fun retry() { reload.value++ }
+    fun filter(value: TransactionFilter) { local.update { it.copy(filter = value) } }
+    fun showDetails(id: Long) { local.update { it.copy(selectedId = id) } }
+    fun closeDetails() { local.update { it.copy(selectedId = null) } }
+
+    fun handleEntryRequest(request: Int) {
+        if (request <= lastEntryRequest) return
+        lastEntryRequest = request
+        if (local.value.draft == null) create()
+    }
+
+    fun create() {
+        if (local.value.isMutating) return
+        local.update { it.copy(draft = TransactionDraft(timestamp = now()), selectedId = null, formError = null) }
+    }
+
+    fun edit(transaction: Transaction) {
+        if (local.value.isMutating) return
+        local.update { it.copy(draft = TransactionDraft.from(transaction), selectedId = null, formError = null) }
+    }
+
+    fun dismissEditor() {
+        if (!local.value.isMutating) local.update { it.copy(draft = null, formError = null) }
+    }
+
+    fun changeDraft(change: (TransactionDraft) -> TransactionDraft) {
+        if (local.value.isMutating) return
+        local.update { state -> state.copy(draft = state.draft?.let(change), formError = null) }
+    }
+
+    fun key(key: String) {
+        if (key == "=") {
+            val draft = local.value.draft ?: return
+            try {
+                val result = FinancialCalculator.amount(draft.expression).toString()
+                changeDraft { it.copy(expression = result) }
+            } catch (error: AmountException) {
+                local.update { it.copy(formError = TransactionMessage.Amount(error.reason)) }
+            }
+        } else {
+            changeDraft { it.copy(expression = FinancialCalculator.append(it.expression, key)) }
+        }
+    }
+
+    fun save() {
+        val state = local.value
+        val draft = state.draft ?: return
+        if (state.isMutating || uiState.value.isLoading || uiState.value.loadFailed) return
+        val transaction = try {
+            draft.transaction(uiState.value.categories)
+        } catch (error: AmountException) {
+            local.update { it.copy(formError = TransactionMessage.Amount(error.reason)) }
+            return
+        } catch (_: MissingCategoryException) {
+            local.update { it.copy(formError = TransactionMessage.CategoryRequired) }
+            return
+        }
+        local.update { it.copy(isMutating = true, formError = null) }
+        viewModelScope.launch {
+            try {
+                val updating = transaction.id != 0L
+                if (updating && !editor.update(transaction)) {
+                    local.update { it.copy(formError = TransactionMessage.RowMissing) }
+                } else {
+                    if (!updating) repository.addTransaction(transaction)
+                    local.update { it.copy(draft = null) }
+                    notices.send(if (updating) TransactionMessage.Updated else TransactionMessage.Created)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                local.update { it.copy(formError = TransactionMessage.StorageFailure) }
+            } finally {
+                local.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    fun delete(transaction: Transaction) {
+        if (local.value.isMutating || local.value.pending.any { it.transaction.id == transaction.id }) return
+        local.update { it.copy(isMutating = true) }
+        viewModelScope.launch {
+            try {
+                if (editor.softDelete(transaction.id)) {
+                    local.update { it.copy(selectedId = null) }
+                    scheduleDeletion(PendingDeletion(transaction, elapsedMillis() + UNDO_MILLIS))
+                } else notices.send(TransactionMessage.RowMissing)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                notices.send(TransactionMessage.StorageFailure)
+            } finally {
+                local.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    fun undo(id: Long) {
+        val pending = local.value.pending.find { it.transaction.id == id } ?: return
+        if (local.value.isMutating || elapsedMillis() >= pending.expiresAt) return
+        deletionJobs.remove(id)?.cancel()
+        local.update { it.copy(isMutating = true, pending = it.pending.filterNot { row -> row.transaction.id == id }) }
+        viewModelScope.launch {
+            try {
+                if (!editor.restore(id)) notices.send(TransactionMessage.RowMissing)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                scheduleDeletion(pending)
+                notices.send(TransactionMessage.StorageFailure)
+            } finally {
+                local.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    private fun scheduleDeletion(pending: PendingDeletion) {
+        val id = pending.transaction.id
+        local.update { it.copy(pending = it.pending.filterNot { row -> row.transaction.id == id } + pending) }
+        deletionJobs[id] = viewModelScope.launch {
+            delay((pending.expiresAt - elapsedMillis()).coerceAtLeast(0))
+            local.update { it.copy(pending = it.pending.filterNot { row -> row.transaction.id == id }) }
+            deletionJobs.remove(id)
+            try {
+                editor.deletePermanently(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The tombstone stays excluded from every balance even when cleanup fails.
+                notices.send(TransactionMessage.StorageFailure)
+            }
+        }
+    }
+
+    companion object { const val UNDO_MILLIS = 5_000L }
+}
