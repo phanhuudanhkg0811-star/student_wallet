@@ -1,8 +1,11 @@
 package com.example.student_wallet.feature.security.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
@@ -22,42 +24,67 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.pressScaleClickable
+import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 
 @Composable
 internal fun PinDotsIndicator(
     pinLength: Int,
+    modifier: Modifier = Modifier,
     maxLength: Int = 6,
     isError: Boolean = false,
-    modifier: Modifier = Modifier,
+    shakeTrigger: Int = 0,
 ) {
     Row(
-        modifier = modifier,
+        modifier = modifier.shakeOnTrigger(trigger = shakeTrigger, amplitudeDp = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(maxLength) { index ->
             val filled = index < pinLength
-            val fillColor = when {
-                isError -> MaterialTheme.colorScheme.error
-                filled -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            }
-            val borderColor = when {
-                isError -> MaterialTheme.colorScheme.error
-                filled -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-            }
+            val fillColor by animateColorAsState(
+                targetValue = when {
+                    isError -> MaterialTheme.colorScheme.error
+                    filled -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                },
+                animationSpec = tween(180),
+                label = "pinDotFill_$index",
+            )
+            val borderColor by animateColorAsState(
+                targetValue = when {
+                    isError -> MaterialTheme.colorScheme.error
+                    filled -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                },
+                animationSpec = tween(180),
+                label = "pinDotBorder_$index",
+            )
+            val dotScale by animateFloatAsState(
+                targetValue = when {
+                    isError -> 1.08f
+                    filled -> 1.18f
+                    else -> 0.92f
+                },
+                animationSpec = WalletMotion.SnappySpring,
+                label = "pinDotScale_$index",
+            )
             Box(
                 modifier = Modifier
                     .size(16.dp)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                    }
                     .clip(CircleShape)
                     .background(fillColor)
                     .border(width = 1.5.dp, color = borderColor, shape = CircleShape),
@@ -75,7 +102,6 @@ internal fun NumericPinKeypad(
     showBiometricKey: Boolean = false,
     onBiometricClick: (() -> Unit)? = null,
 ) {
-    val haptic = LocalHapticFeedback.current
     val rows = listOf(
         listOf("1", "2", "3"),
         listOf("4", "5", "6"),
@@ -83,23 +109,20 @@ internal fun NumericPinKeypad(
     )
 
     Column(
-        modifier = modifier.widthIn(max = 312.dp).fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.widthIn(max = 316.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         rows.forEach { rowDigits ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowDigits.forEach { digit ->
                     PinKeyButton(
                         label = digit,
                         enabled = enabled,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onDigitClick(digit.first())
-                        },
+                        onClick = { onDigitClick(digit.first()) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -108,53 +131,59 @@ internal fun NumericPinKeypad(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBiometricKey && onBiometricClick != null) {
+                val bioShape = WalletSettingsControlShape
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    shape = bioShape,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .weight(1f)
-                        .height(60.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable(enabled = enabled, onClick = onBiometricClick),
+                        .height(PinKeyHeight)
+                        .clip(bioShape)
+                        .pressScaleClickable(
+                            enabled = enabled,
+                            pressedScale = 0.90f,
+                            onClick = onBiometricClick,
+                        ),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Fingerprint,
                             contentDescription = "Mở khóa vân tay",
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(27.dp),
                         )
                     }
                 }
             } else {
-                Box(modifier = Modifier.weight(1f).height(60.dp))
+                Box(modifier = Modifier.weight(1f).height(PinKeyHeight))
             }
 
             PinKeyButton(
                 label = "0",
                 enabled = enabled,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onDigitClick('0')
-                },
+                onClick = { onDigitClick('0') },
                 modifier = Modifier.weight(1f),
             )
 
+            val backShape = WalletSettingsControlShape
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                shape = backShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
-                    .height(60.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(enabled = enabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onBackspaceClick()
-                    },
+                    .height(PinKeyHeight)
+                    .clip(backShape)
+                    .pressScaleClickable(
+                        enabled = enabled,
+                        pressedScale = 0.90f,
+                        onClick = onBackspaceClick,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -169,6 +198,8 @@ internal fun NumericPinKeypad(
     }
 }
 
+private val PinKeyHeight = 54.dp
+
 @Composable
 private fun PinKeyButton(
     label: String,
@@ -176,15 +207,20 @@ private fun PinKeyButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val shape = WalletSettingsControlShape
+
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .height(60.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = enabled, onClick = onClick),
+            .height(PinKeyHeight)
+            .clip(shape)
+            .pressScaleClickable(
+                enabled = enabled,
+                pressedScale = 0.90f,
+                onClick = onClick,
+            ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -192,7 +228,7 @@ private fun PinKeyButton(
         ) {
             Text(
                 text = label,
-                fontSize = 22.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface

@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
@@ -33,6 +35,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -40,6 +43,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.example.student_wallet.core.R as CoreR
 import com.example.student_wallet.core.domain.budget.BudgetLevel
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -47,6 +51,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.feature.security.ui.WalletHeroMint
+import com.example.student_wallet.feature.security.ui.WalletHeroStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import org.koin.core.context.GlobalContext
@@ -122,15 +128,15 @@ class WalletGlanceWidget : GlanceAppWidget() {
     }
 }
 
-private val WidgetSurfaceColor = ColorProvider(Color(0xFFF6FAF8))
-private val WidgetCardBorderTint = ColorProvider(Color(0xFFE3ECE7))
-private val WidgetPrimaryColor = ColorProvider(Color(0xFF006C51))
-private val WidgetPrimaryTextColor = ColorProvider(Color(0xFFFFFFFF))
-private val WidgetTitleTextColor = ColorProvider(Color(0xFF15201B))
-private val WidgetMutedTextColor = ColorProvider(Color(0xFF53635B))
-private val WidgetOkColor = ColorProvider(Color(0xFF00855F))
-private val WidgetWarnColor = ColorProvider(Color(0xFFE08A00))
-private val WidgetBadColor = ColorProvider(Color(0xFFBA1A1A))
+private val WidgetSurfaceColor = ColorProvider(WalletHeroStart)
+private val WidgetCardBorderTint = ColorProvider(Color(0xFF255748))
+private val WidgetPrimaryColor = ColorProvider(WalletHeroMint)
+private val WidgetPrimaryTextColor = ColorProvider(WalletHeroStart)
+private val WidgetTitleTextColor = ColorProvider(Color.White)
+private val WidgetMutedTextColor = ColorProvider(Color(0xFFD1E7DA))
+private val WidgetOkColor = ColorProvider(WalletHeroMint)
+private val WidgetWarnColor = ColorProvider(Color(0xFFFFD58C))
+private val WidgetBadColor = ColorProvider(Color(0xFFFFB4A8))
 
 private fun budgetLevelColor(level: BudgetLevel): ColorProvider = when (level) {
     BudgetLevel.OK -> WidgetOkColor
@@ -148,7 +154,7 @@ private fun WidgetLayout2x2(
         .fillMaxSize()
         .cornerRadius(20.dp)
         .background(WidgetSurfaceColor)
-        .padding(12.dp)
+        .padding(8.dp)
         .let { if (onOpenApp != null) it.clickable(onOpenApp) else it }
 
     val statusColor = budgetLevelColor(summary.budgetLevel)
@@ -161,8 +167,14 @@ private fun WidgetLayout2x2(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
+            Image(
+                provider = ImageProvider(CoreR.drawable.ic_wallet_brand),
+                contentDescription = null,
+                modifier = GlanceModifier.size(15.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(3.dp))
             Text(
-                text = "StudentWallet",
+                text = "Số dư ví",
                 style = TextStyle(
                     color = WidgetPrimaryColor,
                     fontSize = 11.sp,
@@ -175,10 +187,6 @@ private fun WidgetLayout2x2(
 
         Spacer(modifier = GlanceModifier.height(6.dp))
 
-        Text(
-            text = "Số dư khả dụng",
-            style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
-        )
         Text(
             text = MoneyFormatter.format(summary.currentBalance, summary.currency),
             style = TextStyle(
@@ -273,7 +281,7 @@ private fun WidgetLayout4x2(
         .fillMaxSize()
         .cornerRadius(22.dp)
         .background(WidgetSurfaceColor)
-        .padding(14.dp)
+        .padding(8.dp)
         .let { if (onOpenApp != null) it.clickable(onOpenApp) else it }
 
     val statusColor = budgetLevelColor(summary.budgetLevel)
@@ -283,9 +291,15 @@ private fun WidgetLayout4x2(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
+            Image(
+                provider = ImageProvider(CoreR.drawable.ic_wallet_brand),
+                contentDescription = null,
+                modifier = GlanceModifier.size(23.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = "StudentWallet · Số dư khả dụng",
+                    text = "Số dư khả dụng",
                     style = TextStyle(
                         color = WidgetPrimaryColor,
                         fontSize = 11.sp,
@@ -296,7 +310,7 @@ private fun WidgetLayout4x2(
                     text = MoneyFormatter.format(summary.currentBalance, summary.currency),
                     style = TextStyle(
                         color = WidgetTitleTextColor,
-                        fontSize = 20.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     maxLines = 1,
@@ -305,14 +319,14 @@ private fun WidgetLayout4x2(
             QuickAddPillButton(label = "+ Chi nhanh", action = onQuickAdd)
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(4.dp))
 
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .cornerRadius(12.dp)
                 .background(WidgetCardBorderTint)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             Column(modifier = GlanceModifier.defaultWeight()) {
@@ -371,10 +385,10 @@ private fun WidgetLayout4x2(
                 ),
             )
         }
-        Spacer(modifier = GlanceModifier.height(4.dp))
+        Spacer(modifier = GlanceModifier.height(2.dp))
         LinearProgressIndicator(
             progress = summary.budgetProgressFraction,
-            modifier = GlanceModifier.fillMaxWidth().height(6.dp).cornerRadius(99.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(99.dp),
             color = statusColor,
             backgroundColor = WidgetCardBorderTint,
         )

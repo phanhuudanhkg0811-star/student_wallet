@@ -1,0 +1,179 @@
+package com.example.student_wallet.feature.transaction.trends
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.ui.components.MoneyText
+import com.example.student_wallet.feature.transaction.R
+import java.math.BigDecimal
+import java.text.NumberFormat
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+fun MonthlyTrendsScreen(modifier: Modifier = Modifier, viewModel: MonthlyTrendsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Text(stringResource(R.string.transaction_trends_title), style = MaterialTheme.typography.headlineSmall)
+        }
+        when {
+            state.isLoading -> item { CircularProgressIndicator() }
+            state.loadFailed -> item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.transaction_load_failed))
+                    OutlinedButton(onClick = viewModel::retry) { Text(stringResource(R.string.transaction_retry)) }
+                }
+            }
+            else -> state.comparison?.let { comparison ->
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = viewModel::previousMonth, enabled = state.canGoBack) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.transaction_trends_previous))
+                        }
+                        Text(comparison.month.label(), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        IconButton(onClick = viewModel::nextMonth, enabled = state.canGoForward) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.transaction_trends_next))
+                        }
+                    }
+                    if (comparison.month != state.currentMonth) {
+                        TextButton(onClick = viewModel::currentMonth) { Text(stringResource(R.string.transaction_trends_current_month)) }
+                    }
+                    Text(stringResource(R.string.transaction_trends_compare_with, comparison.month.minusMonths(1).label()),
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(when {
+                        comparison.month == state.currentMonth -> R.string.transaction_trends_partial_month
+                        comparison.month > state.currentMonth!! -> R.string.transaction_trends_future_month
+                        else -> R.string.transaction_trends_recorded_data
+                    }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (comparison.current.count == 0) item {
+                    Text(stringResource(R.string.transaction_trends_empty), style = MaterialTheme.typography.bodyLarge)
+                }
+                item {
+                    ComparisonCard(stringResource(R.string.transaction_income), comparison.incomeChange, state.currency)
+                }
+                item {
+                    ComparisonCard(stringResource(R.string.transaction_expense), comparison.expenseChange, state.currency)
+                }
+                item { SavingsCard(comparison, state.currency) }
+                item { InsightsCard(comparison) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparisonCard(title: String, change: MetricChange, currency: CurrencyOption) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            MetricRow(stringResource(R.string.transaction_trends_selected_month), MoneyFormatter.format(change.current, currency))
+            MetricRow(stringResource(R.string.transaction_trends_baseline_month), MoneyFormatter.format(change.previous, currency))
+            HorizontalDivider()
+            val difference = MoneyFormatter.format(kotlin.math.abs(change.difference), currency)
+            val percent = change.percent
+            Text(when {
+                change.difference == 0L -> stringResource(R.string.transaction_trends_unchanged)
+                percent == null -> stringResource(R.string.transaction_trends_new_amount, difference)
+                change.difference > 0 -> stringResource(R.string.transaction_trends_increase, difference, percent.abs().label())
+                else -> stringResource(R.string.transaction_trends_decrease, difference, percent.abs().label())
+            }, style = MaterialTheme.typography.bodyMedium)
+            if (change.previous == 0L) {
+                Text(stringResource(R.string.transaction_trends_no_baseline), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavingsCard(comparison: MonthlyComparison, currency: CurrencyOption) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.transaction_trends_net), style = MaterialTheme.typography.titleMedium)
+            MoneyText(comparison.current.net, currency = currency, style = MaterialTheme.typography.headlineSmall)
+            MetricRow(stringResource(R.string.transaction_trends_savings_rate),
+                comparison.current.savingsRate?.let { stringResource(R.string.transaction_trends_percent, it.label()) }
+                    ?: stringResource(R.string.transaction_trends_undefined))
+            MetricRow(stringResource(R.string.transaction_trends_baseline_rate),
+                comparison.previous.savingsRate?.let { stringResource(R.string.transaction_trends_percent, it.label()) }
+                    ?: stringResource(R.string.transaction_trends_undefined))
+            Text(stringResource(R.string.transaction_trends_formula), style = MaterialTheme.typography.bodySmall)
+            if (comparison.current.income == 0L) {
+                Text(stringResource(R.string.transaction_trends_no_income), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsCard(comparison: MonthlyComparison) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.transaction_trends_insights), style = MaterialTheme.typography.titleMedium)
+            if (comparison.current.count == 0) {
+                Text(stringResource(R.string.transaction_trends_no_insight))
+            } else {
+                Text(stringResource(when {
+                    comparison.previous.count == 0 -> R.string.transaction_trends_first_period
+                    comparison.expenseChange.difference > 0 -> R.string.transaction_trends_expense_up
+                    comparison.expenseChange.difference < 0 -> R.string.transaction_trends_expense_down
+                    else -> R.string.transaction_trends_expense_stable
+                }))
+                Text(stringResource(when {
+                    comparison.current.net < 0 -> R.string.transaction_trends_deficit
+                    comparison.current.net > 0 -> R.string.transaction_trends_surplus
+                    else -> R.string.transaction_trends_balanced
+                }))
+            }
+            Text(pluralStringResource(R.plurals.transaction_trends_record_count, comparison.current.count, comparison.current.count))
+        }
+    }
+}
+
+@Composable
+private fun MetricRow(title: String, value: String) {
+    // Stack labels and values to remain readable at large system font sizes.
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private fun YearMonth.label(): String = format(DateTimeFormatter.ofPattern("MM/yyyy"))
+private fun BigDecimal.label(): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).apply {
+    minimumFractionDigits = 1
+    maximumFractionDigits = 1
+}.format(this)

@@ -2,20 +2,23 @@ package com.example.student_wallet.feature.security.ui
 
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,14 +35,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.ui.components.WalletLogo
+import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
@@ -71,6 +75,7 @@ fun AppLockOverlayRoute(
     var showCorruptedReset by remember { mutableStateOf(false) }
     var autoPromptedBiometric by rememberSaveable { mutableStateOf(false) }
     var lockoutRemainingSec by remember { mutableLongStateOf(0L) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(state.lockoutUntilEpochMillis) {
         while (true) {
@@ -117,6 +122,7 @@ fun AppLockOverlayRoute(
         lockoutRemainingSeconds = lockoutRemainingSec,
         errorMessage = errorMessage,
         showCorruptedReset = showCorruptedReset,
+        shakeTrigger = shakeTrigger,
         onDigitClick = { digit ->
             if (isVerifying || lockoutRemainingSec > 0L || pinInput.length >= PinHasher.PIN_LENGTH) {
                 return@AppLockScreen
@@ -133,12 +139,15 @@ fun AppLockOverlayRoute(
                     when (result) {
                         PinVerifyResult.Success -> Unit
                         is PinVerifyResult.Incorrect -> {
+                            shakeTrigger++
                             errorMessage = "Mã PIN không đúng (còn ${result.remainingAttempts} lần thử)"
                         }
                         is PinVerifyResult.LockedOut -> {
+                            shakeTrigger++
                             errorMessage = null
                         }
                         PinVerifyResult.CorruptedKeystore -> {
+                            shakeTrigger++
                             showCorruptedReset = true
                             errorMessage = "Khóa bảo mật thiết bị đã thay đổi. Vui lòng đặt lại khóa PIN."
                         }
@@ -176,93 +185,82 @@ internal fun AppLockScreen(
     onBiometricClick: () -> Unit,
     onResetCorruptedClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shakeTrigger: Int = 0,
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+        Box(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
+                modifier = Modifier
+                    .widthIn(max = 430.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
+                AnimatedEntrance {
+                    WalletFeatureHero(
+                        label = "Student Wallet",
+                        title = "Ví đang khóa",
+                        description = "Nhập mã PIN 6 số để tiếp tục.",
+                    ) {
+                        WalletLogo(Modifier.size(54.dp))
+                    }
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(32.dp),
+                    PinDotsIndicator(
+                        pinLength = pinLength,
+                        isError = errorMessage != null || lockoutRemainingSeconds > 0L,
+                        shakeTrigger = shakeTrigger,
+                    )
+                    val status = when {
+                        lockoutRemainingSeconds > 0L -> "Thử lại sau ${lockoutRemainingSeconds} giây"
+                        errorMessage != null -> errorMessage
+                        isVerifying -> "Đang kiểm tra mã PIN…"
+                        else -> ""
+                    }
+                    AnimatedContent(
+                        targetState = status,
+                        transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
+                        label = "lockStatus",
+                    ) { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isVerifying) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.heightIn(min = 20.dp),
+                        )
+                    }
+                    if (showCorruptedReset) {
+                        TextButton(onClick = onResetCorruptedClick) {
+                            Text("Đặt lại khóa ứng dụng")
+                        }
+                    }
+                }
+                AnimatedEntrance(index = 2) {
+                    NumericPinKeypad(
+                        onDigitClick = onDigitClick,
+                        onBackspaceClick = onBackspaceClick,
+                        enabled = !isVerifying && lockoutRemainingSeconds <= 0L,
+                        showBiometricKey = isBiometricVisible,
+                        onBiometricClick = onBiometricClick,
                     )
                 }
-                Text(
-                    text = "Mở khóa StudentWallet",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Nhập mã PIN 6 số để tiếp tục truy cập ví của bạn",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-                PinDotsIndicator(
-                    pinLength = pinLength,
-                    isError = errorMessage != null || lockoutRemainingSeconds > 0L,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-                when {
-                    lockoutRemainingSeconds > 0L -> {
-                        Text(
-                            text = "Nhập sai quá 5 lần. Thử lại sau ${lockoutRemainingSeconds}s",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    errorMessage != null -> {
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    else -> {
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-                }
-
-                if (showCorruptedReset) {
-                    TextButton(onClick = onResetCorruptedClick) {
-                        Text("Đặt lại khóa ứng dụng")
-                    }
-                }
             }
-
-            NumericPinKeypad(
-                onDigitClick = onDigitClick,
-                onBackspaceClick = onBackspaceClick,
-                enabled = !isVerifying && lockoutRemainingSeconds <= 0L,
-                showBiometricKey = isBiometricVisible,
-                onBiometricClick = onBiometricClick,
-            )
         }
     }
 }

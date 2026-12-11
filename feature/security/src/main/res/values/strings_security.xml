@@ -11,7 +11,7 @@
     <string name="security_widget_section">Tiện ích màn hình chính (Widget)</string>
     <string name="security_widget_label">StudentWallet · Số dư &amp; Chi nhanh</string>
     <string name="security_widget_description">Xem số dư, chi tiêu hôm nay, cảnh báo ngân sách (2x2, 4x1, 4x2) và ghi nhanh giao dịch</string>
-    <string name="security_widget_loading_hint">Đang tải số dư...</string>
+    <string name="security_widget_loading_hint">Đang tải số dư…</string>
     <string name="security_widget_pin_action">Ghim Widget</string>
     <string name="security_widget_quick_add_test">Thử Quick Add</string>
     <string name="security_roadmap_section">Kỷ luật tài chính</string>

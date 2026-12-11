@@ -1,5 +1,12 @@
 package com.example.student_wallet.feature.security.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -14,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,53 +69,63 @@ internal fun PinSetupSheet(
     var newPinBuffer by remember(mode) { mutableStateOf("") }
     var activeInput by remember(mode) { mutableStateOf("") }
     var localError by remember(mode) { mutableStateOf<String?>(null) }
+    var shakeTrigger by remember(mode) { mutableIntStateOf(0) }
 
-    val displayedError = externalError ?: localError
-
-    val (title, subtitle) = when (step) {
-        PinFlowStep.VERIFY_CURRENT -> when (mode) {
-            PinDialogMode.DISABLE -> "Tắt khóa PIN 6 số" to "Nhập mã PIN hiện tại để xác nhận tắt khóa"
-            else -> "Đổi mã PIN 6 số" to "Bước 1/3 · Nhập mã PIN hiện tại"
-        }
-        PinFlowStep.ENTER_NEW -> {
-            val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 2/3 · " else "Bước 1/2 · "
-            "Thiết lập mã PIN mới" to "${stepPrefix}Nhập mã PIN gồm 6 chữ số"
-        }
-        PinFlowStep.CONFIRM_NEW -> {
-            val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 3/3 · " else "Bước 2/2 · "
-            "Xác nhận mã PIN" to "${stepPrefix}Nhập lại đúng mã PIN vừa đặt"
+    LaunchedEffect(externalError) {
+        if (externalError != null) {
+            shakeTrigger++
         }
     }
+
+    val displayedError = externalError ?: localError
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = WalletSettingsSheetShape,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            AnimatedContent(
+                targetState = step,
+                transitionSpec = {
+                    (slideInHorizontally(tween(240)) { it / 3 } + fadeIn(tween(220)))
+                        .togetherWith(slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(160)))
+                },
+                label = "pinSetupStepHeader",
+            ) { currentStep ->
+                val (title, subtitle) = when (currentStep) {
+                    PinFlowStep.VERIFY_CURRENT -> when (mode) {
+                        PinDialogMode.DISABLE -> "Tắt khóa PIN 6 số" to "Nhập mã PIN hiện tại để xác nhận tắt khóa"
+                        else -> "Đổi mã PIN 6 số" to "Bước 1/3 · Nhập mã PIN hiện tại"
+                    }
+                    PinFlowStep.ENTER_NEW -> {
+                        val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 2/3 · " else "Bước 1/2 · "
+                        "Thiết lập mã PIN mới" to "${stepPrefix}Nhập mã PIN gồm 6 chữ số"
+                    }
+                    PinFlowStep.CONFIRM_NEW -> {
+                        val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 3/3 · " else "Bước 2/2 · "
+                        "Xác nhận mã PIN" to "${stepPrefix}Nhập lại đúng mã PIN vừa đặt"
+                    }
+                }
+                WalletFeatureHero(label = "Khóa ứng dụng", title = title, description = subtitle) {
+                    WalletHeroIcon(Icons.Outlined.Lock)
+                }
+            }
 
             Spacer(modifier = Modifier.height(6.dp))
             PinDotsIndicator(
                 pinLength = activeInput.length,
                 isError = displayedError != null,
+                shakeTrigger = shakeTrigger,
             )
 
             if (displayedError != null) {
@@ -143,6 +166,7 @@ internal fun PinSetupSheet(
                             PinFlowStep.CONFIRM_NEW -> {
                                 if (next != newPinBuffer) {
                                     localError = "Mã PIN nhập lại chưa khớp. Vui lòng thử lại."
+                                    shakeTrigger++
                                     activeInput = ""
                                 } else {
                                     activeInput = ""

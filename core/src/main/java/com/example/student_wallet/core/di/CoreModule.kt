@@ -14,6 +14,7 @@ import com.example.student_wallet.core.data.repository.OfflineTransactionReposit
 import com.example.student_wallet.core.domain.export.ReportExporter
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.repository.TransactionEditor
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -35,12 +36,14 @@ val coreModule = module {
     single { get<AppDatabase>().transactionDao() }
     single { get<AppDatabase>().categoryDao() }
 
-    single<TransactionRepository> {
+    single {
         OfflineTransactionRepository(
             transactionDao = get(),
             categoryDao = get(),
         )
     }
+    single<TransactionRepository> { get<OfflineTransactionRepository>() }
+    single<TransactionEditor> { get<OfflineTransactionRepository>() }
 
     single<SettingsRepository> {
         DataStoreSettingsRepository(context = androidContext())

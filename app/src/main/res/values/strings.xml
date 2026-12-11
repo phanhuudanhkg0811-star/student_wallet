@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">Sinh viên nhìn ra thành phố từ sân thượng</string>
+    <string name="welcome_title">Chủ động hơn</string>
+    <string name="welcome_title_accent">với tiền của mình.</string>
+    <string name="welcome_description">Ghi chi tiêu, chia tiền với bạn bè và để dành cho những điều quan trọng.</string>
+    <string name="welcome_continue">Bắt đầu khám phá</string>
+    <string name="welcome_privacy">Dữ liệu được lưu trên thiết bị</string>
 </resources>

@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,12 +21,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,17 +36,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +64,17 @@ import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.ui.components.WalletOrnaments
+import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.AnimatedMetricText
+import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.security.ui.WalletHeroEnd
+import com.example.student_wallet.feature.security.ui.WalletHeroMint
+import com.example.student_wallet.feature.security.ui.WalletHeroStart
+import com.example.student_wallet.feature.security.ui.WalletSettingsControlShape
+import com.example.student_wallet.feature.security.ui.WalletSettingsPanelShape
+import com.example.student_wallet.feature.security.ui.WalletSettingsSpacing
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -136,26 +156,44 @@ private fun QuickAddDialogContent(
     onPaymentSelect: (PaymentMethod) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val dialogScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.92f,
+        animationSpec = WalletMotion.SnappySpring,
+        label = "quickAddDialogScale",
+    )
+    val dialogAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(200),
+        label = "quickAddDialogAlpha",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color.Black.copy(alpha = 0.48f * dialogAlpha))
+            .safeDrawingPadding()
             .imePadding()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss,
             )
-            .padding(horizontal = 18.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = WalletSettingsPanelShape,
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp,
-            shadowElevation = 12.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = dialogScale
+                    scaleY = dialogScale
+                    alpha = dialogAlpha
+                }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -166,28 +204,47 @@ private fun QuickAddDialogContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(WalletSettingsControlShape)
+                        .background(Brush.horizontalGradient(listOf(WalletHeroStart, WalletHeroEnd))),
                 ) {
-                    Column {
-                        Text(
-                            text = "Ghi nhanh từ Widget",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Lưu vào ví & tự cập nhật Widget màn hình chính",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(imageVector = Icons.Filled.Close, contentDescription = "Đóng")
+                    WalletOrnaments(
+                        tint = WalletHeroMint.copy(alpha = 0.22f),
+                        modifier = Modifier.matchParentSize(),
+                        animate = true,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Ghi nhanh vào ví",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = WalletHeroMint,
+                            )
+                            AnimatedMetricText(
+                                text = MoneyFormatter.format(uiState.amountDigits.toLongOrNull() ?: 0L, uiState.currency),
+                                color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+                        ) {
+                            Icon(imageVector = Icons.Filled.Close, contentDescription = "Đóng")
+                        }
                     }
                 }
 
@@ -214,17 +271,9 @@ private fun QuickAddDialogContent(
                     onValueChange = onAmountChange,
                     label = { Text("Số tiền (${uiState.currency.symbol})") },
                     placeholder = { Text("Ví dụ: 35000") },
-                    supportingText = {
-                        val preview = uiState.amountDigits.toLongOrNull()?.let {
-                            MoneyFormatter.format(it, uiState.currency)
-                        }
-                        if (preview != null) {
-                            Text("Hiển thị: $preview")
-                        }
-                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -281,7 +330,7 @@ private fun QuickAddDialogContent(
                     onValueChange = onNoteChange,
                     label = { Text("Ghi chú ngắn (tùy chọn)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -296,8 +345,8 @@ private fun QuickAddDialogContent(
                 Button(
                     onClick = onSubmit,
                     enabled = !uiState.isSaving,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = WalletSettingsControlShape,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) {
                     if (uiState.isSaving) {
                         CircularProgressIndicator(
@@ -307,7 +356,7 @@ private fun QuickAddDialogContent(
                         )
                     } else {
                         Spacer(modifier = Modifier.width(2.dp))
-                        Text("Lưu & Cập nhật Widget")
+                        Text("Lưu giao dịch")
                     }
                 }
             }
@@ -322,18 +371,42 @@ private fun QuickChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background
-    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = WalletSettingsControlShape
+    val bg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(200),
+        label = "quickChipBg",
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = tween(200),
+        label = "quickChipBorder",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(200),
+        label = "quickChipFg",
+    )
 
     Surface(
         shape = shape,
         color = bg,
-        border = BorderStroke(1.dp, border),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, border),
         modifier = modifier
             .clip(shape)
-            .clickable(onClick = onClick),
+            .pressScaleClickable(pressedScale = 0.93f, onClick = onClick),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),

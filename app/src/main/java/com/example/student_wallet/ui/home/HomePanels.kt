@@ -1,0 +1,414 @@
+package com.example.student_wallet.ui.home
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.student_wallet.R
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.repository.WalletSavingGoal
+import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
+import com.example.student_wallet.core.ui.motion.pressScaleClickable
+
+internal data class HomeColors(
+    val background: Color,
+    val surface: Color,
+    val soft: Color,
+    val edge: Color,
+    val ink: Color,
+    val muted: Color,
+    val primary: Color,
+    val income: Color,
+    val coffee: Color,
+)
+
+private val lightHomeColors = HomeColors(
+    background = Color(0xFFF5FAF6),
+    surface = Color.White,
+    soft = Color(0xFFEDF4EE),
+    edge = Color(0xFFDBE7DF),
+    ink = Color(0xFF142820),
+    muted = Color(0xFF50655A),
+    primary = Color(0xFF00654C),
+    income = Color(0xFF14674E),
+    coffee = Color(0xFF9B731F),
+)
+
+private val darkHomeColors = HomeColors(
+    background = Color(0xFF172A20),
+    surface = Color(0xFF21372B),
+    soft = Color(0xFF2A4134),
+    edge = Color(0xFF32483C),
+    ink = Color(0xFFEDF6EE),
+    muted = Color(0xFFAABDAF),
+    primary = Color(0xFFA6EAC5),
+    income = Color(0xFFA3E2BC),
+    coffee = Color(0xFFE3C581),
+)
+
+@Composable
+internal fun homeColors(): HomeColors =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) darkHomeColors else lightHomeColors
+
+internal data class HomeTxItem(
+    val category: String,
+    val title: String,
+    val timeLabel: String,
+    val amount: Long,
+    val isIncome: Boolean,
+)
+
+private data class HomeShortcut(val label: String, @DrawableRes val icon: Int, val onClick: () -> Unit)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HomeShortcuts(
+    colors: HomeColors,
+    onOpenScanner: () -> Unit,
+    onOpenQrScanner: () -> Unit,
+    onOpenGroup: () -> Unit,
+    onOpenSavings: () -> Unit,
+) {
+    val shortcuts = listOf(
+        HomeShortcut("Quét hóa đơn", R.drawable.ic_home_scan, onOpenScanner),
+        HomeShortcut("Quét QR", R.drawable.ic_home_qr, onOpenQrScanner),
+        HomeShortcut("Chia nhóm", R.drawable.ic_nav_group, onOpenGroup),
+        HomeShortcut("Hũ tiết kiệm", R.drawable.ic_home_savings, onOpenSavings),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth < 285.dp || LocalDensity.current.fontScale >= 1.45f) 2 else 4
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = columns,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            shortcuts.forEach { shortcut ->
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .pressScaleClickable(pressedScale = 0.95f, onClick = shortcut.onClick)
+                        .padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)).background(colors.soft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(shortcut.icon), null,
+                            tint = colors.primary, modifier = Modifier.size(23.dp),
+                        )
+                    }
+                    Text(
+                        shortcut.label,
+                        color = colors.ink,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeSectionLabel(title: String, action: String, colors: HomeColors, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f).semantics { heading() },
+            color = colors.ink,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 38.dp)
+                .padding(start = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(action, color = colors.primary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun HomeRecentTransactions(
+    items: List<HomeTxItem>,
+    currency: CurrencyOption,
+    colors: HomeColors,
+    onOpenTransaction: () -> Unit,
+) {
+    HomePanel(colors) {
+        Column {
+            if (items.isEmpty()) {
+                Text(
+                    text = "Chưa có giao dịch",
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    color = colors.muted,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            items.forEachIndexed { index, transaction ->
+                if (index > 0) HorizontalDivider(color = colors.edge)
+                HomeTransactionRow(transaction, currency, colors, onOpenTransaction)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTransactionRow(
+    item: HomeTxItem,
+    currency: CurrencyOption,
+    colors: HomeColors,
+    onClick: () -> Unit,
+) {
+    val tint = if (item.category == "Cà phê") colors.coffee else colors.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(tint.copy(alpha = 0.14f).compositeOver(colors.surface)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val icon = when {
+                item.isIncome -> painterResource(R.drawable.ic_nav_wallet)
+                item.category == "Ăn uống" -> painterResource(R.drawable.ic_home_food)
+                item.category == "Cà phê" -> painterResource(R.drawable.ic_home_coffee)
+                else -> rememberVectorPainter(Icons.AutoMirrored.Outlined.ReceiptLong)
+            }
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                item.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${item.category} · ${item.timeLabel}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            MoneyFormatter.formatSigned(item.amount, item.isIncome, currency),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = if (item.isIncome) colors.income else colors.ink,
+        )
+    }
+}
+
+@Composable
+internal fun HomeBudgetPanel(
+    remaining: Long,
+    limit: Long,
+    isReferenceBudget: Boolean,
+    progress: Float,
+    currency: CurrencyOption,
+    colors: HomeColors,
+) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val fraction by animateFloatAsState(
+        if (appeared) progress else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "homeBudgetProgress",
+    )
+    val barShape = RoundedCornerShape(2.dp)
+    HomePanel(colors) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Còn lại",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.muted,
+                )
+                Text(
+                    MoneyFormatter.format(remaining, currency),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.ink,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .progressSemantics(progress)
+                    .semantics {
+                        val label = if (isReferenceBudget) "Hạn mức tham chiếu" else "Hạn mức tháng"
+                        contentDescription = "$label ${MoneyFormatter.format(limit, currency)}"
+                    }
+                    .clip(barShape)
+                    .background(colors.soft),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .height(7.dp)
+                        .clip(barShape)
+                        .background(colors.primary),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeSavingsGoal(
+    goal: WalletSavingGoal?,
+    currency: CurrencyOption,
+    colors: HomeColors,
+    onOpenBudget: () -> Unit,
+) {
+    Column {
+        HomeSectionLabel("Mục tiêu tiết kiệm", "Quản lý", colors, onOpenBudget)
+        if (goal == null) {
+            HomePanel(colors) {
+                Text("Chưa có hũ tiết kiệm", Modifier.padding(14.dp), color = colors.muted)
+            }
+            return@Column
+        }
+        val savedAmount = goal.saved
+        val goalAmount = goal.target
+        HomePanel(colors) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onOpenBudget)
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AnimatedCircularScoreRing(
+                    progress = savedAmount.toFloat() / goalAmount,
+                    displayValue = (savedAmount * 100 / goalAmount).toInt(),
+                    size = 62.dp,
+                    strokeWidth = 6.dp,
+                    activeColor = colors.primary,
+                    trackColor = colors.soft,
+                    textColor = colors.ink,
+                    valueTextStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        goal.name,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "${MoneyFormatter.format(savedAmount, currency)} / ${MoneyFormatter.format(goalAmount, currency)}",
+                        color = colors.primary,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePanel(colors: HomeColors, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(9.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.edge),
+        content = content,
+    )
+}
