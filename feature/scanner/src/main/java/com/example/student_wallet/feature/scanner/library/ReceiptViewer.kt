@@ -1,0 +1,251 @@
+package com.example.student_wallet.feature.scanner.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Rotate90DegreesCw
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.scanner.common.form.DraftDates
+import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
+import java.io.File
+
+@Composable
+internal fun ReceiptViewer(
+    item: ReceiptItem,
+    position: Int,
+    count: Int,
+    isDeleting: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onIntent: (ReceiptLibraryIntent) -> Unit,
+) {
+    // Rotation only affects the view and starts over for every picture.
+    var rotation by rememberSaveable(item.path) { mutableIntStateOf(0) }
+
+    ScannerScaffold(
+        title = "Ảnh ${position + 1}/$count",
+        onBack = { onIntent(ReceiptLibraryIntent.CloseViewer) },
+        snackbarHostState = snackbarHostState,
+    ) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize(),
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color.Black),
+            ) {
+                key(item.path) {
+                    ZoomableReceiptImage(
+                        path = item.path,
+                        rotationDegrees = rotation,
+                        contentDescription = "Ảnh hóa đơn ngày " +
+                            DraftDates.format(item.lastModifiedMillis),
+                    )
+                }
+            }
+            ReceiptDetails(item)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(
+                    onClick = { onIntent(ReceiptLibraryIntent.ShowPrevious) },
+                    enabled = position > 0,
+                ) {
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Ảnh trước")
+                }
+                IconButton(
+                    onClick = { rotation = ZoomMath.normalizeRotation(rotation + 90) },
+                ) {
+                    Icon(Icons.Filled.Rotate90DegreesCw, contentDescription = "Xoay 90 độ")
+                }
+                IconButton(
+                    onClick = { onIntent(ReceiptLibraryIntent.RequestDelete(item.path)) },
+                    enabled = !isDeleting,
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Xóa ảnh",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+                IconButton(
+                    onClick = { onIntent(ReceiptLibraryIntent.ShowNext) },
+                    enabled = position < count - 1,
+                ) {
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Ảnh sau")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptDetails(item: ReceiptItem) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "${DraftDates.format(item.lastModifiedMillis)} • " +
+                StorageSizeFormatter.format(item.sizeBytes),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        val transaction = item.transactions.firstOrNull()
+        val others = item.transactions.size - 1
+        Text(
+            text = if (transaction == null) {
+                "Chưa gắn giao dịch"
+            } else {
+                val amount = MoneyFormatter.formatSigned(
+                    transaction.amount,
+                    transaction.type == TransactionType.INCOME,
+                )
+                "$amount • ${transaction.categoryEmoji} ${transaction.categoryName}" +
+                    if (others > 0) " (+$others giao dịch)" else ""
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Picture with pinch zoom, bounded pan and double tap. Callers wrap it in `key(path)` so that all
+ * of its state is dropped when the picture changes.
+ */
+@Composable
+private fun ZoomableReceiptImage(
+    path: String,
+    rotationDegrees: Int,
+    contentDescription: String,
+) {
+    var imageSize by remember { mutableStateOf<Dimensions?>(null) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var failed by remember { mutableStateOf(false) }
+    // A rotation starts again from the fitted view. The gesture handlers below are keyed on the
+    // angle as well, so they never write into a discarded state.
+    var zoom by remember(rotationDegrees) { mutableStateOf(ZoomState()) }
+
+    val viewport = Dimensions(viewportSize.width.toFloat(), viewportSize.height.toFloat())
+    val fitted = ZoomMath.fit(imageSize, viewport, rotationDegrees)
+
+    val context = LocalPlatformContext.current
+    // Full resolution, otherwise zooming would only enlarge a viewport sized bitmap.
+    val request = remember(context, path) {
+        ImageRequest.Builder(context)
+            .data(File(path))
+            .size(Size.ORIGINAL)
+            .build()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged { viewportSize = it }
+            .pointerInput(rotationDegrees, fitted.content, viewport) {
+                detectTapGestures(
+                    onDoubleTap = { tap ->
+                        zoom = ZoomMath.toggleZoom(
+                            state = zoom,
+                            tapX = tap.x - viewport.width / 2f,
+                            tapY = tap.y - viewport.height / 2f,
+                            content = fitted.content,
+                            container = viewport,
+                        )
+                    },
+                )
+            }
+            .pointerInput(rotationDegrees, fitted.content, viewport) {
+                detectTransformGestures { centroid, pan, zoomChange, _ ->
+                    zoom = ZoomMath.transform(
+                        state = zoom,
+                        centroidX = centroid.x - viewport.width / 2f,
+                        centroidY = centroid.y - viewport.height / 2f,
+                        panX = pan.x,
+                        panY = pan.y,
+                        zoomChange = zoomChange,
+                        content = fitted.content,
+                        container = viewport,
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Clamped again here because the viewport may have changed since the gesture.
+                    val shown = ZoomMath.clamp(zoom, fitted.content, viewport)
+                    scaleX = shown.scale * fitted.layerScale
+                    scaleY = shown.scale * fitted.layerScale
+                    translationX = shown.offsetX
+                    translationY = shown.offsetY
+                    rotationZ = rotationDegrees.toFloat()
+                },
+            contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                failed = false
+                imageSize = Dimensions(
+                    state.result.image.width.toFloat(),
+                    state.result.image.height.toFloat(),
+                )
+            },
+            onError = { failed = true },
+        )
+        if (failed) {
+            Text("Không mở được ảnh này.", color = Color.White)
+        }
+    }
+}
