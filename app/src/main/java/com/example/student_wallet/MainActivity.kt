@@ -5,9 +5,9 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,54 +15,36 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -73,7 +55,6 @@ import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
-import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.budget.BudgetScreen
 import com.example.student_wallet.feature.group.GroupScreen
 import com.example.student_wallet.feature.scanner.ScannerRoutes
@@ -84,6 +65,9 @@ import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.ui.AppLockOverlayRoute
 import com.example.student_wallet.feature.transaction.TransactionScreen
 import com.example.student_wallet.ui.home.HomeScreen
+import com.example.student_wallet.ui.navigation.WalletBottomBar
+import com.example.student_wallet.ui.navigation.WalletTab
+import com.example.student_wallet.ui.welcome.WelcomeScreen
 import org.koin.compose.koinInject
 
 private object AppRoutes {
@@ -95,36 +79,21 @@ private object AppRoutes {
     const val AUDIT_JOURNAL = "audit_journal"
 }
 
-private data class BottomNavTab(
-    val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-)
-
 private val bottomNavTabs = listOf(
-    BottomNavTab(AppRoutes.HOME, "Trang chủ", Icons.Filled.Home, Icons.Outlined.Home),
-    BottomNavTab(
-        AppRoutes.TRANSACTION,
-        "Giao dịch",
-        Icons.AutoMirrored.Filled.ReceiptLong,
-        Icons.AutoMirrored.Outlined.ReceiptLong,
-    ),
-    BottomNavTab(
-        AppRoutes.BUDGET,
-        "Ngân sách",
-        Icons.Filled.AccountBalanceWallet,
-        Icons.Outlined.AccountBalanceWallet,
-    ),
-    BottomNavTab(AppRoutes.GROUP, "Nhóm", Icons.Filled.Groups, Icons.Outlined.Groups),
-    BottomNavTab(AppRoutes.SECURITY, "Cài đặt", Icons.Filled.Security, Icons.Outlined.Security),
+    WalletTab(AppRoutes.HOME, "Ví", R.drawable.ic_nav_wallet),
+    WalletTab(AppRoutes.TRANSACTION, "Giao dịch", R.drawable.ic_nav_transactions),
+    WalletTab(AppRoutes.BUDGET, "Ngân sách", R.drawable.ic_nav_budget),
+    WalletTab(AppRoutes.GROUP, "Nhóm", R.drawable.ic_nav_group),
+    WalletTab(AppRoutes.SECURITY, "Cài đặt", R.drawable.ic_nav_settings),
 )
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val onboarding = getSharedPreferences("student_wallet_onboarding", MODE_PRIVATE)
         setContent {
+            var welcomeCompleted by remember { mutableStateOf(onboarding.getBoolean("welcome_completed", false)) }
             val settingsRepository: SettingsRepository = koinInject()
             val appLockManager: AppLockManager = koinInject()
             val settings by settingsRepository.observeSettings()
@@ -157,7 +126,25 @@ class MainActivity : FragmentActivity() {
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (lockState.isInitialized) {
-                        StudentWalletMainScreen(settings = settings, isAppLocked = lockState.isLocked)
+                        AnimatedContent(
+                            targetState = welcomeCompleted,
+                            transitionSpec = {
+                                (fadeIn(tween(300, delayMillis = 90)) + scaleIn(initialScale = 0.985f))
+                                    .togetherWith(fadeOut(tween(190)))
+                            },
+                            label = "welcomeToWallet",
+                        ) { completed ->
+                            if (completed) {
+                                StudentWalletMainScreen(settings = settings, isAppLocked = lockState.isLocked)
+                            } else {
+                                WelcomeScreen(
+                                    onContinue = {
+                                        onboarding.edit().putBoolean("welcome_completed", true).apply()
+                                        welcomeCompleted = true
+                                    },
+                                )
+                            }
+                        }
                     } else {
                         Box(
                             modifier = Modifier
@@ -196,7 +183,12 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
     val haptic = LocalHapticFeedback.current
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination
+    val currentRoute = backStackEntry?.destination?.route
+    val selectedTab = when {
+        currentRoute == AppRoutes.AUDIT_JOURNAL -> AppRoutes.SECURITY
+        currentRoute?.substringBefore('/') == ScannerRoutes.HUB -> AppRoutes.HOME
+        else -> currentRoute ?: AppRoutes.HOME
+    }
 
     val navigateToTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -214,7 +206,8 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
         navigateToTab(AppRoutes.TRANSACTION)
     }
 
-    val showFab = currentDestination?.route in setOf(AppRoutes.HOME, AppRoutes.TRANSACTION)
+    val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
+    val showBottomBar = !isAppLocked && currentRoute != ScannerRoutes.CAPTURE && currentRoute != ScannerRoutes.QR
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -240,54 +233,19 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
             }
         },
         bottomBar = {
-            Column {
-                HorizontalDivider(color = MaterialTheme.financeColors.cardBorder, thickness = 1.dp)
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                ) {
-                    bottomNavTabs.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.1f else 1f,
-                            animationSpec = WalletMotion.SnappySpring,
-                            label = "navIconScale_${tab.route}",
-                        )
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    navigateToTab(tab.route)
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    maxLines = 1,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
+            if (showBottomBar) {
+                WalletBottomBar(
+                    tabs = bottomNavTabs,
+                    selectedRoute = selectedTab,
+                    onSelect = { tab ->
+                        if (currentRoute != tab.route) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val returnedToRoot = tab.route == selectedTab &&
+                                navController.popBackStack(tab.route, inclusive = false)
+                            if (!returnedToRoot) navigateToTab(tab.route)
+                        }
+                    },
+                )
             }
         },
     ) { innerPadding ->
@@ -321,7 +279,6 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
                     onOpenTransaction = { navigateToTab(AppRoutes.TRANSACTION) },
                     onOpenSecurity = { navigateToTab(AppRoutes.SECURITY) },
-                    onAddTransaction = openQuickAddTransaction,
                     currency = settings.currency,
                 )
             }
@@ -332,6 +289,7 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
             composable(AppRoutes.GROUP) { GroupScreen() }
             composable(AppRoutes.SECURITY) {
                 SecurityScreen(
+                    isAppLocked = isAppLocked,
                     onOpenAuditJournal = {
                         navController.navigate(AppRoutes.AUDIT_JOURNAL) { launchSingleTop = true }
                     },

@@ -3,30 +3,22 @@ package com.example.student_wallet.feature.security.ui
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,19 +35,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.ui.components.WalletLogo
+import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
-import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.crypto.PinHasher
@@ -199,140 +187,80 @@ internal fun AppLockScreen(
     modifier: Modifier = Modifier,
     shakeTrigger: Int = 0,
 ) {
-    val finance = MaterialTheme.financeColors
-    val pulseTransition = rememberInfiniteTransition(label = "lockHaloPulse")
-    val haloScale by pulseTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "lockHaloScale",
-    )
-    val haloAlpha by pulseTransition.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "lockHaloAlpha",
-    )
-
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+        Box(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
+                modifier = Modifier
+                    .widthIn(max = 430.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier.size(92.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(86.dp)
-                            .graphicsLayer {
-                                scaleX = haloScale
-                                scaleY = haloScale
-                                alpha = haloAlpha
-                            }
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(finance.heroBannerStart, finance.heroBannerEnd),
-                                ),
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = Color.White.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(22.dp),
-                            ),
-                        contentAlignment = Alignment.Center,
+                AnimatedEntrance {
+                    WalletFeatureHero(
+                        label = "Student Wallet",
+                        title = "Ví đang khóa",
+                        description = "Nhập mã PIN 6 số để tiếp tục.",
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp),
-                        )
+                        WalletLogo(Modifier.size(54.dp))
                     }
                 }
-                Text(
-                    text = "Mở khóa StudentWallet",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Nhập mã PIN 6 số để tiếp tục truy cập ví của bạn",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-                PinDotsIndicator(
-                    pinLength = pinLength,
-                    isError = errorMessage != null || lockoutRemainingSeconds > 0L,
-                    shakeTrigger = shakeTrigger,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-                val statusBanner = when {
-                    lockoutRemainingSeconds > 0L ->
-                        "Nhập sai quá 5 lần. Thử lại sau ${lockoutRemainingSeconds}s"
-                    errorMessage != null -> errorMessage
-                    else -> ""
-                }
-                AnimatedContent(
-                    targetState = statusBanner,
-                    transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
-                    label = "lockErrorStatus",
-                ) { message ->
-                    if (message.isNotEmpty()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PinDotsIndicator(
+                        pinLength = pinLength,
+                        isError = errorMessage != null || lockoutRemainingSeconds > 0L,
+                        shakeTrigger = shakeTrigger,
+                    )
+                    val status = when {
+                        lockoutRemainingSeconds > 0L -> "Thử lại sau ${lockoutRemainingSeconds} giây"
+                        errorMessage != null -> errorMessage
+                        isVerifying -> "Đang kiểm tra mã PIN…"
+                        else -> ""
+                    }
+                    AnimatedContent(
+                        targetState = status,
+                        transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
+                        label = "lockStatus",
+                    ) { message ->
                         Text(
                             text = message,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isVerifying) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.heightIn(min = 20.dp),
                         )
-                    } else {
-                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                    if (showCorruptedReset) {
+                        TextButton(onClick = onResetCorruptedClick) {
+                            Text("Đặt lại khóa ứng dụng")
+                        }
                     }
                 }
-
-                if (showCorruptedReset) {
-                    TextButton(onClick = onResetCorruptedClick) {
-                        Text("Đặt lại khóa ứng dụng")
-                    }
+                AnimatedEntrance(index = 2) {
+                    NumericPinKeypad(
+                        onDigitClick = onDigitClick,
+                        onBackspaceClick = onBackspaceClick,
+                        enabled = !isVerifying && lockoutRemainingSeconds <= 0L,
+                        showBiometricKey = isBiometricVisible,
+                        onBiometricClick = onBiometricClick,
+                    )
                 }
             }
-
-            NumericPinKeypad(
-                onDigitClick = onDigitClick,
-                onBackspaceClick = onBackspaceClick,
-                enabled = !isVerifying && lockoutRemainingSeconds <= 0L,
-                showBiometricKey = isBiometricVisible,
-                onBiometricClick = onBiometricClick,
-            )
         }
     }
 }

@@ -14,4 +14,7 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(categories: List<CategoryEntity>)
+
+    @Query("UPDATE categories SET colorHex = :colorHex WHERE id = :id")
+    suspend fun updateColor(id: Long, colorHex: Long): Int
 }

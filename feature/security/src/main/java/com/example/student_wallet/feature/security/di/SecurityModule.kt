@@ -11,6 +11,7 @@ import com.example.student_wallet.feature.security.crypto.SecretProtector
 import com.example.student_wallet.feature.security.data.DataStoreSecurityLockStore
 import com.example.student_wallet.feature.security.data.SecurityLockStore
 import com.example.student_wallet.feature.security.lock.AppLockManager
+import com.example.student_wallet.feature.security.ui.CategoryColorsViewModel
 import com.example.student_wallet.feature.security.widget.QuickAddWidgetViewModel
 import com.example.student_wallet.feature.security.widget.WalletWidgetAutoSync
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,7 @@ val securityModule = module {
     }
 
     viewModelOf(::SecurityViewModel)
+    viewModelOf(::CategoryColorsViewModel)
     viewModelOf(::QuickAddWidgetViewModel)
     viewModel {
         AuditJournalViewModel(

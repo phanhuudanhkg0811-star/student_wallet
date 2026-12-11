@@ -1,7 +1,9 @@
 package com.example.student_wallet.feature.transaction.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -34,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -96,7 +101,11 @@ internal fun TransactionEntrySheet(
                 categories.forEach { category ->
                     FilterChip(selected = draft.categoryId == category.id, enabled = editable,
                         onClick = { onChange { it.copy(categoryId = category.id) } },
-                        label = { Text("${category.emoji} ${category.name}") })
+                        label = { Text("${category.emoji} ${category.name}") },
+                        leadingIcon = {
+                            Box(Modifier.size(8.dp).background(Color(category.colorHex), CircleShape))
+                        },
+                    )
                 }
             }
             OutlinedTextField(

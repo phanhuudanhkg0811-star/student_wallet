@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,56 +99,57 @@ internal fun BackupCreateSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = WalletSettingsSheetShape,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
         ) {
-            Text(
-                text = "Đặt mật khẩu tệp .wallet",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Dùng PBKDF2 + AES-256 CBC và gắn checksum SHA-256. Hãy ghi nhớ mật khẩu vì không thể khôi phục nếu quên.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            WalletFeatureHero(
+                label = "Bản sao mã hóa",
+                title = "Đặt mật khẩu tệp .wallet",
+                description = "Hãy ghi nhớ mật khẩu để có thể mở tệp khi khôi phục.",
+            ) {
+                WalletHeroIcon(Icons.Outlined.Lock)
+            }
 
-            PassphraseField(
-                value = passphrase,
-                onValueChange = {
-                    passphrase = it
-                    localError = null
-                },
-                label = "Mật khẩu sao lưu (>= 6 ký tự)",
-                showPassword = showPassword,
-                onToggleVisibility = { showPassword = !showPassword },
-                enabled = !isBusy,
-            )
-
-            PassphraseField(
-                value = confirmPassphrase,
-                onValueChange = {
-                    confirmPassphrase = it
-                    localError = null
-                },
-                label = "Nhập lại mật khẩu",
-                showPassword = showPassword,
-                onToggleVisibility = { showPassword = !showPassword },
-                enabled = !isBusy,
-            )
-
-            if (displayedError != null) {
-                Text(
-                    text = displayedError,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.error,
+            WalletSettingsCard {
+                PassphraseField(
+                    value = passphrase,
+                    onValueChange = {
+                        passphrase = it
+                        localError = null
+                    },
+                    label = "Mật khẩu sao lưu (>= 6 ký tự)",
+                    showPassword = showPassword,
+                    onToggleVisibility = { showPassword = !showPassword },
+                    enabled = !isBusy,
                 )
+
+                PassphraseField(
+                    value = confirmPassphrase,
+                    onValueChange = {
+                        confirmPassphrase = it
+                        localError = null
+                    },
+                    label = "Nhập lại mật khẩu",
+                    showPassword = showPassword,
+                    onToggleVisibility = { showPassword = !showPassword },
+                    enabled = !isBusy,
+                )
+
+                if (displayedError != null) {
+                    Text(
+                        text = displayedError,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
 
             Row(
@@ -155,7 +159,7 @@ internal fun BackupCreateSheet(
                 OutlinedButton(
                     onClick = { validate()?.let(onSaveToDevice) },
                     enabled = !isBusy,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -170,7 +174,7 @@ internal fun BackupCreateSheet(
                 Button(
                     onClick = { validate()?.let(onShareFile) },
                     enabled = !isBusy,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.weight(1f),
                 ) {
                     if (isBusy) {
@@ -224,6 +228,7 @@ internal fun BackupRestoreSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isBusy) onDismiss() },
         sheetState = sheetState,
+        shape = WalletSettingsSheetShape,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         AnimatedContent(
@@ -238,44 +243,44 @@ internal fun BackupRestoreSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
             ) {
                 if (targetPreview == null) {
-                    Text(
-                        text = "Bước 1/2 · Giải mã & Kiểm tra tệp",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                    WalletFeatureHero(
+                        label = "Bước 1/2",
+                        title = "Kiểm tra bản sao",
+                        description = "Nhập mật khẩu để giải mã và xem trước dữ liệu.",
+                    ) {
+                        WalletHeroIcon(Icons.Outlined.Restore)
+                    }
                     Text(
                         text = "Tệp đã chọn: $fileName",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Text(
-                        text = "Ứng dụng sẽ xác thực SHA-256 checksum và giải mã AES-256 để bạn xem trước nội dung trước khi ghi đè dữ liệu.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
 
-                    PassphraseField(
-                        value = passphrase,
-                        onValueChange = {
-                            passphrase = it
-                            localError = null
-                        },
-                        label = "Mật khẩu bản sao lưu",
-                        showPassword = showPassword,
-                        onToggleVisibility = { showPassword = !showPassword },
-                        enabled = !isBusy,
-                    )
-
-                    if (displayedError != null) {
-                        Text(
-                            text = displayedError,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.error,
+                    WalletSettingsCard {
+                        PassphraseField(
+                            value = passphrase,
+                            onValueChange = {
+                                passphrase = it
+                                localError = null
+                            },
+                            label = "Mật khẩu bản sao lưu",
+                            showPassword = showPassword,
+                            onToggleVisibility = { showPassword = !showPassword },
+                            enabled = !isBusy,
                         )
+
+                        if (displayedError != null) {
+                            Text(
+                                text = displayedError,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
 
                     Row(
@@ -285,7 +290,7 @@ internal fun BackupRestoreSheet(
                         OutlinedButton(
                             onClick = onDismiss,
                             enabled = !isBusy,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text("Hủy")
@@ -300,7 +305,7 @@ internal fun BackupRestoreSheet(
                                 }
                             },
                             enabled = !isBusy,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1.4f),
                         ) {
                             if (isBusy) {
@@ -331,7 +336,7 @@ internal fun BackupRestoreSheet(
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = WalletSettingsControlShape,
                         color = finance.budgetOk.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, finance.budgetOk.copy(alpha = 0.25f)),
                     ) {
@@ -363,9 +368,9 @@ internal fun BackupRestoreSheet(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = WalletSettingsPanelShape,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, finance.cardBorder),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(
                             modifier = Modifier
@@ -386,7 +391,7 @@ internal fun BackupRestoreSheet(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = WalletSettingsControlShape,
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
                     ) {
                         Row(
@@ -424,7 +429,7 @@ internal fun BackupRestoreSheet(
                         OutlinedButton(
                             onClick = onDismiss,
                             enabled = !isBusy,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text("Hủy")
@@ -436,7 +441,7 @@ internal fun BackupRestoreSheet(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError,
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1.4f),
                         ) {
                             if (isBusy) {
@@ -483,7 +488,7 @@ private fun PassphraseField(
                 )
             }
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = WalletSettingsControlShape,
         modifier = Modifier.fillMaxWidth(),
     )
 }

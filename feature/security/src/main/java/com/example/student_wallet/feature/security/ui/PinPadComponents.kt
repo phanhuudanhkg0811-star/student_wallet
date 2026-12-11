@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
@@ -30,14 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
-import com.example.student_wallet.core.ui.theme.financeColors
 
 @Composable
 internal fun PinDotsIndicator(
@@ -113,13 +110,13 @@ internal fun NumericPinKeypad(
 
     Column(
         modifier = modifier.widthIn(max = 316.dp).fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         rows.forEach { rowDigits ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowDigits.forEach { digit ->
                     PinKeyButton(
@@ -134,18 +131,18 @@ internal fun NumericPinKeypad(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBiometricKey && onBiometricClick != null) {
-                val bioShape = RoundedCornerShape(20.dp)
+                val bioShape = WalletSettingsControlShape
                 Surface(
                     shape = bioShape,
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .weight(1f)
-                        .height(62.dp)
+                        .height(PinKeyHeight)
                         .clip(bioShape)
                         .pressScaleClickable(
                             enabled = enabled,
@@ -163,7 +160,7 @@ internal fun NumericPinKeypad(
                     }
                 }
             } else {
-                Box(modifier = Modifier.weight(1f).height(62.dp))
+                Box(modifier = Modifier.weight(1f).height(PinKeyHeight))
             }
 
             PinKeyButton(
@@ -173,14 +170,14 @@ internal fun NumericPinKeypad(
                 modifier = Modifier.weight(1f),
             )
 
-            val backShape = RoundedCornerShape(20.dp)
+            val backShape = WalletSettingsControlShape
             Surface(
                 shape = backShape,
-                color = MaterialTheme.financeColors.surfaceSubtle,
-                border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
-                    .height(62.dp)
+                    .height(PinKeyHeight)
                     .clip(backShape)
                     .pressScaleClickable(
                         enabled = enabled,
@@ -201,6 +198,8 @@ internal fun NumericPinKeypad(
     }
 }
 
+private val PinKeyHeight = 54.dp
+
 @Composable
 private fun PinKeyButton(
     label: String,
@@ -208,17 +207,14 @@ private fun PinKeyButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(20.dp)
+    val shape = WalletSettingsControlShape
 
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
-        tonalElevation = if (isDark) 0.dp else 1.dp,
-        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .height(62.dp)
+            .height(PinKeyHeight)
             .clip(shape)
             .pressScaleClickable(
                 enabled = enabled,

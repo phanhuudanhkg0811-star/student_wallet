@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
@@ -29,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,11 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.student_wallet.core.ui.components.SectionHeader
-import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.SecurityIntent
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.lock.AppLockState
@@ -62,8 +57,18 @@ internal fun AppLockSettingsCard(
     badgeIcon: @Composable (ImageVector, Color, Color) -> Unit,
     selectablePill: @Composable (String, Boolean, () -> Unit, Modifier) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = stringResource(R.string.security_applock_section))
+    Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
+        WalletFeatureHero(
+            label = "Bảo mật thiết bị",
+            title = if (lockState.isPinEnabled) "Đã bật khóa PIN" else "Bảo vệ ví bằng PIN",
+            description = if (lockState.isPinEnabled) {
+                "Quản lý sinh trắc học và thời gian tự động khóa."
+            } else {
+                "Đặt mã PIN 6 số để bảo vệ số dư và lịch sử giao dịch."
+            },
+        ) {
+            WalletHeroIcon(Icons.Filled.Lock)
+        }
         cardContainer {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -73,7 +78,7 @@ internal fun AppLockSettingsCard(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     badgeIcon(
                         Icons.Filled.Lock,
@@ -83,7 +88,7 @@ internal fun AppLockSettingsCard(
                     Column {
                         Text(
                             text = "Khóa bằng mã PIN 6 số",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Text(
                             text = if (lockState.isPinEnabled) {
@@ -91,13 +96,13 @@ internal fun AppLockSettingsCard(
                             } else {
                                 "Bật để bảo vệ số dư và lịch sử giao dịch"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Switch(
+                WalletSettingsSwitch(
                     checked = lockState.isPinEnabled,
                     onCheckedChange = { onIntent(SecurityIntent.RequestTogglePinLock) },
                 )
@@ -109,7 +114,7 @@ internal fun AppLockSettingsCard(
                 exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -119,7 +124,7 @@ internal fun AppLockSettingsCard(
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             badgeIcon(
                                 Icons.Filled.Fingerprint,
@@ -129,7 +134,7 @@ internal fun AppLockSettingsCard(
                             Column {
                                 Text(
                                     text = "Mở khóa bằng Sinh trắc học",
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 )
                                 Text(
                                     text = when (biometricAvailability) {
@@ -137,13 +142,13 @@ internal fun AppLockSettingsCard(
                                         BiometricAvailability.NOT_ENROLLED -> "Thiết bị chưa cài đặt vân tay / khuôn mặt"
                                         BiometricAvailability.UNAVAILABLE -> "Thiết bị không hỗ trợ phần cứng sinh trắc học"
                                     },
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        WalletSettingsSwitch(
                             checked = lockState.isBiometricEnabled,
                             enabled = biometricAvailability == BiometricAvailability.AVAILABLE,
                             onCheckedChange = { onIntent(SecurityIntent.ToggleBiometricLock(it)) },
@@ -162,7 +167,7 @@ internal fun AppLockSettingsCard(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +199,7 @@ internal fun AppLockSettingsCard(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -212,7 +217,7 @@ internal fun AppLockSettingsCard(
                         }
                         OutlinedButton(
                             onClick = { onIntent(SecurityIntent.LockNowClick) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = WalletSettingsControlShape,
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Lock,

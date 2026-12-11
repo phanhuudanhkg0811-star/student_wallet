@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StudentWallet — Home Preview & Theme</title>
+<style>
+  /* ============ DESIGN TOKENS (map 1-1 sang Color.kt / Theme.kt của Material 3) ============ */
+  :root {
+    --primary: #006C51;          /* md_theme_primary */
+    --on-primary: #FFFFFF;
+    --primary-container: #83F8CF;
+    --on-primary-container: #002117;
+    --secondary: #4C6359;
+    --secondary-container: #CEE9DC;
+    --tertiary: #406376;
+    --tertiary-container: #C4E7FF;
+    --background: #F5FBF7;
+    --surface: #FFFFFF;
+    --surface-variant: #DCE5DF;
+    --on-surface: #171D1A;
+    --on-surface-variant: #404944;
+    --outline: #707974;
+    --income: #00855F;
+    --expense: #BA1A1A;
+    --warn: #E08A00;
+    --ok: #1FA971;
+    --shadow: 0 8px 24px rgba(0, 40, 28, .10);
+    --page-bg: #E8F0EB;
+    --radius-xl: 28px;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+  }
+  body.dark {
+    --primary: #66DBB4;
+    --on-primary: #003828;
+    --primary-container: #00513C;
+    --on-primary-container: #83F8CF;
+    --secondary: #B3CCC0;
+    --secondary-container: #354B42;
+    --tertiary: #A8CBE2;
+    --tertiary-container: #274B5D;
+    --background: #0E1512;
+    --surface: #17201C;
+    --surface-variant: #3F4944;
+    --on-surface: #DDE5DF;
+    --on-surface-variant: #BFC9C3;
+    --outline: #89938D;
+    --income: #5EDDB1;
+    --expense: #FFB4AB;
+    --warn: #FFB547;
+    --ok: #5EDDB1;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    --page-bg: #070B09;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+    background: var(--page-bg);
+    color: var(--on-surface);
+    min-height: 100vh;
+    display: flex;
+    gap: 40px;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 20px 60px;
+    flex-wrap: wrap;
+    transition: background .3s;
+  }
+
+  /* ============ PHONE FRAME ============ */
+  .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .phone {
+    width: 390px; height: 800px;
+    background: var(--background);
+    border-radius: 44px;
+    border: 10px solid #111;
+    box-shadow: 0 30px 60px rgba(0,0,0,.28);
+    position: relative;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: background .3s;
+  }
+  .notch {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 26px; background: #111; border-radius: 20px; z-index: 5;
+  }
+  .status-bar {
+    height: 44px; padding: 14px 26px 0; display: flex; justify-content: space-between;
+    font-size: 13px; font-weight: 600; color: var(--on-surface);
+  }
+  .scroll { flex: 1; overflow-y: auto; padding: 8px 18px 100px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* ============ TOP BAR ============ */
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 16px; }
+  .hello small { color: var(--on-surface-variant); font-size: 12.5px; }
+  .hello h2 { font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--tertiary));
+    color: var(--on-primary); display: grid; place-items: center; font-weight: 700;
+  }
+
+  /* ============ BALANCE CARD ============ */
+  .balance {
+    background: linear-gradient(145deg, var(--primary) 0%, #0A8F6B 55%, var(--tertiary) 130%);
+    color: #fff;
+    border-radius: var(--radius-xl);
+    padding: 22px 22px 18px;
+    box-shadow: var(--shadow);
+    position: relative; overflow: hidden;
+  }
+  body.dark .balance { background: linear-gradient(145deg, #00513C 0%, #0B6E54 60%, #274B5D 130%); }
+  .balance::after {
+    content: ""; position: absolute; right: -50px; top: -50px; width: 170px; height: 170px;
+    background: rgba(255,255,255,.10); border-radius: 50%;
+  }
+  .balance::before {
+    content: ""; position: absolute; right: 30px; bottom: -70px; width: 140px; height: 140px;
+    background: rgba(255,255,255,.07); border-radius: 50%;
+  }
+  .balance .label { font-size: 12.5px; opacity: .85; display: flex; align-items: center; gap: 6px; }
+  .balance .amount { font-size: 34px; font-weight: 800; margin: 6px 0 14px; letter-spacing: -1px; }
+  .balance .amount span { font-size: 18px; font-weight: 600; opacity: .85; margin-left: 4px; }
+  .bal-row { display: flex; gap: 12px; position: relative; z-index: 1; }
+  .bal-pill {
+    flex: 1; background: rgba(255,255,255,.16); border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(6px);
+  }
+  .bal-pill small { font-size: 11px; opacity: .85; display: block; }
+  .bal-pill b { font-size: 15px; }
+
+  /* ============ QUICK ACTIONS ============ */
+  .section-title { display: flex; justify-content: space-between; align-items: center; margin: 22px 2px 10px; }
+  .section-title h3 { font-size: 15.5px; font-weight: 700; }
+  .section-title a { font-size: 12.5px; color: var(--primary); font-weight: 600; text-decoration: none; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .action {
+    background: var(--surface); border-radius: var(--radius-lg); padding: 14px 6px 11px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: transform .15s;
+  }
+  .action:hover { transform: translateY(-3px); }
+  .action .ic {
+    width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    background: var(--primary-container); color: var(--on-primary-container);
+  }
+  .action:nth-child(2) .ic { background: var(--tertiary-container); color: var(--tertiary); }
+  .action:nth-child(3) .ic { background: var(--secondary-container); color: var(--secondary); }
+  .action:nth-child(4) .ic { background: #FFE2B8; color: #8A5300; }
+  body.dark .action:nth-child(4) .ic { background: #4A3410; color: #FFB547; }
+  .action span { font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.2; }
+
+  /* ============ BUDGET CARD ============ */
+  .card { background: var(--surface); border-radius: var(--radius-lg); padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .safe-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+  .safe-row small { color: var(--on-surface-variant); font-size: 12px; }
+  .safe-row b { font-size: 21px; display: block; }
+  .chip {
+    font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 99px;
+    background: var(--primary-container); color: var(--on-primary-container);
+  }
+  .budget-item { margin-top: 13px; }
+  .budget-item .row { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+  .budget-item .row span:last-child { color: var(--on-surface-variant); }
+  .bar { height: 9px; border-radius: 99px; background: var(--surface-variant); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; transition: width 1s ease; }
+  .bar.ok i { background: var(--ok); }
+  .bar.warn i { background: var(--warn); }
+  .bar.bad i { background: var(--expense); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+
+  /* ============ PIGGY ============ */
+  .goal { display: flex; align-items: center; gap: 14px; }
+  .ring { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; position: relative;
+    background: conic-gradient(var(--primary) 0 68%, var(--surface-variant) 68% 100%); }
+  .ring::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--surface); }
+  .ring b { position: relative; z-index: 1; font-size: 13px; }
+  .goal h4 { font-size: 14px; }
+  .goal p { font-size: 12px; color: var(--on-surface-variant); margin-top: 2px; }
+
+  /* ============ TRANSACTIONS ============ */
+  .tx { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--surface-variant); }
+  .tx:last-child { border: none; }
+  .tx .emoji { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--secondary-container); }
+  .tx .info { flex: 1; }
+  .tx .info b { font-size: 13.5px; display: block; }
+  .tx .info small { font-size: 11.5px; color: var(--on-surface-variant); }
+  .tx .money { font-weight: 700; font-size: 13.5px; }
+  .tx .money.out { color: var(--expense); }
+  .tx .money.in { color: var(--income); }
+
+  /* ============ FAB + BOTTOM NAV ============ */
+  .fab {
+    position: absolute; right: 20px; bottom: 96px; width: 58px; height: 58px; border-radius: 20px;
+    background: var(--primary); color: var(--on-primary); display: grid; place-items: center;
+    box-shadow: 0 10px 22px rgba(0,108,81,.45); cursor: pointer; font-size: 30px; z-index: 4;
+    transition: transform .2s;
+  }
+  .fab:hover { transform: scale(1.08) rotate(90deg); }
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 78px; background: var(--surface);
+    display: flex; justify-content: space-around; align-items: center; padding: 0 8px 10px;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.06); z-index: 3;
+  }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: var(--on-surface-variant); font-weight: 600; cursor: pointer; width: 64px; }
+  .nav-item .pill { width: 54px; height: 30px; border-radius: 16px; display: grid; place-items: center; transition: background .2s; }
+  .nav-item.active { color: var(--on-primary-container); }
+  .nav-item.active .pill { background: var(--primary-container); }
+
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ============ SIDE PANEL ============ */
+  .panel { width: 420px; display: flex; flex-direction: column; gap: 18px; }
+  .panel h1 { font-size: 26px; letter-spacing: -.5px; }
+  .panel h1 span { color: var(--primary); }
+  .panel p.sub { color: var(--on-surface-variant); font-size: 14px; line-height: 1.55; }
+  .toggle {
+    align-self: flex-start; background: var(--primary); color: var(--on-primary); border: none; padding: 10px 18px;
+    border-radius: 99px; font-weight: 700; cursor: pointer; font-size: 13px;
+  }
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sw { border-radius: 14px; padding: 12px 10px; font-size: 11px; font-weight: 600; min-height: 64px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .sw small { font-weight: 500; opacity: .85; }
+  .map { font-size: 12.5px; line-height: 1.7; color: var(--on-surface-variant); }
+  .map code { background: var(--surface-variant); padding: 2px 7px; border-radius: 7px; color: var(--on-surface); font-size: 12px; }
+  .feature-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+  .feature-tags span { font-size: 11.5px; padding: 5px 11px; border-radius: 99px; background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+</style>
+</head>
+<body>
+
+<!-- ======================== PHONE ======================== -->
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="status-bar"><span>9:41</span><span>●●● 5G 92%</span></div>
+
+    <div class="scroll">
+      <!-- Top bar -->
+      <div class="topbar">
+        <div class="hello"><small>Chào buổi tối 👋</small><h2>Danh ơi, tháng này ổn!</h2></div>
+        <div class="avatar">D</div>
+      </div>
+
+      <!-- Balance -->
+      <div class="balance">
+        <div class="label">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2"/></svg>
+          Số dư hiện tại · Tháng 11
+        </div>
+        <div class="amount">2.450.000<span>đ</span></div>
+        <div class="bal-row">
+          <div class="bal-pill"><small>↓ Thu nhập</small><b>5.000.000 đ</b></div>
+          <div class="bal-pill"><small>↑ Chi tiêu</small><b>2.550.000 đ</b></div>
+        </div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="section-title"><h3>Lối tắt nhanh</h3></div>
+      <div class="actions">
+        <div class="action"><div class="ic">
+          <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></div><span>Quét hóa đơn</span></div>
+        <div class="action"><div class="ic">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h.01"/></svg></div><span>Quét QR</span></div>
+        <div class="action"><div class="ic">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M17 14.5c2.4 0 4 1.7 4 4"/></svg></div><span>Chia tiền nhóm</span></div>
+        <div class="action"><div class="ic">
+          <svg viewBox="0 0 24 24"><path d="M19 11c0-4-3-6-7-6S5 7 5 11c0 2 1 3.5 2 4.5V19h3v-1.5h4V19h3v-3.5c1-.8 2-2 2-4.5z"/><circle cx="15.5" cy="10.5" r=".6"/></svg></div><span>Hũ tiết kiệm</span></div>
+      </div>
+
+      <!-- Safe to spend -->
+      <div class="section-title"><h3>Ngân sách tháng này</h3><a href="#">Xem tất cả</a></div>
+      <div class="card">
+        <div class="safe-row">
+          <div><small>Có thể chi an toàn mỗi ngày</small><b>118.000 đ</b></div>
+          <span class="chip">Còn 19 ngày</span>
+        </div>
+        <div class="budget-item">
+          <div class="row"><span>🍜 Ăn uống</span><span>1.100k / 2.000k</span></div>
+          <div class="bar ok"><i style="width:55%"></i></div>
+        </div>
+        <div class="budget-item">
+          <div class="row"><span>🏠 Tiền trọ & điện nước</span><span>1.150k / 1.500k</span></div>
+          <div class="bar warn"><i style="width:77%"></i></div>
+        </div>
+        <div class="budget-item">
+          <div class="row"><span>🎮 Giải trí</span><span>420k / 400k</span></div>
+          <div class="bar bad"><i style="width:100%"></i></div>
+        </div>
+      </div>
+
+      <!-- Piggy -->
+      <div class="section-title"><h3>Mục tiêu tiết kiệm</h3></div>
+      <div class="card goal">
+        <div class="ring"><b>68%</b></div>
+        <div>
+          <h4>💻 Mua laptop mới</h4>
+          <p>6.800.000 / 10.000.000 đ</p>
+          <p>Dự kiến đạt mục tiêu: <b>15/02</b></p>
+        </div>
+      </div>
+
+      <!-- Recent -->
+      <div class="section-title"><h3>Giao dịch gần đây</h3><a href="#">Tìm kiếm</a></div>
+      <div class="card">
+        <div class="tx"><div class="emoji">🍜</div><div class="info"><b>Bún bò Huế</b><small>Ăn uống · MoMo · Hôm nay</small></div><div class="money out">−45.000</div></div>
+        <div class="tx"><div class="emoji">🚌</div><div class="info"><b>Vé xe buýt tháng</b><small>Di chuyển · Tiền mặt · Hôm qua</small></div><div class="money out">−140.000</div></div>
+        <div class="tx"><div class="emoji">💸</div><div class="info"><b>Trợ cấp gia đình</b><small>Thu nhập · Chuyển khoản · 01/11</small></div><div class="money in">+5.000.000</div></div>
+        <div class="tx"><div class="emoji">🛒</div><div class="info"><b>WinMart (OCR hóa đơn)</b><small>Đi chợ · Tiền mặt · 29/10</small></div><div class="money out">−186.500</div></div>
+      </div>
+    </div>
+
+    <div class="fab" title="Thêm giao dịch">+</div>
+
+    <div class="bottom-nav">
+      <div class="nav-item active"><div class="pill"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>Trang chủ</div>
+      <div class="nav-item"><div class="pill"><svg viewBox="0 0 24 24"><path d="M5 4h14v17l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h6"/></svg></div>Giao dịch</div>
+      <div class="nav-item"><div class="pill"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></div>Ngân sách</div>
+      <div class="nav-item"><div class="pill"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M17 5.5a3 3 0 0 1 0 5.5M21 20c0-2.5-1.5-4.2-3.5-5"/></svg></div>Nhóm</div>
+      <div class="nav-item"><div class="pill"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>Cài đặt</div>
+    </div>
+  </div>
+  <small style="color:var(--on-surface-variant)">Bấm nút bên phải để đổi Light / Dark · bấm <b>+</b> để xem hiệu ứng FAB</small>
+</div>
+
+<!-- ======================== SIDE PANEL ======================== -->
+<div class="panel">
+  <h1>Student<span>Wallet</span> · Home Preview</h1>
+  <p class="sub">Bản xem thử trang chủ dựa trên <code>docs/FEATURES.md</code>. Palette, bo góc và bố cục bên dưới được thiết kế để chuyển thẳng sang Jetpack Compose Material 3 làm theme gốc của dự án.</p>
+  <button class="toggle" onclick="document.body.classList.toggle('dark')">🌗 Đổi Light / Dark theme</button>
+
+  <div>
+    <h3 style="margin-bottom:10px;font-size:15px">🎨 Color tokens (→ <code style="font-size:12px">Color.kt</code>)</h3>
+    <div class="swatches">
+      <div class="sw" style="background:var(--primary);color:var(--on-primary)">primary<small>#006C51 / #66DBB4</small></div>
+      <div class="sw" style="background:var(--primary-container);color:var(--on-primary-container)">primaryContainer<small>#83F8CF</small></div>
+      <div class="sw" style="background:var(--secondary-container);color:var(--secondary)">secondaryContainer<small>#CEE9DC</small></div>
+      <div class="sw" style="background:var(--tertiary-container);color:var(--tertiary)">tertiaryContainer<small>#C4E7FF</small></div>
+      <div class="sw" style="background:var(--income);color:#fff">income<small>#00855F</small></div>
+      <div class="sw" style="background:var(--expense);color:#fff">expense<small>#BA1A1A</small></div>
+      <div class="sw" style="background:var(--ok);color:#fff">budget OK<small>&lt; 60%</small></div>
+      <div class="sw" style="background:var(--warn);color:#fff">budget Warn<small>60–85%</small></div>
+      <div class="sw" style="background:var(--surface);color:var(--on-surface);border:1px solid var(--surface-variant)">surface<small>card nền</small></div>
+    </div>
+  </div>
+
+  <div class="map">
+    <h3 style="margin-bottom:6px;font-size:15px;color:var(--on-surface)">🧩 Màn hình ↔ tính năng trong docs</h3>
+    • Thẻ <b>Số dư</b> + Giao dịch gần đây → <code>01, 03, 04</code> (transaction)<br>
+    • <b>Lối tắt</b> Quét hóa đơn / QR → <code>13, 15, 16</code> (scanner)<br>
+    • Lối tắt <b>Chia tiền nhóm</b> → <code>19–24</code> (group)<br>
+    • <b>Ngân sách</b> + Safe-to-Spend + Progress đổi màu → <code>07, 10, 11</code> (budget)<br>
+    • <b>Hũ tiết kiệm</b> (vòng %, dự báo ngày) → <code>09</code> (budget)<br>
+    • Tab <b>Cài đặt</b> (Khóa, Backup, Theme) → <code>28, 29, 30</code> (security)<br>
+    • Dark/Light + tiền tệ → <code>30</code> · Widget ngoài màn hình chính → <code>05, 27</code>
+  </div>
+
+  <div>
+    <h3 style="margin-bottom:10px;font-size:15px">📐 Quy ước UI</h3>
+    <div class="feature-tags">
+      <span>Bo góc 28 / 20 / 14dp</span><span>Material 3 + Dynamic Color</span><span>Bottom Nav 5 tab</span>
+      <span>FAB thêm nhanh</span><span>Số tiền: Inter 800</span><span>Thu xanh · Chi đỏ</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

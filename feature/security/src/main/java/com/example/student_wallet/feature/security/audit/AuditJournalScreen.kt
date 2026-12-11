@@ -2,7 +2,9 @@ package com.example.student_wallet.feature.security.audit
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,15 +14,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,23 +31,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,18 +52,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
-import com.example.student_wallet.core.ui.components.FinoraCard
-import com.example.student_wallet.core.ui.components.SectionHeader
 import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.motion.AnimatedMetricText
@@ -73,12 +75,23 @@ import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.security.ui.WalletFeatureHero
+import com.example.student_wallet.feature.security.ui.WalletHeroMint
+import com.example.student_wallet.feature.security.ui.WalletPageHeader
+import com.example.student_wallet.feature.security.ui.WalletSettingsCard
+import com.example.student_wallet.feature.security.ui.WalletSettingsControlShape
+import com.example.student_wallet.feature.security.ui.WalletSettingsIconButton
+import com.example.student_wallet.feature.security.ui.WalletSettingsPagePadding
+import com.example.student_wallet.feature.security.ui.WalletSettingsSpacing
+import com.example.student_wallet.feature.security.ui.WalletSettingsSwitch
 import org.koin.compose.viewmodel.koinViewModel
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 private val dayAxisLabels = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 private val fullDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+private const val WEEK_REVEAL_DELAY_MS = 34
+private const val WEEK_REVEAL_DURATION_MS = 290
 
 @Composable
 fun AuditJournalScreen(
@@ -99,7 +112,6 @@ fun AuditJournalScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AuditJournalContent(
     uiState: AuditJournalUiState,
@@ -114,30 +126,14 @@ internal fun AuditJournalContent(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = { Text("Nhật ký kỷ luật tài chính", style = MaterialTheme.typography.titleMedium) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
-                        )
-                    }
-                },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
+        topBar = { WalletPageHeader("Nhật ký tài chính", onBack) },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = WalletSettingsPagePadding,
+            verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
         ) {
             item {
                 AnimatedEntrance(index = 0) {
@@ -163,6 +159,7 @@ internal fun AuditJournalContent(
                     HeatmapCalendarCard(
                         summary = uiState.summary,
                         currency = uiState.currency,
+                        useSampleData = uiState.useSampleData,
                         selectedCell = uiState.selectedCell,
                         onSelectCell = onSelectCell,
                     )
@@ -171,6 +168,12 @@ internal fun AuditJournalContent(
 
             item {
                 AnimatedEntrance(index = 3) {
+                    ScoreBreakdownCard(summary = uiState.summary)
+                }
+            }
+
+            item {
+                AnimatedEntrance(index = 4) {
                     MonthlyMetricsCard(
                         summary = uiState.summary,
                         currency = uiState.currency,
@@ -190,20 +193,17 @@ private fun MonthSelectorCard(
     onNextMonth: () -> Unit,
     onToggleSampleData: (Boolean) -> Unit,
 ) {
-    FinoraCard(
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    WalletSettingsCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPreviousMonth) {
-                Icon(imageVector = Icons.Filled.ChevronLeft, contentDescription = "Tháng trước")
-            }
+            WalletSettingsIconButton(Icons.Filled.ChevronLeft, "Tháng trước", onClick = onPreviousMonth)
             AnimatedContent(
                 targetState = month,
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
                 transitionSpec = {
                     val forward = targetState.isAfter(initialState)
                     val offsetSign = if (forward) 1 else -1
@@ -218,13 +218,18 @@ private fun MonthSelectorCard(
                     text = "Tháng ${targetMonth.monthValue.toString().padStart(2, '0')}/${targetMonth.year}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
             }
-            IconButton(onClick = onNextMonth, enabled = canGoNext) {
-                Icon(imageVector = Icons.Filled.ChevronRight, contentDescription = "Tháng sau")
-            }
+            WalletSettingsIconButton(
+                Icons.Filled.ChevronRight,
+                "Tháng sau",
+                onClick = onNextMonth,
+                enabled = canGoNext,
+            )
         }
 
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -232,16 +237,41 @@ private fun MonthSelectorCard(
         ) {
             Text(
                 text = "Xem dữ liệu mẫu minh họa",
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Switch(checked = useSampleData, onCheckedChange = onToggleSampleData)
+            WalletSettingsSwitch(checked = useSampleData, onCheckedChange = onToggleSampleData)
         }
     }
 }
 
 @Composable
 private fun FinancialScoreCard(summary: MonthlyAuditSummary) {
+    WalletFeatureHero(
+        label = "Điểm kỷ luật",
+        title = summary.grade.label,
+        description = summary.insightText,
+        emphasized = true,
+    ) {
+        AnimatedCircularScoreRing(
+            progress = (summary.score / 100f).coerceIn(0f, 1f),
+            displayValue = summary.score,
+            size = 68.dp,
+            strokeWidth = 6.dp,
+            activeColor = WalletHeroMint,
+            activeAccentColor = Color.White,
+            trackColor = Color.White.copy(alpha = 0.22f),
+            textColor = Color.White,
+            suffix = "",
+            subtitle = "/ 100",
+            subtitleColor = WalletHeroMint,
+        )
+    }
+}
+
+@Composable
+private fun ScoreBreakdownCard(summary: MonthlyAuditSummary) {
     val finance = MaterialTheme.financeColors
     val scoreColor = when (summary.grade) {
         AuditGrade.EXCELLENT, AuditGrade.GOOD -> finance.budgetOk
@@ -250,61 +280,12 @@ private fun FinancialScoreCard(summary: MonthlyAuditSummary) {
         AuditGrade.NO_DATA -> MaterialTheme.colorScheme.outline
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = "Điểm kỷ luật tài chính")
-        FinoraCard(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimatedCircularScoreRing(
-                    progress = (summary.score / 100f).coerceIn(0f, 1f),
-                    displayValue = summary.score,
-                    size = 96.dp,
-                    strokeWidth = 10.dp,
-                    activeColor = scoreColor,
-                    activeAccentColor = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    textColor = scoreColor,
-                    suffix = "",
-                    subtitle = "/ 100",
-                    subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    valueTextStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    startAngle = 135f,
-                    maxSweepAngle = 270f,
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = scoreColor.copy(alpha = 0.14f),
-                    ) {
-                        Text(
-                            text = summary.grade.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scoreColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                    Text(
-                        text = summary.insightText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                BreakdownRow("Cân đối Thu - Chi", summary.breakdown.savingsScore, 40, scoreColor)
-                BreakdownRow("Ghi chép đều đặn", summary.breakdown.consistencyScore, 30, scoreColor)
-                BreakdownRow("Chi tiêu ổn định", summary.breakdown.stabilityScore, 20, scoreColor)
-                BreakdownRow("Chuỗi ngày liên tiếp", summary.breakdown.streakScore, 10, scoreColor)
-            }
-        }
+    WalletSettingsCard {
+        Text("Điểm thành phần", style = MaterialTheme.typography.titleMedium)
+        BreakdownRow("Cân đối thu chi", summary.breakdown.savingsScore, 40, scoreColor)
+        BreakdownRow("Ghi chép đều đặn", summary.breakdown.consistencyScore, 30, scoreColor)
+        BreakdownRow("Chi tiêu ổn định", summary.breakdown.stabilityScore, 20, scoreColor)
+        BreakdownRow("Chuỗi ngày liên tiếp", summary.breakdown.streakScore, 10, scoreColor)
     }
 }
 
@@ -349,163 +330,177 @@ private fun BreakdownRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeatmapCalendarCard(
     summary: MonthlyAuditSummary,
     currency: CurrencyOption,
+    useSampleData: Boolean,
     selectedCell: DailyAuditCell?,
     onSelectCell: (DailyAuditCell) -> Unit,
 ) {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = "Heatmap kỷ luật chi tiêu (12 tuần)")
-        FinoraCard(
-            modifier = Modifier.animateContentSize(animationSpec = tween(260)),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    WalletSettingsCard(modifier = Modifier.animateContentSize(animationSpec = tween(260))) {
+        Text("Hoạt động chi tiêu · 12 tuần", style = MaterialTheme.typography.titleMedium)
+        key(summary.month, useSampleData) {
+            HeatmapGrid(summary.heatmapWeeks, selectedCell, darkTheme, onSelectCell)
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Left weekday axis (T2..CN)
-                Column(
-                    modifier = Modifier.width(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            HeatLevel.entries.forEach { level ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    dayAxisLabels.forEach { dayLabel ->
-                        Box(
-                            modifier = Modifier.height(18.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = dayLabel,
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                summary.heatmapWeeks.forEach { weekColumn ->
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        weekColumn.forEach { cell ->
-                            if (cell == null) {
-                                Spacer(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f),
-                                )
-                            } else {
-                                val isSelected = selectedCell?.date == cell.date
-                                val cellScale by animateFloatAsState(
-                                    targetValue = if (isSelected) 1.22f else 1f,
-                                    animationSpec = WalletMotion.SnappySpring,
-                                    label = "heatCellScale_${cell.date}",
-                                )
-                                val fillColor = heatCellColor(cell.level, darkTheme)
-                                val border = if (isSelected) {
-                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface)
-                                } else {
-                                    null
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = fillColor,
-                                    border = border,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .graphicsLayer {
-                                            scaleX = cellScale
-                                            scaleY = cellScale
-                                        }
-                                        .alpha(if (cell.isInTargetMonth) 1f else 0.45f)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .pressScaleClickable(
-                                            pressedScale = 0.86f,
-                                            onClick = { onSelectCell(cell) },
-                                        ),
-                                ) {}
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HeatLevel.entries.forEach { level ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(heatCellColor(level, darkTheme)),
-                        )
-                        Text(
-                            text = level.label,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            AnimatedContent(
-                targetState = selectedCell,
-                transitionSpec = { fadeIn(tween(200)).togetherWith(fadeOut(tween(140))) },
-                label = "selectedHeatmapDay",
-            ) { currentCell ->
-                if (currentCell != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.financeColors.surfaceSubtle,
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.financeColors.cardBorder,
-                                shape = RoundedCornerShape(14.dp),
-                            ),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = "Ngày ${currentCell.date.format(fullDateFormatter)} · ${currentCell.level.label}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "Chi: ${MoneyFormatter.format(currentCell.expenseAmount, currency)} · Thu: ${MoneyFormatter.format(currentCell.incomeAmount, currency)} (${currentCell.transactionCount} GD)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                } else {
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(heatCellColor(level, darkTheme)),
+                    )
                     Text(
-                        text = "Chạm vào bất kỳ ô ngày nào trên biểu đồ để xem chi tiết Thu/Chi.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = level.label,
+                        fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+
+        AnimatedContent(
+            targetState = selectedCell,
+            transitionSpec = { fadeIn(tween(200)).togetherWith(fadeOut(tween(140))) },
+            label = "selectedHeatmapDay",
+        ) { currentCell ->
+            if (currentCell != null) {
+                Surface(
+                    shape = WalletSettingsControlShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Ngày ${currentCell.date.format(fullDateFormatter)} · ${currentCell.level.label}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Chi: ${MoneyFormatter.format(currentCell.expenseAmount, currency)} · Thu: ${MoneyFormatter.format(currentCell.incomeAmount, currency)} (${currentCell.transactionCount} GD)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "Chạm vào bất kỳ ô ngày nào trên biểu đồ để xem chi tiết Thu/Chi.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun HeatmapGrid(
+    weeks: List<List<DailyAuditCell?>>,
+    selectedCell: DailyAuditCell?,
+    darkTheme: Boolean,
+    onSelectCell: (DailyAuditCell) -> Unit,
+) {
+    val clock = remember { Animatable(0f) }
+    val duration = WEEK_REVEAL_DURATION_MS + (weeks.size - 1).coerceAtLeast(0) * WEEK_REVEAL_DELAY_MS
+    LaunchedEffect(duration) {
+        clock.animateTo(duration.toFloat(), tween(durationMillis = duration, easing = LinearEasing))
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.width(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            dayAxisLabels.forEach { day ->
+                Box(Modifier.height(18.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(day, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        weeks.forEachIndexed { index, days ->
+            val reveal = remember(clock, index) {
+                derivedStateOf {
+                    val elapsed = clock.value - index * WEEK_REVEAL_DELAY_MS
+                    FastOutSlowInEasing.transform((elapsed / WEEK_REVEAL_DURATION_MS).coerceIn(0f, 1f))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                days.forEach { cell ->
+                    if (cell == null) {
+                        Spacer(Modifier.fillMaxWidth().height(18.dp))
+                    } else {
+                        HeatmapCell(
+                            cell = cell,
+                            selected = selectedCell?.date == cell.date,
+                            reveal = reveal,
+                            darkTheme = darkTheme,
+                            onClick = { onSelectCell(cell) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeatmapCell(
+    cell: DailyAuditCell,
+    selected: Boolean,
+    reveal: State<Float>,
+    darkTheme: Boolean,
+    onClick: () -> Unit,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.22f else 1f,
+        animationSpec = WalletMotion.SnappySpring,
+        label = "heatmapCellSelection",
+    )
+    val restingColor = heatCellColor(HeatLevel.NONE, darkTheme)
+    val levelColor = heatCellColor(cell.level, darkTheme)
+    val shape = RoundedCornerShape(4.dp)
+    val selectedBorder = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface) else null
+
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        border = selectedBorder,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(18.dp)
+            .semantics {
+                contentDescription = "${cell.date.format(fullDateFormatter)}, ${cell.level.label}"
+                this.selected = selected
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationY = 3.dp.toPx() * (1f - reveal.value)
+            }
+            .alpha(if (cell.isInTargetMonth) 1f else 0.45f)
+            .clip(shape)
+            .drawBehind { drawRect(lerp(restingColor, levelColor, reveal.value)) }
+            .pressScaleClickable(pressedScale = 0.86f, onClick = onClick),
+    ) {}
 }
 
 @Composable
@@ -515,60 +510,58 @@ private fun MonthlyMetricsCard(
 ) {
     val finance = MaterialTheme.financeColors
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = "Thống kê kỷ luật trong tháng")
-        FinoraCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MetricBox(
-                    label = "Tổng thu",
-                    value = MoneyFormatter.format(summary.totalIncome, currency),
-                    valueColor = finance.income,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricBox(
-                    label = "Tổng chi",
-                    value = MoneyFormatter.format(summary.totalExpense, currency),
-                    valueColor = finance.expense,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MetricBox(
-                    label = "Ngày không chi (No-Spend)",
-                    value = "${summary.noSpendDaysCount} ngày",
-                    valueColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricBox(
-                    label = "Chuỗi ghi chép dài nhất",
-                    value = "${summary.longestLoggingStreak} ngày",
-                    valueColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MetricBox(
-                    label = "Tỷ lệ tiết kiệm",
-                    value = "${summary.savingsRatePercent}%",
-                    valueColor = if (summary.savingsRatePercent >= 20) finance.income else finance.budgetWarn,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricBox(
-                    label = "TB ngày có chi",
-                    value = MoneyFormatter.format(summary.averageActiveDayExpense, currency),
-                    valueColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+    WalletSettingsCard {
+        Text("Thống kê kỷ luật trong tháng", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MetricBox(
+                label = "Tổng thu",
+                value = MoneyFormatter.format(summary.totalIncome, currency),
+                valueColor = finance.income,
+                modifier = Modifier.weight(1f),
+            )
+            MetricBox(
+                label = "Tổng chi",
+                value = MoneyFormatter.format(summary.totalExpense, currency),
+                valueColor = finance.expense,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MetricBox(
+                label = "Ngày không chi (No-Spend)",
+                value = "${summary.noSpendDaysCount} ngày",
+                valueColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            MetricBox(
+                label = "Chuỗi ghi chép dài nhất",
+                value = "${summary.longestLoggingStreak} ngày",
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MetricBox(
+                label = "Tỷ lệ tiết kiệm",
+                value = "${summary.savingsRatePercent}%",
+                valueColor = if (summary.savingsRatePercent >= 20) finance.income else finance.budgetWarn,
+                modifier = Modifier.weight(1f),
+            )
+            MetricBox(
+                label = "TB ngày có chi",
+                value = MoneyFormatter.format(summary.averageActiveDayExpense, currency),
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -581,9 +574,9 @@ private fun MetricBox(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.financeColors.surfaceSubtle,
-        border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
+        shape = WalletSettingsControlShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier,
     ) {
         Column(

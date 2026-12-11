@@ -129,6 +129,12 @@ fun BalanceCard(
                 shape = shape,
             ),
     ) {
+        WalletOrnaments(
+            tint = Color.White.copy(alpha = 0.20f),
+            highlight = Color(0xFFFFDB8F).copy(alpha = 0.82f),
+            modifier = Modifier.matchParentSize(),
+            animate = true,
+        )
         // Ambient Finora glows + soft sweeping sheen
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
@@ -170,6 +176,7 @@ fun BalanceCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
@@ -217,7 +224,7 @@ fun BalanceCard(
 
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.16f))
                         .pressScaleClickable(pressedScale = 0.88f) { isHidden = !isHidden },

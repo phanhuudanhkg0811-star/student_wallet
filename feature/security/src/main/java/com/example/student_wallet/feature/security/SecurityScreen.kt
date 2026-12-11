@@ -5,20 +5,26 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,18 +36,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +54,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,21 +61,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -83,27 +83,33 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.format.MoneyFormatter
-import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
-import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.components.SectionHeader
-import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
-import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.motion.AnimatedMetricText
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
-import com.example.student_wallet.feature.security.audit.AuditGrade
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.ui.AppLockSettingsCard
 import com.example.student_wallet.feature.security.ui.BackupCreateSheet
 import com.example.student_wallet.feature.security.ui.BackupRestoreCard
 import com.example.student_wallet.feature.security.ui.BackupRestoreSheet
+import com.example.student_wallet.feature.security.ui.CategoryColorsPage
 import com.example.student_wallet.feature.security.ui.HomeWidgetCard
 import com.example.student_wallet.feature.security.ui.PinSetupSheet
+import com.example.student_wallet.feature.security.ui.WalletFeatureHero
+import com.example.student_wallet.feature.security.ui.WalletHeroIcon
+import com.example.student_wallet.feature.security.ui.WalletPageHeader
+import com.example.student_wallet.feature.security.ui.WalletSettingsCard
+import com.example.student_wallet.feature.security.ui.WalletSettingsControlShape
+import com.example.student_wallet.feature.security.ui.WalletSettingsMenu
+import com.example.student_wallet.feature.security.ui.WalletSettingsPage
+import com.example.student_wallet.feature.security.ui.WalletSettingsPagePadding
+import com.example.student_wallet.feature.security.ui.WalletSettingsSpacing
+import com.example.student_wallet.feature.security.ui.WalletSettingsSwitch
 import com.example.student_wallet.feature.security.ui.launchQuickAddDialog
 import com.example.student_wallet.feature.security.ui.requestPinWalletWidget
 import com.example.student_wallet.feature.security.widget.WalletWidgetUpdater
@@ -116,6 +122,7 @@ fun SecurityScreen(
     modifier: Modifier = Modifier,
     onOpenAuditJournal: () -> Unit = {},
     viewModel: SecurityViewModel = koinViewModel(),
+    isAppLocked: Boolean = false,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -211,6 +218,7 @@ fun SecurityScreen(
         },
         onQuickAddTestClick = { launchQuickAddDialog(context) },
         snackbarHostState = snackbarHostState,
+        isAppLocked = isAppLocked,
         modifier = modifier,
     )
 
@@ -271,122 +279,103 @@ internal fun SecurityContent(
     modifier: Modifier = Modifier,
     onPinWidgetClick: () -> Unit = {},
     onQuickAddTestClick: () -> Unit = {},
+    isAppLocked: Boolean = false,
 ) {
+    var page by rememberSaveable { mutableStateOf(WalletSettingsPage.OVERVIEW) }
+    val darkTheme = when (uiState.settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val onBack = { page = WalletSettingsPage.OVERVIEW }
+    BackHandler(enabled = page != WalletSettingsPage.OVERVIEW && !isAppLocked, onBack = onBack)
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                AnimatedEntrance(index = 0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.security_title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            Text(
-                                text = stringResource(R.string.security_subtitle),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            transitionSpec = {
+                val direction = if (targetState == WalletSettingsPage.OVERVIEW) -1 else 1
+                (slideInHorizontally(tween(280)) { direction * it / 5 } + fadeIn(tween(240)))
+                    .togetherWith(slideOutHorizontally(tween(220)) { -direction * it / 8 } + fadeOut(tween(150)))
+            },
+            label = "walletSettingsPage",
+        ) { currentPage ->
+            Column {
+                if (currentPage != WalletSettingsPage.OVERVIEW) {
+                    WalletPageHeader(title = currentPage.title, onBack = onBack)
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = WalletSettingsPagePadding,
+                    verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
+                ) {
+                    when (currentPage) {
+                        WalletSettingsPage.OVERVIEW -> item {
+                            WalletSettingsMenu(
+                                darkTheme = darkTheme,
+                                currency = uiState.settings.currency,
+                                onToggleDarkTheme = { enabled ->
+                                    onIntent(SecurityIntent.SelectTheme(if (enabled) ThemeMode.DARK else ThemeMode.LIGHT))
+                                },
+                                onSelectCurrency = { onIntent(SecurityIntent.SelectCurrency(it)) },
+                                onOpenAuditJournal = onOpenAuditJournal,
+                                onOpen = { page = it },
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        SecurityStatusChip(isPinEnabled = uiState.lockState.isPinEnabled)
+                        WalletSettingsPage.CATEGORY_COLORS -> item { CategoryColorsPage() }
+                        WalletSettingsPage.LOCK -> item {
+                            AppLockSettingsCard(
+                                lockState = uiState.lockState,
+                                biometricAvailability = biometricAvailability,
+                                onIntent = onIntent,
+                                cardContainer = { WalletSettingsCard(content = it) },
+                                badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
+                                selectablePill = { label, selected, onClick, itemMod ->
+                                    SelectablePill(label = label, selected = selected, onClick = onClick, modifier = itemMod)
+                                },
+                            )
+                        }
+                        WalletSettingsPage.BACKUP -> item {
+                            BackupRestoreCard(
+                                transactionCount = uiState.totalTransactionCount,
+                                isBusy = uiState.isBackupBusy,
+                                onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
+                                onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
+                            )
+                        }
+                        WalletSettingsPage.WIDGET -> item {
+                            HomeWidgetCard(
+                                currency = uiState.settings.currency,
+                                onPinWidgetClick = onPinWidgetClick,
+                                onQuickAddTestClick = onQuickAddTestClick,
+                            )
+                        }
+                        WalletSettingsPage.APPEARANCE -> {
+                            item {
+                                WalletFeatureHero(
+                                    label = "Cá nhân hóa",
+                                    title = "Ví theo cách của bạn",
+                                    description = "Chọn chế độ sáng, tối hoặc màu theo hệ thống.",
+                                ) { WalletHeroIcon(Icons.Filled.Palette) }
+                            }
+                            item {
+                                AppearanceSettingsCard(
+                                    settings = uiState.settings,
+                                    onSelectTheme = { onIntent(SecurityIntent.SelectTheme(it)) },
+                                    onToggleDynamicColor = { onIntent(SecurityIntent.ToggleDynamicColor(it)) },
+                                )
+                            }
+                        }
+                        WalletSettingsPage.EXPORT -> item {
+                            ExportReportCard(uiState = uiState, onIntent = onIntent)
+                        }
                     }
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 1) {
-                    FinancialHealthHeroBanner(
-                        score = uiState.currentAuditScore,
-                        grade = uiState.currentAuditGrade,
-                        onClick = onOpenAuditJournal,
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 2) {
-                    AppearanceSettingsCard(
-                        settings = uiState.settings,
-                        onSelectTheme = { onIntent(SecurityIntent.SelectTheme(it)) },
-                        onToggleDynamicColor = { onIntent(SecurityIntent.ToggleDynamicColor(it)) },
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 3) {
-                    CurrencySettingsCard(
-                        selectedCurrency = uiState.settings.currency,
-                        onSelectCurrency = { onIntent(SecurityIntent.SelectCurrency(it)) },
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 4) {
-                    AppLockSettingsCard(
-                        lockState = uiState.lockState,
-                        biometricAvailability = biometricAvailability,
-                        onIntent = onIntent,
-                        cardContainer = { SettingsCard(content = it) },
-                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                        selectablePill = { label, selected, onClick, itemMod ->
-                            SelectablePill(label = label, selected = selected, onClick = onClick, modifier = itemMod)
-                        },
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 5) {
-                    ExportReportCard(
-                        uiState = uiState,
-                        onIntent = onIntent,
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 6) {
-                    BackupRestoreCard(
-                        transactionCount = uiState.totalTransactionCount,
-                        isBusy = uiState.isBackupBusy,
-                        onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
-                        onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
-                        cardContainer = { SettingsCard(content = it) },
-                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                    )
-                }
-            }
-
-            item {
-                AnimatedEntrance(index = 7) {
-                    HomeWidgetCard(
-                        onPinWidgetClick = onPinWidgetClick,
-                        onQuickAddTestClick = onQuickAddTestClick,
-                        cardContainer = { SettingsCard(content = it) },
-                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                    )
                 }
             }
         }
@@ -401,7 +390,7 @@ private fun AppearanceSettingsCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader(title = stringResource(R.string.security_appearance_section))
-        SettingsCard {
+        WalletSettingsCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -432,7 +421,7 @@ private fun AppearanceSettingsCard(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -463,72 +452,11 @@ private fun AppearanceSettingsCard(
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Switch(
+                WalletSettingsSwitch(
                     checked = settings.dynamicColor,
                     onCheckedChange = onToggleDynamicColor,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun CurrencySettingsCard(
-    selectedCurrency: CurrencyOption,
-    onSelectCurrency: (CurrencyOption) -> Unit,
-) {
-    val options = listOf(
-        Triple(CurrencyOption.VND, "VND (đ)", "Ví dụ: ${MoneyFormatter.format(45_000L, CurrencyOption.VND)}"),
-        Triple(CurrencyOption.USD, "USD ($)", "Ví dụ: ${MoneyFormatter.format(45_000L, CurrencyOption.USD)}"),
-        Triple(CurrencyOption.EUR, "EUR (€)", "Ví dụ: ${MoneyFormatter.format(45_000L, CurrencyOption.EUR)}"),
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = stringResource(R.string.security_currency_section))
-        SettingsCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                IconBadge(
-                    icon = Icons.Filled.Payments,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Column {
-                    Text(
-                        text = "Đơn vị hiển thị mặc định",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                    Text(
-                        text = "Đổi ký hiệu & định dạng số trên toàn ứng dụng",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEach { (option, label, _) ->
-                    SelectablePill(
-                        label = label,
-                        selected = selectedCurrency == option,
-                        onClick = { onSelectCurrency(option) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            val sample = options.first { it.first == selectedCurrency }.third
-            Text(
-                text = sample,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
     }
 }
@@ -541,9 +469,15 @@ private fun ExportReportCard(
     val currency = uiState.settings.currency
     val finance = MaterialTheme.financeColors
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = stringResource(R.string.security_export_section))
-        SettingsCard {
+    Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
+        WalletFeatureHero(
+            label = "PDF · Excel · CSV",
+            title = "Báo cáo cá nhân",
+            description = "Chọn khoảng thời gian để lưu hoặc chia sẻ giao dịch của bạn.",
+        ) {
+            WalletHeroIcon(Icons.Outlined.Description)
+        }
+        WalletSettingsCard {
             Text(
                 text = "Khoảng thời gian",
                 style = MaterialTheme.typography.labelMedium,
@@ -564,33 +498,37 @@ private fun ExportReportCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.background,
+                shape = WalletSettingsControlShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     StatMiniColumn(
                         label = "Giao dịch",
                         value = "${uiState.periodStats.transactionCount}",
                         valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
                     StatMiniColumn(
                         label = "Tổng thu",
                         value = MoneyFormatter.format(uiState.periodStats.totalIncome, currency),
                         valueColor = finance.income,
+                        modifier = Modifier.weight(1f),
                     )
                     StatMiniColumn(
                         label = "Tổng chi",
                         value = MoneyFormatter.format(uiState.periodStats.totalExpense, currency),
                         valueColor = finance.expense,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-
+        }
+        WalletSettingsCard {
             Text(
                 text = "Định dạng tệp",
                 style = MaterialTheme.typography.labelMedium,
@@ -612,7 +550,7 @@ private fun ExportReportCard(
 
             if (uiState.periodStats.transactionCount == 0) {
                 Text(
-                    text = "Kỳ này chưa có giao dịch trong cơ sở dữ liệu — vẫn có thể xuất tệp báo cáo trống để xem mẫu.",
+                    text = "Chưa có giao dịch trong kỳ đã chọn. Bạn vẫn có thể xuất báo cáo trống.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -625,7 +563,7 @@ private fun ExportReportCard(
                 OutlinedButton(
                     onClick = { onIntent(SecurityIntent.RequestSaveExport) },
                     enabled = !uiState.isExporting,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -634,13 +572,13 @@ private fun ExportReportCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.security_save_file), maxLines = 1)
+                    Text(text = stringResource(R.string.security_save_file))
                 }
 
                 Button(
                     onClick = { onIntent(SecurityIntent.RequestShareExport) },
                     enabled = !uiState.isExporting,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = WalletSettingsControlShape,
                     modifier = Modifier.weight(1f),
                 ) {
                     if (uiState.isExporting) {
@@ -656,7 +594,7 @@ private fun ExportReportCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.security_share_file), maxLines = 1)
+                        Text(text = stringResource(R.string.security_share_file))
                     }
                 }
             }
@@ -665,162 +603,18 @@ private fun ExportReportCard(
 }
 
 @Composable
-private fun SecurityStatusChip(isPinEnabled: Boolean) {
-    val finance = MaterialTheme.financeColors
-    val bgColor by animateColorAsState(
-        targetValue = if (isPinEnabled) finance.income.copy(alpha = 0.14f) else finance.surfaceSubtle,
-        animationSpec = tween(260),
-        label = "secStatusBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isPinEnabled) finance.income else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(260),
-        label = "secStatusFg",
-    )
-
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .background(bgColor)
-            .border(1.dp, contentColor.copy(alpha = 0.25f), RoundedCornerShape(99.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = if (isPinEnabled) Icons.Filled.Lock else Icons.Filled.LockOpen,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(13.dp),
-        )
-        Text(
-            text = if (isPinEnabled) "PIN đã bật" else "Chưa khóa",
-            style = MaterialTheme.typography.labelMedium,
-            color = contentColor,
-        )
-    }
-}
-
-@Composable
-private fun FinancialHealthHeroBanner(
-    score: Int,
-    grade: AuditGrade,
-    onClick: () -> Unit,
-) {
-    val finance = MaterialTheme.financeColors
-    val shape = RoundedCornerShape(24.dp)
-    val hasData = grade != AuditGrade.NO_DATA
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(finance.heroBannerStart, finance.heroBannerEnd),
-                ),
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f)),
-                ),
-                shape = shape,
-            )
-            .pressScaleClickable(pressedScale = 0.975f, onClick = onClick),
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(finance.heroGlow.copy(alpha = 0.24f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.25f),
-                    radius = size.width * 0.42f,
-                ),
-                radius = size.width * 0.42f,
-                center = Offset(size.width * 0.85f, size.height * 0.25f),
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    text = "Sức khỏe tài chính tháng này",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White.copy(alpha = 0.84f),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = if (hasData) grade.label else "Nhật ký kỷ luật",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Color.White,
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.CallMade,
-                        contentDescription = "Mở Nhật ký kỷ luật",
-                        tint = Color(0xFF86EFAC),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Text(
-                    text = if (hasData) {
-                        "Chạm để xem phân tích 4 trụ cột & Heatmap 12 tuần"
-                    } else {
-                        "Mở Audit Journal xem điểm kỷ luật 0–100 & chế độ mẫu"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.78f),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            AnimatedCircularScoreRing(
-                progress = if (hasData) score / 100f else 0.25f,
-                displayValue = if (hasData) score else 0,
-                size = 66.dp,
-                strokeWidth = 6.5.dp,
-                activeColor = Color(0xFF86EFAC),
-                activeAccentColor = Color.White,
-                trackColor = Color.White.copy(alpha = 0.18f),
-                textColor = Color.White,
-                suffix = if (hasData) "%" else "",
-                valueTextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    FinoraCard(content = content)
-}
-
-@Composable
 private fun SelectableOptionSurface(
     selected: Boolean,
     onClick: () -> Unit,
-    cornerRadius: Dp,
     modifier: Modifier = Modifier,
     content: @Composable (contentColor: Color) -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = WalletSettingsControlShape
     val container by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.financeColors.surfaceSubtle
+            MaterialTheme.colorScheme.surface
         },
         animationSpec = tween(220),
         label = "pillContainer",
@@ -838,7 +632,7 @@ private fun SelectableOptionSurface(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.financeColors.cardBorder
+            MaterialTheme.colorScheme.outlineVariant
         },
         animationSpec = tween(220),
         label = "pillBorder",
@@ -874,7 +668,6 @@ private fun ThemeOptionChip(
     SelectableOptionSurface(
         selected = selected,
         onClick = onClick,
-        cornerRadius = 16.dp,
         modifier = modifier,
     ) { contentColor ->
         Column(
@@ -965,7 +758,6 @@ private fun SelectablePill(
     SelectableOptionSurface(
         selected = selected,
         onClick = onClick,
-        cornerRadius = 12.dp,
         modifier = modifier,
     ) { contentColor ->
         Box(
@@ -976,8 +768,7 @@ private fun SelectablePill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -1037,8 +828,9 @@ private fun StatMiniColumn(
     label: String,
     value: String,
     valueColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.Start) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.Start) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -1049,6 +841,7 @@ private fun StatMiniColumn(
             text = value,
             color = valueColor,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            maxLines = 2,
         )
     }
 }
@@ -1062,8 +855,7 @@ private fun IconBadge(
     Box(
         modifier = Modifier
             .size(38.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(containerColor),
+            .background(containerColor, WalletSettingsControlShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
@@ -1098,8 +890,6 @@ private fun SecurityScreenPreview() {
                     totalExpense = 2_450_000L,
                     netBalance = 2_550_000L,
                 ),
-                currentAuditScore = 92,
-                currentAuditGrade = AuditGrade.EXCELLENT,
             ),
             biometricAvailability = BiometricAvailability.AVAILABLE,
             onIntent = {},

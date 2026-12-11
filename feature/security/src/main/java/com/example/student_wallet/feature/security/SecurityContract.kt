@@ -4,7 +4,6 @@ import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
-import com.example.student_wallet.feature.security.audit.AuditGrade
 import com.example.student_wallet.feature.security.backup.BackupPreviewInfo
 import com.example.student_wallet.feature.security.lock.AppLockState
 import java.io.File
@@ -37,8 +36,6 @@ data class SecurityUiState(
     val periodStats: PeriodStats = PeriodStats(0, 0L, 0L, 0L),
     val isExporting: Boolean = false,
     val totalTransactionCount: Int = 0,
-    val currentAuditScore: Int = 0,
-    val currentAuditGrade: AuditGrade = AuditGrade.NO_DATA,
     val activeBackupDialog: BackupDialogState? = null,
     val backupDialogError: String? = null,
     val isBackupBusy: Boolean = false,
