@@ -4,6 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -97,119 +103,125 @@ internal fun AppLockSettingsCard(
                 )
             }
 
-            if (lockState.isPinEnabled) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+            AnimatedVisibility(
+                visible = lockState.isPinEnabled,
+                enter = expandVertically(tween(280)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        badgeIcon(
-                            Icons.Filled.Fingerprint,
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                            MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                        Column {
-                            Text(
-                                text = "Mở khóa bằng Sinh trắc học",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Text(
-                                text = when (biometricAvailability) {
-                                    BiometricAvailability.AVAILABLE -> "Vân tay hoặc khuôn mặt qua BiometricPrompt"
-                                    BiometricAvailability.NOT_ENROLLED -> "Thiết bị chưa cài đặt vân tay / khuôn mặt"
-                                    BiometricAvailability.UNAVAILABLE -> "Thiết bị không hỗ trợ phần cứng sinh trắc học"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = lockState.isBiometricEnabled,
-                        enabled = biometricAvailability == BiometricAvailability.AVAILABLE,
-                        onCheckedChange = { onIntent(SecurityIntent.ToggleBiometricLock(it)) },
-                    )
-                }
-
-                if (biometricAvailability == BiometricAvailability.NOT_ENROLLED) {
-                    val context = LocalContext.current
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TextButton(onClick = { openBiometricEnrollmentSettings(context) }) {
-                            Text("Cài đặt vân tay trên thiết bị")
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            badgeIcon(
+                                Icons.Filled.Fingerprint,
+                                MaterialTheme.colorScheme.tertiaryContainer,
+                                MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            Column {
+                                Text(
+                                    text = "Mở khóa bằng Sinh trắc học",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                                Text(
+                                    text = when (biometricAvailability) {
+                                        BiometricAvailability.AVAILABLE -> "Vân tay hoặc khuôn mặt qua BiometricPrompt"
+                                        BiometricAvailability.NOT_ENROLLED -> "Thiết bị chưa cài đặt vân tay / khuôn mặt"
+                                        BiometricAvailability.UNAVAILABLE -> "Thiết bị không hỗ trợ phần cứng sinh trắc học"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = lockState.isBiometricEnabled,
+                            enabled = biometricAvailability == BiometricAvailability.AVAILABLE,
+                            onCheckedChange = { onIntent(SecurityIntent.ToggleBiometricLock(it)) },
+                        )
+                    }
+
+                    if (biometricAvailability == BiometricAvailability.NOT_ENROLLED) {
+                        val context = LocalContext.current
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(onClick = { openBiometricEnrollmentSettings(context) }) {
+                                Text("Cài đặt vân tay trên thiết bị")
+                            }
                         }
                     }
-                }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "Tự động khóa khi ẩn ứng dụng",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    autoLockTimeoutOptions.forEach { (seconds, label) ->
-                        selectablePill(
-                            label,
-                            lockState.autoLockSeconds == seconds,
-                            { onIntent(SecurityIntent.SelectAutoLockSeconds(seconds)) },
-                            Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = { onIntent(SecurityIntent.RequestChangePin) }) {
-                        Icon(
-                            imageVector = Icons.Filled.Password,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Đổi mã PIN")
-                    }
-                    OutlinedButton(
-                        onClick = { onIntent(SecurityIntent.LockNowClick) },
-                        shape = RoundedCornerShape(12.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Lock,
+                            imageVector = Icons.Filled.Timer,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Khóa ngay")
+                        Text(
+                            text = "Tự động khóa khi ẩn ứng dụng",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        autoLockTimeoutOptions.forEach { (seconds, label) ->
+                            selectablePill(
+                                label,
+                                lockState.autoLockSeconds == seconds,
+                                { onIntent(SecurityIntent.SelectAutoLockSeconds(seconds)) },
+                                Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { onIntent(SecurityIntent.RequestChangePin) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Password,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Đổi mã PIN")
+                        }
+                        OutlinedButton(
+                            onClick = { onIntent(SecurityIntent.LockNowClick) },
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Khóa ngay")
+                        }
                     }
                 }
             }

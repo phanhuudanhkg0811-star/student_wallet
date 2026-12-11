@@ -1,5 +1,13 @@
 package com.example.student_wallet.feature.security.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -218,223 +226,234 @@ internal fun BackupRestoreSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (preview == null) {
-                Text(
-                    text = "Bước 1/2 · Giải mã & Kiểm tra tệp",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Tệp đã chọn: $fileName",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = "Ứng dụng sẽ xác thực SHA-256 checksum và giải mã AES-256 để bạn xem trước nội dung trước khi ghi đè dữ liệu.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                PassphraseField(
-                    value = passphrase,
-                    onValueChange = {
-                        passphrase = it
-                        localError = null
-                    },
-                    label = "Mật khẩu bản sao lưu",
-                    showPassword = showPassword,
-                    onToggleVisibility = { showPassword = !showPassword },
-                    enabled = !isBusy,
-                )
-
-                if (displayedError != null) {
+        AnimatedContent(
+            targetState = preview,
+            transitionSpec = {
+                (slideInHorizontally(tween(260)) { it / 3 } + fadeIn(tween(220)))
+                    .togetherWith(slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(160)))
+            },
+            label = "backupRestoreStep",
+        ) { targetPreview ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (targetPreview == null) {
                     Text(
-                        text = displayedError,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.error,
+                        text = "Bước 1/2 · Giải mã & Kiểm tra tệp",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
-                }
+                    Text(
+                        text = "Tệp đã chọn: $fileName",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Ứng dụng sẽ xác thực SHA-256 checksum và giải mã AES-256 để bạn xem trước nội dung trước khi ghi đè dữ liệu.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Hủy")
-                    }
-                    Button(
-                        onClick = {
-                            if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
-                                localError = "Vui lòng nhập mật khẩu tối thiểu ${WalletCrypto.MIN_PASSPHRASE_LENGTH} ký tự."
-                            } else {
-                                localError = null
-                                onInspectWithPassphrase(passphrase)
-                            }
+                    PassphraseField(
+                        value = passphrase,
+                        onValueChange = {
+                            passphrase = it
+                            localError = null
                         },
+                        label = "Mật khẩu bản sao lưu",
+                        showPassword = showPassword,
+                        onToggleVisibility = { showPassword = !showPassword },
                         enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1.4f),
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
-                            Text("Kiểm tra & Xem trước", maxLines = 1)
-                        }
-                    }
-                }
-            } else {
-                val finance = MaterialTheme.financeColors
-                val createdLabel = if (preview.createdAtEpochMillis > 0L) {
-                    Instant.ofEpochMilli(preview.createdAtEpochMillis)
-                        .atZone(ZoneId.systemDefault())
-                        .format(backupTimestampFormatter)
-                } else {
-                    "Không rõ thời gian"
-                }
-
-                Text(
-                    text = "Bước 2/2 · Xem trước bản sao lưu",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = finance.budgetOk.copy(alpha = 0.12f),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.VerifiedUser,
-                            contentDescription = null,
-                            tint = finance.budgetOk,
-                        )
-                        Column {
-                            Text(
-                                text = "Đã xác thực AES-256 & SHA-256",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = finance.budgetOk,
-                            )
-                            Text(
-                                text = "Checksum: ${preview.checksumShortHex}… · DB v${preview.dbVersion}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        PreviewInfoRow("Tệp", preview.fileName)
-                        PreviewInfoRow("Ngày tạo", createdLabel)
-                        PreviewInfoRow("Giao dịch", "${preview.transactionCount} giao dịch")
-                        PreviewInfoRow("Danh mục", "${preview.categoryCount} danh mục")
-                        PreviewInfoRow("Ảnh hóa đơn", "${preview.receiptCount} ảnh")
-                        PreviewInfoRow(
-                            "Cài đặt kèm theo",
-                            "${preview.settings.currency.name} (${preview.settings.currency.symbol}) · ${themeLabel(preview.settings.themeMode)}",
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.WarningAmber,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            text = "Xác nhận khôi phục sẽ thay thế toàn bộ dữ liệu giao dịch, danh mục, ảnh hóa đơn và giao diện/tiền tệ hiện tại. Khóa PIN trên máy không bị thay đổi.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-
-                if (displayedError != null) {
-                    Text(
-                        text = displayedError,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.error,
                     )
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Hủy")
+                    if (displayedError != null) {
+                        Text(
+                            text = displayedError,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
-                    Button(
-                        onClick = onConfirmRestore,
-                        enabled = !isBusy,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1.4f),
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onError,
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Hủy")
+                        }
+                        Button(
+                            onClick = {
+                                if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
+                                    localError = "Vui lòng nhập mật khẩu tối thiểu ${WalletCrypto.MIN_PASSPHRASE_LENGTH} ký tự."
+                                } else {
+                                    localError = null
+                                    onInspectWithPassphrase(passphrase)
+                                }
+                            },
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1.4f),
+                        ) {
+                            if (isBusy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            } else {
+                                Text("Kiểm tra & Xem trước", maxLines = 1)
+                            }
+                        }
+                    }
+                } else {
+                    val finance = MaterialTheme.financeColors
+                    val createdLabel = if (targetPreview.createdAtEpochMillis > 0L) {
+                        Instant.ofEpochMilli(targetPreview.createdAtEpochMillis)
+                            .atZone(ZoneId.systemDefault())
+                            .format(backupTimestampFormatter)
+                    } else {
+                        "Không rõ thời gian"
+                    }
+
+                    Text(
+                        text = "Bước 2/2 · Xem trước bản sao lưu",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = finance.budgetOk.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, finance.budgetOk.copy(alpha = 0.25f)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.VerifiedUser,
+                                contentDescription = null,
+                                tint = finance.budgetOk,
                             )
-                        } else {
-                            Text("Xác nhận khôi phục", maxLines = 1)
+                            Column {
+                                Text(
+                                    text = "Đã xác thực AES-256 & SHA-256",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = finance.budgetOk,
+                                )
+                                Text(
+                                    text = "Checksum: ${targetPreview.checksumShortHex}… · DB v${targetPreview.dbVersion}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, finance.cardBorder),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            PreviewInfoRow("Tệp", targetPreview.fileName)
+                            PreviewInfoRow("Ngày tạo", createdLabel)
+                            PreviewInfoRow("Giao dịch", "${targetPreview.transactionCount} giao dịch")
+                            PreviewInfoRow("Danh mục", "${targetPreview.categoryCount} danh mục")
+                            PreviewInfoRow("Ảnh hóa đơn", "${targetPreview.receiptCount} ảnh")
+                            PreviewInfoRow(
+                                "Cài đặt kèm theo",
+                                "${targetPreview.settings.currency.name} (${targetPreview.settings.currency.symbol}) · ${themeLabel(targetPreview.settings.themeMode)}",
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                text = "Xác nhận khôi phục sẽ thay thế toàn bộ dữ liệu giao dịch, danh mục, ảnh hóa đơn và giao diện/tiền tệ hiện tại. Khóa PIN trên máy không bị thay đổi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    if (displayedError != null) {
+                        Text(
+                            text = displayedError,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Hủy")
+                        }
+                        Button(
+                            onClick = onConfirmRestore,
+                            enabled = !isBusy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1.4f),
+                        ) {
+                            if (isBusy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onError,
+                                )
+                            } else {
+                                Text("Xác nhận khôi phục", maxLines = 1)
+                            }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+            }
         }
     }
 }

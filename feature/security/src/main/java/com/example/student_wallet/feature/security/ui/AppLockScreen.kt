@@ -2,7 +2,17 @@ package com.example.student_wallet.feature.security.ui
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -23,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.crypto.PinHasher
@@ -71,6 +87,7 @@ fun AppLockOverlayRoute(
     var showCorruptedReset by remember { mutableStateOf(false) }
     var autoPromptedBiometric by rememberSaveable { mutableStateOf(false) }
     var lockoutRemainingSec by remember { mutableLongStateOf(0L) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(state.lockoutUntilEpochMillis) {
         while (true) {
@@ -117,6 +134,7 @@ fun AppLockOverlayRoute(
         lockoutRemainingSeconds = lockoutRemainingSec,
         errorMessage = errorMessage,
         showCorruptedReset = showCorruptedReset,
+        shakeTrigger = shakeTrigger,
         onDigitClick = { digit ->
             if (isVerifying || lockoutRemainingSec > 0L || pinInput.length >= PinHasher.PIN_LENGTH) {
                 return@AppLockScreen
@@ -133,12 +151,15 @@ fun AppLockOverlayRoute(
                     when (result) {
                         PinVerifyResult.Success -> Unit
                         is PinVerifyResult.Incorrect -> {
+                            shakeTrigger++
                             errorMessage = "Mã PIN không đúng (còn ${result.remainingAttempts} lần thử)"
                         }
                         is PinVerifyResult.LockedOut -> {
+                            shakeTrigger++
                             errorMessage = null
                         }
                         PinVerifyResult.CorruptedKeystore -> {
+                            shakeTrigger++
                             showCorruptedReset = true
                             errorMessage = "Khóa bảo mật thiết bị đã thay đổi. Vui lòng đặt lại khóa PIN."
                         }
@@ -176,7 +197,29 @@ internal fun AppLockScreen(
     onBiometricClick: () -> Unit,
     onResetCorruptedClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shakeTrigger: Int = 0,
 ) {
+    val finance = MaterialTheme.financeColors
+    val pulseTransition = rememberInfiniteTransition(label = "lockHaloPulse")
+    val haloScale by pulseTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "lockHaloScale",
+    )
+    val haloAlpha by pulseTransition.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "lockHaloAlpha",
+    )
+
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -193,20 +236,45 @@ internal fun AppLockScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.size(92.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(32.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(86.dp)
+                            .graphicsLayer {
+                                scaleX = haloScale
+                                scaleY = haloScale
+                                alpha = haloAlpha
+                            }
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(finance.heroBannerStart, finance.heroBannerEnd),
+                                ),
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(22.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
                 }
                 Text(
                     text = "Mở khóa StudentWallet",
@@ -224,27 +292,29 @@ internal fun AppLockScreen(
                 PinDotsIndicator(
                     pinLength = pinLength,
                     isError = errorMessage != null || lockoutRemainingSeconds > 0L,
+                    shakeTrigger = shakeTrigger,
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
-                when {
-                    lockoutRemainingSeconds > 0L -> {
+                val statusBanner = when {
+                    lockoutRemainingSeconds > 0L ->
+                        "Nhập sai quá 5 lần. Thử lại sau ${lockoutRemainingSeconds}s"
+                    errorMessage != null -> errorMessage
+                    else -> ""
+                }
+                AnimatedContent(
+                    targetState = statusBanner,
+                    transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
+                    label = "lockErrorStatus",
+                ) { message ->
+                    if (message.isNotEmpty()) {
                         Text(
-                            text = "Nhập sai quá 5 lần. Thử lại sau ${lockoutRemainingSeconds}s",
+                            text = message,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                         )
-                    }
-                    errorMessage != null -> {
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    else -> {
+                    } else {
                         Spacer(modifier = Modifier.height(20.dp))
                     }
                 }
