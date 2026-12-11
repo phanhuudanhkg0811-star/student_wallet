@@ -62,4 +62,41 @@
         <item quantity="one">%1$d giao dịch</item>
         <item quantity="other">%1$d giao dịch</item>
     </plurals>
+    <string name="transaction_trends_tab">Xu hướng</string>
+    <string name="transaction_trends_title">Thu chi theo tháng</string>
+    <string name="transaction_trends_previous">Xem tháng trước</string>
+    <string name="transaction_trends_next">Xem tháng sau</string>
+    <string name="transaction_trends_current_month">Về tháng hiện tại</string>
+    <string name="transaction_trends_compare_with">So với tháng %1$s</string>
+    <string name="transaction_trends_partial_month">Tháng hiện tại chưa kết thúc. Số liệu đã ghi nhận được so với cả tháng trước, chưa quy đổi theo số ngày.</string>
+    <string name="transaction_trends_future_month">Tháng tương lai: chỉ tính những giao dịch đã ghi nhận cho tháng này.</string>
+    <string name="transaction_trends_recorded_data">Phân tích các giao dịch đã ghi nhận, không bao gồm giao dịch đã xóa.</string>
+    <string name="transaction_trends_empty">Chưa có giao dịch trong tháng này.</string>
+    <string name="transaction_trends_selected_month">Tháng đang xem</string>
+    <string name="transaction_trends_baseline_month">Tháng liền trước</string>
+    <string name="transaction_trends_unchanged">Không thay đổi về số tiền.</string>
+    <string name="transaction_trends_new_amount">Phát sinh %1$s so với mức 0 tháng trước.</string>
+    <string name="transaction_trends_increase">Tăng %1$s (%2$s%%).</string>
+    <string name="transaction_trends_decrease">Giảm %1$s (%2$s%%).</string>
+    <string name="transaction_trends_no_baseline">Tháng trước bằng 0 nên không tính phần trăm biến động.</string>
+    <string name="transaction_trends_net">Chênh lệch thu − chi</string>
+    <string name="transaction_trends_savings_rate">Tỷ lệ tiết kiệm tháng đang xem</string>
+    <string name="transaction_trends_baseline_rate">Tỷ lệ tiết kiệm tháng liền trước</string>
+    <string name="transaction_trends_percent">%1$s%%</string>
+    <string name="transaction_trends_undefined">Chưa xác định</string>
+    <string name="transaction_trends_formula" formatted="false">Tỷ lệ tiết kiệm = (thu − chi) / thu × 100%. Đây là chênh lệch giao dịch, không phải số tiền đã nạp vào hũ tiết kiệm.</string>
+    <string name="transaction_trends_no_income">Không có thu nhập nên chưa tính tỷ lệ tiết kiệm.</string>
+    <string name="transaction_trends_insights">Nhận xét từ giao dịch</string>
+    <string name="transaction_trends_no_insight">Cần có giao dịch để nhận xét xu hướng tháng này.</string>
+    <string name="transaction_trends_first_period">Tháng liền trước chưa có giao dịch để làm cơ sở nhận xét xu hướng.</string>
+    <string name="transaction_trends_expense_up">Chi tiêu đã ghi nhận cao hơn tháng liền trước.</string>
+    <string name="transaction_trends_expense_down">Chi tiêu đã ghi nhận thấp hơn tháng liền trước.</string>
+    <string name="transaction_trends_expense_stable">Chi tiêu đã ghi nhận bằng tháng liền trước.</string>
+    <string name="transaction_trends_deficit">Chi tiêu đang vượt thu nhập trong tháng đang xem.</string>
+    <string name="transaction_trends_surplus">Thu nhập đang cao hơn chi tiêu trong tháng đang xem.</string>
+    <string name="transaction_trends_balanced">Thu nhập và chi tiêu đang cân bằng trong tháng đang xem.</string>
+    <plurals name="transaction_trends_record_count">
+        <item quantity="one">Dựa trên %1$d giao dịch trong tháng.</item>
+        <item quantity="other">Dựa trên %1$d giao dịch trong tháng.</item>
+    </plurals>
 </resources>

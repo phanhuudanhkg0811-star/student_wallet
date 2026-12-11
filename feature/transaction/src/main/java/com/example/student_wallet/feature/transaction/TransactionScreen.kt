@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -28,6 +29,7 @@ import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.label
 import com.example.student_wallet.feature.transaction.ui.resourceId
+import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
 import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 import java.time.Instant
@@ -45,6 +47,7 @@ fun TransactionScreen(
     viewModel: TransactionViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(openEntryRequest) { viewModel.handleEntryRequest(openEntryRequest) }
@@ -63,11 +66,23 @@ fun TransactionScreen(
             }
         },
     ) { padding ->
-        TransactionContent(
-            state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
-            onFilter = viewModel::filter, onRetry = viewModel::retry,
-            modifier = Modifier.padding(padding),
-        )
+        Column(Modifier.padding(padding)) {
+            Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !showTrends, onClick = { showTrends = false },
+                    label = { Text(stringResource(R.string.transaction_title)) })
+                FilterChip(selected = showTrends, onClick = { showTrends = true },
+                    label = { Text(stringResource(R.string.transaction_trends_tab)) })
+            }
+            if (showTrends) {
+                MonthlyTrendsScreen(Modifier.weight(1f))
+            } else {
+                TransactionContent(
+                    state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
+                    onFilter = viewModel::filter, onRetry = viewModel::retry,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
     // Sheets/dialogs own separate windows; dismiss their windows while the app lock is visible.
     // The draft stays in the ViewModel and can be resumed after unlocking.

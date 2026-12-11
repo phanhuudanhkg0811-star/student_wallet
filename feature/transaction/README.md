@@ -22,4 +22,17 @@ Chứa giao diện & logic xử lý cho cụm **Quản lý giao dịch & Xu hư�
 
 Unit test bao phủ số học, validation, gợi ý danh mục, đổi ngày, lưu lặp, lỗi lưu, sửa và thời hạn Undo. `TransactionEditorDatabaseTest` trong `core/src/androidTest` kiểm tra các truy vấn trên SQLite thật.
 
-Các tính năng 02, 03, 04 (FTS và bộ lọc nâng cao), 17, 26 chưa được triển khai trong thay đổi này.
+## Feature 26 — So sánh thu chi theo tháng
+
+Trong tab giao dịch, chọn **Xu hướng** để xem tổng thu/chi của một tháng và tháng liền trước, chênh lệch bằng tiền và phần trăm MoM, chênh lệch thu − chi, tỷ lệ tiết kiệm và nhận xét tự động. Có thể chuyển tháng trong khoảng từ tháng có dữ liệu đầu tiên tới tháng hiện tại hoặc tháng có dữ liệu tương lai cuối cùng, và quay lại tháng hiện tại.
+
+- Thống kê dùng toàn bộ giao dịch đang hoạt động, độc lập bộ lọc danh sách. Thêm, sửa (kể cả chuyển ngày sang tháng khác), xóa và Undo cập nhật qua Flow của repository.
+- Gộp tháng theo múi giờ thiết bị bằng `YearMonth`; tháng liền trước luôn là tháng lịch ngay trước, kể cả khi không có dữ liệu. Tổng hợp trên `Dispatchers.Default`, không đổi schema Room hay contract core/app.
+- MoM = `(tháng đang xem − tháng trước) / tháng trước × 100%`. Nếu tháng trước bằng 0 thì chỉ hiện chênh lệch tiền, không gán phần trăm tăng trưởng.
+- Savings Rate = `(thu − chi) / thu × 100%`, làm tròn một chữ số thập phân bằng `BigDecimal`. Có thể âm khi chi vượt thu; không xác định khi thu bằng 0. Đây là chênh lệch giao dịch, độc lập số tiền nạp hũ tiết kiệm của module budget.
+- Tháng hiện tại có chú thích rằng dữ liệu chưa đủ tháng và đang so với cả tháng trước, không chuẩn hóa theo số ngày. Giao dịch tương lai đã lưu vẫn xem được và được đánh dấu tháng tương lai.
+- Đồng hồ tháng và múi giờ được đọc lại khi mở màn hình và mỗi 60 giây; tháng lịch sử đang chọn được giữ khi dữ liệu thay đổi. Cài đặt tiền tệ dùng cùng formatter hiện có, không quy đổi tỷ giá.
+
+Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao tháng/năm, múi giờ, dữ liệu xóa, cập nhật Flow, điều hướng, retry, đổi tiền tệ và chuyển tháng khi app đang mở. Cần smoke test giao diện trên thiết bị/emulator trước khi nghiệm thu.
+
+Các tính năng 02, 03, 04 (FTS và bộ lọc nâng cao), 17 chưa được triển khai.
