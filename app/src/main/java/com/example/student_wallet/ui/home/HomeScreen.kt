@@ -57,6 +57,7 @@ private data class SampleTx(
 @Composable
 fun HomeScreen(
     onOpenScanner: () -> Unit,
+    onOpenQrScanner: () -> Unit,
     onOpenGroup: () -> Unit,
     onOpenBudget: () -> Unit,
     onOpenTransaction: () -> Unit,
@@ -114,7 +115,7 @@ fun HomeScreen(
                         icon = Icons.Filled.QrCodeScanner,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        onClick = onOpenScanner,
+                        onClick = onOpenQrScanner,
                         modifier = Modifier.weight(1f),
                     )
                     QuickActionTile(
@@ -363,6 +364,7 @@ private fun HomeScreenPreview() {
     Student_walletTheme {
         HomeScreen(
             onOpenScanner = {},
+            onOpenQrScanner = {},
             onOpenGroup = {},
             onOpenBudget = {},
             onOpenTransaction = {},

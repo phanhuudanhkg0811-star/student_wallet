@@ -49,7 +49,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.budget.BudgetScreen
 import com.example.student_wallet.feature.group.GroupScreen
-import com.example.student_wallet.feature.scanner.ScannerScreen
+import com.example.student_wallet.feature.scanner.ScannerRoutes
+import com.example.student_wallet.feature.scanner.scannerGraph
 import com.example.student_wallet.feature.security.SecurityScreen
 import com.example.student_wallet.feature.security.audit.AuditJournalScreen
 import com.example.student_wallet.feature.security.lock.AppLockManager
@@ -64,7 +65,6 @@ private object AppRoutes {
     const val BUDGET = "budget"
     const val GROUP = "group"
     const val SECURITY = "security"
-    const val SCANNER = "scanner"
     const val AUDIT_JOURNAL = "audit_journal"
 }
 
@@ -197,7 +197,10 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
             composable(AppRoutes.HOME) {
                 HomeScreen(
                     onOpenScanner = {
-                        navController.navigate(AppRoutes.SCANNER) { launchSingleTop = true }
+                        navController.navigate(ScannerRoutes.HUB) { launchSingleTop = true }
+                    },
+                    onOpenQrScanner = {
+                        navController.navigate(ScannerRoutes.QR) { launchSingleTop = true }
                     },
                     onOpenGroup = { navigateToTab(AppRoutes.GROUP) },
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
@@ -217,7 +220,7 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
                     },
                 )
             }
-            composable(AppRoutes.SCANNER) { ScannerScreen() }
+            scannerGraph(navController)
             composable(AppRoutes.AUDIT_JOURNAL) {
                 AuditJournalScreen(onBack = { navController.popBackStack() })
             }
