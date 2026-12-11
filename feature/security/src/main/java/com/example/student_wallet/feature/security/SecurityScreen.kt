@@ -7,9 +7,13 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +29,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -58,7 +64,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -77,9 +86,16 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.components.SectionHeader
+import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
+import com.example.student_wallet.core.ui.motion.AnimatedEntrance
+import com.example.student_wallet.core.ui.motion.AnimatedMetricText
+import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.security.audit.AuditGrade
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.ui.AppLockSettingsCard
@@ -270,77 +286,108 @@ internal fun SecurityContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.security_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = stringResource(R.string.security_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                AnimatedEntrance(index = 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.security_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Text(
+                                text = stringResource(R.string.security_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        SecurityStatusChip(isPinEnabled = uiState.lockState.isPinEnabled)
+                    }
+                }
+            }
+
+            item {
+                AnimatedEntrance(index = 1) {
+                    FinancialHealthHeroBanner(
+                        score = uiState.currentAuditScore,
+                        grade = uiState.currentAuditGrade,
+                        onClick = onOpenAuditJournal,
                     )
                 }
             }
 
             item {
-                AppearanceSettingsCard(
-                    settings = uiState.settings,
-                    onSelectTheme = { onIntent(SecurityIntent.SelectTheme(it)) },
-                    onToggleDynamicColor = { onIntent(SecurityIntent.ToggleDynamicColor(it)) },
-                )
+                AnimatedEntrance(index = 2) {
+                    AppearanceSettingsCard(
+                        settings = uiState.settings,
+                        onSelectTheme = { onIntent(SecurityIntent.SelectTheme(it)) },
+                        onToggleDynamicColor = { onIntent(SecurityIntent.ToggleDynamicColor(it)) },
+                    )
+                }
             }
 
             item {
-                CurrencySettingsCard(
-                    selectedCurrency = uiState.settings.currency,
-                    onSelectCurrency = { onIntent(SecurityIntent.SelectCurrency(it)) },
-                )
+                AnimatedEntrance(index = 3) {
+                    CurrencySettingsCard(
+                        selectedCurrency = uiState.settings.currency,
+                        onSelectCurrency = { onIntent(SecurityIntent.SelectCurrency(it)) },
+                    )
+                }
             }
 
             item {
-                AppLockSettingsCard(
-                    lockState = uiState.lockState,
-                    biometricAvailability = biometricAvailability,
-                    onIntent = onIntent,
-                    cardContainer = { SettingsCard(content = it) },
-                    badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                    selectablePill = { label, selected, onClick, itemMod ->
-                        SelectablePill(label = label, selected = selected, onClick = onClick, modifier = itemMod)
-                    },
-                )
+                AnimatedEntrance(index = 4) {
+                    AppLockSettingsCard(
+                        lockState = uiState.lockState,
+                        biometricAvailability = biometricAvailability,
+                        onIntent = onIntent,
+                        cardContainer = { SettingsCard(content = it) },
+                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
+                        selectablePill = { label, selected, onClick, itemMod ->
+                            SelectablePill(label = label, selected = selected, onClick = onClick, modifier = itemMod)
+                        },
+                    )
+                }
             }
 
             item {
-                ExportReportCard(
-                    uiState = uiState,
-                    onIntent = onIntent,
-                )
+                AnimatedEntrance(index = 5) {
+                    ExportReportCard(
+                        uiState = uiState,
+                        onIntent = onIntent,
+                    )
+                }
             }
 
             item {
-                BackupRestoreCard(
-                    transactionCount = uiState.totalTransactionCount,
-                    isBusy = uiState.isBackupBusy,
-                    onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
-                    onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
-                    cardContainer = { SettingsCard(content = it) },
-                    badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                )
+                AnimatedEntrance(index = 6) {
+                    BackupRestoreCard(
+                        transactionCount = uiState.totalTransactionCount,
+                        isBusy = uiState.isBackupBusy,
+                        onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
+                        onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
+                        cardContainer = { SettingsCard(content = it) },
+                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
+                    )
+                }
             }
 
             item {
-                HomeWidgetCard(
-                    onPinWidgetClick = onPinWidgetClick,
-                    onQuickAddTestClick = onQuickAddTestClick,
-                    cardContainer = { SettingsCard(content = it) },
-                    badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
-                )
-            }
-
-            item {
-                SecurityRoadmapCard(onOpenAuditJournal = onOpenAuditJournal)
+                AnimatedEntrance(index = 7) {
+                    HomeWidgetCard(
+                        onPinWidgetClick = onPinWidgetClick,
+                        onQuickAddTestClick = onQuickAddTestClick,
+                        cardContainer = { SettingsCard(content = it) },
+                        badgeIcon = { icon, container, content -> IconBadge(icon, container, content) },
+                    )
+                }
             }
         }
     }
@@ -362,6 +409,7 @@ private fun AppearanceSettingsCard(
                 ThemeOptionChip(
                     label = "Theo máy",
                     icon = Icons.Filled.PhoneAndroid,
+                    mode = ThemeMode.SYSTEM,
                     selected = settings.themeMode == ThemeMode.SYSTEM,
                     onClick = { onSelectTheme(ThemeMode.SYSTEM) },
                     modifier = Modifier.weight(1f),
@@ -369,6 +417,7 @@ private fun AppearanceSettingsCard(
                 ThemeOptionChip(
                     label = "Sáng",
                     icon = Icons.Filled.LightMode,
+                    mode = ThemeMode.LIGHT,
                     selected = settings.themeMode == ThemeMode.LIGHT,
                     onClick = { onSelectTheme(ThemeMode.LIGHT) },
                     modifier = Modifier.weight(1f),
@@ -376,6 +425,7 @@ private fun AppearanceSettingsCard(
                 ThemeOptionChip(
                     label = "Tối",
                     icon = Icons.Filled.DarkMode,
+                    mode = ThemeMode.DARK,
                     selected = settings.themeMode == ThemeMode.DARK,
                     onClick = { onSelectTheme(ThemeMode.DARK) },
                     modifier = Modifier.weight(1f),
@@ -615,61 +665,146 @@ private fun ExportReportCard(
 }
 
 @Composable
-private fun SecurityRoadmapCard(onOpenAuditJournal: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = stringResource(R.string.security_roadmap_section))
-        SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenAuditJournal)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+private fun SecurityStatusChip(isPinEnabled: Boolean) {
+    val finance = MaterialTheme.financeColors
+    val bgColor by animateColorAsState(
+        targetValue = if (isPinEnabled) finance.income.copy(alpha = 0.14f) else finance.surfaceSubtle,
+        animationSpec = tween(260),
+        label = "secStatusBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isPinEnabled) finance.income else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(260),
+        label = "secStatusFg",
+    )
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(bgColor)
+            .border(1.dp, contentColor.copy(alpha = 0.25f), RoundedCornerShape(99.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = if (isPinEnabled) Icons.Filled.Lock else Icons.Filled.LockOpen,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = if (isPinEnabled) "PIN đã bật" else "Chưa khóa",
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun FinancialHealthHeroBanner(
+    score: Int,
+    grade: AuditGrade,
+    onClick: () -> Unit,
+) {
+    val finance = MaterialTheme.financeColors
+    val shape = RoundedCornerShape(24.dp)
+    val hasData = grade != AuditGrade.NO_DATA
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(finance.heroBannerStart, finance.heroBannerEnd),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f)),
+                ),
+                shape = shape,
+            )
+            .pressScaleClickable(pressedScale = 0.975f, onClick = onClick),
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(finance.heroGlow.copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(size.width * 0.85f, size.height * 0.25f),
+                    radius = size.width * 0.42f,
+                ),
+                radius = size.width * 0.42f,
+                center = Offset(size.width * 0.85f, size.height * 0.25f),
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                IconBadge(
-                    icon = Icons.Filled.Insights,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                Text(
+                    text = "Sức khỏe tài chính tháng này",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = Color.White.copy(alpha = 0.84f),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
-                        text = "Nhật ký kỷ luật tài chính",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = if (hasData) grade.label else "Nhật ký kỷ luật",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = Color.White,
                     )
-                    Text(
-                        text = "Feature 12 · Financial Score 0–100 & Heatmap Calendar",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.CallMade,
+                        contentDescription = "Mở Nhật ký kỷ luật",
+                        tint = Color(0xFF86EFAC),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                Icon(
-                    imageVector = Icons.Filled.ChevronRight,
-                    contentDescription = "Mở Nhật ký kỷ luật",
-                    tint = MaterialTheme.colorScheme.primary,
+                Text(
+                    text = if (hasData) {
+                        "Chạm để xem phân tích 4 trụ cột & Heatmap 12 tuần"
+                    } else {
+                        "Mở Audit Journal xem điểm kỷ luật 0–100 & chế độ mẫu"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.78f),
                 )
             }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            AnimatedCircularScoreRing(
+                progress = if (hasData) score / 100f else 0.25f,
+                displayValue = if (hasData) score else 0,
+                size = 66.dp,
+                strokeWidth = 6.5.dp,
+                activeColor = Color(0xFF86EFAC),
+                activeAccentColor = Color.White,
+                trackColor = Color.White.copy(alpha = 0.18f),
+                textColor = Color.White,
+                suffix = if (hasData) "%" else "",
+                valueTextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+            )
         }
     }
 }
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-    }
+    FinoraCard(content = content)
 }
 
 @Composable
@@ -681,17 +816,41 @@ private fun SelectableOptionSurface(
     content: @Composable (contentColor: Color) -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background
-    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val container by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.financeColors.surfaceSubtle
+        },
+        animationSpec = tween(220),
+        label = "pillContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(220),
+        label = "pillContent",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.financeColors.cardBorder
+        },
+        animationSpec = tween(220),
+        label = "pillBorder",
+    )
 
     Surface(
         shape = shape,
         color = container,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
         modifier = modifier
             .clip(shape)
-            .clickable(onClick = onClick),
+            .pressScaleClickable(pressedScale = 0.94f, onClick = onClick),
     ) {
         content(contentColor)
     }
@@ -701,22 +860,45 @@ private fun SelectableOptionSurface(
 private fun ThemeOptionChip(
     label: String,
     icon: ImageVector,
+    mode: ThemeMode,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = WalletMotion.SnappySpring,
+        label = "themeIconScale_${mode.name}",
+    )
+
     SelectableOptionSurface(
         selected = selected,
         onClick = onClick,
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         modifier = modifier,
     ) { contentColor ->
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .size(19.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                )
+                ThemePreviewSwatch(mode = mode)
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -724,6 +906,51 @@ private fun ThemeOptionChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun ThemePreviewSwatch(mode: ThemeMode) {
+    Canvas(
+        modifier = Modifier
+            .size(12.dp)
+            .clip(CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape),
+    ) {
+        when (mode) {
+            ThemeMode.LIGHT -> {
+                drawCircle(color = Color(0xFFF4F9F6))
+                drawArc(
+                    color = Color(0xFF0A6847),
+                    startAngle = -90f,
+                    sweepAngle = 140f,
+                    useCenter = true,
+                )
+            }
+            ThemeMode.DARK -> {
+                drawCircle(color = Color(0xFF09110E))
+                drawArc(
+                    color = Color(0xFF34D399),
+                    startAngle = -90f,
+                    sweepAngle = 140f,
+                    useCenter = true,
+                )
+            }
+            ThemeMode.SYSTEM -> {
+                drawArc(
+                    color = Color(0xFFF4F9F6),
+                    startAngle = 90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                )
+                drawArc(
+                    color = Color(0xFF09110E),
+                    startAngle = -90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                )
+            }
         }
     }
 }
@@ -818,11 +1045,10 @@ private fun StatMiniColumn(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
+        AnimatedMetricText(
             text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
             color = valueColor,
-            maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
         )
     }
 }
@@ -872,6 +1098,8 @@ private fun SecurityScreenPreview() {
                     totalExpense = 2_450_000L,
                     netBalance = 2_550_000L,
                 ),
+                currentAuditScore = 92,
+                currentAuditGrade = AuditGrade.EXCELLENT,
             ),
             biometricAvailability = BiometricAvailability.AVAILABLE,
             onIntent = {},

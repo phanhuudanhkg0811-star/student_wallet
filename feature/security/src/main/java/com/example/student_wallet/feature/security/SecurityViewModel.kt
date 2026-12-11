@@ -9,6 +9,7 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.feature.security.audit.AuditJournalAnalyzer
 import com.example.student_wallet.feature.security.backup.WalletBackupCoordinator
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.lock.AppLockState
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 class SecurityViewModel(
@@ -51,6 +53,7 @@ class SecurityViewModel(
     ) { settings, transactions, lockState, local ->
         latestTransactions.value = transactions
         val filtered = PersonalReportBuilder.filterByPeriod(transactions, local.selectedPeriod)
+        val currentMonthAudit = AuditJournalAnalyzer.analyzeMonth(transactions, YearMonth.now())
         SecurityUiState(
             settings = settings,
             lockState = lockState,
@@ -62,6 +65,8 @@ class SecurityViewModel(
             periodStats = PersonalReportBuilder.summarize(filtered),
             isExporting = local.isExporting,
             totalTransactionCount = transactions.count { !it.isDeleted },
+            currentAuditScore = currentMonthAudit.score,
+            currentAuditGrade = currentMonthAudit.grade,
             activeBackupDialog = local.activeBackupDialog,
             backupDialogError = local.backupDialogError,
             isBackupBusy = local.isBackupBusy,
