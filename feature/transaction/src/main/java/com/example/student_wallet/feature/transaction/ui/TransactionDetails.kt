@@ -1,5 +1,9 @@
 package com.example.student_wallet.feature.transaction.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,13 +11,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
@@ -24,7 +34,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionDetails(
     transaction: Transaction,
@@ -33,13 +42,19 @@ internal fun TransactionDetails(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    originY: Float = .5f,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val reveal = remember(transaction.id) { Animatable(0f) }
+        LaunchedEffect(reveal) { reveal.animateTo(1f, tween(320)) }
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            Modifier.fillMaxSize().graphicsLayer {
+                transformOrigin = TransformOrigin(.18f, originY)
+                scaleX = .84f + .16f * reveal.value
+                scaleY = .65f + .35f * reveal.value
+                alpha = reveal.value
+            }.background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SheetHeading(stringResource(R.string.transaction_details), !busy, onDismiss)
@@ -47,6 +62,7 @@ internal fun TransactionDetails(
                 CategoryBadge(transaction.categoryEmoji, onHero = true)
                 Text(transaction.note.ifBlank { transaction.categoryName }, style = MaterialTheme.typography.titleMedium)
                 Text(MoneyFormatter.formatSigned(transaction.amount, transaction.type == TransactionType.INCOME, currency),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                     style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
             }
             AnimatedEntrance(index = 1) {
