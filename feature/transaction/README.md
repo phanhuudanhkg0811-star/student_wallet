@@ -44,4 +44,12 @@ Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao 
 
 Chạy `:feature:transaction:connectedDebugAndroidTest` trên thiết bị để kiểm tra Room thật. `RoomLedgerIndexTest` ghi p50/p95 vào Logcat với tag `LedgerSearch` cho 100 lượt tìm và lọc trên 10.000 dòng sau khi làm nóng. Đối chiếu với mục tiêu dưới 16 ms trên thiết bị demo. Phép đo không gồm tạo chỉ mục ban đầu hoặc vẽ giao diện.
 
-Các tính năng 02, 03 và 17 chưa được triển khai.
+## Khoản chi định kỳ (03)
+
+Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Nhập tên, số tiền, danh mục chi, phương thức thanh toán và ngày hằng tháng. Kiểm tra kỳ đầu tiên trước khi lưu. Xóa lịch chỉ dừng các kỳ sau. Thông báo xác nhận là tùy chọn và chỉ hiển thị số lượng giao dịch.
+
+- Mốc ghi sổ là 00:01 theo giờ địa phương. Nếu đã qua mốc của tháng này, lịch bắt đầu từ tháng sau. Ngày 29–31 được giới hạn ở ngày cuối tháng khi cần.
+- Một tác vụ WorkManager hằng ngày kiểm tra tất cả lịch. Android có thể trì hoãn tác vụ. Khi chạy lại, tác vụ ghi bù từng kỳ đã đến hạn theo mốc ban đầu. Lịch mất danh mục chi sẽ được bỏ qua và đánh dấu trên giao diện.
+- DataStore riêng của module lưu lịch, tháng tiếp theo và ID tạm do Room tạo trong lúc ghi. Nếu bị ngắt trước khi cập nhật tháng, tác vụ đối chiếu ID và thời gian trong sổ trước khi thử lại. Giao dịch được ghi qua `TransactionRepository`. Schema Room dùng chung giữ nguyên.
+
+Các tính năng 02 và 17 chưa được triển khai.

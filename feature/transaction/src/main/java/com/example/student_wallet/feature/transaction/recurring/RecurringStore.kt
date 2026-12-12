@@ -1,0 +1,109 @@
+package com.example.student_wallet.feature.transaction.recurring
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.withTransaction
+import com.example.student_wallet.core.data.local.AppDatabase
+import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.repository.TransactionRepository
+import java.time.YearMonth
+import java.time.ZonedDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+internal val Context.expenseSchedules by preferencesDataStore("monthly_expenses")
+
+internal class RecurringStore(
+    private val data: DataStore<Preferences>,
+    private val ledger: AppDatabase,
+    private val repository: TransactionRepository,
+    private val scheduler: ExpenseScheduler,
+) {
+    // One instance shared by the screen and WorkManager. Removal waits for an in-flight posting.
+    private val mutex = Mutex()
+    val schedules = data.data.map { preferences ->
+        preferences.asMap().map { (key, value) ->
+            val json = JSONObject(value as String)
+            ExpenseSchedule(
+                key.name,
+                MonthlyExpense(
+                    json.getString("name"), json.getLong("amount"), json.getInt("day"),
+                    json.getLong("category"), PaymentMethod.valueOf(json.getString("payment")),
+                ),
+                YearMonth.parse(json.getString("month")),
+                if (json.has("pending")) json.getLong("pending") else null,
+            )
+        }.sortedBy { it.date }
+    }
+
+    private suspend fun save(plan: ExpenseSchedule) {
+        val json = with(plan.expense) {
+            JSONObject().put("name", name).put("amount", amount).put("day", day)
+                .put("category", categoryId).put("payment", payment.name)
+                .put("month", plan.month.toString()).put("pending", plan.pendingId)
+        }
+        data.edit { it[stringPreferencesKey(plan.id)] = json.toString() }
+    }
+
+    suspend fun add(expense: MonthlyExpense, now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
+        require(repository.observeCategories().first().any {
+            it.id == expense.categoryId && it.type == TransactionType.EXPENSE
+        })
+        scheduler.ensure(now)
+        save(expense.start(now))
+    }
+
+    suspend fun remove(id: String) = mutex.withLock {
+        val remaining = data.edit { it.remove(stringPreferencesKey(id)) }
+        if (remaining.asMap().isEmpty()) scheduler.cancel()
+    }
+
+    suspend fun postDue(now: ZonedDateTime): Int = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val plans = schedules.first()
+            if (plans.isEmpty()) {
+                scheduler.cancel()
+                return@withLock 0
+            }
+            val categories = repository.observeCategories().first()
+                .filter { it.type == TransactionType.EXPENSE }.associateBy { it.id }
+            var count = 0
+            for (initial in plans) {
+                val category = categories[initial.expense.categoryId] ?: continue
+                var plan = initial
+                while (plan.due(now.zone) <= now) {
+                    val transaction = plan.transaction(category, now.zone)
+                    ledger.withTransaction {
+                        // Journal Room's generated ID before commit. If the process dies between
+                        // commit and advancing the month, only replay a rolled-back insertion.
+                        val committed = plan.pendingId?.let { id ->
+                            ledger.openHelper.writableDatabase.query(
+                                "SELECT 1 FROM transactions WHERE id = ? AND timestampEpochMillis = ?",
+                                arrayOf(id, transaction.timestampEpochMillis),
+                            ).use { it.moveToFirst() }
+                        } == true
+                        if (!committed) {
+                            val id = repository.addTransaction(transaction)
+                            save(plan.copy(pendingId = id))
+                        }
+                    }
+                    plan = plan.advance()
+                    save(plan)
+                    count++
+                }
+            }
+            scheduler.reschedule(now)
+            count
+        }
+    }
+}
