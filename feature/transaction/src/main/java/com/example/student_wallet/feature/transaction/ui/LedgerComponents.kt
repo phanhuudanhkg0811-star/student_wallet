@@ -21,14 +21,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.ui.components.WalletOrnaments
 import com.example.student_wallet.core.ui.motion.WalletMotion
@@ -121,19 +122,29 @@ internal fun LedgerHero(content: @Composable ColumnScope.() -> Unit) {
 internal fun CategoryBadge(emoji: String, onHero: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < .5f
+    val amber = if (dark) Color(0xFFE3C581) else Color(0xFF946617)
     val (icon, tint) = when (emoji) {
-        "🍜", "🍴" -> Icons.Outlined.Restaurant to (if (dark) Color(0xFFE3C581) else Color(0xFF946617))
-        "☕" -> Icons.Outlined.LocalCafe to (if (dark) Color(0xFFE1A693) else Color(0xFFA35E48))
-        "🚌" -> Icons.Outlined.DirectionsBus to colors.tertiary
-        "📚" -> Icons.Outlined.MenuBook to colors.primary
+        "🍜", "🍴" -> Icons.Outlined.Restaurant to colors.primary
+        "☕" -> Icons.Outlined.LocalCafe to amber
+        "🚌" -> Icons.Outlined.DirectionsBus to amber
+        "📚" -> Icons.Outlined.MenuBook to colors.tertiary
         "🏠" -> Icons.Outlined.Home to colors.tertiary
         "🛒" -> Icons.Outlined.ShoppingBag to (if (dark) Color(0xFFE1A693) else Color(0xFFA35E48))
         "🎮" -> Icons.Outlined.SportsEsports to (if (dark) Color(0xFFCDB8F5) else Color(0xFF7355A3))
         "💸" -> Icons.Outlined.AccountBalanceWallet to colors.primary
         else -> null to colors.primary
     }
+    val motion = if (onHero && !LocalInspectionMode.current) {
+        val pop = remember(emoji) { Animatable(.55f) }
+        LaunchedEffect(pop) { pop.animateTo(1f, WalletMotion.GentleSpring) }
+        Modifier.graphicsLayer {
+            scaleX = pop.value
+            scaleY = pop.value
+            rotationZ = (pop.value - 1f) * 32f
+        }
+    } else Modifier
     Box(
-        Modifier.size(if (onHero) 46.dp else 38.dp)
+        Modifier.size(if (onHero) 50.dp else 38.dp).then(motion)
             .background(if (onHero) Color.White.copy(alpha = .17f) else tint.copy(alpha = .12f), MaterialTheme.shapes.extraSmall),
         contentAlignment = Alignment.Center,
     ) {

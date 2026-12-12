@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -156,7 +161,8 @@ private fun SavingsCard(comparison: MonthlyComparison, currency: CurrencyOption)
                     Text(stringResource(R.string.transaction_trends_net), style = MaterialTheme.typography.labelLarge)
                     AnimatedContent(MoneyFormatter.format(comparison.current.net, currency),
                         transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "net") {
-                        Text(it, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(it, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                 }
                 val rate = comparison.current.savingsRate
@@ -203,7 +209,12 @@ private fun SavingsRing(rate: BigDecimal) {
 @Composable
 private fun InsightsCard(comparison: MonthlyComparison) {
     LedgerPanel {
-        Text(stringResource(R.string.transaction_trends_insights), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(8.dp))
+            Text(stringResource(R.string.transaction_trends_insights), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold)
+        }
         if (comparison.current.count == 0) {
             Text(stringResource(R.string.transaction_trends_no_insight))
         } else {
@@ -228,12 +239,13 @@ private fun MetricRow(title: String, value: String) {
     // Stack labels and values to remain readable at large system font sizes.
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(value, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 }
 
 private fun YearMonth.label(): String = format(DateTimeFormatter.ofPattern("MM/yyyy"))
-private fun BigDecimal.label(): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).apply {
+internal fun BigDecimal.label(): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).apply {
     minimumFractionDigits = 1
     maximumFractionDigits = 1
 }.format(this)

@@ -7,6 +7,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -79,6 +81,9 @@ internal fun SearchBar(
     }
 }
 
+private fun isQuickDate(from: LocalDate?, through: LocalDate?, today: LocalDate) =
+    from == through && (from == null || from == today || from == today.minusDays(1))
+
 private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
@@ -123,82 +128,103 @@ internal fun SearchFilterSheet(
     val start = (min ?: 0L).coerceAtMost(ceiling)
     val end = (max ?: ceiling).coerceIn(start, ceiling)
     ModalBottomSheet(
-        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
+        onDismissRequest = onDismiss, dragHandle = null, containerColor = MaterialTheme.colorScheme.background,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        var expanded by rememberSaveable {
+            mutableStateOf(query.payments.isNotEmpty() || !isQuickDate(query.from, query.through, LocalDate.now()))
+        }
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 18.dp).padding(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetHeading(stringResource(R.string.transaction_filters), onBack = onDismiss)
-            val all = stringResource(R.string.transaction_all)
-            LedgerPicker(
-                label = stringResource(R.string.transaction_category),
-                value = categories.find { it.id == categoryId }?.name ?: all,
-                options = listOf(null) + categories,
-                optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
-            ) { categoryId = it?.id }
-            Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
-            val today = LocalDate.now()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(null, today, today.minusDays(1)).forEach { date ->
-                    FilterChip(
-                        selected = from == date && through == date,
-                        onClick = {
-                            from = date
-                            through = date
-                        },
-                        label = { Text(stringResource(when (date) {
-                            null -> R.string.transaction_all_dates
-                            today -> R.string.transaction_today
-                            else -> R.string.transaction_yesterday
-                        })) },
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val all = stringResource(R.string.transaction_all)
+                LedgerPicker(
+                    label = stringResource(R.string.transaction_category),
+                    value = categories.find { it.id == categoryId }?.name ?: all,
+                    options = listOf(null) + categories,
+                    optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
+                ) { categoryId = it?.id }
+                Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
+                val today = LocalDate.now()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(null, today, today.minusDays(1)).forEach { date ->
+                        FilterChip(
+                            selected = from == date && through == date,
+                            onClick = {
+                                from = date
+                                through = date
+                            },
+                            label = { Text(stringResource(when (date) {
+                                null -> R.string.transaction_all_dates
+                                today -> R.string.transaction_today
+                                else -> R.string.transaction_yesterday
+                            })) },
+                        )
+                    }
+                }
+                Text(stringResource(R.string.transaction_amount), style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AmountLimit(lower, R.string.transaction_min_label, Modifier.weight(1f)) { lower = it }
+                    AmountLimit(upper, R.string.transaction_max_label, Modifier.weight(1f)) { upper = it }
+                }
+                if (invalidAmounts) {
+                    Text(stringResource(R.string.transaction_invalid_amounts), color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text(
+                        LedgerSearch(minimum = min, maximum = max)
+                            .filterSummary(currency).ifEmpty { stringResource(R.string.transaction_all_amounts) },
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickingStart = true }, modifier = Modifier.weight(1f)) {
-                    Text(from?.format(dateFormat) ?: stringResource(R.string.transaction_start_date))
+                if (invalidDates) Text(stringResource(R.string.transaction_invalid_dates), color = MaterialTheme.colorScheme.error)
+                OutlinedButton(
+                    onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Icon(Icons.Default.Tune, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.transaction_advanced), modifier = Modifier.weight(1f))
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
                 }
-                OutlinedButton(onClick = { pickingStart = false }, modifier = Modifier.weight(1f)) {
-                    Text(through?.format(dateFormat) ?: stringResource(R.string.transaction_end_date))
+                androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { pickingStart = true }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f)) {
+                                Text(from?.format(dateFormat) ?: stringResource(R.string.transaction_start_date))
+                            }
+                            OutlinedButton(onClick = { pickingStart = false }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f)) {
+                                Text(through?.format(dateFormat) ?: stringResource(R.string.transaction_end_date))
+                            }
+                        }
+                        RangeSlider(
+                            value = start.toFloat()..end.toFloat(),
+                            valueRange = 0f..ceiling.toFloat(),
+                            onValueChange = { range ->
+                                if (range.start != start.toFloat()) {
+                                    lower = range.start.roundToLong().takeIf { it > 0 }?.toString().orEmpty()
+                                }
+                                if (range.endInclusive != end.toFloat()) {
+                                    upper = if (range.endInclusive >= ceiling.toFloat()) "" else range.endInclusive.roundToLong().toString()
+                                }
+                            },
+                        )
+                        Text(stringResource(R.string.transaction_payment), style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PaymentMethod.entries.forEach { method ->
+                                FilterChip(
+                                    selected = method in payments,
+                                    onClick = { payments = if (method in payments) payments - method else payments + method },
+                                    label = { Text(method.label()) },
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-            if (invalidDates) Text(stringResource(R.string.transaction_invalid_dates), color = MaterialTheme.colorScheme.error)
-            Text(stringResource(R.string.transaction_amount), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AmountLimit(lower, R.string.transaction_min_label, Modifier.weight(1f)) { lower = it }
-                AmountLimit(upper, R.string.transaction_max_label, Modifier.weight(1f)) { upper = it }
-            }
-            if (invalidAmounts) {
-                Text(stringResource(R.string.transaction_invalid_amounts), color = MaterialTheme.colorScheme.error)
-            } else {
-                Text(
-                    LedgerSearch(minimum = min, maximum = max)
-                        .filterSummary(currency).ifEmpty { stringResource(R.string.transaction_all_amounts) },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            RangeSlider(
-                value = start.toFloat()..end.toFloat(),
-                valueRange = 0f..ceiling.toFloat(),
-                onValueChange = { range ->
-                    if (range.start != start.toFloat()) {
-                        lower = range.start.roundToLong().takeIf { it > 0 }?.toString().orEmpty()
-                    }
-                    if (range.endInclusive != end.toFloat()) {
-                        upper = if (range.endInclusive >= ceiling.toFloat()) "" else range.endInclusive.roundToLong().toString()
-                    }
-                },
-            )
-            Text(stringResource(R.string.transaction_payment), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaymentMethod.entries.forEach { method ->
-                    FilterChip(
-                        selected = method in payments,
-                        onClick = { payments = if (method in payments) payments - method else payments + method },
-                        label = { Text(method.label()) },
-                    )
+                if (!expanded && (payments.isNotEmpty() || !isQuickDate(from, through, today))) {
+                    Text(LedgerSearch(from = from, through = through, payments = payments.toSet()).filterSummary(currency),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
             Button(
@@ -213,7 +239,6 @@ internal fun SearchFilterSheet(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onApply(LedgerSearch(text = query.text, type = query.type)) },
             ) { Text(stringResource(R.string.transaction_clear_filters)) }
-            Spacer(Modifier.height(12.dp))
         }
     }
     pickingStart?.let { isStart ->
