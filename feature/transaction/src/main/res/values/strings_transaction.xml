@@ -1,6 +1,12 @@
 <resources>
+    <string name="transaction_heading">Giao dịch</string>
+    <string name="transaction_time">Thời gian</string>
+    <string name="transaction_all_dates">Mọi ngày</string>
+    <string name="transaction_amount_currency">Số tiền · %1$s</string>
+    <string name="transaction_chart_expenses">Chi tiêu trong 6 tháng</string>
+    <string name="transaction_chart_month">Tháng %1$s, chi %2$s</string>
     <string name="transaction_title">Sổ thu chi</string>
-    <string name="transaction_search">Tìm ghi chú, danh mục</string>
+    <string name="transaction_search">Tìm giao dịch</string>
     <string name="transaction_clear_search">Xóa từ khóa</string>
     <string name="transaction_filters">Bộ lọc giao dịch</string>
     <string name="transaction_period">Khoảng ngày</string>
@@ -15,16 +21,16 @@
     <string name="transaction_maximum">Đến %1$s</string>
     <string name="transaction_all_amounts">Mọi mức tiền</string>
     <string name="transaction_apply">Áp dụng bộ lọc</string>
-    <string name="transaction_clear_filters">Bỏ lọc ngày, tiền và phương thức</string>
+    <string name="transaction_clear_filters">Xóa bộ lọc</string>
     <string name="transaction_reset_search">Đặt lại</string>
     <string name="transaction_search_failed">Chưa tìm được giao dịch. Hãy thử lại.</string>
     <string name="transaction_all">Tất cả</string>
-    <string name="transaction_expense">Chi tiêu</string>
-    <string name="transaction_income">Thu nhập</string>
-    <string name="transaction_total_income">Tổng thu</string>
+    <string name="transaction_expense">Khoản chi</string>
+    <string name="transaction_income">Khoản thu</string>
+    <string name="transaction_total_income">Thu trong danh sách</string>
     <string name="transaction_matched_income">Thu sau lọc</string>
     <string name="transaction_matched_expense">Chi sau lọc</string>
-    <string name="transaction_total_expense">Tổng chi</string>
+    <string name="transaction_total_expense">Chi trong danh sách</string>
     <string name="transaction_loading">Đang tải giao dịch…</string>
     <string name="transaction_load_failed">Không tải được dữ liệu. Hãy thử lại.</string>
     <string name="transaction_retry">Thử lại</string>
@@ -43,7 +49,7 @@
     <string name="transaction_note">Ghi chú</string>
     <string name="transaction_note_hint">Ví dụ: Cơm trưa, tiền trọ, lương…</string>
     <string name="transaction_suggestion">Gợi ý từ ghi chú: %1$s %2$s</string>
-    <string name="transaction_payment">Phương thức thanh toán</string>
+    <string name="transaction_payment">Thanh toán</string>
     <string name="transaction_cash">Tiền mặt</string>
     <string name="transaction_bank_transfer">Chuyển khoản</string>
     <string name="transaction_momo">MoMo</string>
@@ -56,7 +62,7 @@
     <string name="transaction_save">Lưu giao dịch</string>
     <string name="transaction_saving">Đang lưu…</string>
     <string name="transaction_save_changes">Lưu thay đổi</string>
-    <string name="transaction_delete">Xóa</string>
+    <string name="transaction_delete">Xóa giao dịch</string>
     <string name="transaction_undo">Hoàn tác</string>
     <plurals name="transaction_deleted">
         <item quantity="one">Đã xóa %1$s · %2$d giây</item>

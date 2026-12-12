@@ -8,6 +8,7 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +24,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
+data class ExpenseBar(val month: YearMonth, val amount: Long, val selectable: Boolean)
+
 data class MonthlyTrendsState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
+    val bars: List<ExpenseBar> = emptyList(),
     val comparison: MonthlyComparison? = null,
     val currentMonth: YearMonth? = null,
     val canGoBack: Boolean = false,
@@ -66,7 +70,15 @@ class MonthlyTrendsViewModel(
             val month = selected ?: snapshot.calendar.month
             val earliest = minOf(snapshot.index.earliest ?: month, snapshot.calendar.month, month)
             val latest = maxOf(snapshot.index.latest ?: month, snapshot.calendar.month, month)
+            // Keep all six positions stable when picking a bar within the same page.
+            val page = ChronoUnit.MONTHS.between(month, latest) / 6
+            val first = latest.minusMonths(page * 6 + 5)
+            val bars = List(6) { index ->
+                val period = first.plusMonths(index.toLong())
+                ExpenseBar(period, snapshot.index.compare(period).current.expense, period >= earliest)
+            }
             MonthlyTrendsState(
+                bars = bars,
                 isLoading = false,
                 comparison = snapshot.index.compare(month), currentMonth = snapshot.calendar.month,
                 canGoBack = month > earliest, canGoForward = month < latest, currency = snapshot.currency,
@@ -76,6 +88,10 @@ class MonthlyTrendsViewModel(
             emit(MonthlyTrendsState(isLoading = false, loadFailed = true))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), MonthlyTrendsState())
+
+    fun selectBar(month: YearMonth) {
+        if (uiState.value.bars.any { it.month == month && it.selectable }) selectedMonth.value = month
+    }
 
     fun previousMonth() {
         val state = uiState.value

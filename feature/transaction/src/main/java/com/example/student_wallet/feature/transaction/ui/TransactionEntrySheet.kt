@@ -1,49 +1,31 @@
 package com.example.student_wallet.feature.transaction.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.TransactionUiState
 import com.example.student_wallet.feature.transaction.entry.CategorySuggester
@@ -54,7 +36,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionEntrySheet(
     state: TransactionUiState,
@@ -69,82 +51,95 @@ internal fun TransactionEntrySheet(
     val categories = state.categories.filter { it.type == draft.type }
     val suggestion = CategorySuggester.suggest(draft.note, draft.type, categories)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
+        dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        val focus = LocalFocusManager.current
+        val pressKey: (String) -> Unit = { key ->
+            focus.clearFocus()
+            onKey(key)
+        }
         Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().imePadding().padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(if (draft.original == null) R.string.transaction_add else R.string.transaction_edit), style = MaterialTheme.typography.headlineSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TransactionType.entries.forEach { type ->
-                    FilterChip(selected = draft.type == type, enabled = editable,
-                        onClick = { if (type != draft.type) onChange { it.copy(type = type, categoryId = null) } },
-                        label = { Text(type.label()) })
+            SheetHeading(stringResource(if (draft.original == null) R.string.transaction_add else R.string.transaction_edit),
+                editable, onDismiss)
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LedgerSegments(TransactionType.entries.map { it.label() }, draft.type.ordinal, editable) { index ->
+                    val type = TransactionType.entries[index]
+                    if (type != draft.type) onChange { it.copy(type = type, categoryId = null) }
+                }
+                AmountDisplay(draft.expression, state.currency, draft.type)
+                OutlinedTextField(
+                    value = draft.note, onValueChange = { note -> onChange { it.copy(note = note.take(500)) } },
+                    enabled = editable, label = { Text(stringResource(R.string.transaction_note)) },
+                    placeholder = { Text(stringResource(R.string.transaction_note_hint)) },
+                    modifier = Modifier.fillMaxWidth(), maxLines = 3, shape = MaterialTheme.shapes.extraSmall,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+                if (suggestion != null && suggestion.id != draft.categoryId) {
+                    AssistChip(enabled = editable, onClick = { onChange { it.copy(categoryId = suggestion.id) } },
+                        label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, suggestion.name)) })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val selected = categories.find { it.id == draft.categoryId }
+                    LedgerPicker(
+                        label = stringResource(R.string.transaction_category),
+                        value = selected?.name ?: stringResource(R.string.transaction_confirm),
+                        options = categories, optionText = { "${it.emoji} ${it.name}" },
+                        modifier = Modifier.weight(1f), enabled = editable,
+                    ) { category -> onChange { it.copy(categoryId = category.id) } }
+                    LedgerPicker(
+                        label = stringResource(R.string.transaction_payment),
+                        value = draft.paymentMethod.label(), options = PaymentMethod.entries, optionText = { it.label() },
+                        modifier = Modifier.weight(1f), enabled = editable,
+                    ) { method -> onChange { it.copy(paymentMethod = method) } }
+                }
+                if (categories.isEmpty()) Text(stringResource(R.string.transaction_no_categories))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true }, enabled = editable,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraSmall,
+                        contentPadding = PaddingValues(4.dp),
+                    ) {
+                        val date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        Icon(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_pick_date), Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(date, style = MaterialTheme.typography.labelLarge)
+                    }
+                    listOf("C", "00", ".").forEach { CalculatorKey(it, editable, Modifier.width(48.dp), pressKey) }
+                }
+                FinancialKeypad(enabled = editable, onKey = pressKey)
+                if (draft.original?.receiptImagePath != null) {
+                    Text(stringResource(R.string.transaction_receipt_attached), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.transaction_amount), style = MaterialTheme.typography.labelLarge)
-                    Text(FinancialCalculator.display(draft.expression).ifEmpty { "0" }, modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-                    val amount = runCatching { FinancialCalculator.amount(draft.expression) }.getOrNull()
-                    Text(amount?.let { MoneyFormatter.format(it, state.currency) } ?: stringResource(R.string.transaction_amount_hint),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            state.formError?.let {
+                Text(it.text(), Modifier.shakeOnTrigger(1), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
             }
-            FinancialKeypad(enabled = editable, onKey = onKey)
-            Text(stringResource(R.string.transaction_category), style = MaterialTheme.typography.titleSmall)
-            if (categories.isEmpty()) Text(stringResource(R.string.transaction_no_categories))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { category ->
-                    FilterChip(selected = draft.categoryId == category.id, enabled = editable,
-                        onClick = { onChange { it.copy(categoryId = category.id) } },
-                        label = { Text("${category.emoji} ${category.name}") },
-                        leadingIcon = {
-                            Box(Modifier.size(8.dp).background(Color(category.colorHex), CircleShape))
-                        },
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = draft.note, onValueChange = { note -> onChange { it.copy(note = note.take(500)) } },
-                enabled = editable, label = { Text(stringResource(R.string.transaction_note)) },
-                placeholder = { Text(stringResource(R.string.transaction_note_hint)) },
-                modifier = Modifier.fillMaxWidth(), maxLines = 3,
-            )
-            if (suggestion != null && suggestion.id != draft.categoryId) {
-                AssistChip(enabled = editable, onClick = { onChange { it.copy(categoryId = suggestion.id) } },
-                    label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, suggestion.name)) })
-            }
-            OutlinedButton(onClick = { showDatePicker = true }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-                val date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                Text(stringResource(R.string.transaction_date, date))
-            }
-            Text(stringResource(R.string.transaction_payment), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaymentMethod.entries.forEach { method ->
-                    FilterChip(selected = draft.paymentMethod == method, enabled = editable,
-                        onClick = { onChange { it.copy(paymentMethod = method) } }, label = { Text(method.label()) })
-                }
-            }
-            if (draft.original?.receiptImagePath != null) {
-                Text(stringResource(R.string.transaction_receipt_attached), style = MaterialTheme.typography.bodySmall)
-            }
-            state.formError?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = onSave, enabled = editable && !state.isLoading && !state.loadFailed, modifier = Modifier.fillMaxWidth()) {
-                if (state.isMutating) CircularProgressIndicator(Modifier.height(18.dp))
+            Button(onClick = onSave, enabled = editable && !state.isLoading && !state.loadFailed,
+                shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp))
+                else Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(when {
                     state.isMutating -> R.string.transaction_saving
                     draft.original != null -> R.string.transaction_save_changes
                     else -> R.string.transaction_save
                 }))
             }
-            TextButton(onClick = onDismiss, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.transaction_cancel))
-            }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(4.dp))
         }
     }
     if (showDatePicker) {
@@ -157,5 +152,35 @@ internal fun TransactionEntrySheet(
             }) { Text(stringResource(R.string.transaction_confirm)) } },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.transaction_cancel)) } },
         ) { DatePicker(state = dateState) }
+    }
+}
+
+@Composable
+private fun AmountDisplay(expression: String, currency: CurrencyOption, type: TransactionType) {
+    val colors = MaterialTheme.colorScheme
+    val tint by animateColorAsState(
+        if (type == TransactionType.INCOME) colors.primaryContainer else colors.surface, label = "amountTint",
+    )
+    val scroll = rememberScrollState()
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+    LaunchedEffect(expression) {
+        if (expression.isNotEmpty()) {
+            pulse.snapTo(.96f)
+            pulse.animateTo(1f, WalletMotion.SnappySpring)
+        }
+    }
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = tint,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.transaction_amount_currency, currency.name),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Text(FinancialCalculator.display(expression).ifEmpty { "0" },
+                modifier = Modifier.horizontalScroll(scroll).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value },
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            val amount = remember(expression) { runCatching { FinancialCalculator.amount(expression) }.getOrNull() }
+            Text(amount?.let { MoneyFormatter.format(it, currency) } ?: stringResource(R.string.transaction_amount_hint),
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
+        }
     }
 }
