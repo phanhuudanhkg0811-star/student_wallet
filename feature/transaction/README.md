@@ -35,4 +35,13 @@ Trong tab giao dịch, chọn **Xu hướng** để xem tổng thu/chi của m�
 
 Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao tháng/năm, múi giờ, dữ liệu xóa, cập nhật Flow, điều hướng, retry, đổi tiền tệ và chuyển tháng khi app đang mở. Cần smoke test giao diện trên thiết bị/emulator trước khi nghiệm thu.
 
-Các tính năng 02, 03, 04 (FTS và bộ lọc nâng cao), 17 chưa được triển khai.
+## Feature 04 — Tìm kiếm và lọc giao dịch
+
+- Tìm theo đầu từ trong ghi chú và danh mục, không phân biệt hoa thường hoặc dấu tiếng Việt. Ví dụ `com tr` khớp “Cơm trưa”. Tất cả từ khóa phải khớp, có thể nằm ở hai trường khác nhau. Kết quả tô sáng cả từ trong văn bản gốc.
+- Lọc thu/chi kết hợp khoảng ngày theo giờ địa phương (bao gồm hai ngày biên), khoảng tiền (thanh kéo hoặc nhập chính xác) và một hoặc nhiều phương thức thanh toán. Để trống một đầu để bỏ giới hạn đó. “Đặt lại” xóa mọi điều kiện.
+- Số lượng và tổng thu/chi trên sổ tính theo kết quả. Tab Xu hướng vẫn dùng toàn bộ giao dịch đang hoạt động.
+- Chỉ mục Room FTS4 chạy trong bộ nhớ, thuộc vòng đời của `TransactionViewModel`. Lần tìm đầu tiên tạo chỉ mục từ dữ liệu `TransactionRepository` trên luồng nền. Khi tìm kiếm, mỗi danh sách mới cập nhật các ghi chú/danh mục đã thay đổi và bỏ các ID đã xóa. Khi không có từ khóa, bộ lọc chạy trực tiếp trên danh sách. Không đổi schema của `student_wallet.db`. Đổi lại, chi phí bộ nhớ và thời gian tạo chỉ mục lần đầu tăng theo số giao dịch.
+
+Chạy `:feature:transaction:connectedDebugAndroidTest` trên thiết bị để kiểm tra Room thật. `RoomLedgerIndexTest` ghi p50/p95 vào Logcat với tag `LedgerSearch` cho 100 lượt tìm và lọc trên 10.000 dòng sau khi làm nóng. Đối chiếu với mục tiêu dưới 16 ms trên thiết bị demo. Phép đo không gồm tạo chỉ mục ban đầu hoặc vẽ giao diện.
+
+Các tính năng 02, 03 và 17 chưa được triển khai.

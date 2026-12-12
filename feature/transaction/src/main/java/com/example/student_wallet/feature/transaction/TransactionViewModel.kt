@@ -12,31 +12,41 @@ import com.example.student_wallet.feature.transaction.entry.AmountException
 import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
 import com.example.student_wallet.feature.transaction.entry.MissingCategoryException
 import com.example.student_wallet.feature.transaction.entry.TransactionDraft
+import com.example.student_wallet.feature.transaction.search.LedgerIndex
+import com.example.student_wallet.feature.transaction.search.LedgerSearch
+import com.example.student_wallet.feature.transaction.search.SearchWords
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TransactionViewModel(
+class TransactionViewModel internal constructor(
     private val repository: TransactionRepository,
     private val editor: TransactionEditor,
     settings: SettingsRepository,
+    private val index: LedgerIndex,
+    private val searchDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val now: () -> Long = System::currentTimeMillis,
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
     private data class LocalState(
-        val filter: TransactionFilter = TransactionFilter.ALL,
         val draft: TransactionDraft? = null,
         val selectedId: Long? = null,
         val formError: TransactionMessage? = null,
@@ -51,6 +61,18 @@ class TransactionViewModel(
         val failed: Boolean = false,
     )
 
+    private data class Results(
+        val data: Snapshot,
+        val query: LedgerSearch,
+        val rows: List<Transaction>,
+        val tokens: List<String> = emptyList(),
+        val failed: Boolean = false,
+    )
+
+    init { addCloseable(index) }
+
+    private val criteria = MutableStateFlow(LedgerSearch())
+    val search = criteria.asStateFlow()
     private val local = MutableStateFlow(LocalState())
     private val reload = MutableStateFlow(0)
     private val deletionJobs = mutableMapOf<Long, Job>()
@@ -67,17 +89,37 @@ class TransactionViewModel(
         }
     }
 
-    val uiState = combine(snapshot, local) { data, state ->
+    // Editing a draft or counting down Undo must not restart a search.
+    private val results = combine(snapshot, criteria) { data, query -> data to query }
+        .mapLatest { (data, query) ->
+            if (!query.active || data.failed) return@mapLatest Results(data, query, data.transactions)
+            withContext(searchDispatcher) {
+                try {
+                    val tokens = SearchWords.tokens(query.text)
+                    val ids = if (query.text.isBlank()) null else index.find(data.transactions, tokens)
+                    Results(data, query, query.select(data.transactions, ids, ZoneId.systemDefault()), tokens)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    Results(data, query, emptyList(), failed = true)
+                }
+            }
+        }
+
+    val uiState = combine(results, local) { result, state ->
+        val data = result.data
         TransactionUiState(
             isLoading = false, loadFailed = data.failed, transactions = data.transactions,
-            categories = data.categories, currency = data.settings.currency, filter = state.filter,
-            draft = state.draft, selected = data.transactions.find { it.id == state.selectedId },
+            categories = data.categories, currency = data.settings.currency,
+            visibleTransactions = result.rows, appliedSearch = result.query,
+            highlights = result.tokens, searchFailed = result.failed,
+            draft = state.draft, selected = state.selectedId?.let { id -> data.transactions.find { it.id == id } },
             formError = state.formError, isMutating = state.isMutating, pendingDeletions = state.pending,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionUiState())
 
     fun retry() { reload.value++ }
-    fun filter(value: TransactionFilter) { local.update { it.copy(filter = value) } }
+    fun search(value: LedgerSearch) { criteria.value = value }
     fun showDetails(id: Long) { local.update { it.copy(selectedId = id) } }
     fun closeDetails() { local.update { it.copy(selectedId = null) } }
 

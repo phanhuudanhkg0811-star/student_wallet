@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelStore
 import com.example.student_wallet.core.domain.model.*
 import com.example.student_wallet.core.domain.repository.*
 import com.example.student_wallet.feature.transaction.entry.AmountError
+import com.example.student_wallet.feature.transaction.search.LedgerIndex
+import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -29,12 +31,25 @@ class TransactionViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.model(repository: FakeRepository = FakeRepository()): Pair<TransactionViewModel, FakeRepository> {
+    private class FakeIndex : LedgerIndex {
+        var fail = false
+        override fun find(rows: List<Transaction>, tokens: List<String>): Set<Long> {
+            if (fail) throw IOException()
+            return rows.filter { it.note.lowercase() in tokens }.map { it.id }.toSet()
+        }
+        override fun close() = Unit
+    }
+
+    private fun TestScope.model(
+        repository: FakeRepository = FakeRepository(),
+        index: FakeIndex = FakeIndex(),
+    ): Pair<TransactionViewModel, FakeRepository> {
         val store = ViewModelStore().also(stores::add)
         val vm = ViewModelProvider(store, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TransactionViewModel(repository, repository, FakeSettings(), now = { 1234 }, elapsedMillis = { testScheduler.currentTime }) as T
+                TransactionViewModel(repository, repository, FakeSettings(), index, dispatcher,
+                    now = { 1234 }, elapsedMillis = { testScheduler.currentTime }) as T
         })[TransactionViewModel::class.java]
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         runCurrent()
@@ -171,6 +186,45 @@ class TransactionViewModelTest {
         assertNull(vm.uiState.value.draft)
         vm.handleEntryRequest(2); runCurrent()
         assertNotNull(vm.uiState.value.draft)
+    }
+
+    @Test fun searchTracksEditsDeletesAndUndoWithoutFilteringSourceRows() = runTest(dispatcher) {
+        val row = transaction(1).copy(note = "coffee")
+        val (vm) = model(FakeRepository(listOf(row, transaction(2).copy(note = "tea"))))
+        vm.search(LedgerSearch(text = "coffee", minimum = 25_000))
+        runCurrent()
+        assertEquals(listOf(row), vm.uiState.value.visibleTransactions)
+        assertEquals(2, vm.uiState.value.transactions.size)
+        vm.delete(row)
+        runCurrent()
+        assertTrue(vm.uiState.value.visibleTransactions.isEmpty())
+        vm.undo(row.id)
+        runCurrent()
+        assertEquals(listOf(row), vm.uiState.value.visibleTransactions)
+        vm.edit(row)
+        vm.changeDraft { it.copy(note = "tea") }
+        vm.save()
+        runCurrent()
+        assertTrue(vm.uiState.value.visibleTransactions.isEmpty())
+        vm.search(LedgerSearch())
+        runCurrent()
+        assertEquals(2, vm.uiState.value.visibleTransactions.size)
+    }
+
+    @Test fun searchFailureCanBeRetriedAndDoesNotBlockTheLedger() = runTest(dispatcher) {
+        val index = FakeIndex().apply { fail = true }
+        val row = transaction(1).copy(note = "tea")
+        val (vm) = model(FakeRepository(listOf(row)), index)
+        vm.search(LedgerSearch(text = "tea"))
+        runCurrent()
+        assertTrue(vm.uiState.value.searchFailed)
+        assertFalse(vm.uiState.value.loadFailed)
+        assertEquals(listOf(row), vm.uiState.value.transactions)
+        index.fail = false
+        vm.retry()
+        runCurrent()
+        assertEquals(listOf(row), vm.uiState.value.visibleTransactions)
+        assertFalse(vm.uiState.value.searchFailed)
     }
 
     private fun transaction(id: Long) = Transaction(
