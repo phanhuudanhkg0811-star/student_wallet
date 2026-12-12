@@ -30,6 +30,11 @@ import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.label
 import com.example.student_wallet.feature.transaction.ui.resourceId
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
+import com.example.student_wallet.feature.transaction.search.LedgerSearch
+import com.example.student_wallet.feature.transaction.search.SearchBar
+import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
+import com.example.student_wallet.feature.transaction.search.SearchHit
+import com.example.student_wallet.feature.transaction.search.filterSummary
 import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 import java.time.Instant
@@ -47,6 +52,8 @@ fun TransactionScreen(
     viewModel: TransactionViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.search.collectAsStateWithLifecycle()
+    var filtering by rememberSaveable { mutableStateOf(false) }
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -78,7 +85,7 @@ fun TransactionScreen(
             } else {
                 TransactionContent(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
-                    onFilter = viewModel::filter, onRetry = viewModel::retry,
+                    query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -86,6 +93,16 @@ fun TransactionScreen(
     }
     // Sheets/dialogs own separate windows; dismiss their windows while the app lock is visible.
     // The draft stays in the ViewModel and can be resumed after unlocking.
+    if (filtering && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        SearchFilterSheet(
+            query, state.currency, state.transactions.maxOfOrNull { it.amount } ?: 0L,
+            onDismiss = { filtering = false },
+            onApply = {
+                viewModel.search(it)
+                filtering = false
+            },
+        )
+    }
     if (!isAppLocked && state.draft != null) {
         TransactionEntrySheet(state, viewModel::changeDraft, viewModel::key, viewModel::save, viewModel::dismissEditor)
     }
@@ -103,45 +120,52 @@ private fun TransactionContent(
     state: TransactionUiState,
     onCreate: () -> Unit,
     onSelect: (Long) -> Unit,
-    onFilter: (TransactionFilter) -> Unit,
+    query: LedgerSearch,
+    onSearch: (LedgerSearch) -> Unit,
+    onFilters: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rows = state.visibleTransactions
+    val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
+    val rows = if (pending) emptyList() else state.visibleTransactions
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val groups = rows.groupBy { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }
+    val groups = remember(rows, zone) {
+        rows.groupBy { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }
+    }
     val detailsLabel = stringResource(R.string.transaction_details)
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "heading") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.transaction_title), style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.transaction_subtitle), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item(key = "search") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SearchBar(query, onSearch, onFilters)
+                if (query.hasFilters) {
+                    Text(query.filterSummary(state.currency), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onFilters))
+                }
             }
         }
-        item(key = "summary") {
+        if (!pending && !state.searchFailed && !state.loadFailed) item(key = "summary") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryCard(
-                    stringResource(R.string.transaction_total_income),
-                    state.transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
+                    stringResource(if (query.active) R.string.transaction_matched_income else R.string.transaction_total_income),
+                    remember(rows) { rows.sumOf { if (it.type == TransactionType.INCOME) it.amount else 0L } },
                     true, state.currency, Modifier.weight(1f),
                 )
                 SummaryCard(
-                    stringResource(R.string.transaction_total_expense),
-                    state.transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount },
+                    stringResource(if (query.active) R.string.transaction_matched_expense else R.string.transaction_total_expense),
+                    remember(rows) { rows.sumOf { if (it.type == TransactionType.EXPENSE) it.amount else 0L } },
                     false, state.currency, Modifier.weight(1f),
                 )
             }
         }
         item(key = "filters") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TransactionFilter.entries.forEach { filter ->
-                    FilterChip(selected = state.filter == filter, onClick = { onFilter(filter) }, label = {
+                    FilterChip(selected = query.type == filter, onClick = { onSearch(query.copy(type = filter)) }, label = {
                         Text(stringResource(when (filter) {
                             TransactionFilter.ALL -> R.string.transaction_all
                             TransactionFilter.EXPENSE -> R.string.transaction_expense
@@ -149,26 +173,33 @@ private fun TransactionContent(
                         }))
                     })
                 }
+                if (query.active) {
+                    TextButton(onClick = { onSearch(LedgerSearch()) }) {
+                        Text(stringResource(R.string.transaction_reset_search))
+                    }
+                }
             }
         }
         when {
-            state.isLoading -> item(key = "loading") {
+            state.isLoading || pending -> item(key = "loading") {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
                     Text(stringResource(R.string.transaction_loading))
                 }
             }
-            state.loadFailed -> item(key = "error") {
+            state.loadFailed || state.searchFailed -> item(key = "error") {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.transaction_load_failed))
+                        Text(stringResource(if (state.searchFailed) R.string.transaction_search_failed else R.string.transaction_load_failed))
                         OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.transaction_retry)) }
                     }
                 }
             }
             rows.isEmpty() -> item(key = "empty") {
-                EmptyTransactions(state.transactions.isEmpty(), onCreate)
+                if (query.active) {
+                    Text(stringResource(R.string.transaction_no_results), modifier = Modifier.padding(vertical = 20.dp))
+                } else EmptyTransactions(onCreate)
             }
             else -> {
                 item(key = "count") {
@@ -184,7 +215,9 @@ private fun TransactionContent(
                     }
                     items(transactions, key = { it.id }) { transaction ->
                         Surface(shape = MaterialTheme.shapes.large, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                            TransactionRow(
+                            if (state.highlights.isNotEmpty()) {
+                                SearchHit(transaction, state.currency, state.highlights) { onSelect(transaction.id) }
+                            } else TransactionRow(
                                 emoji = transaction.categoryEmoji,
                                 title = transaction.note.ifBlank { transaction.categoryName },
                                 subtitle = "${transaction.categoryName} · ${transaction.paymentMethod.label()}",
@@ -212,13 +245,13 @@ private fun SummaryCard(title: String, amount: Long, income: Boolean, currency: 
 }
 
 @Composable
-private fun EmptyTransactions(noTransactions: Boolean, onCreate: () -> Unit) {
+private fun EmptyTransactions(onCreate: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(if (noTransactions) R.string.transaction_empty_title else R.string.transaction_empty_filter),
+        Text(stringResource(R.string.transaction_empty_title),
             style = MaterialTheme.typography.titleMedium)
-        if (noTransactions) Text(stringResource(R.string.transaction_empty_body), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.transaction_empty_body), style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onCreate) {
             Icon(Icons.Filled.Add, null)
             Spacer(Modifier.width(8.dp))
@@ -284,6 +317,6 @@ private fun TransactionDetails(
 @Composable
 private fun TransactionScreenPreview() {
     Student_walletTheme {
-        TransactionContent(TransactionUiState(isLoading = false), {}, {}, {}, {})
+        TransactionContent(TransactionUiState(isLoading = false), {}, {}, LedgerSearch(), {}, {}, {})
     }
 }
