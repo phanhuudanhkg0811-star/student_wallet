@@ -1,0 +1,92 @@
+package com.example.student_wallet.feature.transaction.recurring
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.await
+import com.example.student_wallet.feature.transaction.R
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+
+internal interface ExpenseScheduler {
+    suspend fun ensure(now: ZonedDateTime)
+    suspend fun reschedule(now: ZonedDateTime)
+    suspend fun cancel()
+}
+
+internal class WorkExpenseScheduler(context: Context) : ExpenseScheduler {
+    private val work = WorkManager.getInstance(context)
+    private val name = "transaction.monthly"
+
+    override suspend fun ensure(now: ZonedDateTime) = enqueue(now, ExistingPeriodicWorkPolicy.KEEP)
+
+    override suspend fun reschedule(now: ZonedDateTime) = enqueue(now, ExistingPeriodicWorkPolicy.UPDATE)
+
+    private suspend fun enqueue(now: ZonedDateTime, policy: ExistingPeriodicWorkPolicy) {
+        // Re-anchor each run to local time, even after Doze delays or DST changes.
+        val request = PeriodicWorkRequestBuilder<RecurringWorker>(1, TimeUnit.DAYS)
+            .setNextScheduleTimeOverride(nextCheck(now).toInstant().toEpochMilli())
+            .build()
+        work.enqueueUniquePeriodicWork(name, policy, request).await()
+    }
+
+    override suspend fun cancel() {
+        work.cancelUniqueWork(name).await()
+    }
+}
+
+class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params), KoinComponent {
+    override suspend fun doWork(): Result {
+        val count = try {
+            get<RecurringStore>().postDue(ZonedDateTime.now())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("RecurringWorker", "Monthly posting failed", error)
+            return Result.retry()
+        }
+        if (count > 0) confirm(count)
+        return Result.success()
+    }
+
+    private fun confirm(count: Int) {
+        val context = applicationContext
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!manager.areNotificationsEnabled() ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        val channel = "transaction.recurring"
+        val title = context.getString(R.string.transaction_recurring_title)
+        try {
+            manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
+            val notification = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.transaction_repeat)
+                .setContentTitle(title)
+                .setContentText(context.resources.getQuantityString(R.plurals.transaction_recurring_posted, count, count))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setContentIntent(context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { intent ->
+                    PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+                })
+                .setAutoCancel(true)
+                .build()
+            manager.notify(channel, 1, notification)
+        } catch (_: SecurityException) {
+            // Permission may be revoked while posting. The ledger is already committed.
+        }
+    }
+}

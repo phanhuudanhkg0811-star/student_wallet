@@ -1,6 +1,10 @@
 package com.example.student_wallet.feature.transaction.di
 
 import com.example.student_wallet.feature.transaction.TransactionViewModel
+import com.example.student_wallet.feature.transaction.recurring.RecurringStore
+import com.example.student_wallet.feature.transaction.recurring.RecurringViewModel
+import com.example.student_wallet.feature.transaction.recurring.WorkExpenseScheduler
+import com.example.student_wallet.feature.transaction.recurring.expenseSchedules
 import com.example.student_wallet.feature.transaction.search.RoomLedgerIndex
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsViewModel
 import org.koin.android.ext.koin.androidContext
@@ -11,5 +15,7 @@ val transactionModule = module {
     viewModel {
         TransactionViewModel(repository = get(), editor = get(), settings = get(), index = RoomLedgerIndex(androidContext()))
     }
+    single { RecurringStore(androidContext().expenseSchedules, get(), get(), WorkExpenseScheduler(androidContext())) }
+    viewModel { RecurringViewModel(get()) }
     viewModel { MonthlyTrendsViewModel(repository = get(), settings = get()) }
 }
