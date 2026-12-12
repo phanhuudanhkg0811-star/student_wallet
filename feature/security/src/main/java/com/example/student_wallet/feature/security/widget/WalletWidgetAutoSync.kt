@@ -2,11 +2,13 @@ package com.example.student_wallet.feature.security.widget
 
 import android.content.Context
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.drop
+
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -18,6 +20,8 @@ internal class WalletWidgetAutoSync(
     private val context: Context,
     private val transactionRepository: TransactionRepository,
     private val settingsRepository: SettingsRepository,
+    private val budgetRepository: BudgetRepository,
+    private val savingGoalRepository: SavingGoalRepository,
     private val scope: CoroutineScope,
 ) {
     private val started = AtomicBoolean(false)
@@ -25,13 +29,8 @@ internal class WalletWidgetAutoSync(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
-            combine(
-                transactionRepository.observeTransactions(),
-                settingsRepository.observeSettings(),
-            ) { transactions, settings ->
-                Triple(transactions.size, transactions.sumOf { it.amount }, settings)
-            }
-                .drop(1)
+            observeWidgetSummary(transactionRepository, settingsRepository, budgetRepository, savingGoalRepository)
+                .distinctUntilChanged()
                 .conflate()
                 .collect {
                     WalletWidgetUpdater.refreshAll(context)

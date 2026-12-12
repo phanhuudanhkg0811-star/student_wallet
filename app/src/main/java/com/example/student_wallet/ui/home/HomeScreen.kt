@@ -24,12 +24,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.domain.budget.MonthlyBudget
+import com.example.student_wallet.core.domain.budget.WalletDay
+import com.example.student_wallet.core.domain.budget.observeCurrentMonthlyBudget
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import com.example.student_wallet.core.ui.components.BalanceCard
 import com.example.student_wallet.core.ui.components.WalletLogo
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
@@ -59,6 +65,12 @@ fun HomeScreen(
     onOpenSecurity: () -> Unit = {},
 ) {
     val transactionRepository: TransactionRepository = koinInject()
+    val budgetRepository: BudgetRepository = koinInject()
+    val savingRepository: SavingGoalRepository = koinInject()
+    val monthlyBudget by remember(budgetRepository) { budgetRepository.observeCurrentMonthlyBudget() }
+        .collectAsStateWithLifecycle(MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null))
+    val goals by remember(savingRepository) { savingRepository.observeGoals() }
+        .collectAsStateWithLifecycle(emptyList())
     val transactions by transactionRepository.observeTransactions()
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by transactionRepository.observeCategories()
@@ -67,6 +79,8 @@ fun HomeScreen(
 
     HomeScreenContent(
         transactions = transactions,
+        monthlyBudget = monthlyBudget,
+        goals = goals,
         categoryColors = categoryColors,
         currency = currency,
         onOpenScanner = onOpenScanner,
@@ -91,12 +105,21 @@ private fun HomeScreenContent(
     onOpenSecurity: () -> Unit,
     modifier: Modifier = Modifier,
     categoryColors: Map<Long, Long> = emptyMap(),
+    monthlyBudget: MonthlyBudget = MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null),
+    goals: List<WalletSavingGoal> = emptyList(),
 ) {
     val colors = homeColors()
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    val summary = remember(transactions, currency, today, zone) {
-        WidgetSummaryCalculator.compute(transactions, UserSettings(currency = currency), today = today, zoneId = zone)
+    val (today, zone) = monthlyBudget.day
+    val totalSaved = goals.sumOf { it.saved }
+    val summary = remember(transactions, currency, monthlyBudget, totalSaved) {
+        WidgetSummaryCalculator.compute(
+            transactions = transactions,
+            settings = UserSettings(currency = currency),
+            monthlyBudgetOverride = monthlyBudget.limit,
+            today = today,
+            zoneId = zone,
+            totalSaved = totalSaved,
+        )
     }
     val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
     val recentItems = remember(transactions, today, zone) {
@@ -134,7 +157,7 @@ private fun HomeScreenContent(
                 balance = summary.currentBalance,
                 monthlyIncome = summary.monthIncome,
                 monthlyExpense = summary.monthExpense,
-                periodLabel = "Tổng số dư · Tháng ${today.monthValue}",
+                periodLabel = "Số dư khả dụng · Tháng ${today.monthValue}",
                 currency = currency,
             )
         }
@@ -162,7 +185,12 @@ private fun HomeScreenContent(
             }
         }
         item {
-            HomeSavingsGoal(currency = currency, colors = colors, onOpenBudget = onOpenBudget)
+            HomeSavingsGoal(
+                goal = goals.firstOrNull(),
+                currency = currency,
+                colors = colors,
+                onOpenBudget = onOpenBudget,
+            )
         }
     }
 }

@@ -1,6 +1,11 @@
 package com.example.student_wallet.core.di
 
 import androidx.room.Room
+import com.example.student_wallet.core.data.repository.RoomBankTransactionWriter
+import com.example.student_wallet.core.domain.repository.BankTransactionWriter
+import com.example.student_wallet.core.data.repository.RoomBudgetRepository
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.data.datastore.DataStoreSettingsRepository
 import com.example.student_wallet.core.data.export.AndroidReportExporter
 import com.example.student_wallet.core.data.local.AppDatabase
@@ -24,6 +29,10 @@ val coreModule = module {
             .build()
     }
 
+    single { RoomBudgetRepository(get()) }
+    single<BankTransactionWriter> { RoomBankTransactionWriter(get(), get()) }
+    single<BudgetRepository> { get<RoomBudgetRepository>() }
+    single<SavingGoalRepository> { get<RoomBudgetRepository>() }
     single { get<AppDatabase>().transactionDao() }
     single { get<AppDatabase>().categoryDao() }
 

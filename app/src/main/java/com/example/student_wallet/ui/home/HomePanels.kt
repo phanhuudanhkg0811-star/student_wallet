@@ -59,6 +59,7 @@ import com.example.student_wallet.R
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.budget.budgetProgress
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.financeColors
@@ -415,15 +416,22 @@ private fun HomeAmountColumn(
 
 @Composable
 internal fun HomeSavingsGoal(
+    goal: WalletSavingGoal?,
     currency: CurrencyOption,
     colors: HomeColors,
     onOpenBudget: () -> Unit,
 ) {
-    val savedAmount = 6_800_000L
-    val goalAmount = 10_000_000L
     val shape = RoundedCornerShape(20.dp)
     Column {
         HomeSectionLabel("Mục tiêu tiết kiệm", "Quản lý", colors, onOpenBudget)
+        if (goal == null) {
+            HomePanel(colors) {
+                Text("Chưa có hũ tiết kiệm", Modifier.padding(15.dp), color = colors.muted)
+            }
+            return@Column
+        }
+        val savedAmount = goal.saved
+        val goalAmount = goal.target
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
@@ -441,10 +449,15 @@ internal fun HomeSavingsGoal(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Laptop, null, tint = colors.primary, modifier = Modifier.size(16.dp))
-                            Text("Mục tiêu mẫu", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                            Text("Tiến độ mục tiêu", color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text("Mua laptop mới", color = colors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                        Text("Dự kiến đạt 15/02", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(goal.name, color = colors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            if (savedAmount >= goalAmount) "Đã đạt mục tiêu" else
+                                "Còn " + MoneyFormatter.format(goalAmount - savedAmount, currency),
+                            color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     AnimatedCircularScoreRing(
                         progress = savedAmount.toFloat() / goalAmount,
