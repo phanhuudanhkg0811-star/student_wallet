@@ -80,6 +80,25 @@ class MonthlyTrendsViewModelTest {
         assertEquals(YearMonth.of(2026, 12), vm.uiState.value.comparison?.month)
     }
 
+    @Test fun chartUsesExpenseOnlyAndKeepsMonthsStableWhenSelectingBars() = runTest(dispatcher) {
+        val vm = model(FakeRepository(listOf(
+            row(100, "2026-09-01T00:00:00Z"),
+            row(550, "2026-11-01T00:00:00Z", income = true),
+            row(75, "2026-11-01T00:00:00Z").copy(isDeleted = true),
+            row(40, "2026-12-10T00:00:00Z"),
+        )))
+        val bars = vm.uiState.value.bars
+        assertEquals(listOf(0L, 0L, 100L, 0L, 0L, 40L), bars.map { it.amount })
+        vm.selectBar(bars.first().month)
+        runCurrent()
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.comparison?.month)
+        vm.selectBar(bars[2].month)
+        runCurrent()
+        assertEquals(YearMonth.of(2026, 9), vm.uiState.value.comparison?.month)
+        assertEquals(bars, vm.uiState.value.bars)
+        assertEquals(100L, vm.uiState.value.comparison?.current?.expense)
+    }
+
     @Test fun addingEditingDeletingAndRestoringRowsRefreshesBothComparisonPeriods() = runTest(dispatcher) {
         val first = row(100, "2026-11-10T00:00:00Z")
         val second = row(50, "2026-12-10T00:00:00Z")

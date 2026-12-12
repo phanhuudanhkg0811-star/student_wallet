@@ -1,58 +1,75 @@
 package com.example.student_wallet.feature.transaction.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.feature.transaction.R
+
+private val keypadRows = listOf(
+    listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"),
+    listOf("1", "2", "3", "−"), listOf("⌫", "0", "=", "+"),
+)
 
 @Composable
 internal fun FinancialKeypad(enabled: Boolean, onKey: (String) -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    val rows = listOf(
-        listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"),
-        listOf("1", "2", "3", "−"), listOf("00", "0", ".", "+"), listOf("C", "⌫", "="),
-    )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rows.forEach { keys ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        keypadRows.forEach { keys ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 keys.forEach { key ->
-                    val description = when (key) {
-                        "C" -> stringResource(R.string.transaction_clear_amount)
-                        "⌫" -> stringResource(R.string.transaction_backspace)
-                        "=" -> stringResource(R.string.transaction_equals)
-                        else -> key
-                    }
-                    FilledTonalButton(
-                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onKey(key) },
-                        enabled = enabled,
-                        modifier = Modifier.weight(if (key == "=") 2f else 1f).height(48.dp)
-                            .semantics { contentDescription = description },
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = when {
-                                key == "=" -> MaterialTheme.colorScheme.primary
-                                key in listOf("+", "−", "×", "÷") -> MaterialTheme.colorScheme.secondaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            contentColor = if (key == "=") MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) { Text(key, style = MaterialTheme.typography.titleLarge) }
+                    CalculatorKey(key, enabled, Modifier.weight(1f), onKey)
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun CalculatorKey(key: String, enabled: Boolean, modifier: Modifier = Modifier, onKey: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.extraSmall
+    val description = when (key) {
+        "C" -> stringResource(R.string.transaction_clear_amount)
+        "⌫" -> stringResource(R.string.transaction_backspace)
+        "=" -> stringResource(R.string.transaction_equals)
+        else -> key
+    }
+    val operator = key in "÷×−+="
+    val background = when {
+        key == "=" -> colors.primary
+        operator -> colors.primaryContainer
+        else -> colors.surface
+    }
+    val ink = when {
+        key == "=" -> colors.onPrimary
+        key == "C" -> colors.error
+        operator || key == "⌫" -> colors.primary
+        else -> colors.onSurface
+    }
+    Box(
+        modifier.heightIn(min = 48.dp).clip(shape)
+            .semantics { contentDescription = description; role = Role.Button }
+            .pressScaleClickable(enabled = enabled, pressedScale = .91f) { onKey(key) }
+            .background(background, shape).border(1.dp, colors.outlineVariant, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (key == "⌫") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = ink)
+        else Text(key, style = MaterialTheme.typography.titleLarge, color = ink, fontWeight = FontWeight.Bold)
     }
 }
