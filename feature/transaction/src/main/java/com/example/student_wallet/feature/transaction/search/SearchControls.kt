@@ -20,11 +20,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.LedgerPicker
+import com.example.student_wallet.feature.transaction.ui.SheetHeading
 import com.example.student_wallet.feature.transaction.ui.label
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
@@ -42,7 +46,7 @@ internal fun SearchBar(
             onValueChange = { onChange(query.copy(text = it.take(120))) },
             modifier = Modifier.weight(1f),
             singleLine = true,
-            label = { Text(stringResource(R.string.transaction_search)) },
+            placeholder = { Text(stringResource(R.string.transaction_search), maxLines = 1) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = if (query.text.isEmpty()) null else ({
                 IconButton(onClick = { onChange(query.copy(text = "")) }) {
@@ -51,12 +55,25 @@ internal fun SearchBar(
             }),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            shape = MaterialTheme.shapes.large,
+            shape = MaterialTheme.shapes.small,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+            ),
         )
-        FilledTonalIconButton(onClick = {
-            focus.clearFocus()
-            onFilters()
-        }) {
+        OutlinedIconButton(
+            modifier = Modifier.size(54.dp), shape = MaterialTheme.shapes.small,
+            colors = IconButtonDefaults.outlinedIconButtonColors(
+                containerColor = if (query.hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (query.hasFilters) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+            ),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            onClick = {
+                focus.clearFocus()
+                onFilters()
+            },
+        ) {
             Icon(Icons.Default.Tune, stringResource(R.string.transaction_filters))
         }
     }
@@ -65,10 +82,15 @@ internal fun SearchBar(
 private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
-internal fun LedgerSearch.filterSummary(currency: CurrencyOption): String {
+internal fun LedgerSearch.filterSummary(currency: CurrencyOption, categories: List<Category> = emptyList()): String {
     val parts = mutableListOf<String>()
-    from?.let { parts += stringResource(R.string.transaction_minimum, it.format(dateFormat)) }
-    through?.let { parts += stringResource(R.string.transaction_maximum, it.format(dateFormat)) }
+    categories.find { it.id == categoryId }?.let { parts += it.name }
+    if (from != null && from == through) {
+        parts += from.format(dateFormat)
+    } else {
+        from?.let { parts += stringResource(R.string.transaction_minimum, it.format(dateFormat)) }
+        through?.let { parts += stringResource(R.string.transaction_maximum, it.format(dateFormat)) }
+    }
     minimum?.let { parts += stringResource(R.string.transaction_minimum, MoneyFormatter.format(it, currency)) }
     maximum?.let { parts += stringResource(R.string.transaction_maximum, MoneyFormatter.format(it, currency)) }
     for (method in payments) parts += method.label()
@@ -81,9 +103,11 @@ internal fun SearchFilterSheet(
     query: LedgerSearch,
     currency: CurrencyOption,
     largest: Long,
+    categories: List<Category>,
     onDismiss: () -> Unit,
     onApply: (LedgerSearch) -> Unit,
 ) {
+    var categoryId by rememberSaveable { mutableStateOf(query.categoryId) }
     var from by rememberSaveable { mutableStateOf(query.from) }
     var through by rememberSaveable { mutableStateOf(query.through) }
     var pickingStart by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -99,15 +123,39 @@ internal fun SearchFilterSheet(
     val start = (min ?: 0L).coerceAtMost(ceiling)
     val end = (max ?: ceiling).coerceIn(start, ceiling)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.transaction_filters), style = MaterialTheme.typography.titleLarge)
+            SheetHeading(stringResource(R.string.transaction_filters), onBack = onDismiss)
+            val all = stringResource(R.string.transaction_all)
+            LedgerPicker(
+                label = stringResource(R.string.transaction_category),
+                value = categories.find { it.id == categoryId }?.name ?: all,
+                options = listOf(null) + categories,
+                optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
+            ) { categoryId = it?.id }
             Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
+            val today = LocalDate.now()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null, today, today.minusDays(1)).forEach { date ->
+                    FilterChip(
+                        selected = from == date && through == date,
+                        onClick = {
+                            from = date
+                            through = date
+                        },
+                        label = { Text(stringResource(when (date) {
+                            null -> R.string.transaction_all_dates
+                            today -> R.string.transaction_today
+                            else -> R.string.transaction_yesterday
+                        })) },
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickingStart = true }, modifier = Modifier.weight(1f)) {
                     Text(from?.format(dateFormat) ?: stringResource(R.string.transaction_start_date))
@@ -154,9 +202,11 @@ internal fun SearchFilterSheet(
                 }
             }
             Button(
-                modifier = Modifier.fillMaxWidth(), enabled = !invalidDates && !invalidAmounts,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !invalidDates && !invalidAmounts,
                 onClick = {
-                    onApply(query.copy(from = from, through = through, minimum = min, maximum = max, payments = payments.toSet()))
+                    onApply(query.copy(categoryId = categoryId, from = from, through = through,
+                        minimum = min, maximum = max, payments = payments.toSet()))
                 },
             ) { Text(stringResource(R.string.transaction_apply)) }
             TextButton(

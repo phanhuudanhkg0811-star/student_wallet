@@ -49,6 +49,17 @@ class LedgerSearchTest {
         assertEquals(rows.filterNot { it.isDeleted }, LedgerSearch().select(rows, null, zone))
     }
 
+    @Test fun categoryUsesIdAndIntersectsWithSearchAndDateFilters() {
+        val category = LedgerSearch(categoryId = row.categoryId)
+        assertTrue(category.active && category.hasFilters)
+        val sameName = row.copy(id = 2, categoryId = 2)
+        val rows = listOf(row, sameName)
+        assertEquals(listOf(row), category.select(rows, null, zone))
+        assertTrue(category.select(rows, setOf(2L), zone).isEmpty())
+        assertTrue(category.copy(from = date.plusDays(1)).select(rows, null, zone).isEmpty())
+        assertEquals(rows, category.copy(categoryId = null).select(rows, null, zone))
+    }
+
     @Test fun inclusiveDayRangeUsesTheDevicesLocalMidnight() {
         val start = row.timestampEpochMillis
         val end = Instant.parse("2026-12-01T17:00:00Z").toEpochMilli()

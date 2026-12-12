@@ -16,15 +16,16 @@ data class LedgerSearch(
     val minimum: Long? = null,
     val maximum: Long? = null,
     val payments: Set<PaymentMethod> = emptySet(),
+    val categoryId: Long? = null,
 ) {
-    val hasFilters get() = from != null || through != null || minimum != null || maximum != null || payments.isNotEmpty()
+    val hasFilters get() = categoryId != null || from != null || through != null || minimum != null || maximum != null || payments.isNotEmpty()
     val active get() = text.isNotBlank() || type != TransactionFilter.ALL || hasFilters
 
     internal fun select(rows: List<Transaction>, hits: Set<Long>?, zone: ZoneId): List<Transaction> {
         val start = from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: Long.MIN_VALUE
         val end = through?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
         return rows.filter { row ->
-            !row.isDeleted && (hits == null || row.id in hits) &&
+            !row.isDeleted && (categoryId == null || row.categoryId == categoryId) && (hits == null || row.id in hits) &&
                 (type == TransactionFilter.ALL ||
                     (type == TransactionFilter.EXPENSE && row.type == TransactionType.EXPENSE) ||
                     (type == TransactionFilter.INCOME && row.type == TransactionType.INCOME)) &&

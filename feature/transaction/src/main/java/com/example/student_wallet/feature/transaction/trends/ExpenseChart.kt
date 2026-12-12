@@ -1,0 +1,115 @@
+package com.example.student_wallet.feature.transaction.trends
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.LedgerPanel
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+
+private val monthFormat = DateTimeFormatter.ofPattern("MM/yyyy")
+
+@Composable
+internal fun ExpenseChart(
+    bars: List<ExpenseBar>,
+    comparison: MonthlyComparison,
+    currency: CurrencyOption,
+    onSelect: (YearMonth) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val peak = (bars.maxOfOrNull { it.amount } ?: 0L).coerceAtLeast(1L)
+    val preview = LocalInspectionMode.current
+    var revealed by remember { mutableStateOf(preview) }
+    LaunchedEffect(Unit) { revealed = true }
+    LedgerPanel {
+        Text(stringResource(R.string.transaction_chart_expenses), style = MaterialTheme.typography.titleSmall)
+        AnimatedContent(
+            MoneyFormatter.format(comparison.current.expense, currency),
+            transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "selectedExpense",
+        ) {
+            Text(it, style = MaterialTheme.typography.headlineSmall, color = colors.primary, fontWeight = FontWeight.Bold)
+        }
+        Row(
+            Modifier.fillMaxWidth().selectableGroup().drawBehind {
+                repeat(4) { line ->
+                    val y = 112.dp.toPx() * line / 3
+                    drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                }
+            },
+        ) {
+            bars.forEachIndexed { index, bar ->
+                val active = comparison.month == bar.month
+                val ratio by animateFloatAsState(
+                    if (revealed) bar.amount.toFloat() / peak else 0f,
+                    tween(550, delayMillis = index * 38), label = "expenseHeight",
+                )
+                val tint by animateColorAsState(
+                    if (active) colors.primary else colors.primary.copy(alpha = .33f), label = "expenseTint",
+                )
+                val description = stringResource(R.string.transaction_chart_month,
+                    bar.month.format(monthFormat), MoneyFormatter.format(bar.amount, currency))
+                Column(
+                    Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall)
+                        .selectable(active, enabled = bar.selectable, role = Role.Tab) { onSelect(bar.month) }
+                        .semantics { contentDescription = description },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Canvas(Modifier.fillMaxWidth(.55f).height(112.dp)) {
+                        val height = ratio * size.height
+                        val top = size.height - height
+                        if (height > 0f) drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(tint, tint.copy(alpha = tint.alpha * .68f)), startY = top),
+                            topLeft = Offset(0f, top), size = Size(size.width, height), cornerRadius = CornerRadius(6.dp.toPx()),
+                        )
+                        if (active) drawCircle(colors.primary, 3.dp.toPx(), Offset(center.x, (top - 6.dp.toPx()).coerceAtLeast(4.dp.toPx())))
+                    }
+                    Text(bar.month.monthValue.toString().padStart(2, '0'), Modifier.padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) colors.primary else colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Preview(widthDp = 340)
+@Composable
+private fun ExpenseChartPreview() {
+    val month = YearMonth.of(2026, 12)
+    val bars = listOf(850_000L, 560_000L, 980_000L, 0L, 750_000L, 900_000L).mapIndexed { index, value ->
+        ExpenseBar(month.minusMonths(5L - index), value, true)
+    }
+    Student_walletTheme {
+        ExpenseChart(bars, MonthlyComparison(month, MonthlyTotals(expense = bars.last().amount), MonthlyTotals()),
+            CurrencyOption.VND) {}
+    }
+}
