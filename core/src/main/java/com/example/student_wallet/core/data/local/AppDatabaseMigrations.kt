@@ -1,0 +1,161 @@
+package com.example.student_wallet.core.data.local
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Non-destructive schema migration from Room v2 to v3 adding isolated Group Expense Sharing tables (`19..24`)
+ * while preserving all pre-existing personal (`transactions`, `categories`) and budget/saving tables.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `groups` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `groupType` TEXT NOT NULL,
+                `description` TEXT NOT NULL,
+                `defaultSplitMode` TEXT NOT NULL,
+                `adminMemberId` INTEGER,
+                `createdAtMillis` INTEGER NOT NULL,
+                `isArchived` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `members` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `displayName` TEXT NOT NULL,
+                `avatarColorHex` INTEGER NOT NULL,
+                `isCurrentUser` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_members` (
+                `groupId` INTEGER NOT NULL,
+                `memberId` INTEGER NOT NULL,
+                `role` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `joinedAtMillis` INTEGER NOT NULL,
+                PRIMARY KEY(`groupId`, `memberId`),
+                FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`memberId`) REFERENCES `members`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_members_memberId` ON `group_members` (`memberId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_expenses` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `groupId` INTEGER NOT NULL,
+                `title` TEXT NOT NULL,
+                `payerMemberId` INTEGER NOT NULL,
+                `totalAmount` INTEGER NOT NULL,
+                `splitMode` TEXT NOT NULL,
+                `note` TEXT NOT NULL,
+                `expenseAtMillis` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL,
+                `isReverted` INTEGER NOT NULL,
+                `revertedAtMillis` INTEGER,
+                FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`payerMemberId`) REFERENCES `members`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_expenses_groupId_expenseAtMillis` ON `group_expenses` (`groupId`, `expenseAtMillis`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_expenses_payerMemberId` ON `group_expenses` (`payerMemberId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_expense_splits` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `expenseId` INTEGER NOT NULL,
+                `memberId` INTEGER NOT NULL,
+                `shareAmount` INTEGER NOT NULL,
+                `percentageBps` INTEGER,
+                `remainderDelta` INTEGER NOT NULL,
+                FOREIGN KEY(`expenseId`) REFERENCES `group_expenses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`memberId`) REFERENCES `members`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_expense_splits_expenseId` ON `group_expense_splits` (`expenseId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_expense_splits_memberId` ON `group_expense_splits` (`memberId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_expense_items` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `expenseId` INTEGER NOT NULL,
+                `itemName` TEXT NOT NULL,
+                `itemAmount` INTEGER NOT NULL,
+                `assignedMemberIdsCsv` TEXT NOT NULL,
+                FOREIGN KEY(`expenseId`) REFERENCES `group_expenses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_expense_items_expenseId` ON `group_expense_items` (`expenseId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_settlements` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `groupId` INTEGER NOT NULL,
+                `fromMemberId` INTEGER NOT NULL,
+                `toMemberId` INTEGER NOT NULL,
+                `amount` INTEGER NOT NULL,
+                `note` TEXT NOT NULL,
+                `settledAtMillis` INTEGER NOT NULL,
+                `isReverted` INTEGER NOT NULL,
+                `revertedAtMillis` INTEGER,
+                FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`fromMemberId`) REFERENCES `members`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`toMemberId`) REFERENCES `members`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_settlements_groupId` ON `group_settlements` (`groupId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_settlements_fromMemberId` ON `group_settlements` (`fromMemberId`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_settlements_toMemberId` ON `group_settlements` (`toMemberId`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `group_activity_events` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `groupId` INTEGER NOT NULL,
+                `eventType` TEXT NOT NULL,
+                `referenceId` INTEGER NOT NULL,
+                `actorMemberId` INTEGER,
+                `involvedMemberIdsCsv` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `amount` INTEGER NOT NULL,
+                `createdAtMillis` INTEGER NOT NULL,
+                FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_activity_events_groupId_createdAtMillis` ON `group_activity_events` (`groupId`, `createdAtMillis`)",
+        )
+    }
+}

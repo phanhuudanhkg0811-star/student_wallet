@@ -6,9 +6,9 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.student_wallet.core.data.local.dao.BudgetDao
 import com.example.student_wallet.core.data.local.dao.CategoryDao
+import com.example.student_wallet.core.data.local.dao.GroupDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.data.local.entity.*
-
 
 @Database(
     entities = [
@@ -20,8 +20,16 @@ import com.example.student_wallet.core.data.local.entity.*
         SavingGoalEntity::class,
         SavingContributionEntity::class,
         BankImportEntity::class,
+        GroupEntity::class,
+        MemberEntity::class,
+        GroupMemberCrossRef::class,
+        GroupExpenseEntity::class,
+        GroupExpenseSplitEntity::class,
+        GroupExpenseItemEntity::class,
+        GroupSettlementEntity::class,
+        GroupActivityEventEntity::class,
     ],
-    version = 2,
+    version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
@@ -29,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
     abstract fun transactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun groupDao(): GroupDao
 }
 
 class DatabaseSeedCallback : RoomDatabase.Callback() {
