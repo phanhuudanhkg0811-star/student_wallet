@@ -10,8 +10,11 @@ import com.example.student_wallet.core.data.datastore.DataStoreSettingsRepositor
 import com.example.student_wallet.core.data.export.AndroidReportExporter
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
+import com.example.student_wallet.core.data.local.MIGRATION_2_3
+import com.example.student_wallet.core.data.repository.OfflineGroupRepository
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.export.ReportExporter
+import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
@@ -25,6 +28,7 @@ val coreModule = module {
             AppDatabase::class.java,
             "student_wallet.db",
         )
+            .addMigrations(MIGRATION_2_3)
             .addCallback(DatabaseSeedCallback())
             .build()
     }
@@ -35,6 +39,7 @@ val coreModule = module {
     single<SavingGoalRepository> { get<RoomBudgetRepository>() }
     single { get<AppDatabase>().transactionDao() }
     single { get<AppDatabase>().categoryDao() }
+    single { get<AppDatabase>().groupDao() }
 
     single {
         OfflineTransactionRepository(
@@ -44,6 +49,13 @@ val coreModule = module {
     }
     single<TransactionRepository> { get<OfflineTransactionRepository>() }
     single<TransactionEditor> { get<OfflineTransactionRepository>() }
+
+    single<GroupRepository> {
+        OfflineGroupRepository(
+            database = get(),
+            groupDao = get(),
+        )
+    }
 
     single<SettingsRepository> {
         DataStoreSettingsRepository(context = androidContext())
