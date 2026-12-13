@@ -286,7 +286,14 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
                 TransactionScreen(openEntryRequest = transactionEntryRequest, isAppLocked = isAppLocked)
             }
             composable(AppRoutes.BUDGET) { BudgetScreen() }
-            composable(AppRoutes.GROUP) { GroupScreen() }
+            composable(AppRoutes.GROUP) {
+                GroupScreen(
+                    isAppLocked = isAppLocked,
+                    onOpenVietQrPayment = {
+                        navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }
+                    },
+                )
+            }
             composable(AppRoutes.SECURITY) {
                 SecurityScreen(
                     isAppLocked = isAppLocked,
