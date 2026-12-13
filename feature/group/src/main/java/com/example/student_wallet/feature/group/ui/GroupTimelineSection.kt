@@ -1,0 +1,649 @@
+package com.example.student_wallet.feature.group.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.GroupActivityEvent
+import com.example.student_wallet.core.domain.model.GroupActivityType
+import com.example.student_wallet.core.ui.components.FinoraCard
+import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.GroupIntent
+import com.example.student_wallet.feature.group.GroupUiState
+import com.example.student_wallet.feature.group.R
+import com.example.student_wallet.feature.group.SafeRevertConfirmState
+import com.example.student_wallet.feature.group.TimelineDetailState
+import com.example.student_wallet.feature.group.TimelineTypeFilter
+import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTOM_CLEARANCE
+import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
+import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * Immutable group cash flow timeline tab with member & event-type filtering
+ * plus atomic Safe Revert inspection (Feature 24).
+ */
+@Composable
+fun GroupTimelineSection(
+    uiState: GroupUiState,
+    onIntent: (GroupIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val group = uiState.selectedGroup ?: return
+    val memberById = remember(group.members) { group.members.associateBy { it.member.id } }
+    val revertedExpenseRefs = remember(uiState.allExpenses) {
+        uiState.allExpenses.filter { it.isReverted }.map { it.id }.toSet()
+    }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("dd/MM · HH:mm") }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 8.dp,
+            end = 16.dp,
+            bottom = GROUP_SCROLL_BOTTOM_CLEARANCE,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "timeline_type_filters") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TimelineTypeFilter.entries.forEach { filter ->
+                    val selected = filter == uiState.timelineTypeFilter
+                    val count = uiState.timelineTypeCounts[filter] ?: 0
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onIntent(GroupIntent.SelectTimelineTypeFilter(filter)) },
+                        label = { Text("${filter.label} · $count", maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    )
+                }
+            }
+        }
+
+        item(key = "timeline_member_filters") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = uiState.timelineMemberFilterId == null,
+                    onClick = { onIntent(GroupIntent.SelectTimelineMemberFilter(null)) },
+                    label = { Text("Tất cả thành viên") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                )
+                group.members.forEach { membership ->
+                    val m = membership.member
+                    FilterChip(
+                        selected = uiState.timelineMemberFilterId == m.id,
+                        onClick = { onIntent(GroupIntent.SelectTimelineMemberFilter(m.id)) },
+                        label = { Text(m.displayName) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    )
+                }
+            }
+        }
+
+        if (uiState.filteredTimelineEvents.isEmpty()) {
+            item(key = "timeline_empty_state") {
+                GroupEmptyState(
+                    icon = Icons.Rounded.History,
+                    title = "Chưa có hoạt động phù hợp",
+                    subtitle = "Mọi khoản chi tiêu, thanh toán và hoàn tác trong nhóm sẽ được ghi lại minh bạch tại đây.",
+                )
+            }
+        } else {
+            val lastIndex = uiState.filteredTimelineEvents.lastIndex
+            itemsIndexed(
+                items = uiState.filteredTimelineEvents,
+                key = { _, event -> "timeline_${event.id}" },
+            ) { index, event ->
+                val isMarkedReverted = (event.eventType == GroupActivityType.EXPENSE &&
+                    event.referenceId in revertedExpenseRefs) ||
+                    (event.eventType == GroupActivityType.SETTLEMENT &&
+                        event.referenceId in uiState.revertedSettlementIds)
+                val actorName = event.actorMemberId?.let { memberById[it]?.member?.displayName }
+                TimelineRailItem(
+                    event = event,
+                    actorName = actorName,
+                    isMarkedReverted = isMarkedReverted,
+                    isFirst = index == 0,
+                    isLast = index == lastIndex,
+                    currency = uiState.currency,
+                    timeLabel = Instant.ofEpochMilli(event.createdAtMillis)
+                        .atZone(ZoneId.systemDefault())
+                        .format(timeFormatter),
+                    onClick = { onIntent(GroupIntent.OpenTimelineDetail(event)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineRailItem(
+    event: GroupActivityEvent,
+    actorName: String?,
+    isMarkedReverted: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
+    currency: CurrencyOption,
+    timeLabel: String,
+    onClick: () -> Unit,
+) {
+    val finColors = MaterialTheme.financeColors
+    val dotColor: Color
+    val typeBadge: String
+    val nodeIcon: ImageVector
+    when (event.eventType) {
+        GroupActivityType.EXPENSE -> {
+            dotColor = finColors.expense
+            typeBadge = "Chi tiêu"
+            nodeIcon = Icons.AutoMirrored.Rounded.ReceiptLong
+        }
+        GroupActivityType.SETTLEMENT -> {
+            dotColor = finColors.income
+            typeBadge = "Tất toán"
+            nodeIcon = Icons.Rounded.CheckCircle
+        }
+        GroupActivityType.REVERT_EXPENSE -> {
+            dotColor = finColors.budgetWarn
+            typeBadge = "Hoàn tác chi"
+            nodeIcon = Icons.AutoMirrored.Rounded.Undo
+        }
+        GroupActivityType.REVERT_SETTLEMENT -> {
+            dotColor = finColors.budgetWarn
+            typeBadge = "Hoàn tác trả"
+            nodeIcon = Icons.AutoMirrored.Rounded.Undo
+        }
+    }
+    val railColor = MaterialTheme.colorScheme.outlineVariant
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(30.dp)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val centerX = size.width / 2f
+                val nodeCenterY = 28.dp.toPx()
+                val nodeRadius = 14.dp.toPx()
+                val strokePx = 2.dp.toPx()
+
+                if (!isFirst) {
+                    val topEnd = (nodeCenterY - nodeRadius - 2.dp.toPx()).coerceAtLeast(0f)
+                    if (topEnd > 0f) {
+                        drawLine(
+                            color = railColor,
+                            start = Offset(centerX, 0f),
+                            end = Offset(centerX, topEnd),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+                if (!isLast) {
+                    val bottomStart = (nodeCenterY + nodeRadius + 2.dp.toPx()).coerceAtMost(size.height)
+                    if (bottomStart < size.height) {
+                        drawLine(
+                            color = railColor,
+                            start = Offset(centerX, bottomStart),
+                            end = Offset(centerX, size.height),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(top = 14.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(dotColor.copy(alpha = 0.14f))
+                    .border(1.5.dp, dotColor.copy(alpha = 0.72f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = nodeIcon,
+                    contentDescription = null,
+                    tint = dotColor,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+
+        FinoraCard(
+            modifier = Modifier
+                .weight(1f)
+                .alpha(if (isMarkedReverted) 0.65f else 1f),
+            cornerRadius = 20.dp,
+            contentPadding = PaddingValues(14.dp),
+            onClick = onClick,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = dotColor.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = typeBadge,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = dotColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                        if (isMarkedReverted) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Text(
+                                    text = "Đã hoàn tác",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = timeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = event.title,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = if (isMarkedReverted) TextDecoration.LineThrough else TextDecoration.None,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (actorName != null) {
+                            Text(
+                                text = "Thực hiện bởi $actorName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = formatNonBreakingMoney(event.amount, currency),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            textDecoration = if (isMarkedReverted) TextDecoration.LineThrough else TextDecoration.None,
+                        ),
+                        color = dotColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Detail breakdown modal sheet for a timeline activity entry with Safe Revert action. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimelineDetailSheet(
+    state: TimelineDetailState,
+    currency: CurrencyOption,
+    memberNames: Map<Long, String>,
+    onIntent: (GroupIntent) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { onIntent(GroupIntent.DismissTimelineDetail) },
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = state.event.title,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Số tiền: ${formatNonBreakingMoney(state.event.amount, currency)}",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            state.expense?.let { expense ->
+                val payer = memberNames[expense.payerMemberId] ?: "Thành viên"
+                Text(
+                    text = "Người chi: $payer · Chế độ: ${expense.splitMode.displayLabel}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (expense.note.isNotBlank()) {
+                    Text(
+                        text = "Ghi chú: ${expense.note}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FinoraCard(cornerRadius = 18.dp, contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Chi tiết phần chia",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                        expense.shares.forEachIndexed { idx, share ->
+                            val memberLabel = memberNames[share.memberId] ?: "TV #${share.memberId}"
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = memberLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = formatNonBreakingMoney(share.shareAmount, currency),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            if (idx < expense.shares.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            state.settlement?.let { settlement ->
+                val fromName = memberNames[settlement.fromMemberId] ?: "Thành viên"
+                val toName = memberNames[settlement.toMemberId] ?: "Thành viên"
+                Text(
+                    text = "Giao dịch trả nợ: $fromName → $toName",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (settlement.note.isNotBlank()) {
+                    Text(
+                        text = "Ghi chú: ${settlement.note}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (state.isReverted) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Bản ghi này đã được hoàn tác trước đó và không ảnh hưởng tới công nợ hiện tại.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+
+            if (state.canSafeRevert) {
+                OutlinedButton(
+                    onClick = { onIntent(GroupIntent.RequestSafeRevert(state.event)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.group_action_safe_revert))
+                }
+            }
+        }
+    }
+}
+
+/** Explicit confirmation dialog explaining immutable audit Safe Revert semantics. */
+@Composable
+fun SafeRevertConfirmDialog(
+    state: SafeRevertConfirmState,
+    currency: CurrencyOption,
+    onIntent: (GroupIntent) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { onIntent(GroupIntent.DismissSafeRevert) },
+        title = { Text("Xác nhận hoàn tác an toàn?") },
+        text = {
+            Text(
+                "Hành động này sẽ đánh dấu bản ghi \"${state.event.title}\" (${formatNonBreakingMoney(state.event.amount, currency)}) đã hoàn tác, tạo một mục nhật ký đối ứng bất biến và tự động tính lại số dư tối ưu.",
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onIntent(GroupIntent.ConfirmSafeRevert) },
+                enabled = !state.isReverting,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.height(48.dp),
+            ) {
+                Text(if (state.isReverting) "Đang hoàn tác..." else "Hoàn tác ngay")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { onIntent(GroupIntent.DismissSafeRevert) },
+                modifier = Modifier.height(48.dp),
+            ) {
+                Text("Giữ nguyên")
+            }
+        },
+    )
+}
+
+private fun previewTimelineState(): GroupUiState {
+    val base = previewHubUiState()
+    val group = base.hubGroups.first().group
+    val events = listOf(
+        GroupActivityEvent(
+            id = 1L,
+            groupId = group.id,
+            eventType = GroupActivityType.EXPENSE,
+            referenceId = 10L,
+            actorMemberId = 1L,
+            involvedMemberIds = listOf(1L, 2L, 3L),
+            title = "Tiền điện tháng 12",
+            amount = 900_000L,
+            createdAtMillis = 1_765_000_000_000L,
+        ),
+        GroupActivityEvent(
+            id = 2L,
+            groupId = group.id,
+            eventType = GroupActivityType.SETTLEMENT,
+            referenceId = 20L,
+            actorMemberId = 2L,
+            involvedMemberIds = listOf(2L, 1L),
+            title = "Minh trả Thái",
+            amount = 300_000L,
+            createdAtMillis = 1_765_010_000_000L,
+        ),
+        GroupActivityEvent(
+            id = 3L,
+            groupId = group.id,
+            eventType = GroupActivityType.REVERT_EXPENSE,
+            referenceId = 11L,
+            actorMemberId = 1L,
+            involvedMemberIds = listOf(1L, 2L),
+            title = "Hoàn tác: Tiền nước gõ nhầm",
+            amount = 180_000L,
+            createdAtMillis = 1_765_020_000_000L,
+        ),
+    )
+    val counts = mapOf(
+        TimelineTypeFilter.ALL to 3,
+        TimelineTypeFilter.EXPENSE to 1,
+        TimelineTypeFilter.SETTLEMENT to 1,
+        TimelineTypeFilter.REVERT to 1,
+    )
+    return base.copy(
+        selectedGroupId = group.id,
+        selectedGroup = group,
+        timelineTypeCounts = counts,
+        filteredTimelineEvents = events,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GroupTimelineSectionLightPreview() {
+    Student_walletTheme(darkTheme = false) {
+        GroupTimelineSection(uiState = previewTimelineState(), onIntent = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GroupTimelineSectionDarkPreview() {
+    val state = previewTimelineState()
+    Student_walletTheme(darkTheme = true) {
+        GroupTimelineSection(
+            uiState = state.copy(
+                timelineTypeFilter = TimelineTypeFilter.REVERT,
+                filteredTimelineEvents = listOf(state.filteredTimelineEvents.last()),
+            ),
+            onIntent = {},
+        )
+    }
+}
