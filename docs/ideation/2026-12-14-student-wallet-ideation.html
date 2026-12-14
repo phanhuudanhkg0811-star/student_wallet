@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudentWallet · 5 nâng cấp nhỏ</title>
+<style>
+body{font:17px/1.55 system-ui;background:#f5f6f1;color:#19332e;margin:auto;max-width:800px;padding:4vw}article{background:white;border-top:3px solid #227364;padding:1.2rem;margin:1.3rem 0}h1,h2{line-height:1.2}small,code{color:#425c55;overflow-wrap:anywhere}div{display:flex;gap:1em;flex-wrap:wrap}span{flex:1 1 220px;padding:.7em;background:#f7eee8}span+span{background:#e1f4ed}a{color:#00614c}
+</style></head><body><main>
+<small>StudentWallet · 2026-12-14 · student-wallet · Rà soát mã nguồn</small>
+<h1>5 nâng cấp trong phạm vi một phiên</h1>
+<p>Đọc mã Kotlin và Compose, đối chiếu 20 commit gần nhất. Chưa chạy ứng dụng. Ưu tiên vấn đề cản trở lưu dữ liệu và thay đổi có thể kiểm tra riêng trong từng module. Độ tin cậy là đánh giá từ mã nguồn.</p>
+<nav><a href="#items">Chia món</a> · <a href="#date">Ngày chi</a> · <a href="#budget">Ngân sách</a> · <a href="#ledger">Sổ giao dịch</a> · <a href="#filter">Lịch sử nhóm</a></nav>
+<article id="items"><small>Nhập liệu · Ưu tiên cao · 98% · Nhỏ</small><h2>1. Cập nhật tổng tự tính khi xóa món</h2>
+<div><span>Hiện tại · 50.000 + 30.000 đ, xóa món thứ hai vẫn còn 80.000 đ</span><span>Đề xuất · Tổng tự tính còn 50.000 đ, khớp với món còn lại</span></div>
+<p><code>GroupViewModel.kt:362–364,850–859</code> chỉ cập nhật tổng khi thêm. <code>AddGroupExpenseSheet.kt:297,637</code> ẩn ô tổng và yêu cầu kết quả hợp lệ. <code>ExpenseSplitCalculator.kt:205–215</code> từ chối số tiền lệch.</p>
+<p>Dùng cùng quy tắc cho thêm và xóa trong bản nháp. Kiểm tra qua GroupViewModelTest với món cuối, tổng nhập riêng và chuyển chế độ. Cần phân biệt tổng nhập tay trùng tổng món.</p></article>
+<article id="date"><small>Nhập liệu · Ưu tiên cao · 95% · Nhỏ</small><h2>2. Mở lịch đúng ngày địa phương</h2>
+<div><span>Hiện tại · 00:30 ngày 14/12 tại Việt Nam có thể chọn sẵn 13/12</span><span>Đề xuất · Lịch và nhãn ngày cùng hiện 14/12</span></div>
+<p><code>AddGroupExpenseSheet.kt:144–148,168–174</code> hiển thị ngày địa phương nhưng đưa thẳng thời điểm vào lịch UTC. Đối chiếu <code>EntryDates.kt:8–15</code> của giao dịch cá nhân. Giới hạn chuyển đổi ở lịch nhóm, kiểm tra múi giờ âm, giờ Việt Nam và việc giữ giờ gốc khi đổi ngày. Không cần sửa bản ghi cũ.</p></article>
+<article id="budget"><small>Đối chiếu tổng · Ưu tiên cao · 98% · Nhỏ</small><h2>3. Ghi rõ khoản vượt ngân sách</h2>
+<div><span>Hiện tại · Còn 0 đ</span><span>Đề xuất · Vượt 120.000 đ</span></div>
+<p><code>BudgetEngine.kt:36</code> đã tính số dư có dấu. <code>BudgetScreen.kt:114,133–134</code> gộp trường hợp hết và vượt hạn mức. Dùng số dư này cho cả nhãn và lời nhắc. Kiểm tra cả khi chưa đặt hạn mức để tránh báo vượt sai.</p></article>
+<article id="ledger"><small>Đối chiếu tổng · Đáng cân nhắc · 92% · Nhỏ</small><h2>4. Xem thu và chi theo ngày</h2>
+<div><span>Hiện tại · Hôm nay</span><span>Đề xuất · Hôm nay<br>Thu 200.000 đ · Chi 75.000 đ</span></div>
+<p><code>TransactionScreen.kt:169–174,200,252–261</code> đã nhóm các dòng hiển thị theo ngày. Tận dụng nhóm này và định dạng tiền hiện có. Khi lọc, ghi rõ “Theo bộ lọc” để tránh nhầm với tổng cả ngày. Kiểm tra cỡ chữ lớn và ngày chỉ có thu hoặc chi.</p></article>
+<article id="filter"><small>Tra cứu · Đáng cân nhắc · 95% · Nhỏ</small><h2>5. Đặt lại bộ lọc lịch sử nhóm bằng một chạm</h2>
+<div><span>Hiện tại · Chưa có hoạt động phù hợp</span><span>Đề xuất · Không có kết quả theo bộ lọc<br>Đặt lại bộ lọc</span></div>
+<p><code>GroupTimelineSection.kt:117–143,164–170</code> có hai hàng lọc độc lập. Dùng lại lựa chọn tất cả loại và tất cả thành viên khi người dùng bấm nút. Kiểm tra nhóm chưa có dữ liệu để tránh hiện nút vô ích.</p></article>
+<h2>Các hướng đã loại</h2><p>Đặt lại tìm kiếm giao dịch đã có ở <code>TransactionScreen.kt:227</code>. Lưu tìm kiếm gần đây dễ giữ khoảng ngày lỗi thời. Tối ưu tải nhóm cần đo hiệu năng trước. Cộng tiền ảnh hóa đơn có nguy cơ đếm trùng giao dịch.</p>
+<h2>Ưu tiên mục 1</h2><p>Lỗi có thể chặn lưu ngay sau thao tác xóa. Có thể kiểm tra bằng chuỗi thêm, xóa và lưu qua ViewModel hiện có.</p></main></body></html>
