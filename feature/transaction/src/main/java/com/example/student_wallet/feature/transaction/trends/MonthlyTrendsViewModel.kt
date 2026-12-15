@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.transaction.trends
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.time.Instant
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -50,18 +50,28 @@ class MonthlyTrendsViewModel(
 
     private val selectedMonth = MutableStateFlow<YearMonth?>(null)
     private val reload = MutableStateFlow(0)
-    // Re-evaluate on collection/resume, at month rollover and after a time-zone change.
-    private val calendar = flow {
+    // Re-evaluate on collection/resume, as scheduled expenses become due and after a time-zone change.
+    private fun calendar(rows: List<Transaction>) = flow {
+        var previous: Calendar? = null
+        var nextDue = Long.MAX_VALUE
+        var lastCheck = Long.MIN_VALUE
         while (true) {
             val timeZone = zone()
-            emit(Calendar(YearMonth.from(Instant.ofEpochMilli(now()).atZone(timeZone)), timeZone))
+            val timestamp = now()
+            val clock = Calendar(YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(timeZone)), timeZone)
+            if (clock != previous || timestamp >= nextDue || timestamp < lastCheck) {
+                previous = clock
+                nextDue = rows.minOfOrNull {
+                    if (it.timestampEpochMillis > timestamp) it.timestampEpochMillis else Long.MAX_VALUE
+                } ?: Long.MAX_VALUE
+                emit(MonthlyTrendIndex.from(rows, timeZone, timestamp) to clock)
+            }
+            lastCheck = timestamp
             delay(60_000)
         }
-    }.distinctUntilChanged()
+    }
 
-    private val data = combine(repository.observeTransactions(), calendar) { rows, clock ->
-        MonthlyTrendIndex.from(rows, clock.zone) to clock
-    }.flowOn(dispatcher)
+    private val data = repository.observeTransactions().flatMapLatest(::calendar).flowOn(dispatcher)
 
     val uiState = reload.flatMapLatest {
         combine(data, settings.observeSettings()) { (index, clock), preferences ->

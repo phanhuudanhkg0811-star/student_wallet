@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -40,13 +41,14 @@ internal fun SearchBar(
     query: LedgerSearch,
     onChange: (LedgerSearch) -> Unit,
     onFilters: () -> Unit,
+    onFocus: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = query.text,
             onValueChange = { onChange(query.copy(text = it.take(120))) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) onFocus() },
             singleLine = true,
             placeholder = { Text(stringResource(R.string.transaction_search), maxLines = 1) },
             leadingIcon = { Icon(Icons.Default.Search, null) },

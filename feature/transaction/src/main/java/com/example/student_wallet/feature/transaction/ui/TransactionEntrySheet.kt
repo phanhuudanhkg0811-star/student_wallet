@@ -136,8 +136,15 @@ internal fun TransactionEntrySheet(
                         }
                         listOf("C", "00", ".").forEach { CalculatorKey(it, editable, Modifier.width(48.dp), pressKey) }
                     }
-                    if (draft.original?.receiptImagePath != null) {
-                        Text(stringResource(R.string.transaction_receipt_attached), style = MaterialTheme.typography.bodySmall)
+                    if (draft.timestamp > System.currentTimeMillis()) {
+                        Text(stringResource(R.string.transaction_future), style = MaterialTheme.typography.bodySmall)
+                    }
+                    draft.original?.receiptImagePath?.let { path ->
+                        val exists by produceState<Boolean?>(null, path) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { java.io.File(path).isFile }
+                        }
+                        if (exists != null) Text(stringResource(if (exists == true) R.string.transaction_receipt_attached
+                            else R.string.transaction_missing_receipt), style = MaterialTheme.typography.bodySmall)
                     }
                     if (!dock && !keyboardOpen) FinancialKeypad(editable, pressKey)
                 }

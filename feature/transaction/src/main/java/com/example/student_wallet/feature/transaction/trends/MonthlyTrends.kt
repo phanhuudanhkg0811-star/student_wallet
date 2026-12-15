@@ -39,10 +39,15 @@ class MonthlyTrendIndex private constructor(private val months: Map<YearMonth, M
     )
 
     companion object {
-        fun from(transactions: List<Transaction>, zone: ZoneId): MonthlyTrendIndex {
+        fun from(transactions: List<Transaction>, zone: ZoneId, asOf: Long = Long.MAX_VALUE): MonthlyTrendIndex {
+            // Future months remain available as projections. Count only posted rows this month.
+            val nextMonth = if (asOf == Long.MAX_VALUE) Long.MAX_VALUE else
+                YearMonth.from(Instant.ofEpochMilli(asOf).atZone(zone)).plusMonths(1)
+                    .atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val months = mutableMapOf<YearMonth, MonthlyTotals>()
             transactions.forEach { transaction ->
-                if (transaction.isDeleted) return@forEach
+                if (transaction.isDeleted || (transaction.timestampEpochMillis > asOf &&
+                    transaction.timestampEpochMillis < nextMonth)) return@forEach
                 val month = YearMonth.from(Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(zone))
                 val totals = months[month] ?: MonthlyTotals()
                 months[month] = when (transaction.type) {

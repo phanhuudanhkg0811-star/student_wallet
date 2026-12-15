@@ -57,7 +57,6 @@ import com.example.student_wallet.feature.transaction.ui.LoadingRows
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.resourceId
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -117,7 +116,7 @@ fun TransactionScreen(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
-                    onImport = { importing = true },
+                    onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
                 )
             }
         }
@@ -172,14 +171,15 @@ internal fun TransactionContent(
     listState: LazyListState = rememberLazyListState(),
     onRecurring: () -> Unit = {},
     onImport: () -> Unit = {},
+    onSearchFocus: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val groups = remember(rows, zone) {
-        rows.groupBy { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }
-    }
+    val summary = state.summary?.takeIf { !pending && it.zone == zone }
+        ?: remember(rows, zone) { LedgerSummary(rows, zone) }
+    val groups = summary.groups
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
@@ -205,11 +205,12 @@ internal fun TransactionContent(
             }
         }
         item(key = "summary") {
-            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed)
+            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed,
+                summary.totals)
         }
         item(key = "search") {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchBar(query, onSearch, onFilters)
+                SearchBar(query, onSearch, onFilters, onSearchFocus)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
                         stringResource(R.string.transaction_income)),
@@ -238,11 +239,14 @@ internal fun TransactionContent(
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_recurring_tab))
                         }
-                        TextButton(onClick = onImport) {
+                        TextButton(onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty()) {
                             Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_import))
                         }
+                    }
+                    if (state.pendingDeletions.isNotEmpty()) {
+                        Text(stringResource(R.string.transaction_wait_undo), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

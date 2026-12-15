@@ -12,13 +12,23 @@ internal const val MAX_ROWS = 5001 // includes header
 private const val MAX_COLUMNS = 64
 private const val MB = 1024 * 1024
 
-internal data class Statement(val headers: List<String>, val rows: List<List<String>>, val excel: Boolean)
+internal data class Statement(val headers: List<String>, val rows: List<List<String>>, val excel: Boolean, val reportCurrency: String? = null)
 
 internal fun readStatement(input: InputStream): Statement {
     val bytes = input.bounded(5 * MB)
     val excel = bytes.take(2) == listOf(80.toByte(), 75.toByte())
     val table = if (excel) workbook(bytes) else csv(bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF"))
-    require(table.size >= 2 && table.first().size >= 2)
+    // Only strip metadata when both the report signature and all column names match.
+    if (table.firstOrNull()?.singleOrNull()?.startsWith("Báo cáo tài chính cá nhân (") == true) {
+        val headers = listOf("Thời gian", "Loại", "Danh mục", "Phương thức", "Số tiền", "Ghi chú")
+        require(table.getOrNull(2) == headers)
+        val currency = table[1].single().substringAfter("Đơn vị: ").substringBefore(' ')
+        require(currency in setOf("VND", "USD", "EUR"))
+        val rows = table.drop(3).takeWhile { it.firstOrNull() != "Số giao dịch" }
+        require(rows.size in 1 until MAX_ROWS && rows.all { it.size == headers.size })
+        return Statement(headers, rows, excel, currency)
+    }
+    require(table.size in 2..MAX_ROWS && table.first().size >= 2)
     val headers = table.first()
     require(table.all { it.size <= headers.size })
     return Statement(headers, table.drop(1), excel)
@@ -57,7 +67,7 @@ private fun csv(text: String): List<List<String>> {
                 closed = false
                 if (c != separator) {
                     if (row.any { it.isNotEmpty() }) rows.add(row)
-                    require(rows.size <= MAX_ROWS)
+                    require(rows.size <= MAX_ROWS + 6)
                     row = mutableListOf()
                 }
             }
@@ -158,7 +168,7 @@ private class SheetHandler : DefaultHandler() {
             }
             "row" -> {
                 if (row.any { it.isNotEmpty() }) rows.add(row)
-                require(rows.size <= MAX_ROWS)
+                require(rows.size <= MAX_ROWS + 6)
             }
         }
     }

@@ -40,23 +40,26 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
         ImportContent(state, currency, close, {
             picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-        }, vm::change, vm::save)
+        }, vm::change, vm::save, vm::toggleDuplicate)
     }
 }
 
 @Composable
 internal fun ImportContent(
     state: ImportState, currency: CurrencyOption, close: () -> Unit, pick: () -> Unit,
-    change: (Mapping) -> Unit, save: () -> Unit,
+    change: (Mapping) -> Unit, save: () -> Unit, toggle: (Int) -> Unit = {},
 ) {
     val rows = state.rows
-    val valid = remember(rows) { rows.count { it.issue == null } }
-    val duplicates = remember(rows) { rows.count { it.issue == Issue.DUPLICATE } }
+    val valid = remember(rows) { rows.count { it.issue == null } } + state.overrides.size
+    val duplicates = remember(rows) { rows.count { it.issue == Issue.DUPLICATE } } - state.overrides.size
     val map = state.mapping
     val file = state.statement
+    val mismatch = file?.reportCurrency?.let { it != currency.name } == true
+    val dateFormat = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss") }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         SheetHeading(stringResource(R.string.transaction_import), !state.busy, close)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.waitingForUndo) Text(stringResource(R.string.transaction_wait_undo))
         if (state.failed) Text(
             stringResource(if (file == null) R.string.transaction_import_error else R.string.transaction_storage_failure),
             color = MaterialTheme.colorScheme.error,
@@ -69,14 +72,19 @@ internal fun ImportContent(
                     Text(stringResource(R.string.transaction_import_title), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                     Text(if (state.saved != null) pluralStringResource(R.plurals.transaction_import_done, state.saved, state.saved)
-                        else stringResource(if (file == null) R.string.transaction_import_hint else R.string.transaction_import_rules))
+                        else stringResource(when {
+                            file == null -> R.string.transaction_import_hint
+                            mismatch -> R.string.transaction_import_currency
+                            file.reportCurrency != null -> R.string.transaction_import_report
+                            else -> R.string.transaction_import_rules
+                        }))
                     FilledTonalButton(onClick = pick, enabled = !state.busy) {
                         Text(stringResource(R.string.transaction_import_pick))
                     }
                 }
             }
-            if (file != null && map != null) {
-                item {
+            if (file != null && map != null && !mismatch) {
+                if (file.reportCurrency == null) item {
                     LedgerPanel {
                         val columns = file.headers.indices.toList()
                         @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
@@ -117,23 +125,32 @@ internal fun ImportContent(
                         row.transaction?.let { tx ->
                             val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(state.zone)
                             Text(tx.note.ifBlank { tx.categoryName }, maxLines = 3, fontWeight = FontWeight.Bold)
-                            Text(date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " · " + tx.categoryName)
+                            Text(date.format(dateFormat) + " · " + tx.categoryName + " · " + tx.paymentMethod.label())
+                            if (tx.timestampEpochMillis > System.currentTimeMillis()) {
+                                Text(stringResource(R.string.transaction_future), color = MaterialTheme.colorScheme.tertiary)
+                            }
                             Text(MoneyFormatter.formatSigned(tx.amount, tx.type == TransactionType.INCOME, currency),
                                 color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                         row.issue?.let {
                             Text(stringResource(when (it) {
+                                Issue.NOTE -> R.string.transaction_import_long_note
                                 Issue.DATE -> R.string.transaction_import_bad_date
                                 Issue.AMOUNT -> R.string.transaction_amount_out_of_range
                                 Issue.CATEGORY -> R.string.transaction_category_required
                                 Issue.DUPLICATE -> R.string.transaction_import_duplicate
                             }), color = MaterialTheme.colorScheme.error)
+                            if (it == Issue.DUPLICATE) {
+                                FilterChip(selected = row.number in state.overrides, enabled = !state.busy,
+                                    onClick = { toggle(row.number) },
+                                    label = { Text(stringResource(R.string.transaction_import_keep)) })
+                            }
                         }
                     }
                 }
             }
         }
-        if (map != null) {
+        if (map != null && !mismatch) {
             AnimatedContent(listOf(valid, duplicates, rows.size - valid - duplicates), label = "importCounts") {
                 Text(stringResource(R.string.transaction_import_summary, it[0], it[1], it[2]),
                     style = MaterialTheme.typography.labelLarge)

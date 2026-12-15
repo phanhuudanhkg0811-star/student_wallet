@@ -75,7 +75,37 @@ class StatementTest {
         val tx = file.check().single().transaction!!
         assertEquals(25000L, tx.amount)
         assertEquals("Ăn sáng", tx.note)
-        assertEquals(LocalDate.of(2024, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), tx.timestampEpochMillis)
+        assertEquals(LocalDate.of(2024, 1, 1).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), tx.timestampEpochMillis)
+    }
+
+    @Test fun keepsSeparateTimesButSkipsReplays() {
+        val file = parse("Date;Amount;Note\n12/12/2026 08:00;−15.000 đ;Cafe\n12/12/2026 18:00;-15.000,00;Cafe")
+        val rows = file.check()
+        assertTrue(rows.all { it.issue == null && it.transaction?.amount == 15000L })
+        assertTrue(file.check(rows.map { it.transaction!! }).all { it.issue == Issue.DUPLICATE })
+    }
+
+    @Test fun rejectsInvalidTimesAndOversizedNotes() {
+        assertEquals(Issue.DATE, parse("Date;Amount\n12/12/2026 26:10;100").check().single().issue)
+        val long = parse("Date;Amount;Note\n12/12/2026;100;" + "a".repeat(501))
+        assertEquals(Issue.NOTE, long.check().single().issue)
+    }
+
+    @Test fun personalReportPreservesExpenseAndSkipsTotals() {
+        val file = parse("""
+            Báo cáo tài chính cá nhân (Tất cả thời gian)
+            Xuất lúc 10/12/2026 18:00 · Đơn vị: VND (đ)
+
+            Thời gian,Loại,Danh mục,Phương thức,Số tiền,Ghi chú
+            10/12/2026 10:20,Chi tiêu,Nhà,MoMo,−72.000 đ,-
+            Số giao dịch,1
+            Tổng chi,72.000 đ
+        """.trimIndent())
+        val tx = file.check().single().transaction!!
+        assertEquals(72000L, tx.amount)
+        assertEquals(PaymentMethod.MOMO, tx.paymentMethod)
+        assertEquals("", tx.note)
+        assertEquals(Issue.DUPLICATE, file.check(listOf(tx.copy(timestampEpochMillis = tx.timestampEpochMillis + 59000))).single().issue)
     }
 
     @Test fun refusesMalformedOrOversizedInput() {
