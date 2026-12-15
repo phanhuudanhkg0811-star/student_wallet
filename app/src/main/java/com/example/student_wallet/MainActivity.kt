@@ -207,7 +207,7 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
     }
 
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
-    val showBottomBar = !isAppLocked && currentRoute != ScannerRoutes.CAPTURE && currentRoute != ScannerRoutes.QR
+    val showBottomBar = !isAppLocked && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

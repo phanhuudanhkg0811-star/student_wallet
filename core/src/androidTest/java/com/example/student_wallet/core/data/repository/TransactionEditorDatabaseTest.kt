@@ -58,6 +58,21 @@ class TransactionEditorDatabaseTest {
         assertTrue(repository.observeTransactions().first().isEmpty())
     }
 
+    @Test fun detachIncludesUndoAndRestoreOnlyMatchesTheOriginalRows() = runBlocking {
+        val first = repository.addTransaction(row().copy(receiptImagePath = "/one.webp"))
+        val second = repository.addTransaction(row().copy(receiptImagePath = "/one.webp"))
+        val other = repository.addTransaction(row().copy(receiptImagePath = "/two.webp"))
+        assertTrue(repository.softDelete(second))
+        val detached = repository.detach("/one.webp")
+        assertEquals(setOf(first, second), detached.toSet())
+        assertTrue(repository.restore(second))
+        assertTrue(repository.linkedIds("/one.webp").isEmpty())
+        assertEquals(listOf(other), repository.linkedIds("/two.webp"))
+        repository.restoreLinks("/one.webp", detached + other)
+        assertEquals(detached.toSet(), repository.linkedIds("/one.webp").toSet())
+        assertEquals(3, repository.observeTransactions().first().size)
+    }
+
     @Test fun missingRowsAreNeverRecreatedByMutations() = runBlocking {
         assertFalse(repository.update(row().copy(id = 42)))
         assertFalse(repository.softDelete(42))

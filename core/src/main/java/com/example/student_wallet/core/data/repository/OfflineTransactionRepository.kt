@@ -6,6 +6,7 @@ import com.example.student_wallet.core.data.local.entity.toDomain
 import com.example.student_wallet.core.data.local.entity.toEntity
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +15,15 @@ import kotlinx.coroutines.flow.map
 class OfflineTransactionRepository(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
-) : TransactionRepository, TransactionEditor {
+) : TransactionRepository, TransactionEditor, ReceiptLinks {
+
+    override suspend fun linkedIds(path: String) = transactionDao.receiptIds(path)
+
+    override suspend fun detach(path: String) = transactionDao.detachReceipt(path)
+
+    override suspend fun restoreLinks(path: String, ids: List<Long>) {
+        ids.chunked(900).forEach { transactionDao.restoreReceipt(path, it) }
+    }
 
     override fun observeTransactions(): Flow<List<Transaction>> =
         transactionDao.observeAll().map { entities ->

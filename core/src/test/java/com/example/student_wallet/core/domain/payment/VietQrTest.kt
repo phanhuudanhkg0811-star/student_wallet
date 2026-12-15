@@ -89,7 +89,7 @@ class VietQrTest {
 
     @Test
     fun `other merchant QR keeps name and amount only`() {
-        val payment = parsedPayment(signed("000201540550000" + "5908MY STORE"))
+        val payment = parsedPayment(signed("0002015303704540550000" + "5908MY STORE"))
 
         assertEquals(PaymentQrSource.EMVCO, payment.source)
         assertEquals(50_000L, payment.amount)
@@ -118,6 +118,20 @@ class VietQrTest {
     @Test
     fun `zero amount in MoMo code means no amount`() {
         assertEquals(null, parsedPayment("2|99|0901234567|B||0|0|0").amount)
+    }
+
+    @Test
+    fun onlyWholeDongCanPrefillTheAmount() {
+        for (tag in listOf("", "5303840", "5303978")) {
+            assertEquals(null, parsedPayment(signed("000201" + tag + "540550000")).amount)
+        }
+        assertEquals(50000L, parsedPayment(signed("0002015303704540850000.00")).amount)
+        assertEquals(null, parsedPayment(signed("0002015303704540850000.25")).amount)
+        for (invalid in listOf("50000.15", "-23", "1e3", "9999999999999")) {
+            val payment = parsedPayment("2|99|0900000000|MAU||0|0|$invalid")
+            assertEquals(null, payment.amount)
+            assertEquals(true, payment.invalidAmount)
+        }
     }
 
     @Test

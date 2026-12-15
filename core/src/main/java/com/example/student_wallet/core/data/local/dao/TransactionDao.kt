@@ -26,6 +26,22 @@ interface TransactionDao {
         categoryEmoji: String, note: String, paymentMethod: String, timestamp: Long,
     ): Int
 
+    @Query("SELECT id FROM transactions WHERE receiptImagePath = :path")
+    suspend fun receiptIds(path: String): List<Long>
+
+    @Query("UPDATE transactions SET receiptImagePath = NULL WHERE receiptImagePath = :path")
+    suspend fun clearReceipt(path: String)
+
+    @androidx.room.Transaction
+    suspend fun detachReceipt(path: String): List<Long> {
+        val ids = receiptIds(path)
+        if (ids.isNotEmpty()) clearReceipt(path)
+        return ids
+    }
+
+    @Query("UPDATE transactions SET receiptImagePath = :path WHERE id IN (:ids) AND receiptImagePath IS NULL")
+    suspend fun restoreReceipt(path: String, ids: List<Long>)
+
     @Query("UPDATE transactions SET isDeleted = 1 WHERE id = :id AND isDeleted = 0")
     suspend fun softDelete(id: Long): Int
 
