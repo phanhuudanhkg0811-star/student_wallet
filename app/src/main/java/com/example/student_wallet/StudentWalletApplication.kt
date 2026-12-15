@@ -26,8 +26,9 @@ class StudentWalletApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        FirebaseApp.initializeApp(this)
-        AppCheckInstaller.install()
+        if (FirebaseApp.initializeApp(this) != null) {
+            AppCheckInstaller.install()
+        }
         startKoin {
             androidLogger()
             androidContext(this@StudentWalletApplication)

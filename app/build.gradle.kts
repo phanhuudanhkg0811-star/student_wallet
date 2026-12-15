@@ -1,7 +1,10 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.google.services)
+}
+
+if (layout.projectDirectory.file("google-services.json").asFile.isFile) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {

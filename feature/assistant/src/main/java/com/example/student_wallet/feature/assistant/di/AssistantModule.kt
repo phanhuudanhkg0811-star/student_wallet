@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.assistant.di
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.DataStoreAssistantPreferences
 import com.example.student_wallet.feature.assistant.data.cloud.AssistantRemoteConfig
@@ -10,9 +13,8 @@ import com.example.student_wallet.feature.assistant.domain.QuotaPolicy
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.LocalAnswerEngine
 import com.example.student_wallet.feature.assistant.ui.AssistantViewModel
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import com.google.firebase.FirebaseApp
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -20,15 +22,22 @@ import java.time.ZoneId
 
 val assistantModule = module {
     single<AssistantPreferences> { DataStoreAssistantPreferences(androidContext()) }
-    single { AssistantRemoteConfig().also { it.refreshInBackground() } }
-    single { IntentRouter(
+    single {
+        val firebaseApp = FirebaseApp.getApps(androidContext())
+            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+        val remoteConfig = firebaseApp?.let { FirebaseRemoteConfig.getInstance(it) }
+        AssistantRemoteConfig(remoteConfig).also { it.refreshInBackground() }
+    }
+    single {
+        IntentRouter(
             onDevice = RuleBasedIntentParser(),
             cloud = GeminiIntentProvider(
                 modelNameProvider = { get<AssistantRemoteConfig>().modelName },
                 isOnline = { isNetworkAvailable(androidContext()) },
             ),
             cloudEnabled = { get<AssistantRemoteConfig>().cloudEnabled },
-        ) }
+        )
+    }
     single<AnswerEngine> { LocalAnswerEngine() }
     viewModel {
         AssistantViewModel(

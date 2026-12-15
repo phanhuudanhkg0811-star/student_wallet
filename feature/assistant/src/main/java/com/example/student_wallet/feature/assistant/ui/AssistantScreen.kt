@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.feature.assistant.ui.components.AssistantInputBar
@@ -71,6 +72,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val onIntent = viewModel::onIntent
 
     LaunchedEffect(context) {
@@ -126,7 +128,6 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Trợ lý AI") },
@@ -180,6 +181,8 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     }
                 }
 
+                SnackbarHost(snackbarHostState)
+
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                     Column(modifier = Modifier.padding(top = 8.dp)) {
                         SuggestionChipsRow(
@@ -196,7 +199,10 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                             enabled = !state.isThinking,
                             voiceAvailable = state.voiceAvailable,
                             onTextChange = { onIntent(AssistantUiIntent.UpdateInput(it)) },
-                            onSend = { onIntent(AssistantUiIntent.SendMessage(state.input)) },
+                            onSend = {
+                                keyboard?.hide()
+                                onIntent(AssistantUiIntent.SendMessage(state.input))
+                            },
                             onMic = launchSpeech,
                         )
                     }
