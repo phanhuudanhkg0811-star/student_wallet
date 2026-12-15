@@ -8,6 +8,11 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.scanner.common.form.TransactionDraft
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -19,11 +24,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 class ReceiptReviewViewModel(
     private val imagePath: String,
@@ -79,7 +79,7 @@ class ReceiptReviewViewModel(
         if (draft.categoryId != previous.categoryId) editedFields += Field.CATEGORY
         if (draft.timestampEpochMillis != previous.timestampEpochMillis) editedFields += Field.DATE
         if (draft.note != previous.note) editedFields += Field.NOTE
-        _uiState.update { it.copy(draft = draft, errorMessage = null) }
+        _uiState.update { it.copy(draft = draft, hasEdits = it.hasEdits || draft != previous, errorMessage = null) }
     }
 
     private fun scan() {
@@ -113,6 +113,8 @@ class ReceiptReviewViewModel(
         storeName = receipt.storeName,
         date = receipt.date,
         totalAmount = receipt.totalAmount,
+        totalRegion = receipt.totalRegion,
+        estimated = receipt.estimated,
         categoryName = StoreCategoryMatcher.matchFirst(
             listOfNotNull(receipt.storeName) + receipt.headerLines,
         ),
@@ -120,6 +122,7 @@ class ReceiptReviewViewModel(
 
     /** Fills the fields the user has not touched with the detected values. */
     private fun withSuggestions(state: ReceiptReviewUiState): ReceiptReviewUiState {
+        if (state.isSaving) return state
         val detection = state.detection
         var draft = state.draft
         val amount = detection.totalAmount
@@ -163,24 +166,21 @@ class ReceiptReviewViewModel(
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
             // Interrupting half way would leave a picture that no transaction refers to.
-            val failure = withContext(NonCancellable) { persist(state) }
-            if (failure == null) {
-                scanJob?.cancel()
-                _effects.send(ReceiptReviewEffect.Saved)
-            } else {
-                _uiState.update { it.copy(isSaving = false, errorMessage = failure) }
-            }
+            withContext(NonCancellable) { persist(state) }
         }
     }
 
-    /** Returns null on success, otherwise the message to show. */
-    private suspend fun persist(state: ReceiptReviewUiState): String? {
+    private fun saveFailed(message: String) {
+        _uiState.update { it.copy(isSaving = false, errorMessage = message) }
+    }
+
+    private suspend fun persist(state: ReceiptReviewUiState) {
         val receiptPath = try {
             imageStore.saveAsReceipt(File(imagePath))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return IMAGE_SAVE_FAILED_MESSAGE
+            return saveFailed(IMAGE_SAVE_FAILED_MESSAGE)
         }
         try {
             val transaction = requireNotNull(
@@ -190,10 +190,11 @@ class ReceiptReviewViewModel(
         } catch (e: Exception) {
             deleteQuietly(receiptPath)
             if (e is CancellationException) throw e
-            return SAVE_FAILED_MESSAGE
+            return saveFailed(SAVE_FAILED_MESSAGE)
         }
         deleteQuietly(imagePath)
-        return null
+        scanJob?.cancel()
+        _effects.send(ReceiptReviewEffect.Saved(receiptPath))
     }
 
     private fun leave() {

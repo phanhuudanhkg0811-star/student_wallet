@@ -13,8 +13,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -23,14 +26,16 @@ import kotlinx.coroutines.launch
 class ReceiptLibraryViewModel(
     private val imageStore: ReceiptImageStore,
     transactionRepository: TransactionRepository,
-    /** Pictures attached to repayment requests, each with how many requests use it. */
-    debtReceiptUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
+    private val deleteReceipt: suspend (String) -> Boolean,
+    debtReceiptUsage: Flow<Map<String, List<RepaymentReceipt>>> = flowOf(emptyMap()),
 ) : ViewModel() {
 
     private data class LocalState(
         /** Null until the first listing has finished. */
         val files: List<StoredReceipt>? = null,
         val loadFailed: Boolean = false,
+        val query: String = "",
+        val filter: ReceiptFilter = ReceiptFilter.ALL,
         val viewerPath: String? = null,
         val selectedPaths: Set<String> = emptySet(),
         val pendingDeletePaths: Set<String> = emptySet(),
@@ -43,11 +48,27 @@ class ReceiptLibraryViewModel(
     private val effectChannel = Channel<ReceiptLibraryEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
+    private val reload = MutableStateFlow(0)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val usage = reload.flatMapLatest {
+        val links: Flow<Map<String, List<RepaymentReceipt>>?> = debtReceiptUsage
+        links.catch { error ->
+            if (error !is java.io.IOException) throw error
+            emit(null)
+        }
+    }
+
     val uiState: StateFlow<ReceiptLibraryUiState> = combine(
         local,
-        transactionRepository.observeTransactions(),
-        debtReceiptUsage,
+        transactionRepository.observeTransactions().map { transactions ->
+            transactions.filter { !it.isDeleted && it.receiptImagePath != null }
+                .groupBy { it.receiptImagePath }
+                .mapValues { (_, linked) -> linked.sortedByDescending { it.timestampEpochMillis } }
+        },
+        usage,
     ) { state, transactions, debtUsage ->
+        if (debtUsage == null) return@combine ReceiptLibraryUiState(isLoading = false, loadFailed = true)
         buildUiState(state, transactions, debtUsage)
     }.stateIn(
         scope = viewModelScope,
@@ -61,18 +82,31 @@ class ReceiptLibraryViewModel(
 
     fun onIntent(intent: ReceiptLibraryIntent) {
         when (intent) {
-            ReceiptLibraryIntent.Refresh -> refresh()
+            is ReceiptLibraryIntent.Search -> local.update { state ->
+                if (state.isDeleting || state.pendingDeletePaths.isNotEmpty()) state
+                else state.copy(query = intent.query, selectedPaths = emptySet(), viewerPath = null)
+            }
+            is ReceiptLibraryIntent.Filter -> local.update { state ->
+                if (state.isDeleting || state.pendingDeletePaths.isNotEmpty()) state
+                else state.copy(filter = intent.filter, selectedPaths = emptySet(), viewerPath = null)
+            }
+            ReceiptLibraryIntent.Refresh -> {
+                reload.update { it + 1 }
+                refresh()
+            }
             is ReceiptLibraryIntent.OpenReceipt -> open(intent.path)
             ReceiptLibraryIntent.ShowPrevious -> moveViewer(-1)
             ReceiptLibraryIntent.ShowNext -> moveViewer(1)
             ReceiptLibraryIntent.CloseViewer -> local.update { it.copy(viewerPath = null) }
             is ReceiptLibraryIntent.ToggleSelection -> toggleSelection(intent.path)
             ReceiptLibraryIntent.SelectAll -> local.update { state ->
-                state.copy(selectedPaths = state.files.orEmpty().map { it.path }.toSet())
+                state.copy(selectedPaths = uiState.value.receipts.map { it.path }.toSet())
             }
             ReceiptLibraryIntent.ClearSelection -> local.update { it.copy(selectedPaths = emptySet()) }
             is ReceiptLibraryIntent.RequestDelete -> requestDelete(setOf(intent.path))
-            ReceiptLibraryIntent.RequestDeleteSelected -> requestDelete(local.value.selectedPaths)
+            ReceiptLibraryIntent.RequestDeleteSelected -> requestDelete(
+                local.value.selectedPaths.intersect(uiState.value.receipts.map { it.path }.toSet()),
+            )
             ReceiptLibraryIntent.ConfirmDelete -> confirmDelete()
             ReceiptLibraryIntent.DismissDelete ->
                 local.update { it.copy(pendingDeletePaths = emptySet()) }
@@ -81,29 +115,30 @@ class ReceiptLibraryViewModel(
 
     private fun buildUiState(
         state: LocalState,
-        transactions: List<Transaction>,
-        debtUsage: Map<String, Int>,
+        linked: Map<String?, List<Transaction>>,
+        debtUsage: Map<String, List<RepaymentReceipt>>,
     ): ReceiptLibraryUiState {
-        val linked = transactions
-            .filter { !it.isDeleted && it.receiptImagePath != null }
-            .groupBy { it.receiptImagePath }
         val receipts = state.files.orEmpty().map { file ->
             ReceiptItem(
                 path = file.path,
                 sizeBytes = file.sizeBytes,
                 lastModifiedMillis = file.lastModifiedMillis,
-                transactions = linked[file.path].orEmpty()
-                    .sortedByDescending { it.timestampEpochMillis },
-                debtRequestCount = debtUsage[file.path] ?: 0,
+                transactions = linked[file.path].orEmpty(),
+                repayments = debtUsage[file.path].orEmpty(),
             )
         }
-        val pending = receipts.filter { it.path in state.pendingDeletePaths }
+        val query = state.query.searchKey()
+        val visible = receipts.filter { state.filter.includes(it) && it.matches(query) }
+            .sortedByDescending { it.month() }
+        val pending = visible.filter { it.path in state.pendingDeletePaths }
         return ReceiptLibraryUiState(
             isLoading = state.files == null,
             loadFailed = state.loadFailed,
-            receipts = receipts,
+            filter = state.filter,
+            query = state.query,
+            receipts = visible,
             viewerPath = state.viewerPath,
-            selectedPaths = state.selectedPaths,
+            selectedPaths = visible.map { it.path }.toSet().intersect(state.selectedPaths),
             deleteConfirmation = if (pending.isEmpty()) {
                 null
             } else {
@@ -157,7 +192,7 @@ class ReceiptLibraryViewModel(
 
     private fun moveViewer(step: Int) {
         local.update { state ->
-            val files = state.files.orEmpty()
+            val files = uiState.value.receipts
             val index = files.indexOfFirst { it.path == state.viewerPath }
             val target = if (index < 0) null else files.getOrNull(index + step)
             if (target == null) state else state.copy(viewerPath = target.path)
@@ -182,7 +217,7 @@ class ReceiptLibraryViewModel(
 
     private fun confirmDelete() {
         val state = local.value
-        val targets = state.files.orEmpty().filter { it.path in state.pendingDeletePaths }
+        val targets = uiState.value.receipts.filter { it.path in state.pendingDeletePaths }
         if (state.isDeleting || targets.isEmpty()) return
         local.update { it.copy(pendingDeletePaths = emptySet(), isDeleting = true) }
 
@@ -212,7 +247,7 @@ class ReceiptLibraryViewModel(
 
     private suspend fun deleteSafely(path: String): Boolean =
         try {
-            imageStore.delete(path)
+            deleteReceipt(path)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

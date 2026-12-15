@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.student_wallet.feature.scanner.common.camera.CameraPreview
+import com.example.student_wallet.feature.scanner.common.camera.ScanFrame
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.common.InputImage
@@ -104,6 +105,8 @@ internal fun QrCameraScanner(
 
                 CameraPreview(controller = controller, modifier = Modifier.matchParentSize())
 
+                ScanFrame(qr = true)
+
                 // Declared after the preview so the camera is already bound when this runs.
                 DisposableEffect(controller, lifecycleOwner) {
                     val cameraInfo = controller.cameraInfo
@@ -137,7 +140,7 @@ internal fun QrCameraScanner(
                     FilledTonalIconButton(
                         onClick = { controller.enableTorch(!torchOn) },
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
+                            .align(Alignment.TopEnd)
                             .padding(16.dp),
                     ) {
                         Icon(

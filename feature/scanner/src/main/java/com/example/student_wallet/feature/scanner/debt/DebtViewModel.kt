@@ -3,24 +3,28 @@ package com.example.student_wallet.feature.scanner.debt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.util.UUID
 
 class DebtViewModel(
     private val store: DebtStore,
     private val imageStore: ReceiptImageStore,
+    private val deleteOrphan: suspend (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
@@ -30,7 +34,18 @@ class DebtViewModel(
     private val _effects = Channel<DebtEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
-    val uiState: StateFlow<DebtUiState> = combine(store.data, localState) { data, local ->
+    private val reload = MutableStateFlow(0)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val snapshots = reload.flatMapLatest {
+        store.data.map<DebtData, DebtData?> { it }.catch { e ->
+            if (e !is IOException) throw e
+            emit(null)
+        }
+    }
+
+    val uiState: StateFlow<DebtUiState> = combine(snapshots, localState) { data, local ->
+        if (data == null) return@combine DebtUiState(isLoading = false, loadFailed = true)
         fun find(id: String?) = data.requests.firstOrNull { it.id == id }
         val (paid, unpaid) = data.requests.partition { it.isPaid }
         DebtUiState(
@@ -56,7 +71,9 @@ class DebtViewModel(
     )
 
     fun onIntent(intent: DebtIntent) {
+        if (localState.value.isSaving || localState.value.attachingId != null) return
         when (intent) {
+            DebtIntent.Retry -> reload.update { it + 1 }
             is DebtIntent.SelectTab -> localState.update { it.copy(tab = intent.tab) }
             DebtIntent.EditAccount -> openAccountForm()
             is DebtIntent.ChangeAccountForm -> localState.update {
@@ -172,6 +189,7 @@ class DebtViewModel(
     }
 
     private fun setPaid(id: String, paid: Boolean) {
+        localState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
                 store.update { data ->
@@ -180,9 +198,12 @@ class DebtViewModel(
                         request.copy(paidAtEpochMillis = paidAt)
                     }
                 }
-                showMessage(if (paid) "Đã đánh dấu đã trả." else "Đã chuyển về chưa trả.")
+                localState.update { it.copy(tab = if (paid) DebtTab.PAID else DebtTab.UNPAID) }
+                showMessage(if (paid) "Đã xác nhận khoản tiền đã nhận." else "Đã chuyển về chờ nhận.")
             } catch (e: IOException) {
                 showMessage("Không cập nhật được trạng thái. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
             }
         }
     }
@@ -239,13 +260,14 @@ class DebtViewModel(
             imageStore.delete(path)
             return
         }
-        previous?.let { imageStore.delete(it) }
+        previous?.let { cleanUnused(it) }
         showMessage("Đã đính kèm ảnh biên lai.")
     }
 
     private fun removeReceipt() {
         val id = localState.value.pendingReceiptRemovalId ?: return
         localState.update { it.copy(pendingReceiptRemovalId = null) }
+        localState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
                 withContext(NonCancellable) {
@@ -257,11 +279,13 @@ class DebtViewModel(
                             request.copy(receiptPath = null)
                         }
                     }
-                    removed?.let { imageStore.delete(it) }
+                    removed?.let { cleanUnused(it) }
                 }
                 showMessage("Đã gỡ ảnh biên lai.")
             } catch (e: IOException) {
                 showMessage("Không gỡ được ảnh. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
             }
         }
     }
@@ -269,6 +293,7 @@ class DebtViewModel(
     private fun deleteRequest() {
         val id = localState.value.pendingDeleteId ?: return
         localState.update { it.copy(pendingDeleteId = null) }
+        localState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
                 withContext(NonCancellable) {
@@ -277,7 +302,7 @@ class DebtViewModel(
                         receipt = data.requests.firstOrNull { it.id == id }?.receiptPath
                         data.copy(requests = data.requests.filterNot { it.id == id })
                     }
-                    receipt?.let { imageStore.delete(it) }
+                    receipt?.let { cleanUnused(it) }
                 }
                 localState.update {
                     if (it.selectedId == id) it.copy(selectedId = null) else it
@@ -285,7 +310,19 @@ class DebtViewModel(
                 showMessage("Đã xóa yêu cầu.")
             } catch (e: IOException) {
                 showMessage("Không xóa được yêu cầu. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
             }
+        }
+    }
+
+    private suspend fun cleanUnused(path: String) {
+        try {
+            deleteOrphan(path)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            showMessage("Ảnh cũ chưa được xóa. Hãy kiểm tra thư viện.")
         }
     }
 
