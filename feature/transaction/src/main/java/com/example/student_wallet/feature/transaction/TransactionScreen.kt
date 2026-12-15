@@ -145,6 +145,7 @@ fun TransactionScreen(
         }
         TransactionDetails(
             transaction, state.currency, state.isMutating,
+            categoryColorHex = state.categories.firstOrNull { it.id == transaction.categoryId }?.colorHex,
             onEdit = { viewModel.edit(transaction) }, onDelete = { viewModel.delete(transaction) },
             onDismiss = viewModel::closeDetails, originY = originY,
         )
@@ -167,6 +168,7 @@ internal fun TransactionContent(
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
+    val categoryColors = remember(state.categories) { state.categories.associate { it.id to it.colorHex } }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val groups = remember(rows, zone) {
@@ -261,6 +263,7 @@ internal fun TransactionContent(
                     itemsIndexed(transactions, key = { _, row -> row.id }) { index, transaction ->
                         LedgerRow(
                             transaction, state.currency, state.highlights, first = index == 0, last = index == transactions.lastIndex,
+                            categoryColorHex = categoryColors[transaction.categoryId],
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(260, delayMillis = index.coerceAtMost(4) * 35),
                                 placementSpec = tween(300), fadeOutSpec = tween(180),

@@ -43,6 +43,7 @@ internal fun TransactionDetails(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     originY: Float = .5f,
+    categoryColorHex: Long? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val reveal = remember(transaction.id) { Animatable(0f) }
@@ -59,7 +60,7 @@ internal fun TransactionDetails(
         ) {
             SheetHeading(stringResource(R.string.transaction_details), !busy, onDismiss)
             LedgerHero {
-                CategoryBadge(transaction.categoryEmoji, onHero = true)
+                CategoryBadge(transaction.categoryEmoji, onHero = true, colorHex = categoryColorHex)
                 Text(transaction.note.ifBlank { transaction.categoryName }, style = MaterialTheme.typography.titleMedium)
                 Text(MoneyFormatter.formatSigned(transaction.amount, transaction.type == TransactionType.INCOME, currency),
                     modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,

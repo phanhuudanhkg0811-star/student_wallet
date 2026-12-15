@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,30 +30,36 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import com.example.student_wallet.feature.budget.banklistener.BankReview
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.ui.components.BudgetProgressBar
 import org.koin.compose.koinInject
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.YearMonth
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 import kotlin.math.atan2
 
-private fun money(value: Long) = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(value) + " đ"
 private fun amount(value: String): Long = value.toLongOrNull()?.takeIf { it in 0..BudgetEngine.MAX_AMOUNT }
     ?: throw IllegalArgumentException("Nhập số nguyên từ 0 đến 999000000")
 
 @Composable
-fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinViewModel()) {
+fun BudgetScreen(
+    modifier: Modifier = Modifier,
+    model: BudgetViewModel = koinViewModel(),
+    currency: CurrencyOption = CurrencyOption.VND,
+) {
+    fun money(value: Long) = MoneyFormatter.format(value, currency)
     val state by model.state.collectAsStateWithLifecycle()
     val repository: TransactionRepository = koinInject()
     val transactions by remember(repository) { repository.observeTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by remember(repository) { repository.observeCategories() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val categoriesById = remember(categories) { categories.associateBy { it.id } }
     val expenses = remember(transactions) { transactions.filter { !it.isDeleted && it.type == TransactionType.EXPENSE }.map {
         Spending(it.id, it.categoryId, it.categoryName, it.amount, Instant.ofEpochMilli(it.timestampEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate())
     } }
@@ -124,7 +131,10 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                             }
                             workspace.allocations.forEach { allocation ->
                                 val spent = periodSpending.filter { it.categoryId == allocation.categoryId }.sumOf { it.amount }
-                                BudgetProgressBar(allocation.name, "${money(spent)} / ${money(allocation.limit)}", spent, allocation.limit)
+                                BudgetProgressBar(
+                                    allocation.name, "${money(spent)} / ${money(allocation.limit)}", spent, allocation.limit,
+                                    categoryColor = categoriesById[allocation.categoryId]?.let { Color(it.colorHex) },
+                                )
                             }
                         }
                         if (totalLimit > 0L && summary.daysLeft > 0L) {
@@ -146,7 +156,7 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         var income by rememberSaveable { mutableStateOf(workspace.income.takeIf { it > 0 }?.toString() ?: "") }
                         var start by rememberSaveable { mutableStateOf(workspace.period.start.toString()) }
                         var end by rememberSaveable { mutableStateOf(workspace.period.end.toString()) }
-                        AmountField("Thu nhập kế hoạch (VND)", income) { income = it }
+                        AmountField("Thu nhập kế hoạch", income, currency) { income = it }
                         Field("Từ ngày (yyyy-MM-dd)", start) { start = it }
                         Field("Đến ngày (yyyy-MM-dd)", end) { end = it }
                         Button(onClick = { safely { model.plan(amount(income), LocalDate.parse(start), LocalDate.parse(end)) } }, enabled = !state.busy) { Text("Lưu / chuyển kỳ ngân sách") }
@@ -160,9 +170,9 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         Text("Hạn mức theo danh mục", style = MaterialTheme.typography.titleMedium)
                         val available = categories.filter { it.type == TransactionType.EXPENSE }
                         var selected by rememberSaveable { mutableStateOf<Long?>(null) }
-                        CategoryPicker(available.map { it.id to "${it.emoji} ${it.name}" }, selected) { selected = it }
+                        CategoryPicker(available, selected) { selected = it }
                         var limit by rememberSaveable { mutableStateOf("") }
-                        AmountField("Hạn mức (VND)", limit) { limit = it }
+                        AmountField("Hạn mức", limit, currency) { limit = it }
                         val sliderMax = workspace.income.coerceAtLeast(1).toFloat()
                         Slider(value = (limit.toLongOrNull() ?: 0L).toFloat().coerceIn(0f, sliderMax), onValueChange = { limit = it.toLong().toString() }, valueRange = 0f..sliderMax)
                         Button(onClick = { safely {
@@ -172,7 +182,10 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         if (available.isEmpty()) Text("Chưa có danh mục")
                         workspace.allocations.forEach { allocation ->
                             val spent = periodSpending.filter { it.categoryId == allocation.categoryId }.sumOf { it.amount }
-                            BudgetProgressBar(allocation.name, "${money(spent)} / ${money(allocation.limit)}", spent, allocation.limit)
+                            BudgetProgressBar(
+                                allocation.name, "${money(spent)} / ${money(allocation.limit)}", spent, allocation.limit,
+                                categoryColor = categoriesById[allocation.categoryId]?.let { Color(it.colorHex) },
+                            )
                         }
                     }
                     1 -> {
@@ -185,8 +198,8 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         var target by rememberSaveable { mutableStateOf("") }
                         var daily by rememberSaveable { mutableStateOf("") }
                         Field("Tên mục tiêu", name) { name = it }
-                        AmountField("Số tiền mục tiêu", target) { target = it }
-                        AmountField("Dự kiến tiết kiệm mỗi ngày", daily) { daily = it }
+                        AmountField("Số tiền mục tiêu", target, currency) { target = it }
+                        AmountField("Dự kiến tiết kiệm mỗi ngày", daily, currency) { daily = it }
                         Button(onClick = { safely { model.goal(name, amount(target), amount(daily)) } }, enabled = !state.busy) { Text("Thêm mục tiêu kế hoạch") }
                         workspace.goals.forEach { goal -> key(goal.id) {
                             var deposit by rememberSaveable { mutableStateOf("") }
@@ -198,7 +211,7 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                                     Text("🎉 Đã đạt mục tiêu!", style = MaterialTheme.typography.titleLarge)
                                 }
                                 run {
-                                    AmountField("Số tiền nạp hoặc rút", deposit) { deposit = it }
+                                    AmountField("Số tiền nạp hoặc rút", deposit, currency) { deposit = it }
                                     OutlinedButton(onClick = { safely { model.contribute(goal.id, amount(deposit)) } }, enabled = !state.busy) { Text("Nạp vào hũ") }
                                     OutlinedButton(onClick = { safely { model.contribute(goal.id, -amount(deposit)) } }, enabled = !state.busy && goal.saved > 0) { Text("Rút về ví") }
                                 }
@@ -213,8 +226,8 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         } }
                         BudgetAlertButton { model.message(it) }
                     }
-                    3 -> TransferPanel(workspace, periodSpending, state.busy, model)
-                    4 -> SpendingCharts(workspace.period, expenses, today)
+                    3 -> TransferPanel(workspace, periodSpending, state.busy, model, currency)
+                    4 -> SpendingCharts(workspace.period, expenses, today, currency, categoriesById)
                     5 -> BankReview { model.message(it) }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -228,16 +241,32 @@ private fun Field(label: String, value: String, change: (String) -> Unit) {
     OutlinedTextField(value = value, onValueChange = change, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
 }
 @Composable
-private fun AmountField(label: String, value: String, change: (String) -> Unit) {
-    OutlinedTextField(value = value, onValueChange = { if (it.length <= 9 && it.all(Char::isDigit)) change(it) }, label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+private fun AmountField(label: String, value: String, currency: CurrencyOption, change: (String) -> Unit) {
+    OutlinedTextField(value = value, onValueChange = { if (it.length <= 9 && it.all(Char::isDigit)) change(it) }, label = { Text("$label ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
 }
 @Composable
-private fun CategoryPicker(rows: List<Pair<Long, String>>, selected: Long?, choose: (Long) -> Unit) {
-    Column { rows.forEach { (id, name) -> FilterChip(selected = selected == id, onClick = { choose(id) }, label = { Text(name) }) } }
+private fun CategoryPicker(categories: List<Category>, selected: Long?, choose: (Long) -> Unit) {
+    Column {
+        categories.forEach { category ->
+            FilterChip(
+                selected = selected == category.id,
+                onClick = { choose(category.id) },
+                label = { Text("${category.emoji} ${category.name}") },
+                leadingIcon = { Box(Modifier.size(8.dp).background(Color(category.colorHex), CircleShape)) },
+            )
+        }
+    }
 }
 
 @Composable
-private fun TransferPanel(workspace: BudgetWorkspace, spending: List<Spending>, busy: Boolean, model: BudgetViewModel) {
+private fun TransferPanel(
+    workspace: BudgetWorkspace,
+    spending: List<Spending>,
+    busy: Boolean,
+    model: BudgetViewModel,
+    currency: CurrencyOption,
+) {
+    fun money(value: Long) = MoneyFormatter.format(value, currency)
     var from by rememberSaveable { mutableStateOf<Long?>(null) }
     var to by rememberSaveable { mutableStateOf<Long?>(null) }
     var value by rememberSaveable { mutableStateOf("") }
@@ -270,7 +299,7 @@ private fun TransferPanel(workspace: BudgetWorkspace, spending: List<Spending>, 
         } }
     }
     Text("Từ: ${workspace.allocations.find { it.categoryId == from }?.name ?: "Chưa chọn"} → ${workspace.allocations.find { it.categoryId == to }?.name ?: "Chưa chọn"}")
-    AmountField("Số tiền điều chuyển", value) { value = it }
+    AmountField("Số tiền điều chuyển", value, currency) { value = it }
     Button(onClick = { runCatching { model.transfer(from ?: error("Chọn nguồn"), to ?: error("Chọn đích"), amount(value)) }.onFailure { model.message(it.message) } }, enabled = !busy) { Text("Điều chuyển") }
     Text("Lịch sử", style = MaterialTheme.typography.titleMedium)
     workspace.history.asReversed().forEach { row ->
@@ -280,7 +309,14 @@ private fun TransferPanel(workspace: BudgetWorkspace, spending: List<Spending>, 
 
 private val chartColors = listOf(Color(0xFF006C51), Color(0xFFE08A00), Color(0xFF406376), Color(0xFFBA1A1A), Color(0xFF73549A), Color(0xFF547D22))
 @Composable
-private fun SpendingCharts(budgetPeriod: BudgetPeriod, expenses: List<Spending>, today: LocalDate) {
+private fun SpendingCharts(
+    budgetPeriod: BudgetPeriod,
+    expenses: List<Spending>,
+    today: LocalDate,
+    currency: CurrencyOption,
+    categories: Map<Long, Category>,
+) {
+    fun money(value: Long) = MoneyFormatter.format(value, currency)
     var mode by rememberSaveable { mutableIntStateOf(0) }
     val month = YearMonth.from(today)
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -298,9 +334,15 @@ private fun SpendingCharts(budgetPeriod: BudgetPeriod, expenses: List<Spending>,
             FilterChip(selected = mode == index, onClick = { mode = index }, label = { Text(label) })
         }
     }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(spending) { if (selected !in spending.map { it.name }) selected = null }
-    val totals = BudgetEngine.categoryTotals(spending).entries.filter { it.value > 0 }.toList()
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    val totals = remember(spending) { BudgetEngine.categoryTotals(spending).entries.filter { it.value > 0 } }
+    val activeCategory = selected?.takeIf { id -> totals.any { it.key == id } }
+    LaunchedEffect(activeCategory) { selected = activeCategory }
+    val names = remember(spending) { spending.associate { it.categoryId to it.name } }
+    fun categoryName(id: Long) = categories[id]?.name ?: names[id].orEmpty()
+    val tints = totals.mapIndexed { index, (id, _) ->
+        categories[id]?.let { Color(it.colorHex) } ?: chartColors[index % chartColors.size]
+    }
     val total = totals.sumOf { it.value }
     BudgetHero("Tổng chi · ${period.start} – ${period.end}", money(total))
     if (total == 0L) { Text("Chưa có giao dịch chi tiêu trong kỳ."); return }
@@ -322,16 +364,16 @@ private fun SpendingCharts(budgetPeriod: BudgetPeriod, expenses: List<Spending>,
         var start = -90f
         totals.forEachIndexed { index, entry ->
             val sweep = entry.value.toFloat() / total * 360
-            drawArc(chartColors[index % chartColors.size], start, sweep, false, topLeft, androidx.compose.ui.geometry.Size(diameter, diameter), style = Stroke(width = diameter * .22f))
+            drawArc(tints[index], start, sweep, false, topLeft, androidx.compose.ui.geometry.Size(diameter, diameter), style = Stroke(width = diameter * .22f))
             start += sweep
         }
     }
     totals.forEachIndexed { index, entry -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(chartColors[index % chartColors.size], RoundedCornerShape(3.dp)))
-        FilterChip(selected == entry.key, { selected = if (selected == entry.key) null else entry.key }, label = { Text("${entry.key}: ${money(entry.value)}") }, modifier = Modifier.padding(start = 8.dp))
+        Box(Modifier.size(12.dp).background(tints[index], RoundedCornerShape(3.dp)))
+        FilterChip(activeCategory == entry.key, { selected = if (activeCategory == entry.key) null else entry.key }, label = { Text("${categoryName(entry.key)}: ${money(entry.value)}") }, modifier = Modifier.padding(start = 8.dp))
     } }
-    val filtered = spending.filter { selected == null || it.name == selected }
-    Text("${selected ?: "Tất cả danh mục"} • ${money(filtered.sumOf { it.amount })}")
+    val filtered = spending.filter { activeCategory == null || it.categoryId == activeCategory }
+    Text("${activeCategory?.let(::categoryName) ?: "Tất cả danh mục"} • ${money(filtered.sumOf { it.amount })}")
     Text("Chi tiêu theo thời gian", style = MaterialTheme.typography.titleMedium)
     val dailyTotals = BudgetEngine.dailyTotals(period, filtered)
     val bars = when (mode) {
@@ -345,9 +387,9 @@ private fun SpendingCharts(budgetPeriod: BudgetPeriod, expenses: List<Spending>,
         bars.forEachIndexed { index, week ->
             var bottom = size.height
             totals.forEachIndexed { colorIndex, entry ->
-                val sum = filtered.filter { it.name == entry.key && it.date >= week.first().first && it.date <= week.last().first }.sumOf { it.amount }
+                val sum = filtered.filter { it.categoryId == entry.key && it.date >= week.first().first && it.date <= week.last().first }.sumOf { it.amount }
                 val height = sum.toFloat() / maxWeek * size.height
-                drawRect(chartColors[colorIndex % chartColors.size], Offset(index * bar + 2, bottom - height), androidx.compose.ui.geometry.Size((bar - 4).coerceAtLeast(1f), height))
+                drawRect(tints[colorIndex], Offset(index * bar + 2, bottom - height), androidx.compose.ui.geometry.Size((bar - 4).coerceAtLeast(1f), height))
                 bottom -= height
             }
         }
@@ -356,18 +398,19 @@ private fun SpendingCharts(budgetPeriod: BudgetPeriod, expenses: List<Spending>,
     Text("Chi theo ngày (Trend Line)")
     val days = dailyTotals
     val maxDay = days.maxOf { it.second }.coerceAtLeast(1)
+    val trendColor = tints.getOrNull(totals.indexOfFirst { it.key == activeCategory }) ?: chartColors.first()
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val path = Path()
         days.forEachIndexed { index, day ->
             val x = index.toFloat() / (days.size - 1).coerceAtLeast(1) * size.width
             val y = size.height - day.second.toFloat() / maxDay * (size.height - 4)
             if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            drawCircle(chartColors[0], 3f, Offset(x, y))
+            drawCircle(trendColor, 3f, Offset(x, y))
         }
-        drawPath(path, chartColors[0], style = Stroke(3f))
+        drawPath(path, trendColor, style = Stroke(3f))
     }
     Text("${period.start} → ${period.end} • đỉnh ${money(maxDay)}/ngày", style = MaterialTheme.typography.bodySmall)
     Text("Giao dịch chi tiết", style = MaterialTheme.typography.titleMedium)
-    filtered.sortedByDescending { it.date }.take(50).forEach { Text("${it.date} • ${it.name} • ${money(it.amount)}") }
+    filtered.sortedByDescending { it.date }.take(50).forEach { Text("${it.date} • ${categoryName(it.categoryId)} • ${money(it.amount)}") }
     if (filtered.size > 50) Text("Hiển thị 50/${filtered.size} giao dịch; biểu đồ tính toàn bộ.")
 }

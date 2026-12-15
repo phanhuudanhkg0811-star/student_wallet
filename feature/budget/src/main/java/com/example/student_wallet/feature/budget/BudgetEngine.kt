@@ -25,7 +25,7 @@ data class AlertEvent(val key: String, val category: String, val threshold: Int)
 object BudgetEngine {
     const val MAX_AMOUNT = 999_000_000L
     fun validate(income: Long, allocations: List<Allocation>) {
-        require(income in 1..MAX_AMOUNT) { "Thu nhập kế hoạch phải từ 1 đến 999 triệu đồng" }
+        require(income in 1..MAX_AMOUNT) { "Thu nhập kế hoạch phải từ 1 đến 999 triệu" }
         require(allocations.map { it.categoryId }.distinct().size == allocations.size)
         require(allocations.all { it.limit in 0..MAX_AMOUNT })
         require(allocations.sumOf { it.limit } <= income) { "Tổng hạn mức không được vượt thu nhập kế hoạch" }
@@ -59,7 +59,8 @@ object BudgetEngine {
             // Sending the highest reached tier also consumes lower tiers in the controller.
             if (key in delivered) null else AlertEvent(key, allocation.name, threshold)
         }
-    fun categoryTotals(spending: List<Spending>): Map<String, Long> = spending.groupBy { it.name }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
+    fun categoryTotals(spending: List<Spending>): Map<Long, Long> =
+        spending.groupBy { it.categoryId }.mapValues { (_, rows) -> rows.sumOf { it.amount } }
     fun dailyTotals(period: BudgetPeriod, spending: List<Spending>): List<Pair<LocalDate, Long>> =
         generateSequence(period.start) { it.plusDays(1) }.takeWhile { !it.isAfter(period.end) }
             .map { date -> date to spending.filter { it.date == date }.sumOf { it.amount } }.toList()

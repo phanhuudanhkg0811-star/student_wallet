@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -119,11 +121,11 @@ internal fun LedgerHero(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-internal fun CategoryBadge(emoji: String, onHero: Boolean = false) {
+internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Long? = null) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < .5f
     val amber = if (dark) Color(0xFFE3C581) else Color(0xFF946617)
-    val (icon, tint) = when (emoji) {
+    val (icon, defaultTint) = when (emoji) {
         "🍜", "🍴" -> Icons.Outlined.Restaurant to colors.primary
         "☕" -> Icons.Outlined.LocalCafe to amber
         "🚌" -> Icons.Outlined.DirectionsBus to amber
@@ -134,6 +136,8 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false) {
         "💸" -> Icons.Outlined.AccountBalanceWallet to colors.primary
         else -> null to colors.primary
     }
+    val categoryColor = colorHex?.let { Color(it) }
+    val tint = categoryColor?.let { if (dark) lerp(it, Color.White, .36f) else it } ?: defaultTint
     val motion = if (onHero && !LocalInspectionMode.current) {
         val pop = remember(emoji) { Animatable(.55f) }
         LaunchedEffect(pop) { pop.animateTo(1f, WalletMotion.GentleSpring) }
@@ -149,6 +153,9 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false) {
         contentAlignment = Alignment.Center,
     ) {
         if (icon == null) Text(emoji) else Icon(icon, null, Modifier.size(22.dp), tint = if (onHero) Color.White else tint)
+        if (categoryColor != null && (onHero || icon == null)) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).background(categoryColor, CircleShape))
+        }
     }
 }
 
@@ -160,6 +167,8 @@ internal fun <T> LedgerPicker(
     optionText: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selectedColorHex: Long? = null,
+    optionColorHex: ((T) -> Long?)? = null,
     onPick: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -173,7 +182,10 @@ internal fun <T> LedgerPicker(
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        selectedColorHex?.let { Box(Modifier.size(8.dp).background(Color(it), CircleShape)) }
+                        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Icon(Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
             }
@@ -182,7 +194,12 @@ internal fun <T> LedgerPicker(
             containerColor = MaterialTheme.colorScheme.surface) {
             options.forEach { item ->
                 DropdownMenuItem(
-                    text = { Text(optionText(item)) },
+                    text = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            optionColorHex?.invoke(item)?.let { Box(Modifier.size(8.dp).background(Color(it), CircleShape)) }
+                            Text(optionText(item))
+                        }
+                    },
                     onClick = {
                         expanded = false
                         onPick(item)

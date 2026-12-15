@@ -114,6 +114,7 @@ internal fun TransactionEntrySheet(
                             value = selected?.name ?: stringResource(R.string.transaction_confirm),
                             options = categories, optionText = { "${it.emoji} ${it.name}" },
                             modifier = Modifier.weight(1f), enabled = editable,
+                            selectedColorHex = selected?.colorHex, optionColorHex = { it.colorHex },
                         ) { category -> onChange { it.copy(categoryId = category.id) } }
                         LedgerPicker(
                             label = stringResource(R.string.transaction_payment),

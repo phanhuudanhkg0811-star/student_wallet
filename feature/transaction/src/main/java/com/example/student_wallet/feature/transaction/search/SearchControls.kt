@@ -145,6 +145,8 @@ internal fun SearchFilterSheet(
                     value = categories.find { it.id == categoryId }?.name ?: all,
                     options = listOf(null) + categories,
                     optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
+                    selectedColorHex = categories.find { it.id == categoryId }?.colorHex,
+                    optionColorHex = { it?.colorHex },
                 ) { categoryId = it?.id }
                 Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
                 val today = LocalDate.now()

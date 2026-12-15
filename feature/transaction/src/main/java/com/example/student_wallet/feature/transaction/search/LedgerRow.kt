@@ -38,6 +38,7 @@ internal fun LedgerRow(
     first: Boolean,
     last: Boolean,
     modifier: Modifier = Modifier,
+    categoryColorHex: Long? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -67,7 +68,7 @@ internal fun LedgerRow(
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryBadge(row.categoryEmoji)
+        CategoryBadge(row.categoryEmoji, colorHex = categoryColorHex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val title = row.note.ifBlank { row.categoryName }
             Text(remember(title, tokens, marker) { highlighted(title) }, style = MaterialTheme.typography.bodyMedium,

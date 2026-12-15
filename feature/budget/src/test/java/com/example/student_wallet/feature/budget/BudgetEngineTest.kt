@@ -50,4 +50,12 @@ class BudgetEngineTest {
         assertEquals(50L, result.first().second)
         assertEquals(0L, result.last().second)
     }
+
+    @Test fun `chart keeps separate categories with the same name`() {
+        val original = expense(50)
+        val custom = original.copy(id = 2, categoryId = 8, amount = 70)
+        val another = custom.copy(id = 3, amount = 10)
+
+        assertEquals(mapOf(1L to 50L, 8L to 80L), BudgetEngine.categoryTotals(listOf(original, custom, another)))
+    }
 }

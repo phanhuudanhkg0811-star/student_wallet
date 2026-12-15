@@ -111,6 +111,7 @@ internal data class HomeTxItem(
     val timeLabel: String,
     val amount: Long,
     val isIncome: Boolean,
+    val categoryColorHex: Long?,
 )
 
 private data class HomeShortcut(val label: String, @DrawableRes val icon: Int, val onClick: () -> Unit)
@@ -237,7 +238,13 @@ private fun HomeTransactionRow(
     colors: HomeColors,
     onClick: () -> Unit,
 ) {
-    val tint = if (item.category == "Cà phê") colors.coffee else colors.primary
+    val storedTint = item.categoryColorHex?.let { Color(it) }
+    val tint = when {
+        storedTint != null && colors.surface.luminance() < 0.5f -> lerp(storedTint, Color.White, 0.36f)
+        storedTint != null -> storedTint
+        item.category == "Cà phê" -> colors.coffee
+        else -> colors.primary
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

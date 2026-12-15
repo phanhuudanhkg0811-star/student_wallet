@@ -285,7 +285,7 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
             composable(AppRoutes.TRANSACTION) {
                 TransactionScreen(openEntryRequest = transactionEntryRequest, isAppLocked = isAppLocked)
             }
-            composable(AppRoutes.BUDGET) { BudgetScreen() }
+            composable(AppRoutes.BUDGET) { BudgetScreen(currency = settings.currency) }
             composable(AppRoutes.GROUP) {
                 GroupScreen(
                     isAppLocked = isAppLocked,

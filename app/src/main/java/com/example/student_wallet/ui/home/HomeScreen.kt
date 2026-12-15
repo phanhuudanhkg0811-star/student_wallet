@@ -71,9 +71,9 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null))
     val goals by remember(savingRepository) { savingRepository.observeGoals() }
         .collectAsStateWithLifecycle(emptyList())
-    val transactions by transactionRepository.observeTransactions()
+    val transactions by remember(transactionRepository) { transactionRepository.observeTransactions() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val categories by transactionRepository.observeCategories()
+    val categories by remember(transactionRepository) { transactionRepository.observeCategories() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryColors = remember(categories) { categories.associate { it.id to it.colorHex } }
 
@@ -122,7 +122,7 @@ private fun HomeScreenContent(
         )
     }
     val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
-    val recentItems = remember(transactions, today, zone) {
+    val recentItems = remember(transactions, categoryColors, today, zone) {
         transactions.asSequence()
             .filterNot { it.isDeleted }
             .sortedByDescending { it.timestampEpochMillis }
@@ -140,6 +140,7 @@ private fun HomeScreenContent(
                     timeLabel = timeLabel,
                     amount = transaction.amount,
                     isIncome = transaction.type == TransactionType.INCOME,
+                    categoryColorHex = categoryColors[transaction.categoryId],
                 )
             }
             .toList()

@@ -117,7 +117,7 @@ internal fun RecurringContent(
                 Box(Modifier.animateItem()) {
                     LedgerPanel {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CategoryBadge(category?.emoji ?: "–")
+                            CategoryBadge(category?.emoji ?: "–", colorHex = category?.colorHex)
                             Column(Modifier.weight(1f)) {
                                 Text(plan.expense.name, fontWeight = FontWeight.Bold)
                                 Text(stringResource(R.string.transaction_recurring_date, plan.expense.day),
