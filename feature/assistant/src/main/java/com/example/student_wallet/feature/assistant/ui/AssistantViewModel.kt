@@ -10,6 +10,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
+import com.example.student_wallet.feature.assistant.data.rules.FoldedText
+import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.CloudAccess
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
@@ -83,6 +85,9 @@ class AssistantViewModel(
             is AssistantUiIntent.UpdateInput -> localState.update { it.copy(input = intent.text) }
             is AssistantUiIntent.SendMessage -> send(intent.text)
             is AssistantUiIntent.SuggestionClicked -> send(intent.text)
+            AssistantUiIntent.OpenMealSuggestions ->
+                localState.update { it.copy(mealBudget = AssistantDefaults.DEFAULT_MEAL_BUDGET) }
+            AssistantUiIntent.DismissMealSuggestions -> localState.update { it.copy(mealBudget = null) }
             is AssistantUiIntent.VoiceResult -> intent.text?.takeIf { it.isNotBlank() }?.let(::send)
             is AssistantUiIntent.VoiceAvailabilityChanged ->
                 localState.update { it.copy(voiceAvailable = intent.available) }
@@ -117,6 +122,11 @@ class AssistantViewModel(
         val text = rawText.trim()
         val state = localState.value
         if (text.isEmpty() || state.isThinking || state.showConsentDialog) return
+        if (MEAL_REQUEST.containsMatchIn(FoldedText.fold(text))) {
+            val budget = VietnameseAmountParser.parse(text) ?: AssistantDefaults.DEFAULT_MEAL_BUDGET
+            localState.update { it.copy(input = "", mealBudget = budget) }
+            return
+        }
         localState.update {
             it.copy(
                 input = "",
@@ -340,6 +350,7 @@ class AssistantViewModel(
     private fun nextId(): String = "msg-${messageCounter++}"
 
     private companion object {
+        val MEAL_REQUEST = Regex("""^(?:(?:hay|ban|giup minh)\s+)*(?:goi y (?:mon|bua|do an)|(?:hom nay |toi nay |trua nay )?an gi)\b""")
         const val MAX_AMOUNT_DIGITS = 10
         const val MAX_NOTE_LENGTH = 200
     }

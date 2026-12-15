@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -40,7 +43,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -50,9 +55,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.feature.assistant.ui.components.AssistantInputBar
+import com.example.student_wallet.feature.assistant.ui.components.AssistantMascot
+import com.example.student_wallet.feature.assistant.ui.components.AssistantWelcome
 import com.example.student_wallet.feature.assistant.ui.components.ChatBubble
 import com.example.student_wallet.feature.assistant.ui.components.CloudConsentDialog
 import com.example.student_wallet.feature.assistant.ui.components.DraftTransactionSheet
+import com.example.student_wallet.feature.assistant.ui.components.MascotPose
+import com.example.student_wallet.feature.assistant.ui.components.MealSuggestionsSheet
 import com.example.student_wallet.feature.assistant.ui.components.SuggestionChipsRow
 import com.example.student_wallet.feature.assistant.ui.components.ThinkingBubble
 import kotlinx.coroutines.launch
@@ -73,6 +82,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val inputFocus = remember { FocusRequester() }
     val onIntent = viewModel::onIntent
 
     LaunchedEffect(context) {
@@ -112,8 +122,10 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     }
 
     val listState = rememberLazyListState()
-    val itemCount = state.messages.size + if (state.isThinking) 1 else 0
-    LaunchedEffect(itemCount) {
+    val conversation = state.messages.drop(1)
+    val welcomeMessage = state.messages.firstOrNull()?.takeIf { conversation.isEmpty() }
+    val itemCount = conversation.size + (if (welcomeMessage != null) 1 else 0) + (if (state.isThinking) 1 else 0)
+    LaunchedEffect(itemCount, conversation.lastOrNull()?.id) {
         if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
     }
 
@@ -167,7 +179,22 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(state.messages, key = { it.id }) { message ->
+                    welcomeMessage?.let { welcome ->
+                        item(key = welcome.id) {
+                            AssistantWelcome(
+                                message = welcome.text,
+                                onMeals = { onIntent(AssistantUiIntent.OpenMealSuggestions) },
+                                onQuickEntry = {
+                                    inputFocus.requestFocus()
+                                    keyboard?.show()
+                                },
+                                onSpending = {
+                                    onIntent(AssistantUiIntent.SuggestionClicked("Chi tiêu tháng này"))
+                                },
+                            )
+                        }
+                    }
+                    items(conversation, key = { it.id }) { message ->
                         ChatBubble(
                             message = message,
                             currency = state.currency,
@@ -181,15 +208,34 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     }
                 }
 
-                SnackbarHost(snackbarHostState)
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AssistantMascot(Modifier.size(32.dp), pose = MascotPose.WAVE)
+                            Text(data.visuals.message)
+                        }
+                    }
+                }
 
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                     Column(modifier = Modifier.padding(top = 8.dp)) {
-                        SuggestionChipsRow(
-                            suggestions = state.suggestions,
-                            enabled = !state.isThinking,
-                            onClick = { onIntent(AssistantUiIntent.SuggestionClicked(it)) },
-                        )
+                        if (conversation.isNotEmpty()) {
+                            SuggestionChipsRow(
+                                suggestions = listOf("Gợi ý món") + state.suggestions,
+                                enabled = !state.isThinking,
+                                onClick = { suggestion ->
+                                    if (suggestion == "Gợi ý món") {
+                                        keyboard?.hide()
+                                        onIntent(AssistantUiIntent.OpenMealSuggestions)
+                                    } else {
+                                        onIntent(AssistantUiIntent.SuggestionClicked(suggestion))
+                                    }
+                                },
+                            )
+                        }
                         HorizontalDivider(
                             modifier = Modifier.padding(top = 4.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -204,6 +250,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                                 onIntent(AssistantUiIntent.SendMessage(state.input))
                             },
                             onMic = launchSpeech,
+                            inputFocus = inputFocus,
                         )
                     }
                 }
@@ -228,5 +275,9 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
 
     if (state.showConsentDialog) {
         CloudConsentDialog(onAnswer = { onIntent(AssistantUiIntent.ConsentAnswered(it)) })
+    }
+
+    state.mealBudget?.let { budget ->
+        MealSuggestionsSheet(budget, onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) })
     }
 }

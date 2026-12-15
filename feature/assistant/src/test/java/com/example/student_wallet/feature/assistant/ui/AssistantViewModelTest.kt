@@ -129,6 +129,19 @@ class AssistantViewModelTest {
     }
 
     @Test
+    fun `a typed meal suggestion uses the requested budget without drafting an expense`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+
+        vm.onIntent(AssistantUiIntent.SendMessage("Gợi ý món dưới 25k"))
+        advanceUntilIdle()
+
+        assertEquals(25_000L, vm.uiState.value.mealBudget)
+        assertEquals(0, onDevice.calls)
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    @Test
     fun `blank message is ignored`() = runTest(dispatcher) {
         val (vm, job) = createViewModel()
         vm.onIntent(AssistantUiIntent.SendMessage("   "))

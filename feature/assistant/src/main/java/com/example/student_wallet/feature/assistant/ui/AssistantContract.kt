@@ -47,6 +47,7 @@ data class AssistantUiState(
     val currency: CurrencyOption = CurrencyOption.VND,
     val showConsentDialog: Boolean = false,
     val voiceAvailable: Boolean = false,
+    val mealBudget: Long? = null,
     val suggestions: List<String> = AssistantDefaults.SUGGESTIONS,
 )
 
@@ -54,6 +55,8 @@ sealed interface AssistantUiIntent {
     data class SendMessage(val text: String) : AssistantUiIntent
     data class UpdateInput(val text: String) : AssistantUiIntent
     data class SuggestionClicked(val text: String) : AssistantUiIntent
+    data object OpenMealSuggestions : AssistantUiIntent
+    data object DismissMealSuggestions : AssistantUiIntent
 
     data class OpenDraft(val messageId: String, val draft: Transaction) : AssistantUiIntent
     data class UpdateDraftAmount(val text: String) : AssistantUiIntent
@@ -85,9 +88,8 @@ object AssistantDefaults {
         "Tiêu nhiều nhất vào gì",
     )
 
-    const val WELCOME_TEXT =
-        "Chào bạn! Mình là trợ lý tài chính. Bạn có thể hỏi về chi tiêu hoặc ghi nhanh một khoản, " +
-            "ví dụ \"ăn trưa 35k\". Mọi con số đều được tính ngay trên máy của bạn."
+    const val WELCOME_TEXT = "Mình giúp bạn chọn món vừa túi tiền, ghi khoản chi và xem lại tiền đã tiêu."
 
+    const val DEFAULT_MEAL_BUDGET = 35_000L
     const val MAX_AMOUNT = 999_000_000L
 }

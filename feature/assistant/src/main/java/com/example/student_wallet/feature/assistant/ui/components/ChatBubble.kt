@@ -51,13 +51,15 @@ fun ChatBubble(
     val isUser = message.role == ChatRole.USER
     var menuOpen by remember { mutableStateOf(false) }
     val canReport = !isUser && message.source != null
+    val avatarSpace = if (isUser) 0.dp else 40.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!isUser) AssistantMascot(Modifier.size(36.dp))
+            Box(Modifier.weight(1f, fill = false)) {
                 Surface(
                     shape = RoundedCornerShape(
                         topStart = 18.dp,
@@ -106,7 +108,7 @@ fun ChatBubble(
         if (message.cards.isNotEmpty()) {
             Column(
                 modifier = Modifier
-                    .padding(top = 6.dp)
+                    .padding(top = 6.dp, start = avatarSpace)
                     .widthIn(max = 340.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -121,7 +123,7 @@ fun ChatBubble(
             }
         }
 
-        message.source?.let { SourceBadge(it, Modifier.padding(top = 4.dp, start = 4.dp)) }
+        message.source?.let { SourceBadge(it, Modifier.padding(top = 4.dp, start = avatarSpace + 4.dp)) }
     }
 }
 
@@ -158,19 +160,25 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier) {
 
 @Composable
 fun ThinkingBubble(modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    Row(
         modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        AssistantMascot(Modifier.size(36.dp), pose = MascotPose.BLINK)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-            Text("Đang suy nghĩ…", style = MaterialTheme.typography.bodyMedium)
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text("Mình đang xem…", style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

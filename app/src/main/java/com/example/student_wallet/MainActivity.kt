@@ -28,13 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +58,7 @@ import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.assistant.ui.AssistantLauncher
 import com.example.student_wallet.feature.assistant.ui.AssistantScreen
 import com.example.student_wallet.feature.budget.BudgetScreen
 import com.example.student_wallet.feature.group.GroupScreen
@@ -101,6 +100,7 @@ class MainActivity : FragmentActivity() {
         val onboarding = getSharedPreferences("student_wallet_onboarding", MODE_PRIVATE)
         setContent {
             var welcomeCompleted by remember { mutableStateOf(onboarding.getBoolean("welcome_completed", false)) }
+            val isFirstWalletVisit = remember { !welcomeCompleted }
             val settingsRepository: SettingsRepository = koinInject()
             val appLockManager: AppLockManager = koinInject()
             val settings by settingsRepository.observeSettings()
@@ -142,7 +142,11 @@ class MainActivity : FragmentActivity() {
                             label = "welcomeToWallet",
                         ) { completed ->
                             if (completed) {
-                                StudentWalletMainScreen(settings = settings, isAppLocked = lockState.isLocked)
+                                StudentWalletMainScreen(
+                                    settings = settings,
+                                    isAppLocked = lockState.isLocked,
+                                    isFirstWalletVisit = isFirstWalletVisit,
+                                )
                             } else {
                                 WelcomeScreen(
                                     onContinue = {
@@ -185,7 +189,11 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false) {
+fun StudentWalletMainScreen(
+    settings: UserSettings,
+    isAppLocked: Boolean = false,
+    isFirstWalletVisit: Boolean = false,
+) {
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -214,7 +222,8 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
     }
 
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
-    val showAssistantFab = showFab || currentRoute == AppRoutes.BUDGET || currentRoute == AppRoutes.GROUP
+    val showAssistantFab = !isAppLocked &&
+        (showFab || currentRoute == AppRoutes.BUDGET || currentRoute == AppRoutes.GROUP)
     val showBottomBar = !isAppLocked && currentRoute != ScannerRoutes.CAPTURE && currentRoute != ScannerRoutes.QR
 
     Scaffold(
@@ -225,17 +234,16 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (showAssistantFab) {
-                    SmallFloatingActionButton(
-                        onClick = {
-                            navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
-                        },
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    ) {
-                        Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = "Trợ lý AI")
-                    }
-                }
+                AssistantLauncher(
+                    visible = showAssistantFab,
+                    isHome = currentRoute == AppRoutes.HOME,
+                    isBudgetOpen = currentRoute == AppRoutes.BUDGET,
+                    isFirstWalletVisit = isFirstWalletVisit,
+                    onOpenAssistant = {
+                        navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
+                    },
+                    onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
+                )
                 AnimatedVisibility(
                     visible = showFab,
                     enter = scaleIn(WalletMotion.SnappySpring) + fadeIn(tween(180)),

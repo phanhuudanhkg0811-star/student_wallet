@@ -252,7 +252,8 @@ private fun ComparisonValue(label: String, amount: Long, currency: CurrencyOptio
 
 @Composable
 private fun DraftCard(draft: Transaction, currency: CurrencyOption, isSaved: Boolean, onOpen: () -> Unit) {
-    CardTitle(if (draft.type == TransactionType.INCOME) "Khoản thu chờ xác nhận" else "Khoản chi chờ xác nhận")
+    val kind = if (draft.type == TransactionType.INCOME) "Khoản thu" else "Khoản chi"
+    CardTitle(if (isSaved) "$kind đã lưu" else "$kind chờ xác nhận")
     TransactionRow(
         emoji = draft.categoryEmoji.ifBlank { "🧾" },
         title = draft.note.ifBlank { draft.categoryName.ifBlank { "Giao dịch mới" } },
