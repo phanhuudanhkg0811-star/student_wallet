@@ -42,6 +42,7 @@ val assistantModule = module {
     viewModel {
         AssistantViewModel(
             transactionRepository = get(),
+            transactionEditor = get(),
             settingsRepository = get(),
             router = get(),
             answerEngine = get(),

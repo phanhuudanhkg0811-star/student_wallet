@@ -8,6 +8,7 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.domain.repository.TransactionEditor
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
@@ -72,6 +73,7 @@ class AssistantViewModelTest {
     private fun TestScope.createViewModel(): Pair<AssistantViewModel, Job> {
         val vm = AssistantViewModel(
             transactionRepository = transactionRepo,
+            transactionEditor = transactionRepo,
             settingsRepository = FakeSettingsRepository(),
             router = IntentRouter(onDevice, cloud),
             answerEngine = engine,
@@ -173,8 +175,41 @@ class AssistantViewModelTest {
         assertEquals("Ăn trưa", saved.note)
         val state = vm.uiState.value
         assertNull(state.draft)
-        assertTrue("msg-x" in state.savedDraftMessageIds)
         assertTrue(state.messages.last().text.startsWith("Đã lưu"))
+        job.cancel()
+    }
+
+    @Test
+    fun `meal draft starts without a price and editing the saved card updates the same row`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.OpenMealSuggestions)
+        vm.onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = "Cơm gà"))
+        runCurrent()
+        val draft = requireNotNull(vm.uiState.value.draft)
+        assertEquals("", draft.amountText)
+        assertEquals("Cơm gà", draft.note)
+        assertEquals(food.id, draft.categoryId)
+        assertNull(vm.uiState.value.mealBudget)
+
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("32000"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        advanceUntilIdle()
+        val firstCard = vm.uiState.value.messages.first { it.id == draft.messageId }.cards.single() as AnswerCard.DraftTransaction
+        assertEquals(1L, firstCard.draft.id)
+
+        transactionRepo.update(firstCard.draft.copy(amount = 34_000))
+        vm.onIntent(AssistantUiIntent.OpenDraft(draft.messageId, firstCard.draft))
+        advanceUntilIdle()
+        assertEquals("34000", vm.uiState.value.draft?.amountText)
+
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("36000"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        advanceUntilIdle()
+        val updatedCard = vm.uiState.value.messages.first { it.id == draft.messageId }.cards.single() as AnswerCard.DraftTransaction
+        assertEquals(36_000L, updatedCard.draft.amount)
+        assertEquals(1L, updatedCard.draft.id)
+        assertEquals(1, transactionRepo.added.size)
+        assertEquals(36_000L, transactionRepo.rows.single().amount)
         job.cancel()
     }
 
@@ -361,21 +396,33 @@ class AssistantViewModelTest {
             formatMoney: (Long) -> String,
         ): AssistantAnswer = AssistantAnswer(
             text = "answer:${intent::class.simpleName}",
-            cards = listOf(AnswerCard.Summary(title = "t", amount = 0)),
+            cards = listOf(AnswerCard.Summary(amount = 0, category = "Tổng chi", period = "Tháng này", transactionCount = 0)),
         )
     }
 
-    private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository {
+    private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository, TransactionEditor {
         val added = mutableListOf<Transaction>()
         private val categoriesFlow = MutableStateFlow(categories)
         private val transactions = MutableStateFlow<List<Transaction>>(emptyList())
+        val rows get() = transactions.value
         override fun observeTransactions(): Flow<List<Transaction>> = transactions
         override fun observeCategories(): Flow<List<Category>> = categoriesFlow
         override suspend fun addTransaction(transaction: Transaction): Long {
             added += transaction
-            transactions.value = transactions.value + transaction
-            return added.size.toLong()
+            val id = added.size.toLong()
+            transactions.value = transactions.value + transaction.copy(id = id)
+            return id
         }
+
+        override suspend fun update(transaction: Transaction): Boolean {
+            if (rows.none { it.id == transaction.id && !it.isDeleted }) return false
+            transactions.value = rows.map { if (it.id == transaction.id) transaction else it }
+            return true
+        }
+
+        override suspend fun softDelete(id: Long) = error("Not used")
+        override suspend fun restore(id: Long) = error("Not used")
+        override suspend fun deletePermanently(id: Long) = error("Not used")
     }
 
     private class FakeSettingsRepository : SettingsRepository {

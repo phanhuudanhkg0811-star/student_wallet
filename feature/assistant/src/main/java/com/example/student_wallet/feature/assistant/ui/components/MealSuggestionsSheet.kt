@@ -8,20 +8,25 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 
@@ -39,9 +44,11 @@ private val mealIdeas = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MealSuggestionsSheet(initialBudget: Long, onDismiss: () -> Unit) {
+internal fun MealSuggestionsSheet(initialBudget: Long, onRecord: (String) -> Unit, onDismiss: () -> Unit) {
     var budget by rememberSaveable(initialBudget) { mutableLongStateOf(initialBudget) }
+    var selectedName by rememberSaveable(initialBudget) { mutableStateOf<String?>(null) }
     val options = mealIdeas.filter { it.price <= budget }.takeLast(3)
+    val selection = options.firstOrNull { it.name == selectedName }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -62,7 +69,10 @@ internal fun MealSuggestionsSheet(initialBudget: Long, onDismiss: () -> Unit) {
                 listOf(25_000L, 35_000L, 50_000L).forEach { amount ->
                     FilterChip(
                         selected = budget == amount,
-                        onClick = { budget = amount },
+                        onClick = {
+                            budget = amount
+                            selectedName = null
+                        },
                         label = { Text("${amount / 1_000}k") },
                     )
                 }
@@ -71,13 +81,21 @@ internal fun MealSuggestionsSheet(initialBudget: Long, onDismiss: () -> Unit) {
                 Text("Chưa có món trong mức này. Bạn thử chọn mức cao hơn nhé.")
             }
             options.forEach { meal ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                val selected = meal == selection
+                Surface(
+                    modifier = Modifier.fillMaxWidth().selectable(
+                        selected = selected, role = Role.RadioButton, onClick = { selectedName = meal.name },
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                 ) {
-                    Text(meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text(MoneyFormatter.format(meal.price), color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(MoneyFormatter.format(meal.price), color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
             Text(
@@ -85,6 +103,13 @@ internal fun MealSuggestionsSheet(initialBudget: Long, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (options.isNotEmpty()) {
+                Button(
+                    onClick = { selection?.let { onRecord(it.name) } },
+                    enabled = selection != null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Ghi khoản này") }
+            }
         }
     }
 }

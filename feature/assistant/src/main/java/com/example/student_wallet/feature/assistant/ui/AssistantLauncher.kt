@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.assistant.ui
 
 import android.animation.ValueAnimator
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
@@ -45,6 +46,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 private const val BUDGET_ALERT_CHANNEL = "budget_threshold_alerts"
+private data class BudgetNotice(val key: String, val message: String)
 
 @Composable
 fun AssistantLauncher(
@@ -61,7 +63,7 @@ fun AssistantLauncher(
     var session by remember { mutableIntStateOf(0) }
     var greetedSession by remember { mutableIntStateOf(-1) }
     var greeting by remember { mutableStateOf(false) }
-    var latestNotice by remember { mutableStateOf<String?>(null) }
+    var latestNotice by remember { mutableStateOf<BudgetNotice?>(null) }
     var openedNotice by rememberSaveable { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -75,7 +77,7 @@ fun AssistantLauncher(
             greetedSession = session
             greeting = true
             try {
-                delay(6_000)
+                delay(4_000)
             } finally {
                 greeting = false
             }
@@ -91,7 +93,11 @@ fun AssistantLauncher(
                 notifications.activeNotifications
                     .filter { it.notification.channelId == BUDGET_ALERT_CHANNEL }
                     .maxByOrNull { it.postTime }
-                    ?.let { "${it.key}/${it.postTime}" }
+                    ?.let { entry ->
+                        val message = entry.notification.extras.getCharSequence(Notification.EXTRA_TEXT)
+                            ?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                        BudgetNotice("${entry.key}/${entry.postTime}", message ?: "Có cảnh báo ngân sách")
+                    }
             }
             delay(4_000)
         }
@@ -99,22 +105,31 @@ fun AssistantLauncher(
 
     if (!visible) return
 
-    val notice = latestNotice?.takeIf { inForeground && !isBudgetOpen && it != openedNotice }
+    val notice = latestNotice?.takeIf { inForeground && !isBudgetOpen && it.key != openedNotice }
     val welcome = greeting && isHome && inForeground
-    val basePose = if (welcome && notice == null) MascotPose.WAVE else MascotPose.IDLE
+    var waving by remember { mutableStateOf(false) }
+    var wavedSession by remember { mutableIntStateOf(-1) }
     var blinking by remember { mutableStateOf(false) }
     val nudge = remember { Animatable(0f) }
 
     LaunchedEffect(welcome, notice, inForeground) {
         blinking = false
+        waving = false
         nudge.snapTo(0f)
         if (!inForeground || !ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
-        if (welcome || notice != null) {
-            nudge.animateTo(0f, keyframes {
-                durationMillis = 550
-                -1f at 130
-                0.35f at 285
-            })
+        val waveNow = welcome && notice == null && wavedSession != session
+        if (notice != null || waveNow) {
+            if (waveNow) wavedSession = session
+            waving = waveNow
+            try {
+                nudge.animateTo(0f, keyframes {
+                    durationMillis = 650
+                    -1f at 130
+                    0.35f at 285
+                })
+            } finally {
+                waving = false
+            }
         } else {
             while (isActive) {
                 delay(4_700)
@@ -135,7 +150,7 @@ fun AssistantLauncher(
                     if (notice == null) {
                         onOpenAssistant()
                     } else {
-                        openedNotice = notice
+                        openedNotice = notice.key
                         onOpenBudget()
                     }
                 },
@@ -148,7 +163,7 @@ fun AssistantLauncher(
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
                         when {
-                            notice != null -> "Có cảnh báo ngân sách"
+                            notice != null -> notice.message
                             isFirstWalletVisit && session == 1 -> "Chào bạn!"
                             else -> "Mừng bạn quay lại!"
                         },
@@ -181,7 +196,11 @@ fun AssistantLauncher(
             Box(contentAlignment = Alignment.Center) {
                 AssistantMascot(
                     modifier = Modifier.size(58.dp),
-                    pose = if (blinking) MascotPose.BLINK else basePose,
+                    pose = when {
+                        waving -> MascotPose.WAVE
+                        blinking -> MascotPose.BLINK
+                        else -> MascotPose.IDLE
+                    },
                 )
             }
         }

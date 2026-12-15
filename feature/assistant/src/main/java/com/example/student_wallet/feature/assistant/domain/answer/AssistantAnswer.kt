@@ -13,10 +13,13 @@ data class AssistantAnswer(
 
 sealed interface AnswerCard {
     data class Summary(
-        val title: String,
         val amount: Long,
-        val subtitle: String? = null,
+        val category: String,
+        val period: String,
+        val transactionCount: Int,
     ) : AnswerCard
+
+    data class RecordFirstExpense(val categoryName: String?) : AnswerCard
 
     data class CategoryBreakdown(
         val title: String,

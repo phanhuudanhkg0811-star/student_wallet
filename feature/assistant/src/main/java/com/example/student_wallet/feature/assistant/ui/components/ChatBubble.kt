@@ -43,10 +43,11 @@ import com.example.student_wallet.feature.assistant.ui.ChatRole
 fun ChatBubble(
     message: ChatMessage,
     currency: CurrencyOption,
-    isDraftSaved: Boolean,
     onOpenDraft: (Transaction) -> Unit,
+    onStartExpense: (String?) -> Unit,
     onReport: () -> Unit,
     modifier: Modifier = Modifier,
+    draftActionModifier: Modifier = Modifier,
 ) {
     val isUser = message.role == ChatRole.USER
     var menuOpen by remember { mutableStateOf(false) }
@@ -116,8 +117,9 @@ fun ChatBubble(
                     AnswerCardView(
                         card = card,
                         currency = currency,
-                        isDraftSaved = isDraftSaved,
                         onOpenDraft = onOpenDraft,
+                        onStartExpense = onStartExpense,
+                        draftActionModifier = draftActionModifier,
                     )
                 }
             }

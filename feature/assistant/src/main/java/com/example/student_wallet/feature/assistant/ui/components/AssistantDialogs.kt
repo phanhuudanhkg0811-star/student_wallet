@@ -89,7 +89,10 @@ fun DraftTransactionSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Xác nhận giao dịch", style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (draft.transactionId == null) "Xác nhận giao dịch" else "Sửa giao dịch",
+                style = MaterialTheme.typography.titleLarge,
+            )
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val types = listOf(TransactionType.EXPENSE to "Chi", TransactionType.INCOME to "Thu")
@@ -153,12 +156,12 @@ fun DraftTransactionSheet(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Hủy") }
+                OutlinedButton(onClick = onDismiss, enabled = !draft.isSaving, modifier = Modifier.weight(1f)) { Text("Hủy") }
                 Button(
                     onClick = onConfirm,
                     enabled = !draft.isSaving,
                     modifier = Modifier.weight(1f),
-                ) { Text("Lưu") }
+                ) { Text(if (draft.transactionId == null) "Lưu" else "Lưu thay đổi") }
             }
         }
     }

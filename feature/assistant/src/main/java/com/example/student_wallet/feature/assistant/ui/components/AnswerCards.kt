@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,17 +53,25 @@ import kotlin.math.roundToInt
 fun AnswerCardView(
     card: AnswerCard,
     currency: CurrencyOption,
-    isDraftSaved: Boolean,
     onOpenDraft: (Transaction) -> Unit,
+    onStartExpense: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    draftActionModifier: Modifier = Modifier,
 ) {
     CardSurface(modifier) {
         when (card) {
             is AnswerCard.Summary -> SummaryCard(card, currency)
+            is AnswerCard.RecordFirstExpense -> FilledTonalButton(
+                onClick = { onStartExpense(card.categoryName) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Ghi khoản đầu tiên", modifier = Modifier.padding(start = 6.dp))
+            }
             is AnswerCard.CategoryBreakdown -> CategoryBreakdownCard(card, currency)
             is AnswerCard.TransactionList -> TransactionListCard(card, currency)
             is AnswerCard.Comparison -> ComparisonCard(card, currency)
-            is AnswerCard.DraftTransaction -> DraftCard(card.draft, currency, isDraftSaved) { onOpenDraft(card.draft) }
+            is AnswerCard.DraftTransaction -> DraftCard(card.draft, currency, draftActionModifier) { onOpenDraft(card.draft) }
         }
     }
 }
@@ -89,21 +100,18 @@ private fun CardTitle(text: String) {
 
 @Composable
 private fun SummaryCard(card: AnswerCard.Summary, currency: CurrencyOption) {
-    CardTitle(card.title)
     MoneyText(
         amount = card.amount,
         currency = currency,
-        style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.headlineMedium,
     )
-    card.subtitle?.let {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-    }
+    Text(card.category, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium)
+    Text(
+        "${card.period} · ${card.transactionCount} giao dịch",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 3.dp),
+    )
 }
 
 @Composable
@@ -251,26 +259,51 @@ private fun ComparisonValue(label: String, amount: Long, currency: CurrencyOptio
 }
 
 @Composable
-private fun DraftCard(draft: Transaction, currency: CurrencyOption, isSaved: Boolean, onOpen: () -> Unit) {
+private fun DraftCard(draft: Transaction, currency: CurrencyOption, actionModifier: Modifier, onOpen: () -> Unit) {
+    val isSaved = draft.id > 0
     val kind = if (draft.type == TransactionType.INCOME) "Khoản thu" else "Khoản chi"
-    CardTitle(if (isSaved) "$kind đã lưu" else "$kind chờ xác nhận")
-    TransactionRow(
-        emoji = draft.categoryEmoji.ifBlank { "🧾" },
-        title = draft.note.ifBlank { draft.categoryName.ifBlank { "Giao dịch mới" } },
-        subtitle = "${draft.categoryName.ifBlank { "Chưa chọn danh mục" }} · ${paymentLabel(draft.paymentMethod)}",
-        amount = draft.amount,
-        isIncome = draft.type == TransactionType.INCOME,
-        currency = currency,
-    )
-    if (isSaved) {
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Đã lưu", modifier = Modifier.padding(start = 6.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (isSaved) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp))
+                CardTitle("Đã ghi vào sổ")
+            }
+        } else {
+            CardTitle("$kind chờ xác nhận")
         }
-    } else {
-        FilledTonalButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Xem & lưu", modifier = Modifier.padding(start = 6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (draft.amount > 0) {
+                MoneyText(draft.amount, currency = currency, style = MaterialTheme.typography.headlineSmall)
+            } else {
+                Text("Chưa nhập số tiền", style = MaterialTheme.typography.titleMedium)
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    draft.categoryName.ifBlank { "Chưa chọn danh mục" },
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        if (draft.note.isNotBlank()) Text(draft.note, style = MaterialTheme.typography.bodyMedium)
+        if (isSaved) {
+            OutlinedButton(onClick = onOpen, modifier = actionModifier.fillMaxWidth()) {
+                Text("Mở giao dịch")
+            }
+        } else {
+            Button(onClick = onOpen, modifier = actionModifier.fillMaxWidth()) {
+                Icon(Icons.Filled.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Kiểm tra & lưu", modifier = Modifier.padding(start = 6.dp))
+            }
         }
     }
 }

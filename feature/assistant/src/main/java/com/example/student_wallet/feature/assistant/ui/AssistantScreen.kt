@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +66,7 @@ import com.example.student_wallet.feature.assistant.ui.components.MascotPose
 import com.example.student_wallet.feature.assistant.ui.components.MealSuggestionsSheet
 import com.example.student_wallet.feature.assistant.ui.components.SuggestionChipsRow
 import com.example.student_wallet.feature.assistant.ui.components.ThinkingBubble
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -122,12 +125,12 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     }
 
     val listState = rememberLazyListState()
+    val draftAction = remember { BringIntoViewRequester() }
     val conversation = state.messages.drop(1)
     val welcomeMessage = state.messages.firstOrNull()?.takeIf { conversation.isEmpty() }
     val itemCount = conversation.size + (if (welcomeMessage != null) 1 else 0) + (if (state.isThinking) 1 else 0)
-    LaunchedEffect(itemCount, conversation.lastOrNull()?.id) {
-        if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
-    }
+    val latestMessage = conversation.lastOrNull()
+    val pendingDraft = latestMessage?.cards?.any { it is AnswerCard.DraftTransaction && it.draft.id == 0L } == true
 
     // The host Scaffold already pads this screen above its bottom bar, so only the part of the
     // keyboard that overlaps this screen is added as padding.
@@ -135,6 +138,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     var gapBelowPx by remember { mutableIntStateOf(0) }
     val imeOverlapDp = with(density) { (imeBottomPx - gapBelowPx).coerceAtLeast(0).toDp() }
+    val keyboardOverlapsDraft = pendingDraft && imeOverlapDp > 0.dp
+    LaunchedEffect(itemCount, latestMessage?.id, keyboardOverlapsDraft) {
+        if (itemCount > 0) {
+            listState.animateScrollToItem(itemCount - 1)
+            if (pendingDraft && !state.isThinking) draftAction.bringIntoView()
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -198,9 +208,12 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         ChatBubble(
                             message = message,
                             currency = state.currency,
-                            isDraftSaved = message.id in state.savedDraftMessageIds,
                             onOpenDraft = { draft -> onIntent(AssistantUiIntent.OpenDraft(message.id, draft)) },
+                            onStartExpense = { onIntent(AssistantUiIntent.StartExpense(categoryName = it)) },
                             onReport = { onIntent(AssistantUiIntent.ReportMessage(message.id)) },
+                            draftActionModifier = if (pendingDraft && message.id == latestMessage?.id) {
+                                Modifier.bringIntoViewRequester(draftAction)
+                            } else Modifier,
                         )
                     }
                     if (state.isThinking) {
@@ -278,6 +291,10 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     }
 
     state.mealBudget?.let { budget ->
-        MealSuggestionsSheet(budget, onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) })
+        MealSuggestionsSheet(
+            budget,
+            onRecord = { name -> onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = name)) },
+            onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) },
+        )
     }
 }

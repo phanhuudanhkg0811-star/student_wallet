@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.domain.repository.TransactionEditor
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
@@ -37,6 +39,7 @@ import java.time.ZoneId
 
 class AssistantViewModel(
     private val transactionRepository: TransactionRepository,
+    private val transactionEditor: TransactionEditor,
     private val settingsRepository: SettingsRepository,
     private val router: IntentRouter,
     private val answerEngine: AnswerEngine,
@@ -94,6 +97,7 @@ class AssistantViewModel(
             is AssistantUiIntent.ConsentAnswered -> onConsentAnswered(intent.granted)
             is AssistantUiIntent.ReportMessage -> report(intent.messageId)
             is AssistantUiIntent.OpenDraft -> openDraft(intent.messageId, intent.draft)
+            is AssistantUiIntent.StartExpense -> startExpense(intent.categoryName, intent.note)
             is AssistantUiIntent.UpdateDraftAmount -> updateDraft {
                 it.copy(amountText = intent.text.filter(Char::isDigit).take(MAX_AMOUNT_DIGITS), error = null)
             }
@@ -114,7 +118,9 @@ class AssistantViewModel(
             is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.take(MAX_NOTE_LENGTH)) }
             is AssistantUiIntent.UpdateDraftPaymentMethod -> updateDraft { it.copy(paymentMethod = intent.method) }
             AssistantUiIntent.ConfirmDraft -> confirmDraft()
-            AssistantUiIntent.DismissDraft -> localState.update { it.copy(draft = null) }
+            AssistantUiIntent.DismissDraft -> localState.update {
+                if (it.draft?.isSaving == true) it else it.copy(draft = null)
+            }
         }
     }
 
@@ -258,22 +264,73 @@ class AssistantViewModel(
         }
     }
 
-    private fun openDraft(messageId: String, draft: Transaction) {
-        val categories = latestCategories()
-        localState.update {
-            it.copy(
-                draft = DraftEditorState(
-                    messageId = messageId,
-                    amountText = draft.amount.takeIf { amount -> amount > 0 }?.toString() ?: "",
-                    type = draft.type,
-                    categoryId = resolveCategoryId(categories, draft.type, draft.categoryId, draft.categoryName),
-                    note = draft.note,
-                    paymentMethod = draft.paymentMethod,
-                    timestampEpochMillis = draft.timestampEpochMillis.takeIf { ts -> ts > 0 } ?: clock(),
-                ),
-            )
+    private fun openDraft(messageId: String, preview: Transaction) {
+        if (localState.value.draft != null) return
+        val transaction = localState.value.messages.firstOrNull { it.id == messageId }
+            ?.cards?.filterIsInstance<AnswerCard.DraftTransaction>()?.firstOrNull()?.draft ?: preview
+        if (transaction.id == 0L) {
+            localState.update { it.copy(draft = editorState(messageId, transaction)) }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val stored = transactionRepository.observeTransactions().first()
+                    .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                if (stored == null) {
+                    _effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
+                } else {
+                    localState.update { state ->
+                        if (state.draft == null) state.copy(draft = editorState(messageId, stored)) else state
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.send(AssistantEffect.ShowSnackbar("Chưa mở được giao dịch. Bạn thử lại nhé."))
+            }
         }
     }
+
+    private fun startExpense(categoryName: String?, note: String) {
+        if (localState.value.draft != null) return
+        val type = TransactionType.EXPENSE
+        val categories = latestCategories()
+        val categoryId = resolveCategoryId(categories, type, null, categoryName)
+        val category = categories.firstOrNull { it.id == categoryId }
+        val transaction = Transaction(
+            amount = 0,
+            type = type,
+            categoryId = category?.id ?: 0,
+            categoryName = category?.name.orEmpty(),
+            categoryEmoji = category?.emoji.orEmpty(),
+            note = note.take(MAX_NOTE_LENGTH),
+            paymentMethod = PaymentMethod.CASH,
+            timestampEpochMillis = clock(),
+        )
+        val message = ChatMessage(
+            id = nextId(),
+            role = ChatRole.ASSISTANT,
+            text = "Bạn nhập số tiền thực trả rồi kiểm tra trước khi lưu nhé.",
+            cards = listOf(AnswerCard.DraftTransaction(transaction)),
+            timestampEpochMillis = clock(),
+        )
+        localState.update {
+            it.copy(mealBudget = null, draft = editorState(message.id, transaction), messages = it.messages + message)
+        }
+    }
+
+    private fun editorState(messageId: String, transaction: Transaction) = DraftEditorState(
+        messageId = messageId,
+        amountText = transaction.amount.takeIf { it > 0 }?.toString().orEmpty(),
+        type = transaction.type,
+        categoryId = resolveCategoryId(latestCategories(), transaction.type, transaction.categoryId, transaction.categoryName),
+        note = transaction.note,
+        paymentMethod = transaction.paymentMethod,
+        timestampEpochMillis = if (transaction.id > 0 || transaction.timestampEpochMillis > 0) {
+            transaction.timestampEpochMillis
+        } else clock(),
+        transactionId = transaction.id.takeIf { it > 0 },
+    )
 
     private fun confirmDraft() {
         val draft = localState.value.draft ?: return
@@ -293,44 +350,62 @@ class AssistantViewModel(
         updateDraft { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {
-                transactionRepository.addTransaction(
-                    Transaction(
-                        amount = amount,
-                        type = draft.type,
-                        categoryId = category.id,
-                        categoryName = category.name,
-                        categoryEmoji = category.emoji,
-                        note = draft.note.trim(),
-                        paymentMethod = draft.paymentMethod,
-                        timestampEpochMillis = draft.timestampEpochMillis,
-                    ),
+                val transaction = Transaction(
+                    id = draft.transactionId ?: 0,
+                    amount = amount,
+                    type = draft.type,
+                    categoryId = category.id,
+                    categoryName = category.name,
+                    categoryEmoji = category.emoji,
+                    note = draft.note.trim(),
+                    paymentMethod = draft.paymentMethod,
+                    timestampEpochMillis = draft.timestampEpochMillis,
                 )
-                val currency = settingsRepository.observeSettings().first().currency
+                val editing = draft.transactionId != null
+                if (editing && !transactionEditor.update(transaction)) {
+                    showSaveError(draft, "Giao dịch không còn trong sổ.")
+                    return@launch
+                }
+                val saved = if (editing) transaction else transaction.copy(id = transactionRepository.addTransaction(transaction))
                 val kind = if (draft.type == TransactionType.EXPENSE) "khoản chi" else "khoản thu"
-                localState.update {
-                    it.copy(
+                val action = if (editing) "Đã cập nhật" else "Đã lưu"
+                val reply = ChatMessage(
+                    id = nextId(),
+                    role = ChatRole.ASSISTANT,
+                    text = "$action $kind ${MoneyFormatter.format(amount, uiState.value.currency)} " +
+                        "vào ${category.emoji} ${category.name}.",
+                    timestampEpochMillis = clock(),
+                )
+                localState.update { state ->
+                    val refreshed = state.messages.map { message ->
+                        if (message.id == draft.messageId) {
+                            message.copy(cards = message.cards.map { card ->
+                                if (card is AnswerCard.DraftTransaction) card.copy(draft = saved) else card
+                            })
+                        } else message
+                    }
+                    state.copy(
                         draft = null,
-                        savedDraftMessageIds = it.savedDraftMessageIds + draft.messageId,
-                        messages = it.messages + ChatMessage(
-                            id = nextId(),
-                            role = ChatRole.ASSISTANT,
-                            text = "Đã lưu $kind ${MoneyFormatter.format(amount, currency)} " +
-                                "vào ${category.emoji} ${category.name}.",
-                            timestampEpochMillis = clock(),
-                        ),
+                        messages = refreshed + reply,
                     )
                 }
-                _effects.send(AssistantEffect.ShowSnackbar("Đã lưu giao dịch"))
+                _effects.send(AssistantEffect.ShowSnackbar("$action giao dịch"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateDraft { it.copy(isSaving = false, error = "Không lưu được giao dịch, vui lòng thử lại.") }
+                showSaveError(draft, "Không lưu được giao dịch, vui lòng thử lại.")
             }
         }
     }
 
     private fun updateDraft(transform: (DraftEditorState) -> DraftEditorState) {
-        localState.update { state -> state.draft?.let { state.copy(draft = transform(it)) } ?: state }
+        localState.update { state ->
+            state.draft?.takeUnless { it.isSaving }?.let { state.copy(draft = transform(it)) } ?: state
+        }
+    }
+
+    private fun showSaveError(draft: DraftEditorState, message: String) {
+        localState.update { it.copy(draft = draft.copy(error = message, isSaving = false)) }
     }
 
     private fun latestCategories(): List<Category> = categoriesState.value

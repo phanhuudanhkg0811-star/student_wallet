@@ -83,6 +83,9 @@ class LocalAnswerEngineTest {
         assertEquals(1, answer.cards.size)
         val summary = answer.cards.single() as AnswerCard.Summary
         assertEquals(80_000L, summary.amount)
+        assertEquals("Ăn uống", summary.category)
+        assertEquals("Tháng này", summary.period)
+        assertEquals(2, summary.transactionCount)
     }
 
     @Test
@@ -116,13 +119,16 @@ class LocalAnswerEngineTest {
     }
 
     @Test
-    fun `spending query with no data gives friendly sentence and no cards`() {
+    fun `spending query with no data offers to record the first expense`() {
         val answer = ask(AssistantIntent.SpendingQuery(Period.Today, categoryName = "Ăn uống"), sample)
-        assertEquals("Hôm nay bạn chưa có khoản chi nào cho Ăn uống.", answer.text)
-        assertTrue(answer.cards.isEmpty())
+        assertEquals("Hôm nay bạn chưa ghi khoản ăn uống nào.", answer.text)
+        assertEquals(AnswerCard.RecordFirstExpense("Ăn uống"), answer.cards.single())
 
         val empty = ask(AssistantIntent.SpendingQuery(Period.ThisMonth), emptyList())
-        assertTrue(empty.cards.isEmpty())
+        assertEquals(AnswerCard.RecordFirstExpense(null), empty.cards.single())
+
+        val historical = ask(AssistantIntent.SpendingQuery(Period.LastMonth), emptyList())
+        assertTrue(historical.cards.isEmpty())
     }
 
     @Test

@@ -76,17 +76,20 @@ class LocalAnswerEngine : AnswerEngine {
                 ?.let { displayCategory(it, intent.type) }
             val forCategory = category?.let { " cho $it" }.orEmpty()
             if (items.isEmpty()) {
+                if (intent.type == TransactionType.EXPENSE) {
+                    val expense = category?.replaceFirstChar { it.lowercaseChar() } ?: "chi"
+                    val canRecordToday = intent.period.toDateRange(now, zoneId).contains(now)
+                    return AssistantAnswer(
+                        "${label.capitalized()} bạn chưa ghi khoản $expense nào.",
+                        if (canRecordToday) listOf(AnswerCard.RecordFirstExpense(category)) else emptyList(),
+                    )
+                }
                 return AssistantAnswer("${label.capitalized()} bạn chưa có khoản $verb nào$forCategory.")
             }
             val total = items.sumOf { it.amount }
             val text = "${label.capitalized()} bạn đã $verb ${money(total)}$forCategory (${items.size} giao dịch)."
-            val title = if (category != null) {
-                "${verb.capitalized()} cho $category $label"
-            } else {
-                "Tổng $verb $label"
-            }
             val cards = mutableListOf<AnswerCard>(
-                AnswerCard.Summary(title = title, amount = total, subtitle = "${items.size} giao dịch"),
+                AnswerCard.Summary(total, category ?: "Tổng $verb", label.capitalized(), items.size),
             )
             if (category == null) {
                 cards += AnswerCard.CategoryBreakdown(title = "Theo danh mục", items = breakdown(items, limit = 5))

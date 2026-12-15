@@ -34,6 +34,7 @@ data class DraftEditorState(
     val timestampEpochMillis: Long,
     val error: String? = null,
     val isSaving: Boolean = false,
+    val transactionId: Long? = null,
 )
 
 data class AssistantUiState(
@@ -41,8 +42,6 @@ data class AssistantUiState(
     val input: String = "",
     val isThinking: Boolean = false,
     val draft: DraftEditorState? = null,
-    /** Ids of messages whose draft card was already saved. */
-    val savedDraftMessageIds: Set<String> = emptySet(),
     val categories: List<Category> = emptyList(),
     val currency: CurrencyOption = CurrencyOption.VND,
     val showConsentDialog: Boolean = false,
@@ -59,6 +58,7 @@ sealed interface AssistantUiIntent {
     data object DismissMealSuggestions : AssistantUiIntent
 
     data class OpenDraft(val messageId: String, val draft: Transaction) : AssistantUiIntent
+    data class StartExpense(val categoryName: String? = null, val note: String = "") : AssistantUiIntent
     data class UpdateDraftAmount(val text: String) : AssistantUiIntent
     data class UpdateDraftType(val type: TransactionType) : AssistantUiIntent
     data class UpdateDraftCategory(val categoryId: Long) : AssistantUiIntent
