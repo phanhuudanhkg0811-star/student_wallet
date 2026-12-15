@@ -27,6 +27,7 @@ import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.ui.LedgerTotals
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
+import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -109,6 +110,30 @@ class TransactionUiTest {
         compose.onNodeWithText("Bộ lọc nâng cao").performScrollTo().performClick()
         compose.onNodeWithText("Áp dụng bộ lọc").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(setOf(PaymentMethod.MOMO), applied?.payments) }
+    }
+
+    @Test fun detailsCreateSimilarCallsOnlyItsActionAndIsDisabledWhileBusy() {
+        val row = Transaction(5, 35_000, TransactionType.EXPENSE, food.id, food.name, food.emoji,
+            "Cơm trưa", PaymentMethod.CASH, 1000)
+        var busy by mutableStateOf(false)
+        var similar = 0
+        var edits = 0
+        var deletes = 0
+        compose.setContent {
+            Student_walletTheme {
+                TransactionDetails(row, CurrencyOption.VND, busy,
+                    onEdit = { edits++ }, onDelete = { deletes++ }, onDismiss = {},
+                    onCreateSimilar = { similar++ })
+            }
+        }
+        compose.onNodeWithText("Tạo giao dịch tương tự").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(1, similar)
+            assertEquals(0, edits)
+            assertEquals(0, deletes)
+            busy = true
+        }
+        compose.onNodeWithText("Tạo giao dịch tương tự").assertIsNotEnabled()
     }
 
     @Test fun keypadEditsTheDraftAndSaveRemainsAccessible() {
