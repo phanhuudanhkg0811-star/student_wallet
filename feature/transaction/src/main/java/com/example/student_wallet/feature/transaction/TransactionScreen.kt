@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,6 +47,7 @@ import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchBar
 import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.search.filterSummary
+import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
 import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
@@ -74,6 +76,7 @@ fun TransactionScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
     var recurring by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -114,12 +117,16 @@ fun TransactionScreen(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
+                    onImport = { importing = true },
                 )
             }
         }
     }
     // Sheets/dialogs own separate windows; dismiss their windows while the app lock is visible.
     // The draft stays in the ViewModel and can be resumed after unlocking.
+    if (importing && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        ImportSheet(state.currency, onDismiss = { importing = false })
+    }
     if (recurring && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
         RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false })
     }
@@ -164,6 +171,7 @@ internal fun TransactionContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onRecurring: () -> Unit = {},
+    onImport: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
@@ -217,15 +225,23 @@ internal fun TransactionContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (!query.active) {
+                    if (query.active) {
+                        TextButton(onClick = { onSearch(LedgerSearch()) }) {
+                            Text(stringResource(R.string.transaction_reset_search))
+                        }
+                    }
+                }
+                if (!query.active) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TextButton(onClick = onRecurring) {
                             Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_recurring_tab))
                         }
-                    } else {
-                        TextButton(onClick = { onSearch(LedgerSearch()) }) {
-                            Text(stringResource(R.string.transaction_reset_search))
+                        TextButton(onClick = onImport) {
+                            Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.transaction_import))
                         }
                     }
                 }

@@ -52,4 +52,20 @@ Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Nhập tên, số ti
 - Một tác vụ WorkManager hằng ngày kiểm tra tất cả lịch. Android có thể trì hoãn tác vụ. Khi chạy lại, tác vụ ghi bù từng kỳ đã đến hạn theo mốc ban đầu. Lịch mất danh mục chi sẽ được bỏ qua và đánh dấu trên giao diện.
 - DataStore riêng của module lưu lịch, tháng tiếp theo và ID tạm do Room tạo trong lúc ghi. Nếu bị ngắt trước khi cập nhật tháng, tác vụ đối chiếu ID và thời gian trong sổ trước khi thử lại. Giao dịch được ghi qua `TransactionRepository`. Schema Room dùng chung giữ nguyên.
 
-Các tính năng 02 và 17 chưa được triển khai.
+## Nhập sao kê (17)
+
+Mở **Giao dịch → Nhập sao kê** khi chưa lọc sổ. Chọn CSV UTF-8 (dấu phẩy, chấm phẩy hoặc tab) hoặc XLSX (sheet1.xml, hệ ngày 1900). Tệp cần dòng tiêu đề, tối đa 5 MiB, 5.000 giao dịch và 64 cột. Với Excel, dùng giá trị có sẵn trong tệp, không tính lại công thức.
+
+Ví dụ CSV
+
+```csv
+Date,Amount,Description
+15/12/2026,-72000,Sách môn Thiết kế
+2026-12-15,1500000,Trợ cấp
+```
+
+Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Chế độ theo dấu coi số âm là chi và số dương là thu. Với sao kê tách hai cột ghi nợ và ghi có, nhập lần lượt từng cột và chọn loại tương ứng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng dùng ngày địa phương, bỏ phần giờ và đặt phương thức chuyển khoản.
+
+Bảng xem trước loại dòng lỗi và dòng trùng ngày, loại, số tiền và ghi chú (bỏ khoảng trắng ở hai đầu và không phân biệt hoa thường). Các khoản giống nhau trong một ngày có thể bị coi là trùng, nhất là khi bỏ cột ghi chú. Chỉ khi xác nhận, ứng dụng mới kiểm tra lại sổ và ghi các dòng hợp lệ trong một giao dịch Room trên luồng IO.
+
+Tính năng 02 chưa được triển khai.
