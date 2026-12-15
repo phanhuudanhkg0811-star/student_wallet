@@ -147,6 +147,7 @@ fun TransactionScreen(
             transaction, state.currency, state.isMutating,
             categoryColorHex = state.categories.firstOrNull { it.id == transaction.categoryId }?.colorHex,
             onEdit = { viewModel.edit(transaction) }, onDelete = { viewModel.delete(transaction) },
+            onCreateSimilar = { viewModel.createSimilar(transaction) },
             onDismiss = viewModel::closeDetails, originY = originY,
         )
     }

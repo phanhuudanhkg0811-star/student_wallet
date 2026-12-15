@@ -139,6 +139,12 @@ class TransactionViewModel internal constructor(
         local.update { it.copy(draft = TransactionDraft.from(transaction), selectedId = null, formError = null) }
     }
 
+    fun createSimilar(transaction: Transaction) {
+        if (local.value.isMutating) return
+        val draft = TransactionDraft.from(transaction).copy(original = null, timestamp = now())
+        local.update { it.copy(draft = draft, selectedId = null, formError = null) }
+    }
+
     fun dismissEditor() {
         if (!local.value.isMutating) local.update { it.copy(draft = null, formError = null) }
     }
