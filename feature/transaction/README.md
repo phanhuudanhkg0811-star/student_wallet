@@ -30,7 +30,7 @@ Trong tab giao dịch, chọn **Xu hướng** để xem tổng thu/chi của m�
 - Gộp tháng theo múi giờ thiết bị bằng `YearMonth`; tháng liền trước luôn là tháng lịch ngay trước, kể cả khi không có dữ liệu. Tổng hợp trên `Dispatchers.Default`, không đổi schema Room hay contract core/app.
 - MoM = `(tháng đang xem − tháng trước) / tháng trước × 100%`. Nếu tháng trước bằng 0 thì chỉ hiện chênh lệch tiền, không gán phần trăm tăng trưởng.
 - Savings Rate = `(thu − chi) / thu × 100%`, làm tròn một chữ số thập phân bằng `BigDecimal`. Có thể âm khi chi vượt thu; không xác định khi thu bằng 0. Đây là chênh lệch giao dịch, độc lập số tiền nạp hũ tiết kiệm của module budget.
-- Tháng hiện tại có chú thích rằng dữ liệu chưa đủ tháng và đang so với cả tháng trước, không chuẩn hóa theo số ngày. Giao dịch tương lai đã lưu vẫn xem được và được đánh dấu tháng tương lai.
+- Tháng hiện tại có chú thích rằng dữ liệu chưa đủ tháng và đang so với cả tháng trước, không chuẩn hóa theo số ngày. Trong tháng hiện tại, chỉ tính khoản đã đến thời điểm ghi nhận và cập nhật theo phút. Các tháng sau vẫn xem được dưới dạng tháng tương lai. Sổ giao dịch hiển thị đầy đủ các dòng đã lưu, kể cả khoản tương lai.
 - Đồng hồ tháng và múi giờ được đọc lại khi mở màn hình và mỗi 60 giây; tháng lịch sử đang chọn được giữ khi dữ liệu thay đổi. Cài đặt tiền tệ dùng cùng formatter hiện có, không quy đổi tỷ giá.
 
 Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao tháng/năm, múi giờ, dữ liệu xóa, cập nhật Flow, điều hướng, retry, đổi tiền tệ và chuyển tháng khi app đang mở. Cần smoke test giao diện trên thiết bị/emulator trước khi nghiệm thu.
@@ -40,7 +40,7 @@ Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao 
 - Tìm theo đầu từ trong ghi chú và danh mục, không phân biệt hoa thường hoặc dấu tiếng Việt. Ví dụ `com tr` khớp “Cơm trưa”. Tất cả từ khóa phải khớp, có thể nằm ở hai trường khác nhau. Kết quả tô sáng cả từ trong văn bản gốc.
 - Lọc thu/chi kết hợp khoảng ngày theo giờ địa phương (bao gồm hai ngày biên), khoảng tiền (thanh kéo hoặc nhập chính xác) và một hoặc nhiều phương thức thanh toán. Để trống một đầu để bỏ giới hạn đó. “Đặt lại” xóa mọi điều kiện.
 - Số lượng và tổng thu/chi trên sổ tính theo kết quả. Tab Xu hướng vẫn dùng toàn bộ giao dịch đang hoạt động.
-- Chỉ mục Room FTS4 chạy trong bộ nhớ, thuộc vòng đời của `TransactionViewModel`. Lần tìm đầu tiên tạo chỉ mục từ dữ liệu `TransactionRepository` trên luồng nền. Khi tìm kiếm, mỗi danh sách mới cập nhật các ghi chú/danh mục đã thay đổi và bỏ các ID đã xóa. Khi không có từ khóa, bộ lọc chạy trực tiếp trên danh sách. Không đổi schema của `student_wallet.db`. Đổi lại, chi phí bộ nhớ và thời gian tạo chỉ mục lần đầu tăng theo số giao dịch.
+- Chỉ mục Room FTS4 chạy trong bộ nhớ, thuộc vòng đời của `TransactionViewModel`. Khi ô tìm kiếm nhận tiêu điểm, ứng dụng bắt đầu tạo chỉ mục từ dữ liệu `TransactionRepository` trên luồng nền. Khi tìm kiếm, mỗi danh sách mới cập nhật các ghi chú/danh mục đã thay đổi và bỏ các ID đã xóa. Khi không có từ khóa, bộ lọc chạy trực tiếp trên danh sách. Không đổi schema của `student_wallet.db`. Đổi lại, chi phí bộ nhớ và thời gian tạo chỉ mục lần đầu tăng theo số giao dịch.
 
 Chạy `:feature:transaction:connectedDebugAndroidTest` trên thiết bị để kiểm tra Room thật. `RoomLedgerIndexTest` ghi p50/p95 vào Logcat với tag `LedgerSearch` cho 100 lượt tìm và lọc trên 10.000 dòng sau khi làm nóng. Đối chiếu với mục tiêu dưới 16 ms trên thiết bị demo. Phép đo không gồm tạo chỉ mục ban đầu hoặc vẽ giao diện.
 
@@ -52,4 +52,29 @@ Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Nhập tên, số ti
 - Một tác vụ WorkManager hằng ngày kiểm tra tất cả lịch. Android có thể trì hoãn tác vụ. Khi chạy lại, tác vụ ghi bù từng kỳ đã đến hạn theo mốc ban đầu. Lịch mất danh mục chi sẽ được bỏ qua và đánh dấu trên giao diện.
 - DataStore riêng của module lưu lịch, tháng tiếp theo và ID tạm do Room tạo trong lúc ghi. Nếu bị ngắt trước khi cập nhật tháng, tác vụ đối chiếu ID và thời gian trong sổ trước khi thử lại. Giao dịch được ghi qua `TransactionRepository`. Schema Room dùng chung giữ nguyên.
 
-Các tính năng 02 và 17 chưa được triển khai.
+## Nhập sao kê (17)
+
+Mở **Giao dịch → Nhập sao kê** khi chưa lọc sổ. Chọn CSV UTF-8 (dấu phẩy, chấm phẩy hoặc tab) hoặc XLSX (sheet1.xml, hệ ngày 1900). Tệp cần dòng tiêu đề, tối đa 5 MiB, 5.000 giao dịch và 64 cột. Với Excel, dùng giá trị có sẵn trong tệp, không tính lại công thức.
+
+Ví dụ CSV
+
+```csv
+Date,Amount,Description
+15/12/2026,-72000,Sách môn Thiết kế
+2026-12-15,1500000,Trợ cấp
+```
+
+Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Chế độ theo dấu coi số âm là chi và số dương là thu. Với sao kê tách hai cột ghi nợ và ghi có, nhập lần lượt từng cột và chọn loại tương ứng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng giữ giờ địa phương nếu có (HH:mm hoặc HH:mm:ss) và đặt phương thức chuyển khoản cho sao kê thường. Giới hạn ghi chú là 500 ký tự. Dòng vượt giới hạn được báo lỗi để người dùng tự chỉnh.
+
+Có thể nhập báo cáo cá nhân do Student Wallet xuất ra nếu đơn vị tiền trùng với ví. Ứng dụng nhận diện tiêu đề, bỏ phần tổng kết, đối chiếu danh mục theo tên, giữ phương thức và thời gian đến phút. Báo cáo dùng dấu gạch ngang cho ghi chú trống nên một ghi chú chỉ chứa dấu gạch ngang cũng được hiểu là trống. Báo cáo không chứa ảnh hay lịch định kỳ.
+
+Khi xem trước, ứng dụng đối chiếu ngày, loại, số tiền và ghi chú (bỏ khoảng trắng ở hai đầu và không phân biệt hoa thường). Nếu có giờ, ứng dụng so sánh cả thời gian. Người dùng có thể chọn **Vẫn nhập dòng này** cho từng khoản nghi trùng. Đổi ánh xạ sẽ xóa lựa chọn này. Ứng dụng giữ tập khóa của phiên để tránh đọc lại sổ khi đổi cột.
+
+Khi một giao dịch đang chờ hoàn tác, nút nhập sẽ tạm khóa. Nếu phát hiện giao dịch mới bị xóa mềm trong lúc xem trước, hãy hoàn tác hoặc chờ xóa xong rồi bấm xác nhận lại. Khi xác nhận, ứng dụng đối chiếu dữ liệu hiện tại trong một giao dịch Room trên luồng IO. Chỉ ghi các dòng khớp với nội dung đã duyệt.
+
+## Lưu ý tích hợp
+
+- Lịch định kỳ nằm trong DataStore riêng. Bản sao lưu cá nhân hiện chưa kèm lịch và tháng xử lý tiếp theo. Khi phục hồi ví, cần kiểm tra lịch trước khi tạo lại. Đề xuất đồng bộ lịch và tạm dừng worker trong suốt quá trình thay thế dữ liệu.
+- Màn sửa kiểm tra tệp ảnh hóa đơn trước khi hiện trạng thái đính kèm. Việc dọn đường dẫn ảnh đã xóa cần phối hợp với thư viện ảnh vì nhiều giao dịch có thể dùng chung tệp.
+
+Tính năng 02 chưa được triển khai.

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,6 +47,7 @@ import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchBar
 import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.search.filterSummary
+import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
 import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
@@ -55,7 +57,6 @@ import com.example.student_wallet.feature.transaction.ui.LoadingRows
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.resourceId
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -74,6 +75,7 @@ fun TransactionScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
     var recurring by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -114,12 +116,16 @@ fun TransactionScreen(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
+                    onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
                 )
             }
         }
     }
     // Sheets/dialogs own separate windows; dismiss their windows while the app lock is visible.
     // The draft stays in the ViewModel and can be resumed after unlocking.
+    if (importing && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        ImportSheet(state.currency, onDismiss = { importing = false })
+    }
     if (recurring && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
         RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false })
     }
@@ -147,6 +153,7 @@ fun TransactionScreen(
             transaction, state.currency, state.isMutating,
             categoryColorHex = state.categories.firstOrNull { it.id == transaction.categoryId }?.colorHex,
             onEdit = { viewModel.edit(transaction) }, onDelete = { viewModel.delete(transaction) },
+            onCreateSimilar = { viewModel.createSimilar(transaction) },
             onDismiss = viewModel::closeDetails, originY = originY,
         )
     }
@@ -165,15 +172,17 @@ internal fun TransactionContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onRecurring: () -> Unit = {},
+    onImport: () -> Unit = {},
+    onSearchFocus: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
     val categoryColors = remember(state.categories) { state.categories.associate { it.id to it.colorHex } }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val groups = remember(rows, zone) {
-        rows.groupBy { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }
-    }
+    val summary = state.summary?.takeIf { !pending && it.zone == zone }
+        ?: remember(rows, zone) { LedgerSummary(rows, zone) }
+    val groups = summary.groups
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
@@ -199,11 +208,12 @@ internal fun TransactionContent(
             }
         }
         item(key = "summary") {
-            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed)
+            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed,
+                summary.totals)
         }
         item(key = "search") {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchBar(query, onSearch, onFilters)
+                SearchBar(query, onSearch, onFilters, onSearchFocus)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
                         stringResource(R.string.transaction_income)),
@@ -219,16 +229,27 @@ internal fun TransactionContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (!query.active) {
+                    if (query.active) {
+                        TextButton(onClick = { onSearch(LedgerSearch()) }) {
+                            Text(stringResource(R.string.transaction_reset_search))
+                        }
+                    }
+                }
+                if (!query.active) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TextButton(onClick = onRecurring) {
                             Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_recurring_tab))
                         }
-                    } else {
-                        TextButton(onClick = { onSearch(LedgerSearch()) }) {
-                            Text(stringResource(R.string.transaction_reset_search))
+                        TextButton(onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty()) {
+                            Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.transaction_import))
                         }
+                    }
+                    if (state.pendingDeletions.isNotEmpty()) {
+                        Text(stringResource(R.string.transaction_wait_undo), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

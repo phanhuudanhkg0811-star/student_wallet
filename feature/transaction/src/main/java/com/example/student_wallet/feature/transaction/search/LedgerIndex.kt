@@ -41,6 +41,7 @@ internal abstract class SearchDatabase : RoomDatabase() {
 }
 
 internal interface LedgerIndex : Closeable {
+    fun prepare(rows: List<Transaction>) {}
     fun find(rows: List<Transaction>, tokens: List<String>): Set<Long>
 }
 
@@ -50,10 +51,17 @@ internal class RoomLedgerIndex(context: Context) : LedgerIndex {
     private var indexed = emptyMap<Long, Transaction>()
 
     // Called from the ViewModel's background search flow. Reuse the index across keystrokes.
+    @Synchronized
     override fun find(rows: List<Transaction>, tokens: List<String>): Set<Long> {
         if (tokens.isEmpty()) return emptySet()
-        val dao = database.dao()
+        prepare(rows)
+        return database.dao().find(SearchWords.expression(tokens)).toHashSet()
+    }
+
+    @Synchronized
+    override fun prepare(rows: List<Transaction>) {
         if (previous !== rows) {
+            val dao = database.dao()
             val current = rows.asSequence().filterNot { it.isDeleted }.associateBy { it.id }
             val removed = indexed.keys.filterNot { it in current }
             val changed = current.values.mapNotNull { row ->
@@ -68,7 +76,6 @@ internal class RoomLedgerIndex(context: Context) : LedgerIndex {
             indexed = current
             previous = rows
         }
-        return dao.find(SearchWords.expression(tokens)).toHashSet()
     }
 
     override fun close() = database.close()

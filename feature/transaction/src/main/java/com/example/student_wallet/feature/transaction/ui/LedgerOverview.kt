@@ -36,8 +36,11 @@ private val mint = Color(0xFFA5F8D9)
 private val apricot = Color(0xFFFFD2A4)
 
 @Composable
-internal fun LedgerTotals(rows: List<Transaction>, currency: CurrencyOption, filtered: Boolean, unavailable: Boolean) {
-    val (income, expense) = remember(rows) {
+internal fun LedgerTotals(
+    rows: List<Transaction>, currency: CurrencyOption, filtered: Boolean, unavailable: Boolean,
+    totals: Pair<Long, Long>? = null,
+) {
+    val (income, expense) = totals ?: remember(rows) {
         rows.sumOf { if (it.type == TransactionType.INCOME) it.amount else 0L } to
             rows.sumOf { if (it.type == TransactionType.EXPENSE) it.amount else 0L }
     }

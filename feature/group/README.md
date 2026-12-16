@@ -9,6 +9,7 @@ Chứa giao diện & logic xử lý cho cụm **Chia tiền nhóm & Tất toán 
   - Bảo vệ toàn vẹn công nợ: chặn xóa nhóm hoặc xóa hẳn thành viên khi số dư khác `0 đ`; thành viên từng có giao dịch được chuyển sang `FORMER`; hỗ trợ Lưu trữ (`Archive`) / Mở lại (`Unarchive`).
 - **Feature 20 — Chia tiền 4 chế độ (`0 đ` lệch):**
   - `ExpenseSplitCalculator` hỗ trợ **Chia đều (`EQUAL`)**, **Theo phần trăm (`PERCENTAGE` - 10,000 bps)**, **Số tiền cố định (`FIXED`)**, và **Theo từng món (`BY_ITEM`)**.
+  - Khi chia theo món, ứng dụng tự cộng lại tổng mỗi lần thêm hoặc xóa món. Nếu bạn đã nhập tổng hoặc chọn một mức tiền có sẵn, ứng dụng giữ số đó để đối chiếu. Xóa số tiền đã nhập để bật lại tính tổng tự động.
   - Đảm bảo tổng các phần luôn khớp chính xác `0 đ` độ lệch, phân bổ `+1 đ` phần dư theo thứ tự ưu tiên người trả tiền trước.
 - **Feature 21 — Tối ưu hóa công nợ Min-Cash Flow & Handoff VietQR (Feature 22):**
   - `MinCashFlowOptimizer` rút gọn đề xuất trả nợ xuống tối đa $\le N - 1$ giao dịch trực tiếp (`DebtFlowConnector` Canvas + nút **Đánh dấu đã trả**).

@@ -1,0 +1,171 @@
+package com.example.student_wallet.feature.transaction.statement
+
+import com.example.student_wallet.core.domain.model.*
+import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+
+internal enum class Direction { SIGNED, EXPENSE, INCOME }
+
+internal data class Mapping(
+    val date: Int,
+    val amount: Int,
+    val note: Int,
+    val direction: Direction,
+    val expenseId: Long?,
+    val incomeId: Long?,
+) {
+    val valid get() = date >= 0 && amount >= 0 && setOf(date, amount, note).size == 3
+}
+
+internal fun Statement.directionFor(index: Int) = when (headers.getOrNull(index)?.lowercase()) {
+    "debit", "ghi nợ" -> Direction.EXPENSE
+    "credit", "ghi có" -> Direction.INCOME
+    else -> Direction.SIGNED
+}
+
+internal fun Statement.mapping(categories: List<Category>): Mapping {
+    fun find(vararg labels: String) = headers.indexOfFirst { it.lowercase() in labels }
+    val amount = find("amount", "value", "số tiền", "debit", "credit", "ghi nợ", "ghi có")
+    return Mapping(
+        find("thời gian", "ngày", "ngày giao dịch", "date", "transaction date"), amount,
+        find("description", "note", "memo", "nội dung", "mô tả", "ghi chú", "nội dung giao dịch"),
+        directionFor(amount),
+        categories.firstOrNull { it.type == TransactionType.EXPENSE }?.id,
+        categories.firstOrNull { it.type == TransactionType.INCOME }?.id,
+    )
+}
+
+internal enum class Issue { DATE, AMOUNT, CATEGORY, NOTE, DUPLICATE }
+internal data class PreviewRow(val number: Int, val transaction: Transaction? = null, val issue: Issue? = null)
+
+private val dayFirst = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT)
+private val grouped = Regex("""[+-]?\d{1,3}([., ])\d{3}(?:\1\d{3})*""")
+private val decimal = Regex("""[+-]?\d+(?:[.,]0{1,2})?""")
+
+private val groupedDecimal = Regex("""[+-]?\d{1,3}(?:\.\d{3})+,00?|[+-]?\d{1,3}(?:,\d{3})+\.00?""")
+private val clock = DateTimeFormatter.ofPattern("H:mm[:ss]").withResolverStyle(ResolverStyle.STRICT)
+
+private fun parseAmount(value: String, currency: String?): Long? {
+    val normalized = value.replace('−', '-').removeSuffix("₫").removeSuffix("đ").removeSuffix("VND").trim()
+    val text = when (currency) {
+        "USD" -> normalized.replaceFirst("$", "")
+        "EUR" -> normalized.replaceFirst("€", "")
+        else -> normalized
+    }
+    return when {
+        text.matches(groupedDecimal) -> text.substring(0, maxOf(text.lastIndexOf('.'), text.lastIndexOf(',')))
+            .filterNot { it in ".," }.toLongOrNull()
+        text.matches(grouped) -> text.filterNot { it in "., " }.toLongOrNull()
+        text.matches(decimal) -> text.substringBefore('.').substringBefore(',').toLongOrNull()
+        else -> null
+    }
+}
+
+private fun parseDate(value: String, excel: Boolean): LocalDateTime? {
+    val serial = if (excel) value.toDoubleOrNull() else null
+    if (serial != null && serial in 61.0..2958465.0) {
+        return LocalDate.of(1899, 12, 30).atStartOfDay().plusSeconds(Math.round(serial * 86400))
+    }
+    val day = value.substringBefore(' ').substringBefore('T')
+    return try {
+        val date = if (day.getOrNull(4) == '-') LocalDate.parse(day)
+            else LocalDate.parse(day.replace('-', '/'), dayFirst)
+        if (day == value) date.atStartOfDay() else date.atTime(LocalTime.parse(value.drop(day.length + 1).trim(), clock))
+    } catch (_: java.time.DateTimeException) { null }
+}
+
+private data class EntryKey(val day: LocalDate, val amount: Long, val type: TransactionType, val note: String)
+
+// Date-only sources cannot distinguish two times. Personal reports have minute precision.
+internal class LedgerKeys(existing: List<Transaction>, zone: ZoneId, private val minutePrecision: Boolean) {
+    private val times = hashMapOf<EntryKey, MutableSet<Int>>()
+
+    init {
+        for (tx in existing) {
+            val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).toLocalDateTime()
+            times.getOrPut(key(date, tx)) { hashSetOf() }.add(time(date))
+        }
+    }
+
+    private fun key(date: LocalDateTime, tx: Transaction) =
+        EntryKey(date.toLocalDate(), tx.amount, tx.type, tx.note.trim().lowercase())
+
+    private fun time(date: LocalDateTime) = date.toLocalTime().toSecondOfDay() / if (minutePrecision) 60 else 1
+
+    fun checker(): (LocalDateTime, Transaction, Boolean) -> Boolean {
+        val batch = hashMapOf<EntryKey, MutableSet<Int>>()
+        return { date, tx, hasTime ->
+            val key = key(date, tx)
+            val at = if (hasTime) time(date) else -1
+            val stored = times[key]
+            val added = batch.getOrPut(key) { hashSetOf() }
+            val duplicate = (stored != null && (at == -1 || at in stored)) ||
+                (at == -1 && added.isNotEmpty()) || -1 in added || at in added
+            if (!duplicate) added.add(at)
+            duplicate
+        }
+    }
+}
+
+internal fun Statement.preview(
+    map: Mapping, categories: List<Category>, existing: List<Transaction>, zone: ZoneId,
+) = preview(map, categories, LedgerKeys(existing, zone, reportCurrency != null), zone)
+
+internal fun Statement.preview(
+    map: Mapping, categories: List<Category>, keys: LedgerKeys, zone: ZoneId,
+): List<PreviewRow> {
+    if (!map.valid) return emptyList()
+    val duplicate = keys.checker()
+    val report = reportCurrency != null
+    // Cache consecutive values without building another file-sized index.
+    var lastDate: String? = null
+    var parsedDate: LocalDateTime? = null
+    var lastAmount: String? = null
+    var parsedAmount: Long? = null
+    return rows.mapIndexed { i, row ->
+        val number = i + if (report) 5 else 2
+        fun cell(index: Int) = row.getOrNull(index).orEmpty()
+        val rawDate = cell(map.date)
+        if (rawDate != lastDate) {
+            lastDate = rawDate
+            parsedDate = parseDate(rawDate, excel)?.takeIf { it.year in 1900..9999 }
+        }
+        val date = parsedDate ?: return@mapIndexed PreviewRow(number, issue = Issue.DATE)
+        val rawAmount = cell(map.amount)
+        if (rawAmount != lastAmount) {
+            lastAmount = rawAmount
+            parsedAmount = parseAmount(rawAmount, reportCurrency)
+        }
+        val signed = parsedAmount
+        val max = FinancialCalculator.MAX_AMOUNT
+        if (signed == null || signed == 0L || signed !in -max..max) {
+            return@mapIndexed PreviewRow(number, issue = Issue.AMOUNT)
+        }
+        val expense = map.direction == Direction.EXPENSE || (map.direction == Direction.SIGNED && signed < 0)
+        val type = if (expense) TransactionType.EXPENSE else TransactionType.INCOME
+        val id = if (expense) map.expenseId else map.incomeId
+        val category = categories.find { it.type == type && if (report) it.name == cell(2) else it.id == id }
+            ?: return@mapIndexed PreviewRow(number, issue = Issue.CATEGORY)
+        val note = cell(map.note).let { if (report && it == "-") "" else it }
+        if (note.length > 500) return@mapIndexed PreviewRow(number, issue = Issue.NOTE)
+        val payment = if (!report) PaymentMethod.BANK_TRANSFER else when (cell(3)) {
+            "Tiền mặt" -> PaymentMethod.CASH
+            "Chuyển khoản" -> PaymentMethod.BANK_TRANSFER
+            "MoMo" -> PaymentMethod.MOMO
+            else -> PaymentMethod.OTHER
+        }
+        val tx = Transaction(
+            type = type, categoryId = category.id, categoryName = category.name, categoryEmoji = category.emoji,
+            note = note, amount = kotlin.math.abs(signed), paymentMethod = payment,
+            timestampEpochMillis = date.atZone(zone).toInstant().toEpochMilli(),
+        )
+        val timed = ':' in rawDate || (excel && date.toLocalTime() != LocalTime.MIDNIGHT)
+        PreviewRow(number, tx, if (duplicate(date, tx, timed)) Issue.DUPLICATE else null)
+    }
+}
