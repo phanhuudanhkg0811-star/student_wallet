@@ -46,10 +46,13 @@ class DebtFormsTest {
 
     @Test
     fun inputIsSanitized() {
-        assertEquals("00ab12", DebtForms.sanitizeAccountNumber("00 ab-12đ"))
-        assertEquals(19, DebtForms.sanitizeAccountNumber("9".repeat(30)).length)
+        assertEquals("00ab12đ", DebtForms.sanitizeAccountNumber("00 ab-12đ"))
+        assertEquals(30, DebtForms.sanitizeAccountNumber("9".repeat(30)).length)
         assertEquals("15000", DebtForms.sanitizeAmountText("0015.000 đ"))
-        assertEquals("999999999999", DebtForms.sanitizeAmountText("9".repeat(20)))
+        assertNull(DebtForms.toAccount(accountForm.copy(accountNumber = DebtForms.sanitizeAccountNumber("9".repeat(20)))))
+        for (input in listOf("9".repeat(20), "120.50", "-65000", "1e5", "32k")) {
+            assertNull(DebtForms.parseAmount(DebtForms.sanitizeAmountText(input)))
+        }
     }
 
     @Test

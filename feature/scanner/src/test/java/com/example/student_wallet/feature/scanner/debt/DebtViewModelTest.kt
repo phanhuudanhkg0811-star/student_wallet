@@ -1,6 +1,10 @@
 package com.example.student_wallet.feature.scanner.debt
 
 import android.net.Uri
+import com.example.student_wallet.core.domain.repository.ReceiptLinks
+import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.common.image.StoredReceipt
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +21,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,6 +56,7 @@ class DebtViewModelTest {
         val viewModel = DebtViewModel(
             store = store,
             imageStore = images,
+            deleteOrphan = { images.delete(it) },
             now = { clock },
             newId = { "id${++nextId}" },
         )
@@ -165,12 +171,14 @@ class DebtViewModelTest {
         clock = 5_000L
         send(viewModel, DebtIntent.SetPaid("r", paid = true))
 
+        assertEquals(DebtTab.PAID, viewModel.uiState.value.tab)
         assertEquals(5_000L, store.state.value.requests.single().paidAtEpochMillis)
         assertEquals(50_000L, viewModel.uiState.value.paidTotal)
         assertEquals(0L, viewModel.uiState.value.unpaidTotal)
 
         send(viewModel, DebtIntent.SetPaid("r", paid = false))
 
+        assertEquals(DebtTab.UNPAID, viewModel.uiState.value.tab)
         assertNull(store.state.value.requests.single().paidAtEpochMillis)
         assertEquals(50_000L, viewModel.uiState.value.unpaidTotal)
         assertTrue(viewModel.uiState.value.paid.isEmpty())
@@ -292,6 +300,46 @@ class DebtViewModelTest {
         assertEquals(DebtPage.LIST, viewModel.uiState.value.page)
     }
 
+    @Test fun readFailureCanBeRetriedWithoutLosingRequests() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        store.failReads = true
+        val vm = createViewModel()
+        assertTrue(vm.uiState.value.loadFailed)
+        store.failReads = false
+        send(vm, DebtIntent.Retry)
+        assertFalse(vm.uiState.value.loadFailed)
+        assertEquals(listOf(request), vm.uiState.value.unpaid)
+    }
+
+    @Test fun onlyExplicitDeleteDetachesSharedPicturesAndRollsBackOnFailure() = runTest(dispatcher) {
+        val path = "old.webp"
+        val data = DebtData(account, listOf(request.copy(receiptPath = path), request.copy(id = "2", receiptPath = path)))
+        store.state.value = data
+        val links = object : ReceiptLinks {
+            var active = listOf(5L)
+            override suspend fun linkedIds(path: String) = active
+            override suspend fun detach(path: String) = active.also { active = emptyList() }
+            override suspend fun restoreLinks(path: String, ids: List<Long>) { active = ids }
+        }
+        val deletion = ReceiptDeletion(images, store, links)
+        deletion.deleteOrphan(path)
+        assertTrue(images.deleted.isEmpty())
+        images.refuseDelete = true
+        assertFalse(deletion.deleteEverywhere(path))
+        assertEquals(data, store.state.value)
+        assertEquals(listOf(5L), links.active)
+        images.refuseDelete = false
+        store.failWrites = true
+        assertTrue(runCatching { deletion.deleteEverywhere(path) }.isFailure)
+        assertEquals(listOf(5L), links.active)
+        assertTrue(images.deleted.isEmpty())
+        store.failWrites = false
+        assertTrue(deletion.deleteEverywhere(path))
+        assertEquals(listOf(path), images.deleted)
+        assertTrue(links.active.isEmpty())
+        assertEquals(data.requests.map { it.copy(receiptPath = null) }, store.state.value.requests)
+    }
+
     @Test
     fun failedDeleteKeepsThePicture() = runTest(dispatcher) {
         store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
@@ -311,7 +359,11 @@ private class DebtFakeStore : DebtStore {
     val state = MutableStateFlow(DebtData())
     var failWrites = false
 
-    override val data = state
+    var failReads = false
+    override val data = flow {
+        if (failReads) throw IOException("read failed")
+        emitAll(state)
+    }
 
     override suspend fun update(transform: (DebtData) -> DebtData) {
         if (failWrites) throw IOException("write failed")
@@ -322,6 +374,7 @@ private class DebtFakeStore : DebtStore {
 private class DebtFakeImageStore : ReceiptImageStore {
     val sources = mutableListOf<File>()
     val deleted = mutableListOf<String>()
+    var refuseDelete = false
     var failSave = false
 
     override fun newCaptureFile(): File = File("capture_new.jpg")
@@ -337,6 +390,7 @@ private class DebtFakeImageStore : ReceiptImageStore {
     override suspend fun listReceipts(): List<StoredReceipt> = emptyList()
 
     override suspend fun delete(path: String): Boolean {
+        if (refuseDelete) return false
         deleted += path
         return true
     }

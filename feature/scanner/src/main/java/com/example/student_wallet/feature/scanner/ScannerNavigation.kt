@@ -2,17 +2,34 @@ package com.example.student_wallet.feature.scanner
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
 import com.example.student_wallet.feature.scanner.capture.ReceiptCaptureRoute
+import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.debt.DebtPaymentRoute
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryRoute
 import com.example.student_wallet.feature.scanner.qr.QrScanRoute
+import com.example.student_wallet.feature.scanner.receipt.ReceiptImageViewer
 import com.example.student_wallet.feature.scanner.receipt.ReceiptReviewRoute
+import kotlinx.coroutines.CancellationException
+import org.koin.compose.koinInject
 
 object ScannerRoutes {
     const val HUB = "scanner"
@@ -41,8 +58,23 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
     val back: () -> Unit = { navController.popBackStack() }
     val open: (String) -> Unit = { route -> navController.navigate(route) { launchSingleTop = true } }
 
-    composable(ScannerRoutes.HUB) {
+    composable(ScannerRoutes.HUB) { entry ->
+        val images = koinInject<ReceiptImageStore>()
+        var count by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(entry, images) {
+            entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    count = images.listReceipts().size
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    count = null
+                }
+            }
+        }
         ScannerScreen(
+            receiptCount = count,
+            snackbarHostState = rememberSaveFeedback(entry),
             onBack = back,
             onOpenCapture = { open(ScannerRoutes.CAPTURE) },
             onOpenQr = { open(ScannerRoutes.QR) },
@@ -65,10 +97,43 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
         ReceiptReviewRoute(
             imagePath = imagePath,
             onBack = back,
-            onSaved = { navController.popBackStack(ScannerRoutes.CAPTURE, inclusive = true) },
+            onSaved = { path, summary ->
+                navController.popBackStack(ScannerRoutes.CAPTURE, inclusive = true)
+                val saved = Bundle().apply {
+                    putString("path", path)
+                    putString("summary", summary)
+                }
+                navController.currentBackStackEntry?.savedStateHandle?.set("scannerSaved", saved)
+            },
         )
     }
     composable(ScannerRoutes.QR) { QrScanRoute(onBack = back) }
-    composable(ScannerRoutes.LIBRARY) { ReceiptLibraryRoute(onBack = back) }
+    composable(ScannerRoutes.LIBRARY) { entry ->
+        ReceiptLibraryRoute(
+            onBack = back,
+            onCapture = { open(ScannerRoutes.CAPTURE) },
+            snackbarHostState = rememberSaveFeedback(entry),
+        )
+    }
     composable(ScannerRoutes.DEBT) { DebtPaymentRoute(onBack = back) }
+}
+
+@Composable
+private fun rememberSaveFeedback(entry: NavBackStackEntry): SnackbarHostState {
+    val snackbar = remember { SnackbarHostState() }
+    var showImage by rememberSaveable { mutableStateOf<String?>(null) }
+    val handle = entry.savedStateHandle
+    val saved by handle.getStateFlow<Bundle?>("scannerSaved", null).collectAsState()
+    LaunchedEffect(saved) {
+        val result = saved ?: return@LaunchedEffect
+        val action = snackbar.showSnackbar(
+            message = "Đã ghi vào sổ\n${result.getString("summary")}",
+            actionLabel = "Xem ảnh",
+            duration = SnackbarDuration.Short,
+        )
+        if (action == SnackbarResult.ActionPerformed) showImage = result.getString("path")
+        handle["scannerSaved"] = null
+    }
+    showImage?.let { path -> ReceiptImageViewer(path) { showImage = null } }
+    return snackbar
 }

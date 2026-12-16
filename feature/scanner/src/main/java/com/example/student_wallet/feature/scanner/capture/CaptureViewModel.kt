@@ -34,6 +34,10 @@ class CaptureViewModel(
 
     fun onIntent(intent: CaptureIntent) {
         when (intent) {
+            CaptureIntent.ScreenPaused -> {
+                isShown = false
+                rearm()
+            }
             CaptureIntent.ScreenShown -> onScreenShown()
             CaptureIntent.ScreenHidden -> onScreenHidden()
             is CaptureIntent.CameraInitialized -> _uiState.update {
@@ -44,7 +48,7 @@ class CaptureViewModel(
             is CaptureIntent.FlashUnitDetected -> _uiState.update {
                 it.copy(hasFlashUnit = intent.available, torchOn = it.torchOn && intent.available)
             }
-            is CaptureIntent.FrameAnalyzed -> onFrame(intent.sharpness)
+            is CaptureIntent.FrameAnalyzed -> onFrame(intent.sharpness, intent.receiptVisible)
             CaptureIntent.ShutterClicked -> requestCapture()
             is CaptureIntent.AutoCaptureToggled -> {
                 _uiState.update { it.copy(autoCaptureEnabled = intent.enabled) }
@@ -95,22 +99,22 @@ class CaptureViewModel(
         }
     }
 
-    private fun onFrame(sharpness: Double) {
+    private fun onFrame(sharpness: Double, receiptVisible: Boolean) {
         if (!isShown) return
         _uiState.update {
-            it.copy(sharpness = sharpness, isSharp = sharpness >= decider.config.minSharpness)
+            it.copy(receiptVisible = receiptVisible, sharpness = sharpness, isSharp = sharpness >= decider.config.minSharpness)
         }
         val state = _uiState.value
         if (!state.autoCaptureEnabled || !state.canShoot) return
 
-        val decision = decider.onFrame(sharpness)
+        val decision = decider.onFrame(if (receiptVisible) sharpness else 0.0)
         _uiState.update { it.copy(autoPhase = decision.phase, autoProgress = decision.progress) }
         if (decision.shouldCapture) requestCapture()
     }
 
     private fun rearm() {
         decider.rearm()
-        _uiState.update { it.copy(autoPhase = AutoCapturePhase.WARMING_UP, autoProgress = 0f) }
+        _uiState.update { it.copy(receiptVisible = false, autoPhase = AutoCapturePhase.WARMING_UP, autoProgress = 0f) }
     }
 
     private fun requestCapture() {

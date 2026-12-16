@@ -34,16 +34,20 @@ object DebtForms {
     const val MAX_ACCOUNT_LENGTH = 19
     const val MAX_NAME_INPUT_LENGTH = 60
     const val MAX_CONTENT_INPUT_LENGTH = 100
-    private val maxAmountDigits = VietQrBuilder.MAX_AMOUNT.toString().length
 
     fun sanitizeAccountNumber(input: String): String =
-        input.filter { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' }.take(MAX_ACCOUNT_LENGTH)
+        input.filterNot { it.isWhitespace() || it == '-' }
 
-    fun sanitizeAmountText(input: String): String =
-        input.filter { it in '0'..'9' }.trimStart('0').take(maxAmountDigits)
+    fun sanitizeAmountText(input: String): String {
+        val number = input.trim().removeSuffix("đ").trimEnd()
+        if (number.all { it in '0'..'9' }) return number.trimStart('0')
+        return if (number.matches(Regex("""0*[0-9]{1,3}([., ])[0-9]{3}(?:\1[0-9]{3})*"""))) {
+            number.filter(Char::isDigit).trimStart('0')
+        } else input
+    }
 
     fun parseAmount(amountText: String): Long? =
-        amountText.toLongOrNull()?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
+        amountText.takeIf { text -> text.all { it in '0'..'9' } }?.toLongOrNull()?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
 
     /** The transfer content exactly as it is written into the QR code. */
     fun qrContent(content: String): String =

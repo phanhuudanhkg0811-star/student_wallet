@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import androidx.core.graphics.scale
@@ -67,8 +67,8 @@ class AndroidReceiptImageStore(
     }
 
     override suspend fun listReceipts(): List<StoredReceipt> = withContext(ioDispatcher) {
-        receiptsDir.listFiles()
-            .orEmpty()
+        if (!receiptsDir.exists()) return@withContext emptyList()
+        (receiptsDir.listFiles() ?: throw IOException("Cannot list receipts"))
             .filter { it.isFile }
             .map { StoredReceipt(it.absolutePath, it.length(), it.lastModified()) }
             .sortedByDescending { it.lastModifiedMillis }
@@ -77,7 +77,8 @@ class AndroidReceiptImageStore(
     override suspend fun delete(path: String): Boolean = withContext(ioDispatcher) {
         val file = File(path).canonicalFile
         val allowedParents = listOf(receiptsDir.canonicalFile, captureDir.canonicalFile)
-        file.parentFile in allowedParents && file.delete()
+        val parent = file.parentFile ?: return@withContext false
+        parent in allowedParents && file.delete()
     }
 
     private fun decodeUpright(source: File): Bitmap {
@@ -102,35 +103,6 @@ class AndroidReceiptImageStore(
         return rotated
     }
 
-    private fun orientationMatrix(source: File): Matrix? {
-        val orientation = try {
-            ExifInterface(source.path).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
-            )
-        } catch (e: IOException) {
-            ExifInterface.ORIENTATION_NORMAL
-        }
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> {
-                matrix.postRotate(90f)
-                matrix.postScale(-1f, 1f)
-            }
-            ExifInterface.ORIENTATION_TRANSVERSE -> {
-                matrix.postRotate(270f)
-                matrix.postScale(-1f, 1f)
-            }
-            else -> return null
-        }
-        return matrix
-    }
-
     @Suppress("DEPRECATION")
     private fun webpFormat(): Bitmap.CompressFormat =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -149,4 +121,33 @@ class AndroidReceiptImageStore(
         const val WEBP_QUALITY = 82
         const val STALE_CAPTURE_MILLIS = 24L * 60 * 60 * 1000
     }
+}
+
+internal fun orientationMatrix(source: File): Matrix? {
+    val orientation = try {
+        ExifInterface(source.path).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL,
+        )
+    } catch (e: IOException) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.postRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.postRotate(270f)
+            matrix.postScale(-1f, 1f)
+        }
+        else -> return null
+    }
+    return matrix
 }

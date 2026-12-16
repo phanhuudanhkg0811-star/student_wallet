@@ -2,41 +2,44 @@ package com.example.student_wallet.feature.scanner.capture
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
@@ -46,29 +49,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.example.student_wallet.feature.scanner.common.camera.CameraPermissionGate
 import com.example.student_wallet.feature.scanner.common.camera.CameraPreview
+import com.example.student_wallet.feature.scanner.common.camera.ScanFrame
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
-import kotlinx.coroutines.launch
-import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Takes or picks a receipt picture. [onCaptured] receives the path of a temporary file, once per
@@ -103,6 +108,7 @@ fun ReceiptCaptureRoute(
         viewModel.onIntent(result)
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.onIntent(CaptureIntent.ScreenPaused) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(CaptureIntent.ScreenShown) }
     DisposableEffect(viewModel) {
         onDispose { viewModel.onIntent(CaptureIntent.ScreenHidden) }
@@ -142,14 +148,14 @@ fun ReceiptCaptureRoute(
                 "Bạn vẫn có thể chọn ảnh có sẵn trong thư viện.",
             modifier = Modifier.padding(padding),
             fallback = {
-                GalleryButton(state = state, onIntent = viewModel::onIntent)
+                GalleryButton(state = state, onIntent = viewModel::onIntent, label = "Chọn ảnh có sẵn")
                 if (state.phase == CapturePhase.IMPORTING) CircularProgressIndicator()
             },
         ) {
             CaptureContent(
                 state = state,
                 onIntent = viewModel::onIntent,
-                viewfinder = { modifier -> Viewfinder(state, controller, modifier) },
+                viewfinder = { modifier -> Viewfinder(state, controller, viewModel::onIntent, modifier) },
                 modifier = Modifier.padding(padding),
             )
         }
@@ -187,9 +193,9 @@ private fun CameraSetupEffect(
         val analysisExecutor = Executors.newSingleThreadExecutor()
         controller.setImageAnalysisAnalyzer(
             analysisExecutor,
-            SharpnessAnalyzer { sharpness ->
+            SharpnessAnalyzer { sharpness, receiptVisible ->
                 mainExecutor.execute {
-                    if (active) currentOnIntent(CaptureIntent.FrameAnalyzed(sharpness))
+                    if (active) currentOnIntent(CaptureIntent.FrameAnalyzed(sharpness, receiptVisible))
                 }
             },
         )
@@ -274,12 +280,23 @@ private fun LifecycleCameraController.takePictureInto(
 private fun Viewfinder(
     state: CaptureUiState,
     controller: LifecycleCameraController,
+    onIntent: (CaptureIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (state.cameraStatus) {
             CameraStatus.STARTING -> CircularProgressIndicator()
-            CameraStatus.READY -> CameraPreview(controller, Modifier.fillMaxSize())
+            CameraStatus.READY -> {
+                CameraPreview(controller, Modifier.fillMaxSize())
+                val ready = state.sharpness != null &&
+                    (!state.autoCaptureEnabled || state.autoPhase != AutoCapturePhase.WARMING_UP)
+                ScanFrame(qr = false, sharp = ready && state.isSharp && (!state.autoCaptureEnabled || state.receiptVisible), blurry = ready && !state.isSharp)
+                if (state.hasFlashUnit) {
+                    Box(Modifier.align(Alignment.TopCenter).padding(8.dp)) {
+                        FlashControls(state, onIntent)
+                    }
+                }
+            }
             CameraStatus.UNAVAILABLE -> Text(
                 text = "Không khởi động được camera trên thiết bị này. " +
                     "Hãy chọn ảnh hóa đơn từ thư viện.",
@@ -354,37 +371,44 @@ private fun CaptureControls(
     ) {
         if (state.cameraStatus == CameraStatus.READY) {
             SharpnessPanel(state = state, onIntent = onIntent)
-            Text(
-                text = "Chạm vào khung hình để lấy nét",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (state.hasFlashUnit) FlashControls(state = state, onIntent = onIntent)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Tự động chụp khi ảnh nét", modifier = Modifier.weight(1f))
-                Switch(
-                    checked = state.autoCaptureEnabled,
-                    onCheckedChange = { onIntent(CaptureIntent.AutoCaptureToggled(it)) },
-                )
-            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GalleryButton(state = state, onIntent = onIntent, modifier = Modifier.weight(1f))
-            Button(
-                onClick = { onIntent(CaptureIntent.ShutterClicked) },
-                enabled = state.canShoot,
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Chụp")
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { onIntent(CaptureIntent.GalleryClicked) },
+                    enabled = state.canPickFromGallery,
+                ) { Icon(Icons.Filled.PhotoLibrary, "Chọn ảnh từ thư viện") }
+                Text("Thư viện", style = MaterialTheme.typography.labelMedium)
+            }
+            Box(contentAlignment = Alignment.Center) {
+                FilledIconButton(
+                    onClick = { onIntent(CaptureIntent.ShutterClicked) },
+                    enabled = state.canShoot,
+                    modifier = Modifier.size(78.dp)
+                        .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape).padding(6.dp),
+                ) {
+                    Icon(Icons.Filled.PhotoCamera, "Chụp", modifier = Modifier.size(30.dp))
+                }
+                if (state.autoCaptureEnabled && state.canShoot) {
+                    CircularProgressIndicator(
+                        progress = { state.autoProgress },
+                        modifier = Modifier.size(78.dp),
+                        strokeWidth = 4.dp,
+                    )
+                }
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Switch(
+                    checked = state.autoCaptureEnabled,
+                    enabled = state.canShoot,
+                    modifier = Modifier.semantics { contentDescription = "Tự chụp khi ảnh nét" },
+                    onCheckedChange = { onIntent(CaptureIntent.AutoCaptureToggled(it)) },
+                )
+                Text("Tự chụp", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -400,12 +424,13 @@ private fun SharpnessPanel(
         state.autoPhase == AutoCapturePhase.FIRED &&
         state.phase == CapturePhase.IDLE
     val message = when {
-        sharpness == null -> "Đang đo độ nét…"
-        !state.autoCaptureEnabled -> if (state.isSharp) "Ảnh đang nét" else "Ảnh còn mờ"
+        sharpness == null -> "Đưa hóa đơn vào khung"
+        !state.autoCaptureEnabled -> if (state.isSharp) "Ảnh đã rõ" else "Chạm vào hóa đơn để lấy nét"
         isPaused -> "Tự động chụp đang tạm dừng"
+        !state.receiptVisible && state.isSharp -> "Đưa phần có chữ vào khung hoặc chụp tay"
         else -> when (state.autoPhase) {
-            AutoCapturePhase.WARMING_UP -> "Camera đang ổn định…"
-            AutoCapturePhase.TOO_BLURRY -> "Ảnh còn mờ, hãy chỉnh khoảng cách hoặc thêm ánh sáng"
+            AutoCapturePhase.WARMING_UP -> "Đưa hóa đơn vào khung"
+            AutoCapturePhase.TOO_BLURRY -> "Giữ máy ổn định hoặc chạm để lấy nét"
             AutoCapturePhase.STABILIZING -> "Giữ yên máy…"
             AutoCapturePhase.FIRED -> "Đã đủ nét"
         }
@@ -415,34 +440,13 @@ private fun SharpnessPanel(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
+        Text(
+            text = message,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (state.isSharp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (state.isSharp) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f),
-            )
-            if (sharpness != null) {
-                Text(
-                    text = "Độ nét ${sharpness.roundToInt()}",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-        if (state.autoCaptureEnabled) {
-            LinearProgressIndicator(
-                progress = { state.autoProgress },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        )
         if (isPaused) {
             TextButton(onClick = { onIntent(CaptureIntent.RearmClicked) }) {
                 Text("Bật lại tự động chụp")
@@ -461,13 +465,15 @@ private fun FlashControls(
         FlashSetting.AUTO -> "Flash: tự động" to Icons.Filled.FlashAuto
         FlashSetting.ON -> "Flash: bật" to Icons.Filled.FlashOn
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AssistChip(
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
             onClick = { onIntent(CaptureIntent.FlashClicked) },
             label = { Text(label) },
             leadingIcon = { Icon(icon, contentDescription = null) },
         )
         FilterChip(
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
             selected = state.torchOn,
             onClick = { onIntent(CaptureIntent.TorchToggled(!state.torchOn)) },
             label = { Text("Đèn pin") },
@@ -481,6 +487,7 @@ private fun GalleryButton(
     state: CaptureUiState,
     onIntent: (CaptureIntent) -> Unit,
     modifier: Modifier = Modifier,
+    label: String = "Chọn ảnh",
 ) {
     OutlinedButton(
         onClick = { onIntent(CaptureIntent.GalleryClicked) },
@@ -489,6 +496,6 @@ private fun GalleryButton(
     ) {
         Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
         Spacer(Modifier.width(8.dp))
-        Text("Chọn ảnh")
+        Text(label)
     }
 }

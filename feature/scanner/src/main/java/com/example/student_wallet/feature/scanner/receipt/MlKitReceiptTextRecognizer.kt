@@ -1,7 +1,9 @@
 package com.example.student_wallet.feature.scanner.receipt
 
 import android.graphics.BitmapFactory
-import android.media.ExifInterface
+import android.graphics.Bitmap
+import com.example.student_wallet.feature.scanner.common.image.orientationMatrix
+import java.io.File
 import com.example.student_wallet.feature.scanner.common.image.ImageSizing
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.MlKitException
@@ -27,7 +29,7 @@ class MlKitReceiptTextRecognizer(
         val image = withContext(ioDispatcher) { loadImage(imagePath) }
         val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         return try {
-            client.process(image).awaitResult().toLines()
+            client.process(image).awaitResult().toLines(image.width, image.height)
         } catch (e: MlKitException) {
             if (e.errorCode == MlKitException.UNAVAILABLE) throw OcrModelUnavailableException(e)
             throw e
@@ -52,30 +54,16 @@ class MlKitReceiptTextRecognizer(
         } catch (e: OutOfMemoryError) {
             throw IOException("Not enough memory to read the picture", e)
         } ?: throw IOException("Not a readable image")
-        return InputImage.fromBitmap(bitmap, rotationDegrees(path))
+        val transform = orientationMatrix(File(path)) ?: return InputImage.fromBitmap(bitmap, 0)
+        val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
+        if (upright !== bitmap) bitmap.recycle()
+        return InputImage.fromBitmap(upright, 0)
     }
 
-    private fun rotationDegrees(path: String): Int {
-        val orientation = try {
-            ExifInterface(path).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
-            )
-        } catch (e: IOException) {
-            ExifInterface.ORIENTATION_NORMAL
-        }
-        return when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 270
-            else -> 0
-        }
-    }
-
-    private fun Text.toLines(): List<RecognizedLine> =
+    private fun Text.toLines(width: Int, height: Int): List<RecognizedLine> =
         textBlocks.flatMap { it.lines }.mapNotNull { line ->
             line.boundingBox?.let { box ->
-                RecognizedLine(line.text, box.left, box.top, box.right, box.bottom)
+                RecognizedLine(line.text, box.left, box.top, box.right, box.bottom, width, height)
             }
         }
 

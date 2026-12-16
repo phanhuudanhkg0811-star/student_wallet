@@ -82,6 +82,7 @@ class ReceiptReviewViewModelTest {
     fun `recognised values fill the form`() = runTest(dispatcher) {
         val state = readyViewModel().uiState.value
 
+        assertEquals(false, state.hasEdits)
         assertEquals(ReceiptScanStatus.Completed, state.scanStatus)
         assertEquals("45000", state.draft.amountText)
         assertEquals("HIGHLANDS COFFEE", state.draft.note)
@@ -103,6 +104,7 @@ class ReceiptReviewViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
+        assertTrue(state.hasEdits)
         assertEquals("99000", state.draft.amountText)
         assertEquals("Cà phê với bạn", state.draft.note)
         assertEquals(5L, state.draft.categoryId)
@@ -155,7 +157,7 @@ class ReceiptReviewViewModelTest {
         advanceUntilIdle()
 
         assertEquals(12_000L, repository.added.single().amount)
-        assertEquals(ReceiptReviewEffect.Saved, viewModel.nextEffect())
+        assertEquals(ReceiptReviewEffect.Saved(SAVED_PATH), viewModel.nextEffect())
     }
 
     @Test
@@ -169,7 +171,7 @@ class ReceiptReviewViewModelTest {
         assertEquals(SAVED_PATH, saved.receiptImagePath)
         assertEquals("HIGHLANDS COFFEE", saved.note)
         assertEquals(listOf(TEMP_PATH), store.deleted)
-        assertEquals(ReceiptReviewEffect.Saved, viewModel.nextEffect())
+        assertEquals(ReceiptReviewEffect.Saved(SAVED_PATH), viewModel.nextEffect())
     }
 
     @Test
@@ -220,7 +222,7 @@ class ReceiptReviewViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, repository.added.size)
-        assertEquals(ReceiptReviewEffect.Saved, viewModel.nextEffect())
+        assertEquals(ReceiptReviewEffect.Saved(SAVED_PATH), viewModel.nextEffect())
     }
 
     @Test
@@ -268,7 +270,7 @@ class ReceiptReviewViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(ReceiptReviewEffect.Saved, viewModel.nextEffect())
+        assertEquals(ReceiptReviewEffect.Saved(SAVED_PATH), viewModel.nextEffect())
     }
 
     private companion object {

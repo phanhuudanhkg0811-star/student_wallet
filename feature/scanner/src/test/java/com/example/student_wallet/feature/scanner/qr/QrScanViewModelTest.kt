@@ -78,6 +78,36 @@ class QrScanViewModelTest {
     }
 
     @Test
+    fun multiplePaymentsWaitForAChoiceAndIgnoreNewFrames() = runTest {
+        val vm = createViewModel()
+        vm.scan(validCode, validCode, "2|99|0900000000|MAU||0|0|35000")
+        assertNull(vm.uiState.value.payment)
+        assertEquals(2, vm.uiState.value.choices.size)
+        vm.scan(validCode)
+        vm.onIntent(QrScanIntent.Choose(vm.uiState.value.choices.last()))
+        assertEquals("35000", vm.uiState.value.draft.amountText)
+        assertEquals(2, vm.uiState.value.choices.size)
+        vm.chooseCategory()
+        assertTrue(vm.uiState.value.hasEdits)
+
+        vm.onIntent(QrScanIntent.ReturnToChoices)
+        assertNull(vm.uiState.value.payment)
+        assertFalse(vm.uiState.value.hasEdits)
+        vm.onIntent(QrScanIntent.Choose(vm.uiState.value.choices.first()))
+        assertEquals("150000", vm.uiState.value.draft.amountText)
+        assertNull(vm.uiState.value.draft.categoryId)
+
+        vm.chooseCategory()
+        vm.onIntent(QrScanIntent.Save)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isSaved)
+        assertTrue(vm.uiState.value.choices.isEmpty())
+        vm.onIntent(QrScanIntent.ScanAnother)
+        assertNull(vm.uiState.value.payment)
+        assertTrue(vm.uiState.value.choices.isEmpty())
+    }
+
+    @Test
     fun `valid code shows the payment and a prefilled draft`() = runTest {
         val viewModel = createViewModel()
 
@@ -180,6 +210,7 @@ class QrScanViewModelTest {
 
         assertNotNull(viewModel.uiState.value.payment)
         assertFalse(viewModel.uiState.value.isDecodingImage)
+        assertNull(viewModel.uiState.value.imageUri)
     }
 
     @Test
@@ -194,6 +225,13 @@ class QrScanViewModelTest {
             viewModel.uiState.value.scanMessage,
         )
         assertFalse(viewModel.uiState.value.isDecodingImage)
+        assertEquals("content://qr/1", viewModel.uiState.value.imageUri)
+        viewModel.scan(validCode)
+        assertNull(viewModel.uiState.value.payment)
+
+        viewModel.onIntent(QrScanIntent.ScanAnother)
+        assertNull(viewModel.uiState.value.imageUri)
+        assertNull(viewModel.uiState.value.scanMessage)
     }
 
     @Test
@@ -222,6 +260,20 @@ class QrScanViewModelTest {
             QrScanEffect.CopyToClipboard("0011001234567"),
             viewModel.effects.first(),
         )
+    }
+
+    @Test
+    fun `MoMo copy is labelled as phone and a new scan resets edits`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.scan("2|99|0900000000|TAI KHOAN MAU||0|0|45000|Ca phe mau")
+        viewModel.onIntent(QrScanIntent.CopyAccountNumber)
+        assertEquals(QrScanEffect.CopyToClipboard("0900000000", "Số điện thoại MoMo"), viewModel.effects.first())
+        val draft = viewModel.uiState.value.draft
+        assertFalse(viewModel.uiState.value.hasEdits)
+        viewModel.onIntent(QrScanIntent.ChangeDraft(draft.copy(note = "Ăn sáng")))
+        assertTrue(viewModel.uiState.value.hasEdits)
+        viewModel.onIntent(QrScanIntent.ScanAnother)
+        assertFalse(viewModel.uiState.value.hasEdits)
     }
 
     @Test

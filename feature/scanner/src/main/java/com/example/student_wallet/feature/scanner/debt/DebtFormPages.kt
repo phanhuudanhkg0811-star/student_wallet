@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,19 +28,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietnamBank
 import com.example.student_wallet.core.domain.payment.VietnamBanks
+import com.example.student_wallet.feature.scanner.common.form.AmountTransformation
 
 @Composable
 internal fun AccountFormPage(
-    form: AccountForm,
+    initialForm: AccountForm,
     error: AccountError?,
     isSaving: Boolean,
     onIntent: (DebtIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Feed edits back in the same frame, even when the combined store flow is still catching up.
+    var form by remember { mutableStateOf(initialForm) }
+    fun edit(next: AccountForm) {
+        if (isSaving) return
+        form = next
+        onIntent(DebtIntent.ChangeAccountForm(next))
+    }
+
     var showBanks by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -56,14 +65,13 @@ internal fun AccountFormPage(
         OutlinedTextField(
             value = form.accountNumber,
             onValueChange = {
-                onIntent(
-                    DebtIntent.ChangeAccountForm(
-                        form.copy(accountNumber = DebtForms.sanitizeAccountNumber(it)),
-                    ),
-                )
+                edit(form.copy(accountNumber = DebtForms.sanitizeAccountNumber(it)))
             },
             label = { Text("Số tài khoản") },
-            isError = error == AccountError.INVALID_ACCOUNT_NUMBER,
+            supportingText = {
+                if (form.accountNumber.length > DebtForms.MAX_ACCOUNT_LENGTH) Text("Tối đa 19 ký tự")
+            },
+            isError = error == AccountError.INVALID_ACCOUNT_NUMBER || form.accountNumber.length > DebtForms.MAX_ACCOUNT_LENGTH,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -72,11 +80,7 @@ internal fun AccountFormPage(
         OutlinedTextField(
             value = form.holderName,
             onValueChange = {
-                onIntent(
-                    DebtIntent.ChangeAccountForm(
-                        form.copy(holderName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)),
-                    ),
-                )
+                edit(form.copy(holderName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)))
             },
             label = { Text("Tên chủ tài khoản") },
             supportingText = {
@@ -107,7 +111,7 @@ internal fun AccountFormPage(
     if (showBanks) {
         BankPickerDialog(
             onPick = { bank ->
-                onIntent(DebtIntent.ChangeAccountForm(form.copy(bankBin = bank.bin)))
+                edit(form.copy(bankBin = bank.bin))
                 showBanks = false
             },
             onDismiss = { showBanks = false },
@@ -126,6 +130,7 @@ private fun BankPickerDialog(onPick: (VietnamBank) -> Unit, onDismiss: () -> Uni
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Đóng") } },
         title = { Text("Chọn ngân hàng") },
+        containerColor = MaterialTheme.colorScheme.surface,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -154,13 +159,21 @@ private fun BankPickerDialog(onPick: (VietnamBank) -> Unit, onDismiss: () -> Uni
 
 @Composable
 internal fun RequestFormPage(
-    form: RequestForm,
+    initialForm: RequestForm,
     account: ReceivingAccount?,
     error: RequestError?,
     isSaving: Boolean,
     onIntent: (DebtIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Feed edits back in the same frame, even when the combined store flow is still catching up.
+    var form by remember { mutableStateOf(initialForm) }
+    fun edit(next: RequestForm) {
+        if (isSaving) return
+        form = next
+        onIntent(DebtIntent.ChangeRequestForm(next))
+    }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -169,7 +182,7 @@ internal fun RequestFormPage(
     ) {
         account?.let {
             Text(
-                text = "Nhận vào ${it.bankName} · ${it.accountNumber} · ${it.holderName}",
+                text = "Nhận vào ${it.bankName} · ${com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber)} · ${it.holderName}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -178,11 +191,7 @@ internal fun RequestFormPage(
         OutlinedTextField(
             value = form.debtorName,
             onValueChange = {
-                onIntent(
-                    DebtIntent.ChangeRequestForm(
-                        form.copy(debtorName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)),
-                    ),
-                )
+                edit(form.copy(debtorName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)))
             },
             label = { Text("Tên người nợ") },
             isError = error == RequestError.MISSING_DEBTOR,
@@ -194,17 +203,18 @@ internal fun RequestFormPage(
         OutlinedTextField(
             value = form.amountText,
             onValueChange = {
-                onIntent(
-                    DebtIntent.ChangeRequestForm(
-                        form.copy(amountText = DebtForms.sanitizeAmountText(it)),
-                    ),
-                )
+                edit(form.copy(amountText = DebtForms.sanitizeAmountText(it)))
             },
             label = { Text("Số tiền (đ)") },
+            visualTransformation = if (form.amountText.all(Char::isDigit)) AmountTransformation
+            else androidx.compose.ui.text.input.VisualTransformation.None,
             supportingText = {
-                DebtForms.parseAmount(form.amountText)?.let { Text(MoneyFormatter.format(it)) }
+                if (form.amountText.isNotEmpty() && DebtForms.parseAmount(form.amountText) == null) {
+                    Text(RequestError.INVALID_AMOUNT.message)
+                }
             },
-            isError = error == RequestError.INVALID_AMOUNT,
+            isError = error == RequestError.INVALID_AMOUNT ||
+                (form.amountText.isNotEmpty() && DebtForms.parseAmount(form.amountText) == null),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -213,11 +223,7 @@ internal fun RequestFormPage(
         OutlinedTextField(
             value = form.content,
             onValueChange = {
-                onIntent(
-                    DebtIntent.ChangeRequestForm(
-                        form.copy(content = it.take(DebtForms.MAX_CONTENT_INPUT_LENGTH)),
-                    ),
-                )
+                edit(form.copy(content = it.take(DebtForms.MAX_CONTENT_INPUT_LENGTH)))
             },
             label = { Text("Nội dung chuyển khoản") },
             supportingText = {

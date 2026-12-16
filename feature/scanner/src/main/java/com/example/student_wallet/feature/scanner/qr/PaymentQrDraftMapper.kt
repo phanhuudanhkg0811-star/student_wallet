@@ -31,7 +31,10 @@ object PaymentQrDraftMapper {
 
     /** Explains why the amount of the code was not filled in; null when nothing was left out. */
     fun amountNotice(payment: PaymentQr): String? {
-        val amount = payment.amount ?: return null
+        if (payment.currency == null) return "Mã không ghi đơn vị tiền. Hãy nhập số tiền thực tế bằng đồng."
+        if (payment.currency != "704") return "Mã dùng ngoại tệ. Hãy nhập số tiền thực tế bằng đồng."
+        if (payment.invalidAmount) return "Số tiền trong mã không hợp lệ. Hãy kiểm tra và nhập số tiền bằng đồng."
+        val amount = payment.amount ?: return "Mã này chưa có số tiền. Nhập số thực trả."
         if (amount <= TransactionDrafts.MAX_AMOUNT) return null
         return "Số tiền trong mã (${MoneyFormatter.format(amount)}) vượt giới hạn " +
             "${MoneyFormatter.format(TransactionDrafts.MAX_AMOUNT)} của một giao dịch " +

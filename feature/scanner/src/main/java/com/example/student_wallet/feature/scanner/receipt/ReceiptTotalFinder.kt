@@ -88,7 +88,9 @@ internal object ReceiptTotalFinder {
         val isAmountOnly: Boolean,
     )
 
-    fun find(rows: List<ReceiptRow>): Long? {
+    data class Match(val amount: Long, val row: Int, val estimated: Boolean = false)
+
+    fun find(rows: List<ReceiptRow>): Match? {
         val scanned = rows.map(::scan)
         return labelledTotal(scanned) ?: largestValue(scanned)
     }
@@ -147,34 +149,34 @@ internal object ReceiptTotalFinder {
         return words == listOf("tong") || words == listOf("cong")
     }
 
-    private fun labelledTotal(rows: List<ScannedRow>): Long? {
+    private fun labelledTotal(rows: List<ScannedRow>): Match? {
         val candidates = rows.indices.mapNotNull { index ->
             val row = rows[index]
             if (row.label.rank <= 0) return@mapNotNull null
-            // The amount is either on the labelled row or alone on the row below it.
-            val value = row.values.lastOrNull()
-                ?: rows.getOrNull(index + 1)?.takeIf { it.isAmountOnly }?.values?.lastOrNull()
-            value?.let { row.label to it.amount }
+            val source = if (row.values.isNotEmpty()) index else index + 1
+            val printed = rows.getOrNull(source) ?: return@mapNotNull null
+            if (source != index && !printed.isAmountOnly) return@mapNotNull null
+            printed.values.lastOrNull()?.let { row.label to Match(it.amount, source, estimated = row.label == Label.LINE_AMOUNT) }
         }
         val best = candidates.maxOfOrNull { it.first.rank } ?: return null
         val strongest = candidates.filter { it.first.rank == best }
         return if (best == Label.LINE_AMOUNT.rank) {
-            strongest.maxOf { it.second }
+            strongest.maxBy { it.second.amount }.second
         } else {
             // Later totals already include the adjustments printed above them.
             strongest.last().second
         }
     }
 
-    private fun largestValue(rows: List<ScannedRow>): Long? {
-        val usable = rows.filterIndexed { index, row ->
+    private fun largestValue(rows: List<ScannedRow>): Match? {
+        val usable = rows.flatMapIndexed { index, row ->
             val above = rows.getOrNull(index - 1)
-            val belongsToRejected = row.isAmountOnly &&
-                above != null && above.label == Label.REJECTED && above.values.isEmpty()
-            row.label != Label.REJECTED && !row.key.hasAny(addressLabels) && !belongsToRejected
-        }.flatMap { it.values }
-        return usable.filter { it.looksLikeMoney }.maxOfOrNull { it.amount }
-            // Registers without separators: prices are still whole hundreds.
-            ?: usable.filter { it.amount % 100 == 0L }.maxOfOrNull { it.amount }
+            val rejected = row.isAmountOnly && above?.label == Label.REJECTED && above.values.isEmpty()
+            if (row.label == Label.REJECTED || row.key.hasAny(addressLabels) || rejected) emptyList()
+            else row.values.map { it to index }
+        }
+        val best = usable.filter { it.first.looksLikeMoney }.maxByOrNull { it.first.amount }
+            ?: usable.filter { it.first.amount % 100 == 0L }.maxByOrNull { it.first.amount }
+        return best?.let { Match(it.first.amount, it.second, estimated = true) }
     }
 }

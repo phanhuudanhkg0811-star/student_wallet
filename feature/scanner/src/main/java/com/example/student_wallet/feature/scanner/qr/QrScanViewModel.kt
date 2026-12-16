@@ -9,6 +9,7 @@ import com.example.student_wallet.core.domain.payment.PaymentQrResult
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ class QrScanViewModel(
 
     /** The camera reports the same code many times a second; it is only rejected once. */
     private var lastRejectedCode: String? = null
+    private var imageDecodeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -46,6 +48,11 @@ class QrScanViewModel(
             is QrScanIntent.FrameFailed -> onFrameFailed(intent.failure)
             is QrScanIntent.ImagePicked -> decodeImage(intent.imageUri)
             QrScanIntent.DismissScanMessage -> _uiState.update { it.copy(scanMessage = null) }
+            is QrScanIntent.Choose -> {
+                val state = _uiState.value
+                if (state.payment == null && intent.payment in state.choices) showPayment(intent.payment)
+            }
+            QrScanIntent.ReturnToChoices -> returnToChoices()
             is QrScanIntent.ChangeDraft -> changeDraft(intent)
             QrScanIntent.CopyAccountNumber -> copyAccountNumber()
             QrScanIntent.Save -> save()
@@ -57,26 +64,25 @@ class QrScanViewModel(
         val state = _uiState.value
         if (state.scannerError != null) _uiState.update { it.copy(scannerError = null) }
         // A picture chosen by the user takes priority over whatever the camera sees.
-        if (state.payment != null || state.isDecodingImage || rawValues.isEmpty()) return
+        if (state.payment != null || state.choices.isNotEmpty() || state.imageUri != null || rawValues.isEmpty()) return
 
-        val accepted = firstPayment(rawValues)
         when {
-            accepted != null -> showPayment(accepted)
+            acceptPayments(rawValues) -> return
             lastRejectedCode !in rawValues -> reject(rawValues.first())
         }
     }
 
     private fun onFrameFailed(failure: QrDecodeFailure) {
-        if (_uiState.value.payment != null) return
+        if (_uiState.value.payment != null || _uiState.value.imageUri != null) return
         _uiState.update { it.copy(scannerError = failure.message) }
     }
 
     private fun decodeImage(imageUri: String) {
         val state = _uiState.value
-        if (state.payment != null || state.isDecodingImage) return
-        _uiState.update { it.copy(isDecodingImage = true, scanMessage = null) }
+        if (state.payment != null || state.choices.isNotEmpty() || state.isDecodingImage) return
+        _uiState.update { it.copy(imageUri = imageUri, isDecodingImage = true, scanMessage = null, scannerError = null) }
 
-        viewModelScope.launch {
+        imageDecodeJob = viewModelScope.launch {
             val rawValues = try {
                 imageDecoder.decode(imageUri)
             } catch (e: CancellationException) {
@@ -89,9 +95,8 @@ class QrScanViewModel(
                 return@launch
             }
 
-            val accepted = firstPayment(rawValues)
             when {
-                accepted != null -> showPayment(accepted)
+                acceptPayments(rawValues) -> return@launch
                 rawValues.isEmpty() -> finishDecodingWith(NO_CODE_IN_IMAGE_MESSAGE)
                 else -> reject(rawValues.first())
             }
@@ -102,10 +107,17 @@ class QrScanViewModel(
         _uiState.update { it.copy(isDecodingImage = false, scanMessage = message) }
     }
 
-    private fun firstPayment(rawValues: List<String>): PaymentQr? =
-        rawValues.firstNotNullOfOrNull {
+    private fun acceptPayments(rawValues: List<String>): Boolean {
+        val payments = rawValues.distinct().mapNotNull {
             (PaymentQrParser.parse(it) as? PaymentQrResult.Success)?.payment
+        }.distinct()
+        when (payments.size) {
+            0 -> return false
+            1 -> showPayment(payments.single())
+            else -> _uiState.update { QrScanUiState(categories = it.categories, choices = payments) }
         }
+        return true
+    }
 
     private fun reject(rawValue: String) {
         lastRejectedCode = rawValue
@@ -121,6 +133,7 @@ class QrScanViewModel(
         lastRejectedCode = null
         _uiState.update {
             QrScanUiState(
+                choices = it.choices,
                 payment = payment,
                 draft = PaymentQrDraftMapper.toDraft(payment, clock()),
                 categories = it.categories,
@@ -129,15 +142,23 @@ class QrScanViewModel(
         }
     }
 
+    private fun returnToChoices() {
+        _uiState.update {
+            if (it.payment == null || it.choices.isEmpty() || it.isSaving || it.isSaved) it
+            else QrScanUiState(choices = it.choices, categories = it.categories)
+        }
+    }
+
     private fun changeDraft(intent: QrScanIntent.ChangeDraft) {
         val state = _uiState.value
         if (state.payment == null || state.isSaving || state.isSaved) return
-        _uiState.update { it.copy(draft = intent.draft, formError = null) }
+        _uiState.update { it.copy(draft = intent.draft, formError = null, hasEdits = it.hasEdits || it.draft != intent.draft) }
     }
 
     private fun copyAccountNumber() {
-        val accountNumber = _uiState.value.payment?.accountNumber ?: return
-        _effects.trySend(QrScanEffect.CopyToClipboard(accountNumber))
+        val payment = _uiState.value.payment ?: return
+        val accountNumber = payment.accountNumber ?: return
+        _effects.trySend(QrScanEffect.CopyToClipboard(accountNumber, PaymentQrDraftMapper.accountLabel(payment)))
     }
 
     private fun save() {
@@ -159,7 +180,9 @@ class QrScanViewModel(
         viewModelScope.launch {
             try {
                 transactionRepository.addTransaction(transaction)
-                _uiState.update { it.copy(isSaving = false, isSaved = true) }
+                _uiState.update {
+                    it.copy(choices = emptyList(), hasEdits = false, isSaving = false, savedTransaction = transaction)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -170,6 +193,8 @@ class QrScanViewModel(
 
     private fun scanAnother() {
         if (_uiState.value.isSaving) return
+        imageDecodeJob?.cancel()
+        imageDecodeJob = null
         lastRejectedCode = null
         _uiState.update { QrScanUiState(categories = it.categories) }
     }
