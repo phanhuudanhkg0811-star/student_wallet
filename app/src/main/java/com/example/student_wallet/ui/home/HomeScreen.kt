@@ -63,6 +63,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     currency: CurrencyOption = CurrencyOption.VND,
     onOpenSecurity: () -> Unit = {},
+    onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
 ) {
     val transactionRepository: TransactionRepository = koinInject()
     val budgetRepository: BudgetRepository = koinInject()
@@ -88,6 +89,7 @@ fun HomeScreen(
         onOpenGroup = onOpenGroup,
         onOpenBudget = onOpenBudget,
         onOpenTransaction = onOpenTransaction,
+        onOpenTransactionDetail = onOpenTransactionDetail,
         onOpenSecurity = onOpenSecurity,
         modifier = modifier,
     )
@@ -104,6 +106,7 @@ private fun HomeScreenContent(
     onOpenTransaction: () -> Unit,
     onOpenSecurity: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
     categoryColors: Map<Long, Long> = emptyMap(),
     monthlyBudget: MonthlyBudget = MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null),
     goals: List<WalletSavingGoal> = emptyList(),
@@ -135,6 +138,7 @@ private fun HomeScreenContent(
                     shortDateFormat.format(dateTime)
                 }
                 HomeTxItem(
+                    id = transaction.id,
                     category = transaction.categoryName,
                     title = transaction.note.ifBlank { transaction.categoryName },
                     timeLabel = timeLabel,
@@ -168,7 +172,7 @@ private fun HomeScreenContent(
         item {
             Column {
                 HomeSectionLabel("Giao dịch gần đây", "Xem tất cả", colors, onOpenTransaction)
-                HomeRecentTransactions(recentItems, currency, colors, onOpenTransaction)
+                HomeRecentTransactions(recentItems, currency, colors, onOpenTransaction, onOpenTransactionDetail)
             }
         }
         item {

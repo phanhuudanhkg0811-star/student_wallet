@@ -50,13 +50,61 @@ internal fun TransactionEntrySheet(
 ) {
     val draft = state.draft ?: return
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
     val editable = !state.isMutating
+    val hasUnsaved by rememberUpdatedState(draft.hasUnsavedChanges)
+    val isMutating by rememberUpdatedState(state.isMutating)
+    val attemptDismiss = {
+        if (draft.hasUnsavedChanges && !state.isMutating) {
+            showDiscardDialog = true
+        } else {
+            onDismiss()
+        }
+    }
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Bỏ thay đổi chưa lưu?") },
+            text = { Text("Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.") },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("Tiếp tục sửa")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("Bỏ thay đổi")
+                }
+            },
+        )
+    }
     val categories = state.categories.filter { it.type == draft.type }
     val suggestion = CategorySuggester.suggest(draft.note, draft.type, categories)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && hasUnsaved && !isMutating) {
+                showDiscardDialog = true
+                false
+            } else {
+                true
+            }
+        },
+    )
     ModalBottomSheet(
-        onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background,
+        onDismissRequest = attemptDismiss, containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
     ) {
         val focus = LocalFocusManager.current
         val pressKey: (String) -> Unit = { key ->
@@ -81,7 +129,7 @@ internal fun TransactionEntrySheet(
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 SheetHeading(stringResource(if (draft.original == null) R.string.transaction_add else R.string.transaction_edit),
-                    editable, onDismiss)
+                    editable, attemptDismiss)
                 if (dock) {
                     typeSelector()
                     AmountDisplay(draft.expression, state.currency, draft.type, compact)

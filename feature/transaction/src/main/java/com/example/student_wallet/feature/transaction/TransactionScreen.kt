@@ -70,6 +70,8 @@ fun TransactionScreen(
     modifier: Modifier = Modifier,
     openEntryRequest: Int = 0,
     isAppLocked: Boolean = false,
+    pendingTransactionDetailId: Long? = null,
+    onConsumeTransactionDetail: () -> Unit = {},
     viewModel: TransactionViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,6 +83,15 @@ fun TransactionScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(openEntryRequest) { viewModel.handleEntryRequest(openEntryRequest) }
+    LaunchedEffect(pendingTransactionDetailId, state.isLoading) {
+        val targetId = pendingTransactionDetailId ?: return@LaunchedEffect
+        if (state.isLoading) return@LaunchedEffect
+        if (showTrends) showTrends = false
+        if (state.transactions.any { it.id == targetId }) {
+            viewModel.showDetails(targetId)
+        }
+        onConsumeTransactionDetail()
+    }
     LaunchedEffect(viewModel, resources) {
         viewModel.messages.collect { message ->
             snackbar.showSnackbar(LedgerNotice(resources.getString(message.resourceId()),

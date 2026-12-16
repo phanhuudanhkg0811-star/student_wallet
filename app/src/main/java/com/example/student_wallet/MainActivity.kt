@@ -201,6 +201,7 @@ fun StudentWalletMainScreen(
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
+    var pendingTransactionDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val selectedTab = when {
@@ -319,12 +320,21 @@ fun StudentWalletMainScreen(
                     onOpenGroup = { navigateToTab(AppRoutes.GROUP) },
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
                     onOpenTransaction = { navigateToTab(AppRoutes.TRANSACTION) },
+                    onOpenTransactionDetail = { transactionId ->
+                        pendingTransactionDetailId = transactionId
+                        navigateToTab(AppRoutes.TRANSACTION)
+                    },
                     onOpenSecurity = { navigateToTab(AppRoutes.SECURITY) },
                     currency = settings.currency,
                 )
             }
             composable(AppRoutes.TRANSACTION) {
-                TransactionScreen(openEntryRequest = transactionEntryRequest, isAppLocked = isAppLocked)
+                TransactionScreen(
+                    openEntryRequest = transactionEntryRequest,
+                    isAppLocked = isAppLocked,
+                    pendingTransactionDetailId = pendingTransactionDetailId,
+                    onConsumeTransactionDetail = { pendingTransactionDetailId = null },
+                )
             }
             composable(AppRoutes.BUDGET) { BudgetScreen(currency = settings.currency) }
             composable(AppRoutes.GROUP) {
