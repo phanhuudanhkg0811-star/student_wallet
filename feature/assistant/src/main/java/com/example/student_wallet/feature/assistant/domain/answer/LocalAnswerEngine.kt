@@ -170,20 +170,19 @@ class LocalAnswerEngine : AnswerEngine {
         fun draft(intent: AssistantIntent.AddTransaction): AssistantAnswer {
             val ofType = categories.filter { it.type == intent.type }
             val key = intent.categoryName?.takeIf { it.isNotBlank() }?.let(::normalize)
-            val category = key?.let { k -> ofType.firstOrNull { normalize(it.name) == k } }
-                ?: ofType.firstOrNull()
+            val category = key?.let { k -> ofType.firstOrNull { it.id > 0 && normalize(it.name) == k } }
             val timestamp = Instant.ofEpochMilli(now).atZone(zoneId)
                 .plusDays(intent.dayOffset.toLong())
                 .toInstant()
                 .toEpochMilli()
-            val categoryName = category?.name ?: FALLBACK_CATEGORY_NAME
+            val categoryName = category?.name.orEmpty()
             val draft = Transaction(
                 id = 0L,
                 amount = intent.amount,
                 type = intent.type,
                 categoryId = category?.id ?: 0L,
                 categoryName = categoryName,
-                categoryEmoji = category?.emoji ?: FALLBACK_CATEGORY_EMOJI,
+                categoryEmoji = category?.emoji.orEmpty(),
                 note = intent.note.trim().ifBlank { categoryName },
                 paymentMethod = intent.paymentMethod,
                 timestampEpochMillis = timestamp,
@@ -214,8 +213,6 @@ class LocalAnswerEngine : AnswerEngine {
     }
 
     companion object {
-        const val FALLBACK_CATEGORY_NAME = "Khác"
-        const val FALLBACK_CATEGORY_EMOJI = "📦"
         const val DRAFT_TEXT = "Mình đã soạn sẵn giao dịch, bạn kiểm tra rồi bấm Lưu nhé."
 
         private val EXAMPLES = listOf(

@@ -51,9 +51,13 @@ class IntentJsonMapperTest {
     }
 
     @Test
-    fun `unknown category is dropped`() {
+    fun `unknown category keeps the query from returning unfiltered totals`() {
         val intent = map("""{"intent":"SPENDING_QUERY","period":"THIS_MONTH","category":"Game"}""")
-        assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth), intent)
+        assertEquals(AssistantIntent.Unknown(text), intent)
+        assertEquals(
+            AssistantIntent.Unknown(text),
+            map("""{"intent":"COMPARE_PERIODS","period":"THIS_MONTH","previous_period":"LAST_MONTH","category":12}"""),
+        )
     }
 
     @Test

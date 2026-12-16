@@ -35,6 +35,7 @@ data class DraftEditorState(
     val error: String? = null,
     val isSaving: Boolean = false,
     val transactionId: Long? = null,
+    val hasUnsavedChanges: Boolean = false,
 )
 
 data class AssistantUiState(
@@ -48,6 +49,8 @@ data class AssistantUiState(
     val voiceAvailable: Boolean = false,
     val mealBudget: Long? = null,
     val suggestions: List<String> = AssistantDefaults.SUGGESTIONS,
+    val cloudCallsToday: Int? = null,
+    val dailyCloudLimit: Int = 20,
 )
 
 sealed interface AssistantUiIntent {
@@ -92,4 +95,20 @@ object AssistantDefaults {
 
     const val DEFAULT_MEAL_BUDGET = 35_000L
     const val MAX_AMOUNT = 999_000_000L
+}
+
+internal enum class QuickStatsSection(val title: String) {
+    STATISTICS("Thống kê"),
+    COMPARISON("So sánh"),
+    HISTORY("Lịch sử"),
+}
+
+internal enum class QuickStatsShortcut(val question: String, val section: QuickStatsSection) {
+    TODAY_SPENDING("Hôm nay tiêu bao nhiêu?", QuickStatsSection.STATISTICS),
+    MONTHLY_INCOME("Tháng này thu được bao nhiêu?", QuickStatsSection.STATISTICS),
+    MONTHLY_FOOD_SPENDING("Tháng này ăn uống hết bao nhiêu?", QuickStatsSection.STATISTICS),
+    TOP_CATEGORIES("Top 3 danh mục chi tiêu tháng này", QuickStatsSection.STATISTICS),
+    MONTH_COMPARISON("Tháng này so với tháng trước", QuickStatsSection.COMPARISON),
+    RECENT_TRANSACTIONS("5 giao dịch gần đây", QuickStatsSection.HISTORY),
+    WEEK_SPENDING("Chi tiêu 7 ngày qua", QuickStatsSection.HISTORY),
 }

@@ -14,6 +14,7 @@ import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.domain.AiProvider
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.ParseContext
@@ -24,11 +25,14 @@ import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -54,6 +58,8 @@ class AssistantViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
     private val now = LocalDateTime.of(2026, 11, 28, 12, 0).atZone(zone).toInstant().toEpochMilli()
+    private var requestTime = now
+    private val cloudQuestion = "Tóm tắt khoản chi đi lại giúp mình"
 
     private val food = Category(id = 1, name = "Ăn uống", emoji = "🍜", type = TransactionType.EXPENSE, colorHex = 0)
     private val salary = Category(id = 2, name = "Lương", emoji = "💰", type = TransactionType.INCOME, colorHex = 0)
@@ -78,7 +84,7 @@ class AssistantViewModelTest {
             router = IntentRouter(onDevice, cloud),
             answerEngine = engine,
             preferences = prefs,
-            clock = { now },
+            clock = { requestTime },
             zoneId = zone,
         )
         val job = launch { vm.uiState.collect {} }
@@ -105,6 +111,8 @@ class AssistantViewModelTest {
         assertEquals(ChatRole.ASSISTANT, state.messages.first().role)
         assertEquals(AssistantDefaults.SUGGESTIONS, state.suggestions)
         assertEquals(listOf(food, salary), state.categories)
+        assertEquals(0, state.cloudCallsToday)
+        assertEquals(20, state.dailyCloudLimit)
         job.cancel()
     }
 
@@ -163,13 +171,13 @@ class AssistantViewModelTest {
         assertEquals("35000", draft!!.amountText)
         assertEquals(1L, draft.categoryId)
 
-        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("40.000"))
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("68.000 đ"))
         vm.onIntent(AssistantUiIntent.UpdateDraftPaymentMethod(PaymentMethod.MOMO))
         vm.onIntent(AssistantUiIntent.ConfirmDraft)
         advanceUntilIdle()
 
         val saved = transactionRepo.added.single()
-        assertEquals(40_000L, saved.amount)
+        assertEquals(68_000L, saved.amount)
         assertEquals(PaymentMethod.MOMO, saved.paymentMethod)
         assertEquals(food.id, saved.categoryId)
         assertEquals("Ăn trưa", saved.note)
@@ -218,21 +226,15 @@ class AssistantViewModelTest {
         val (vm, job) = createViewModel()
         vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", draftTx()))
 
-        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("0"))
-        vm.onIntent(AssistantUiIntent.ConfirmDraft)
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.draft?.error)
-
-        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("999000001"))
-        vm.onIntent(AssistantUiIntent.ConfirmDraft)
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.draft?.error)
-
-        vm.onIntent(AssistantUiIntent.UpdateDraftAmount(""))
-        vm.onIntent(AssistantUiIntent.ConfirmDraft)
-        advanceUntilIdle()
-        assertNotNull(vm.uiState.value.draft?.error)
-        assertTrue(transactionRepo.added.isEmpty())
+        val invalidAmounts = listOf("0", "999000001", "", "68.000,00", "68abc000", "6.80.000", "1234567891234")
+        for (input in invalidAmounts) {
+            vm.onIntent(AssistantUiIntent.UpdateDraftAmount(input))
+            vm.onIntent(AssistantUiIntent.ConfirmDraft)
+            advanceUntilIdle()
+            assertEquals(input, vm.uiState.value.draft?.amountText)
+            assertNotNull(vm.uiState.value.draft?.error)
+            assertTrue(transactionRepo.added.isEmpty())
+        }
 
         vm.onIntent(AssistantUiIntent.UpdateDraftAmount("999000000"))
         vm.onIntent(AssistantUiIntent.ConfirmDraft)
@@ -242,15 +244,127 @@ class AssistantViewModelTest {
     }
 
     @Test
-    fun `switching draft type picks a category of that type`() = runTest(dispatcher) {
+    fun `switching draft type clears the category and requires a new choice`() = runTest(dispatcher) {
         val (vm, job) = createViewModel()
         vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", draftTx()))
         vm.onIntent(AssistantUiIntent.UpdateDraftType(TransactionType.INCOME))
         runCurrent()
-        assertEquals(salary.id, vm.uiState.value.draft?.categoryId)
+        assertNull(vm.uiState.value.draft?.categoryId)
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        runCurrent()
+        assertEquals(DRAFT_CATEGORY_REQUIRED, vm.uiState.value.draft?.error)
+        assertTrue(transactionRepo.added.isEmpty())
+
+        vm.onIntent(AssistantUiIntent.UpdateDraftCategory(salary.id))
         vm.onIntent(AssistantUiIntent.ConfirmDraft)
         advanceUntilIdle()
         assertEquals(TransactionType.INCOME, transactionRepo.added.single().type)
+        job.cancel()
+    }
+
+    @Test
+    fun `unknown missing and wrong type categories stay blank in the editor`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        val drafts = listOf(
+            draftTx().copy(categoryId = 99, categoryName = "Cà phê"),
+            draftTx().copy(categoryId = 0, categoryName = ""),
+            draftTx().copy(categoryId = salary.id, categoryName = food.name),
+        )
+        for (preview in drafts) {
+            vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", preview))
+            vm.onIntent(AssistantUiIntent.ConfirmDraft)
+            runCurrent()
+            val draft = requireNotNull(vm.uiState.value.draft)
+            assertNull(draft.categoryId)
+            assertEquals(DRAFT_CATEGORY_REQUIRED, draft.error)
+            assertFalse(draft.hasUnsavedChanges)
+            vm.onIntent(AssistantUiIntent.DismissDraft)
+        }
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `meal draft requires a category when food category is unavailable`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        val transport = food.copy(id = 3, name = "Đi lại")
+        transactionRepo.setCategories(listOf(transport, salary))
+        runCurrent()
+
+        vm.onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = "Cơm gà"))
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("68000"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        runCurrent()
+
+        val draft = requireNotNull(vm.uiState.value.draft)
+        assertNull(draft.categoryId)
+        assertEquals("Cơm gà", draft.note)
+        assertEquals(DRAFT_CATEGORY_REQUIRED, draft.error)
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `quick food draft can preselect the food category while categories are loading`() = runTest(dispatcher) {
+        val categoriesGate = CompletableDeferred<Unit>()
+        transactionRepo.categoriesGate = categoriesGate
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống"))
+        runCurrent()
+        assertNull(vm.uiState.value.draft)
+
+        categoriesGate.complete(Unit)
+        advanceUntilIdle()
+        val draft = requireNotNull(vm.uiState.value.draft)
+        assertEquals(food.id, draft.categoryId)
+        assertEquals("", draft.amountText)
+        assertFalse(draft.hasUnsavedChanges)
+        job.cancel()
+    }
+
+    @Test
+    fun `draft detects changes and clears dirty state when fields are reverted`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", draftTx()))
+        runCurrent()
+        assertFalse(requireNotNull(vm.uiState.value.draft).hasUnsavedChanges)
+
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("68.000,00"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        vm.onIntent(AssistantUiIntent.UpdateDraftNote("Ghi chú mới"))
+        runCurrent()
+        assertTrue(requireNotNull(vm.uiState.value.draft).hasUnsavedChanges)
+
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("35000"))
+        vm.onIntent(AssistantUiIntent.UpdateDraftNote(draftTx().note))
+        runCurrent()
+        assertFalse(requireNotNull(vm.uiState.value.draft).hasUnsavedChanges)
+        job.cancel()
+    }
+
+    @Test
+    fun `saving draft cannot be dismissed edited or submitted twice`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        val addGate = CompletableDeferred<Unit>()
+        transactionRepo.addGate = addGate
+        vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", draftTx()))
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("68.000 đ"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        runCurrent()
+
+        vm.onIntent(AssistantUiIntent.DismissDraft)
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("70000"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        runCurrent()
+        val savingDraft = requireNotNull(vm.uiState.value.draft)
+        assertTrue(savingDraft.isSaving)
+        assertTrue(savingDraft.hasUnsavedChanges)
+        assertEquals("68.000 đ", savingDraft.amountText)
+
+        addGate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.draft)
+        assertEquals(68_000L, transactionRepo.added.single().amount)
         job.cancel()
     }
 
@@ -260,13 +374,14 @@ class AssistantViewModelTest {
         cloud.result = ProviderResult.Success(AssistantIntent.TopCategories(Period.ThisMonth), 0.9f, IntentSource.CLOUD)
         val (vm, job) = createViewModel()
 
-        vm.onIntent(AssistantUiIntent.SendMessage("hmm khó hiểu"))
+        vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
         advanceUntilIdle()
         assertTrue(vm.uiState.value.showConsentDialog)
         assertEquals(0, cloud.calls)
         assertEquals(2, vm.uiState.value.messages.size)
 
         vm.onIntent(AssistantUiIntent.ConsentAnswered(true))
+        vm.onIntent(AssistantUiIntent.ConsentAnswered(false))
         advanceUntilIdle()
         assertFalse(vm.uiState.value.showConsentDialog)
         assertEquals(true, prefs.consent.value)
@@ -274,7 +389,7 @@ class AssistantViewModelTest {
         val last = vm.uiState.value.messages.last()
         assertEquals("answer:TopCategories", last.text)
         assertEquals(IntentSource.CLOUD, last.source)
-        assertEquals(QuotaState("2026-11-28", 1), prefs.quota)
+        assertEquals(2, vm.uiState.value.messages.count { it.role == ChatRole.ASSISTANT })
         job.cancel()
     }
 
@@ -283,15 +398,15 @@ class AssistantViewModelTest {
         onDevice.result = ProviderResult.Success(AssistantIntent.Help, 0.3f, IntentSource.ON_DEVICE)
         val (vm, job) = createViewModel()
 
-        vm.onIntent(AssistantUiIntent.SendMessage("câu một"))
+        vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
         advanceUntilIdle()
         vm.onIntent(AssistantUiIntent.ConsentAnswered(false))
         advanceUntilIdle()
         assertEquals(false, prefs.consent.value)
-        assertEquals("answer:Help", vm.uiState.value.messages.last().text)
+        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
         assertEquals(IntentSource.ON_DEVICE, vm.uiState.value.messages.last().source)
 
-        vm.onIntent(AssistantUiIntent.SendMessage("câu hai"))
+        vm.onIntent(AssistantUiIntent.SendMessage("Thống kê khoản chi gần đây"))
         advanceUntilIdle()
         assertFalse(vm.uiState.value.showConsentDialog)
         assertEquals(0, cloud.calls)
@@ -300,42 +415,167 @@ class AssistantViewModelTest {
     }
 
     @Test
-    fun `quota is counted only when the cloud answered`() = runTest(dispatcher) {
+    fun `usage reflects provider reservations even when Gemini fails`() = runTest(dispatcher) {
         prefs.consent.value = true
-        onDevice.result = ProviderResult.Success(AssistantIntent.Help, 0.95f, IntentSource.ON_DEVICE)
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.95f, IntentSource.ON_DEVICE)
         val (vm, job) = createViewModel()
 
-        // Confident on-device: cloud untouched, no quota.
-        vm.onIntent(AssistantUiIntent.SendMessage("giúp"))
+        vm.onIntent(AssistantUiIntent.SendMessage("Chi tiêu tháng này"))
         advanceUntilIdle()
-        assertEquals(QuotaState(), prefs.quota)
+        assertEquals(0, cloud.calls)
+        assertEquals(0, vm.uiState.value.cloudCallsToday)
 
-        // Low confidence, cloud unavailable: no quota.
-        onDevice.result = ProviderResult.Success(AssistantIntent.Help, 0.2f, IntentSource.ON_DEVICE)
-        cloud.result = ProviderResult.Unavailable(UnavailableReason.DISABLED)
-        vm.onIntent(AssistantUiIntent.SendMessage("mơ hồ"))
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.2f, IntentSource.ON_DEVICE)
+        cloud.result = ProviderResult.Unavailable(UnavailableReason.ERROR)
+        cloud.beforeResult = { prefs.quota = QuotaState("2026-11-28", 1) }
+        vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
         advanceUntilIdle()
         assertEquals(1, cloud.calls)
-        assertEquals(QuotaState(), prefs.quota)
-
-        // Cloud answers: one request counted.
-        cloud.result = ProviderResult.Success(AssistantIntent.Help, 0.9f, IntentSource.CLOUD)
-        vm.onIntent(AssistantUiIntent.SendMessage("mơ hồ nữa"))
-        advanceUntilIdle()
-        assertEquals(QuotaState("2026-11-28", 1), prefs.quota)
+        assertEquals(1, vm.uiState.value.cloudCallsToday)
+        assertEquals(0, prefs.quotaWrites)
+        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
+        assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
         job.cancel()
     }
 
     @Test
-    fun `exhausted quota skips cloud`() = runTest(dispatcher) {
+    fun `exhausted provider quota is shown without guessing a spending total`() = runTest(dispatcher) {
         prefs.consent.value = true
         prefs.quota = QuotaState("2026-11-28", 20)
-        onDevice.result = ProviderResult.Success(AssistantIntent.Help, 0.2f, IntentSource.ON_DEVICE)
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.2f, IntentSource.ON_DEVICE)
+        cloud.result = ProviderResult.Unavailable(UnavailableReason.QUOTA_EXCEEDED)
         val (vm, job) = createViewModel()
-        vm.onIntent(AssistantUiIntent.SendMessage("mơ hồ"))
+        vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
         advanceUntilIdle()
-        assertEquals(0, cloud.calls)
+        assertEquals(1, cloud.calls)
+        assertEquals(20, vm.uiState.value.cloudCallsToday)
+        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
         assertEquals(IntentSource.ON_DEVICE, vm.uiState.value.messages.last().source)
+        job.cancel()
+    }
+
+    @Test
+    fun `private or invalid requests get local guidance without entering conversation history`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        val privateText = "$cloudQuestion, email name@example.com"
+        vm.onIntent(AssistantUiIntent.UpdateInput(privateText))
+        vm.onIntent(AssistantUiIntent.SendMessage(privateText))
+        vm.onIntent(AssistantUiIntent.SendMessage("!!!!???"))
+        vm.onIntent(AssistantUiIntent.SendMessage("$cloudQuestion ".repeat(30)))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals("", state.input)
+        assertEquals(4, state.messages.size)
+        assertTrue(state.messages.all { it.role == ChatRole.ASSISTANT })
+        assertTrue(state.messages[1].text.contains("riêng tư"))
+        assertTrue(state.messages.last().text.contains(CloudInputGuard.MAX_CHARS.toString()))
+        assertFalse(state.showConsentDialog)
+        assertEquals(0, onDevice.calls)
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun `unsupported balance question is answered on device without parsing a spending total`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("Ví mình còn bao nhiêu tiền?"))
+        advanceUntilIdle()
+
+        val reply = vm.uiState.value.messages.last()
+        assertEquals(IntentSource.ON_DEVICE, reply.source)
+        assertFalse(reply.text.startsWith("answer:"))
+        assertTrue(reply.cards.isEmpty())
+        assertFalse(vm.uiState.value.showConsentDialog)
+        assertEquals(0, onDevice.calls)
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun `unsupported date ranges and multiple expenses receive local guidance without using Gemini`() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        val requests = listOf(
+            "Tháng 9 năm 2020 tôi đã chi bao nhiêu",
+            "Chi tiêu năm nay theo tháng",
+            "hôm qua ăn 35k và 40k",
+        )
+        for (request in requests) {
+            vm.onIntent(AssistantUiIntent.SendMessage(request))
+            advanceUntilIdle()
+            val reply = vm.uiState.value.messages.last()
+            assertEquals(request, IntentSource.ON_DEVICE, reply.source)
+            assertFalse(request, reply.text.startsWith("answer:"))
+            assertTrue(request, reply.cards.isEmpty())
+            assertFalse(request, vm.uiState.value.showConsentDialog)
+        }
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun `built in shortcut with an uncertain parser result never asks Gemini`() = runTest(dispatcher) {
+        prefs.consent.value = true
+        onDevice.result = ProviderResult.Success(AssistantIntent.AddTransaction(35_000), 0.6f, IntentSource.ON_DEVICE)
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SuggestionClicked("Ăn trưa 35k"))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showConsentDialog)
+        assertEquals(1, onDevice.calls)
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun `suppress immediate duplicate submissions but allow a later retry`() = runTest(dispatcher) {
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.95f, IntentSource.ON_DEVICE)
+        val (vm, job) = createViewModel()
+        val send = AssistantUiIntent.SendMessage("Chi tiêu tháng này")
+        vm.onIntent(send)
+        vm.onIntent(send)
+        advanceUntilIdle()
+        vm.onIntent(send)
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.messages.count { it.role == ChatRole.USER })
+
+        requestTime += 2_000
+        vm.onIntent(send)
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.messages.count { it.role == ChatRole.USER })
+        job.cancel()
+    }
+
+    @Test
+    fun `preferences read failure does not block a local answer`() = runTest(dispatcher) {
+        prefs.consentReadFails = true
+        prefs.quotaReadFails = true
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.95f, IntentSource.ON_DEVICE)
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("Chi tiêu tháng này"))
+        advanceUntilIdle()
+
+        assertEquals("answer:SpendingQuery", vm.uiState.value.messages.last().text)
+        assertNull(vm.uiState.value.cloudCallsToday)
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test
+    fun `failure to store consent does not send the pending question or leave thinking active`() = runTest(dispatcher) {
+        prefs.consentWriteFails = true
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showConsentDialog)
+        vm.onIntent(AssistantUiIntent.ConsentAnswered(true))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showConsentDialog)
+        assertFalse(vm.uiState.value.isThinking)
+        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
+        assertEquals(0, cloud.calls)
         job.cancel()
     }
 
@@ -361,6 +601,22 @@ class AssistantViewModelTest {
     }
 
     @Test
+    fun `report masks private content in the reply before storing it`() = runTest(dispatcher) {
+        onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.95f, IntentSource.ON_DEVICE)
+        engine.textOverride = "Ghi chú chứa name@example.com"
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("Chi tiêu tháng này"))
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.ReportMessage(vm.uiState.value.messages.last().id))
+        advanceUntilIdle()
+
+        val report = prefs.reports.single()
+        assertTrue(report.text.contains("Chi tiêu tháng này"))
+        assertFalse(report.text.contains("name@example.com"))
+        job.cancel()
+    }
+
+    @Test
     fun `voice result is sent as a message`() = runTest(dispatcher) {
         onDevice.result = ProviderResult.Success(AssistantIntent.Help, 0.95f, IntentSource.ON_DEVICE)
         val (vm, job) = createViewModel()
@@ -379,14 +635,18 @@ class AssistantViewModelTest {
         var result: ProviderResult = ProviderResult.Unavailable(UnavailableReason.DISABLED)
         var calls = 0
         var lastContext: ParseContext? = null
+        var beforeResult: () -> Unit = {}
         override suspend fun parse(text: String, context: ParseContext): ProviderResult {
             calls++
             lastContext = context
+            beforeResult()
             return result
         }
     }
 
     private class FakeAnswerEngine : AnswerEngine {
+        var textOverride: String? = null
+
         override fun answer(
             intent: AssistantIntent,
             transactions: List<Transaction>,
@@ -395,19 +655,30 @@ class AssistantViewModelTest {
             zoneId: ZoneId,
             formatMoney: (Long) -> String,
         ): AssistantAnswer = AssistantAnswer(
-            text = "answer:${intent::class.simpleName}",
-            cards = listOf(AnswerCard.Summary(amount = 0, category = "Tổng chi", period = "Tháng này", transactionCount = 0)),
+            text = textOverride ?: "answer:${intent::class.simpleName}",
+            cards = if (intent is AssistantIntent.Unknown) emptyList() else
+                listOf(AnswerCard.Summary(amount = 0, category = "Tổng chi", period = "Tháng này", transactionCount = 0)),
         )
     }
 
     private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository, TransactionEditor {
         val added = mutableListOf<Transaction>()
+        var addGate: CompletableDeferred<Unit>? = null
+        var categoriesGate: CompletableDeferred<Unit>? = null
         private val categoriesFlow = MutableStateFlow(categories)
         private val transactions = MutableStateFlow<List<Transaction>>(emptyList())
         val rows get() = transactions.value
         override fun observeTransactions(): Flow<List<Transaction>> = transactions
-        override fun observeCategories(): Flow<List<Category>> = categoriesFlow
+        override fun observeCategories(): Flow<List<Category>> = flow {
+            categoriesGate?.await()
+            emitAll(categoriesFlow)
+        }
+        fun setCategories(categories: List<Category>) {
+            categoriesFlow.value = categories
+        }
+
         override suspend fun addTransaction(transaction: Transaction): Long {
+            addGate?.await()
             added += transaction
             val id = added.size.toLong()
             transactions.value = transactions.value + transaction.copy(id = id)
@@ -433,15 +704,27 @@ class AssistantViewModelTest {
     }
 
     private class FakePreferences : AssistantPreferences {
-        override val cloudConsent = MutableStateFlow<Boolean?>(null)
-        val consent get() = cloudConsent
+        val consent = MutableStateFlow<Boolean?>(null)
+        var consentReadFails = false
+        var consentWriteFails = false
+        var quotaReadFails = false
+        var quotaWrites = 0
+        override val cloudConsent: Flow<Boolean?> = flow {
+            if (consentReadFails) error("Consent unavailable")
+            emitAll(consent)
+        }
         var quota = QuotaState()
         val reports = mutableListOf<ReportedMessage>()
         override suspend fun setCloudConsent(granted: Boolean) {
-            cloudConsent.value = granted
+            if (consentWriteFails) error("Consent unavailable")
+            consent.value = granted
         }
-        override suspend fun quotaState(): QuotaState = quota
+        override suspend fun quotaState(): QuotaState {
+            if (quotaReadFails) error("Quota unavailable")
+            return quota
+        }
         override suspend fun saveQuotaState(state: QuotaState) {
+            quotaWrites++
             quota = state
         }
         override suspend fun addReport(report: ReportedMessage) {

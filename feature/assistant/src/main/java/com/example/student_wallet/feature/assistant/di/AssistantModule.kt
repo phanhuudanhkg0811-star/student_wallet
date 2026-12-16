@@ -9,7 +9,6 @@ import com.example.student_wallet.feature.assistant.data.cloud.AssistantRemoteCo
 import com.example.student_wallet.feature.assistant.data.cloud.GeminiIntentProvider
 import com.example.student_wallet.feature.assistant.data.rules.RuleBasedIntentParser
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
-import com.example.student_wallet.feature.assistant.domain.QuotaPolicy
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.LocalAnswerEngine
 import com.example.student_wallet.feature.assistant.ui.AssistantViewModel
@@ -29,13 +28,17 @@ val assistantModule = module {
         AssistantRemoteConfig(remoteConfig).also { it.refreshInBackground() }
     }
     single {
+        val preferences = get<AssistantPreferences>()
+        val remoteConfig = get<AssistantRemoteConfig>()
         IntentRouter(
             onDevice = RuleBasedIntentParser(),
             cloud = GeminiIntentProvider(
-                modelNameProvider = { get<AssistantRemoteConfig>().modelName },
+                modelNameProvider = { remoteConfig.modelName },
                 isOnline = { isNetworkAvailable(androidContext()) },
+                reserveCloudCall = { preferences.reserveCloudCall(it, remoteConfig.dailyCap) },
+                recordCloudRateLimit = preferences::recordCloudRateLimit,
             ),
-            cloudEnabled = { get<AssistantRemoteConfig>().cloudEnabled },
+            cloudEnabled = { remoteConfig.cloudEnabled },
         )
     }
     single<AnswerEngine> { LocalAnswerEngine() }
@@ -49,7 +52,7 @@ val assistantModule = module {
             preferences = get(),
             clock = { System.currentTimeMillis() },
             zoneId = ZoneId.of("Asia/Ho_Chi_Minh"),
-            quotaPolicy = QuotaPolicy(maxPerDay = get<AssistantRemoteConfig>().dailyCap),
+            dailyCap = { get<AssistantRemoteConfig>().dailyCap },
         )
     }
 }

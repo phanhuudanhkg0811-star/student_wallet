@@ -31,6 +31,7 @@ object VietnameseAmountParser {
         Unit("trieu", 1_000_000, Strength.MONEY, true),
         Unit("dong", 1, Strength.MONEY, false),
         Unit("tram", 100, Strength.MONEY, false),
+        Unit("canh", 1_000, Strength.SLANG, false),
         Unit("vnd", 1, Strength.MONEY, false),
         Unit("lit", 100_000, Strength.SLANG, false),
         Unit("ng", 1_000, Strength.MONEY, false),
@@ -46,8 +47,10 @@ object VietnameseAmountParser {
         "ngay", "hom", "tuan", "thang", "nam", "gio", "phut", "lan", "nguoi", "cai", "ly", "coc",
         "to", "phan", "cuon", "quyen", "bat", "goi", "chai", "lon", "hop", "ve", "buoi", "suat",
         "tiet", "mon", "giao", "danh", "khoan", "muc", "trang", "ban", "dua", "con", "chiec", "doi",
-        "lit", "xi", "km", "kg", "g", "tr", "trieu", "k", "nghin", "ngan",
+        "lit", "xi", "canh", "km", "kg", "g", "tr", "trieu", "k", "nghin", "ngan",
     )
+    private val CANH_MONEY_CONTEXT = Regex("""\b(?:het|ton|tieu|xai|chi|mat|tra)\s+$""")
+    private val CANH_COUNT_CONTEXT = setOf("hoa", "cay", "la", "hong")
 
     fun parse(text: String): Long? = find(text)?.amount
 
@@ -91,6 +94,13 @@ object VietnameseAmountParser {
             if (number < 1000.0 || number != Math.floor(number)) return null
             if (startsWithWord(s, skipSpaces(s, afterNumber), COUNTER_WORDS)) return null
             return Triple(number.toLong(), afterNumber, Strength.PLAIN)
+        }
+        if (unit.word == "canh") {
+            val before = s.substring(0, m.range.first)
+            val after = skipSpaces(s, pos + unit.word.length)
+            if (!CANH_MONEY_CONTEXT.containsMatchIn(before) || startsWithWord(s, after, CANH_COUNT_CONTEXT)) {
+                return null
+            }
         }
         val number = parseNumber(m.value, decimalAllowed = unit.multiplier > 1) ?: return null
         var multiplier = unit.multiplier.toDouble()

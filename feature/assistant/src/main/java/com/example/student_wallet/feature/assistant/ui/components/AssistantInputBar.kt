@@ -22,8 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
@@ -59,7 +57,6 @@ fun AssistantInputBar(
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onMic: () -> Unit,
-    inputFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val canSend = enabled && text.isNotBlank()
@@ -73,7 +70,7 @@ fun AssistantInputBar(
         OutlinedTextField(
             value = text,
             onValueChange = onTextChange,
-            modifier = Modifier.weight(1f).focusRequester(inputFocus),
+            modifier = Modifier.weight(1f),
             placeholder = { Text("Hỏi hoặc ghi: \"ăn trưa 35k\"") },
             shape = RoundedCornerShape(24.dp),
             maxLines = 4,

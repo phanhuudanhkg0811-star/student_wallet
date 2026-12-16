@@ -234,20 +234,28 @@ class LocalAnswerEngineTest {
     }
 
     @Test
-    fun `add transaction falls back to first category of the same type`() {
-        val answer = ask(
-            AssistantIntent.AddTransaction(amount = 3_000_000, type = TransactionType.INCOME, categoryName = "Thưởng"),
-            emptyList(),
-        )
-        val draft = (answer.cards.single() as AnswerCard.DraftTransaction).draft
-        assertEquals(10L, draft.categoryId)
-        assertEquals("Lương", draft.categoryName)
-        assertEquals("Lương", draft.note)
-        assertEquals(now, draft.timestampEpochMillis)
+    fun `add transaction leaves unknown missing and wrong type categories blank`() {
+        for (categoryName in listOf("Thưởng", null, "Ăn uống")) {
+            val answer = ask(
+                AssistantIntent.AddTransaction(
+                    amount = 3_000_000,
+                    type = TransactionType.INCOME,
+                    categoryName = categoryName,
+                    note = "Làm thêm",
+                ),
+                emptyList(),
+            )
+            val draft = (answer.cards.single() as AnswerCard.DraftTransaction).draft
+            assertEquals(0L, draft.categoryId)
+            assertEquals("", draft.categoryName)
+            assertEquals("", draft.categoryEmoji)
+            assertEquals("Làm thêm", draft.note)
+            assertEquals(now, draft.timestampEpochMillis)
+        }
     }
 
     @Test
-    fun `add transaction falls back to Khac when no category of that type exists`() {
+    fun `add transaction leaves category and note blank when no category of that type exists`() {
         val answer = ask(
             AssistantIntent.AddTransaction(amount = 500_000, type = TransactionType.INCOME),
             emptyList(),
@@ -255,8 +263,9 @@ class LocalAnswerEngineTest {
         )
         val draft = (answer.cards.single() as AnswerCard.DraftTransaction).draft
         assertEquals(0L, draft.categoryId)
-        assertEquals("Khác", draft.categoryName)
-        assertEquals("📦", draft.categoryEmoji)
+        assertEquals("", draft.categoryName)
+        assertEquals("", draft.categoryEmoji)
+        assertEquals("", draft.note)
         assertEquals(TransactionType.INCOME, draft.type)
     }
 

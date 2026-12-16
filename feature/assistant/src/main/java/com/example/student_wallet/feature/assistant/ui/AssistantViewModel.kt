@@ -16,7 +16,10 @@ import com.example.student_wallet.feature.assistant.data.rules.FoldedText
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.CloudAccess
+import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
+import com.example.student_wallet.feature.assistant.domain.IntentSource
+import com.example.student_wallet.feature.assistant.domain.LocalAssistantHelp
 import com.example.student_wallet.feature.assistant.domain.ParseContext
 import com.example.student_wallet.feature.assistant.domain.QuotaPolicy
 import com.example.student_wallet.feature.assistant.domain.RouteResult
@@ -30,12 +33,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.ZoneId
+
+internal const val DRAFT_CATEGORY_REQUIRED = "Vui lòng chọn danh mục."
 
 class AssistantViewModel(
     private val transactionRepository: TransactionRepository,
@@ -46,11 +52,13 @@ class AssistantViewModel(
     private val preferences: AssistantPreferences,
     private val clock: () -> Long,
     private val zoneId: ZoneId,
-    private val quotaPolicy: QuotaPolicy = QuotaPolicy(zoneId = zoneId, clock = clock),
+    private val dailyCap: () -> Int = { QuotaPolicy.DEFAULT_MAX_PER_DAY },
 ) : ViewModel() {
 
     private var messageCounter = 0L
     private var pendingConsentText: String? = null
+    private var draftBaseline: DraftEditorState? = null
+    private val quotaCalendar = QuotaPolicy(zoneId = zoneId, clock = clock)
 
     private val localState = MutableStateFlow(
         AssistantUiState(
@@ -68,26 +76,30 @@ class AssistantViewModel(
     private val _effects = Channel<AssistantEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
-    private val categoriesState: StateFlow<List<Category>> = transactionRepository.observeCategories()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val categoriesState: StateFlow<List<Category>?> = transactionRepository.observeCategories()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val uiState: StateFlow<AssistantUiState> = combine(
         localState,
         categoriesState,
         settingsRepository.observeSettings(),
     ) { local, categories, settings ->
-        local.copy(categories = categories, currency = settings.currency)
+        local.copy(categories = categories.orEmpty(), currency = settings.currency)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = localState.value,
     )
 
+    init {
+        viewModelScope.launch { refreshCloudUsage() }
+    }
+
     fun onIntent(intent: AssistantUiIntent) {
         when (intent) {
             is AssistantUiIntent.UpdateInput -> localState.update { it.copy(input = intent.text) }
             is AssistantUiIntent.SendMessage -> send(intent.text)
-            is AssistantUiIntent.SuggestionClicked -> send(intent.text)
+            is AssistantUiIntent.SuggestionClicked -> send(intent.text, localOnly = true)
             AssistantUiIntent.OpenMealSuggestions ->
                 localState.update { it.copy(mealBudget = AssistantDefaults.DEFAULT_MEAL_BUDGET) }
             AssistantUiIntent.DismissMealSuggestions -> localState.update { it.copy(mealBudget = null) }
@@ -99,17 +111,15 @@ class AssistantViewModel(
             is AssistantUiIntent.OpenDraft -> openDraft(intent.messageId, intent.draft)
             is AssistantUiIntent.StartExpense -> startExpense(intent.categoryName, intent.note)
             is AssistantUiIntent.UpdateDraftAmount -> updateDraft {
-                it.copy(amountText = intent.text.filter(Char::isDigit).take(MAX_AMOUNT_DIGITS), error = null)
+                it.copy(amountText = intent.text, error = null)
             }
             is AssistantUiIntent.UpdateDraftType -> updateDraft { draft ->
                 if (draft.type == intent.type) {
                     draft
                 } else {
-                    val categories = latestCategories()
-                    val currentName = categories.firstOrNull { it.id == draft.categoryId }?.name
                     draft.copy(
                         type = intent.type,
-                        categoryId = resolveCategoryId(categories, intent.type, null, currentName),
+                        categoryId = null,
                         error = null,
                     )
                 }
@@ -124,31 +134,55 @@ class AssistantViewModel(
         }
     }
 
-    private fun send(rawText: String) {
+    private fun send(rawText: String, localOnly: Boolean = false) {
         val text = rawText.trim()
         val state = localState.value
         if (text.isEmpty() || state.isThinking || state.showConsentDialog) return
+        val guidance = when (CloudInputGuard.blockReason(text)) {
+            UnavailableReason.SENSITIVE ->
+                "Câu hỏi có thể chứa thông tin riêng tư. Bạn hãy bỏ thông tin đó rồi hỏi lại nhé."
+            UnavailableReason.INVALID_INPUT -> if (text.length > CloudInputGuard.MAX_CHARS) {
+                "Bạn hãy rút gọn câu hỏi xuống tối đa ${CloudInputGuard.MAX_CHARS} ký tự rồi gửi lại nhé."
+            } else {
+                "Bạn hãy viết thành một câu hỏi rõ ràng, ví dụ ‘Chi tiêu tháng này’."
+            }
+            else -> null
+        }
+        if (guidance != null) {
+            localState.update {
+                val messages = if (it.messages.lastOrNull()?.text == guidance) {
+                    it.messages
+                } else {
+                    it.messages + chatMessage(ChatRole.ASSISTANT, guidance)
+                }
+                it.copy(input = "", messages = messages)
+            }
+            return
+        }
         if (MEAL_REQUEST.containsMatchIn(FoldedText.fold(text))) {
             val budget = VietnameseAmountParser.parse(text) ?: AssistantDefaults.DEFAULT_MEAL_BUDGET
             localState.update { it.copy(input = "", mealBudget = budget) }
             return
         }
+        val previous = state.messages.lastOrNull { it.role == ChatRole.USER }
+        if (previous != null && previous.text == text &&
+            clock() - previous.timestampEpochMillis in 0L until REPEAT_WINDOW_MILLIS
+        ) return
+        val userMessage = chatMessage(ChatRole.USER, text)
+        val helpReply = LocalAssistantHelp.answer(text)?.let { chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE) }
         localState.update {
             it.copy(
                 input = "",
-                isThinking = true,
-                messages = it.messages + ChatMessage(
-                    id = nextId(),
-                    role = ChatRole.USER,
-                    text = text,
-                    timestampEpochMillis = clock(),
-                ),
+                isThinking = helpReply == null,
+                messages = it.messages + listOfNotNull(userMessage, helpReply),
             )
         }
-        viewModelScope.launch { process(text) }
+        if (helpReply == null) {
+            viewModelScope.launch { process(text, if (localOnly) CloudAccess.LOCAL_ONLY else null) }
+        }
     }
 
-    private suspend fun process(text: String) {
+    private suspend fun process(text: String, cloudAccess: CloudAccess? = null) {
         try {
             val categories = transactionRepository.observeCategories().first()
             val now = clock()
@@ -157,14 +191,11 @@ class AssistantViewModel(
                 nowEpochMillis = now,
                 zoneId = zoneId,
             )
-            val result = router.route(text, context, currentCloudAccess())
+            val result = router.route(text, context) { cloudAccess ?: currentCloudAccess() }
             if (result.needsConsent) {
                 pendingConsentText = text
                 localState.update { it.copy(isThinking = false, showConsentDialog = true) }
                 return
-            }
-            if (result.cloudUsed) {
-                preferences.saveQuotaState(quotaPolicy.consume(preferences.quotaState()))
             }
             notifyFallback(result)
             val answer = buildAnswer(result.intent, categories, now)
@@ -175,37 +206,51 @@ class AssistantViewModel(
             localState.update {
                 it.copy(
                     isThinking = false,
-                    messages = it.messages + ChatMessage(
-                        id = nextId(),
-                        role = ChatRole.ASSISTANT,
-                        text = "Xin lỗi, mình chưa xử lý được câu này. Bạn thử hỏi lại nhé.",
-                        timestampEpochMillis = clock(),
+                    messages = it.messages + chatMessage(
+                        ChatRole.ASSISTANT,
+                        "Xin lỗi, mình chưa xử lý được câu này. Bạn thử hỏi lại nhé.",
                     ),
                 )
             }
+        } finally {
+            refreshCloudUsage()
         }
     }
 
-    private suspend fun currentCloudAccess(): CloudAccess =
+    private suspend fun currentCloudAccess(): CloudAccess = try {
         when (preferences.cloudConsent.first()) {
             null -> CloudAccess.NEEDS_CONSENT
             false -> CloudAccess.DECLINED
-            true -> if (quotaPolicy.check(preferences.quotaState()).allowed) {
-                CloudAccess.ALLOWED
-            } else {
-                CloudAccess.QUOTA_EXCEEDED
-            }
+            true -> CloudAccess.ALLOWED
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        CloudAccess.DECLINED
+    }
 
-    private suspend fun notifyFallback(result: RouteResult) {
-        val message = when (result.cloudFallbackReason) {
-            UnavailableReason.QUOTA_EXCEEDED ->
-                "Đã hết ${quotaPolicy.maxPerDay} lượt hỏi Gemini hôm nay, mình trả lời bằng xử lý trên máy."
-            UnavailableReason.OFFLINE -> "Không có mạng, mình trả lời bằng xử lý trên máy."
-            UnavailableReason.ERROR -> "Gemini đang gặp lỗi, mình trả lời bằng xử lý trên máy."
-            UnavailableReason.DISABLED, UnavailableReason.NOT_CONSENTED, null -> null
+    private suspend fun refreshCloudUsage() {
+        val limit = runCatching(dailyCap).getOrDefault(QuotaPolicy.DEFAULT_MAX_PER_DAY)
+        val usedToday = try {
+            quotaCalendar.usedToday(preferences.quotaState())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
         }
-        if (message != null) _effects.send(AssistantEffect.ShowSnackbar(message))
+        localState.update { it.copy(cloudCallsToday = usedToday, dailyCloudLimit = limit) }
+    }
+
+    private fun notifyFallback(result: RouteResult) {
+        val message = when (result.cloudFallbackReason) {
+            UnavailableReason.QUOTA_EXCEEDED -> "Hôm nay đã hết lượt hỏi Gemini."
+            UnavailableReason.RATE_LIMITED -> "Gemini đang giới hạn lượt hỏi. Bạn thử lại sau nhé."
+            UnavailableReason.OFFLINE -> "Đang ngoại tuyến nên chưa hỏi được Gemini."
+            UnavailableReason.ERROR -> "Chưa kết nối được với Gemini. Bạn thử lại sau nhé."
+            UnavailableReason.DISABLED, UnavailableReason.NOT_CONSENTED,
+            UnavailableReason.SENSITIVE, UnavailableReason.INVALID_INPUT, null -> null
+        }
+        if (message != null) _effects.trySend(AssistantEffect.ShowSnackbar(message))
     }
 
     private suspend fun buildAnswer(
@@ -213,8 +258,9 @@ class AssistantViewModel(
         categories: List<Category>,
         now: Long,
     ): AssistantAnswer {
-        val transactions = transactionRepository.observeTransactions().first()
-        val currency = settingsRepository.observeSettings().first().currency
+        val needsData = intent !is AssistantIntent.Unknown && intent != AssistantIntent.Help
+        val transactions = if (needsData) transactionRepository.observeTransactions().first() else emptyList()
+        val currency = if (needsData) settingsRepository.observeSettings().first().currency else uiState.value.currency
         return answerEngine.answer(
             intent = intent,
             transactions = transactions,
@@ -242,12 +288,20 @@ class AssistantViewModel(
     }
 
     private fun onConsentAnswered(granted: Boolean) {
-        val pending = pendingConsentText
+        val pending = pendingConsentText ?: return
         pendingConsentText = null
-        localState.update { it.copy(showConsentDialog = false, isThinking = pending != null) }
+        localState.update { it.copy(showConsentDialog = false, isThinking = true) }
         viewModelScope.launch {
-            preferences.setCloudConsent(granted)
-            if (pending != null) process(pending)
+            val access = try {
+                preferences.setCloudConsent(granted)
+                if (granted) CloudAccess.ALLOWED else CloudAccess.DECLINED
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.trySend(AssistantEffect.ShowSnackbar("Chưa lưu được lựa chọn Gemini. Mình sẽ tiếp tục trên máy."))
+                CloudAccess.DECLINED
+            }
+            process(pending, access)
         }
     }
 
@@ -256,8 +310,11 @@ class AssistantViewModel(
         val index = messages.indexOfFirst { it.id == messageId }
         if (index < 0) return
         val message = messages[index]
+        if (message.role != ChatRole.ASSISTANT || message.source == null) return
         val question = messages.subList(0, index).lastOrNull { it.role == ChatRole.USER }?.text
-        val text = if (question != null) "Hỏi: $question\nĐáp: ${message.text}" else message.text
+            ?.let(CloudInputGuard::mask)
+        val answer = CloudInputGuard.mask(message.text)
+        val text = if (question != null) "Hỏi: $question\nĐáp: $answer" else answer
         viewModelScope.launch {
             preferences.addReport(ReportedMessage(id = message.id, text = text, timestampEpochMillis = clock()))
             _effects.send(AssistantEffect.ShowSnackbar("Cảm ơn bạn đã báo cáo"))
@@ -269,7 +326,8 @@ class AssistantViewModel(
         val transaction = localState.value.messages.firstOrNull { it.id == messageId }
             ?.cards?.filterIsInstance<AnswerCard.DraftTransaction>()?.firstOrNull()?.draft ?: preview
         if (transaction.id == 0L) {
-            localState.update { it.copy(draft = editorState(messageId, transaction)) }
+            val draft = editorState(messageId, transaction)
+            localState.update { it.copy(draft = draft) }
             return
         }
         viewModelScope.launch {
@@ -278,10 +336,9 @@ class AssistantViewModel(
                     .firstOrNull { it.id == transaction.id && !it.isDeleted }
                 if (stored == null) {
                     _effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
-                } else {
-                    localState.update { state ->
-                        if (state.draft == null) state.copy(draft = editorState(messageId, stored)) else state
-                    }
+                } else if (localState.value.draft == null) {
+                    val draft = editorState(messageId, stored)
+                    localState.update { it.copy(draft = draft) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -293,8 +350,15 @@ class AssistantViewModel(
 
     private fun startExpense(categoryName: String?, note: String) {
         if (localState.value.draft != null) return
+        val categories = categoriesState.value
+        if (categories == null) {
+            viewModelScope.launch {
+                categoriesState.filterNotNull().first()
+                startExpense(categoryName, note)
+            }
+            return
+        }
         val type = TransactionType.EXPENSE
-        val categories = latestCategories()
         val categoryId = resolveCategoryId(categories, type, null, categoryName)
         val category = categories.firstOrNull { it.id == categoryId }
         val transaction = Transaction(
@@ -314,9 +378,8 @@ class AssistantViewModel(
             cards = listOf(AnswerCard.DraftTransaction(transaction)),
             timestampEpochMillis = clock(),
         )
-        localState.update {
-            it.copy(mealBudget = null, draft = editorState(message.id, transaction), messages = it.messages + message)
-        }
+        val draft = editorState(message.id, transaction)
+        localState.update { it.copy(mealBudget = null, draft = draft, messages = it.messages + message) }
     }
 
     private fun editorState(messageId: String, transaction: Transaction) = DraftEditorState(
@@ -330,21 +393,20 @@ class AssistantViewModel(
             transaction.timestampEpochMillis
         } else clock(),
         transactionId = transaction.id.takeIf { it > 0 },
-    )
+    ).also { draftBaseline = it }
 
     private fun confirmDraft() {
         val draft = localState.value.draft ?: return
         if (draft.isSaving) return
-        val amount = draft.amountText.toLongOrNull()
-        if (amount == null || amount <= 0L || amount > AssistantDefaults.MAX_AMOUNT) {
-            updateDraft {
-                it.copy(error = "Số tiền phải lớn hơn 0 và không quá ${MoneyFormatter.format(AssistantDefaults.MAX_AMOUNT)}.")
-            }
+        val amountInput = DraftAmountInput.parse(draft.amountText)
+        val amount = amountInput.amount
+        if (amount == null) {
+            updateDraft { it.copy(error = amountInput.error) }
             return
         }
         val category = latestCategories().firstOrNull { it.id == draft.categoryId && it.type == draft.type }
         if (category == null) {
-            updateDraft { it.copy(error = "Vui lòng chọn danh mục.") }
+            updateDraft { it.copy(error = DRAFT_CATEGORY_REQUIRED) }
             return
         }
         updateDraft { it.copy(isSaving = true, error = null) }
@@ -400,7 +462,10 @@ class AssistantViewModel(
 
     private fun updateDraft(transform: (DraftEditorState) -> DraftEditorState) {
         localState.update { state ->
-            state.draft?.takeUnless { it.isSaving }?.let { state.copy(draft = transform(it)) } ?: state
+            val current = state.draft?.takeUnless { it.isSaving } ?: return@update state
+            val updated = transform(current)
+            val fields = updated.copy(error = null, isSaving = false, hasUnsavedChanges = false)
+            state.copy(draft = updated.copy(hasUnsavedChanges = fields != draftBaseline))
         }
     }
 
@@ -408,7 +473,7 @@ class AssistantViewModel(
         localState.update { it.copy(draft = draft.copy(error = message, isSaving = false)) }
     }
 
-    private fun latestCategories(): List<Category> = categoriesState.value
+    private fun latestCategories(): List<Category> = categoriesState.value.orEmpty()
 
     private fun resolveCategoryId(
         categories: List<Category>,
@@ -416,17 +481,27 @@ class AssistantViewModel(
         preferredId: Long?,
         preferredName: String?,
     ): Long? {
-        val ofType = categories.filter { it.type == type }
-        return ofType.firstOrNull { it.id == preferredId }?.id
-            ?: ofType.firstOrNull { preferredName != null && it.name.equals(preferredName, ignoreCase = true) }?.id
-            ?: ofType.firstOrNull()?.id
+        val ofType = categories.filter { it.type == type && it.id > 0 }
+        if (preferredId != null && preferredId > 0) {
+            return ofType.firstOrNull { it.id == preferredId }?.id
+        }
+        val name = preferredName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return ofType.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
     }
 
     private fun nextId(): String = "msg-${messageCounter++}"
 
+    private fun chatMessage(role: ChatRole, text: String, source: IntentSource? = null) = ChatMessage(
+        id = nextId(),
+        role = role,
+        text = text,
+        source = source,
+        timestampEpochMillis = clock(),
+    )
+
     private companion object {
         val MEAL_REQUEST = Regex("""^(?:(?:hay|ban|giup minh)\s+)*(?:goi y (?:mon|bua|do an)|(?:hom nay |toi nay |trua nay )?an gi)\b""")
-        const val MAX_AMOUNT_DIGITS = 10
         const val MAX_NOTE_LENGTH = 200
+        const val REPEAT_WINDOW_MILLIS = 1_200L
     }
 }

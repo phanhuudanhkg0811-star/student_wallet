@@ -1,18 +1,19 @@
 package com.example.student_wallet.feature.assistant.data.cloud
 
+import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.domain.AiProvider
+import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.ParseContext
 import com.example.student_wallet.feature.assistant.domain.ProviderResult
 import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerationConfig
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -28,6 +29,8 @@ typealias GeminiCall = suspend (modelName: String, systemInstruction: String, us
 class GeminiIntentProvider(
     private val modelNameProvider: () -> String,
     private val isOnline: () -> Boolean,
+    private val reserveCloudCall: suspend (String) -> UnavailableReason?,
+    private val recordCloudRateLimit: suspend () -> Unit = {},
     private val timeoutMillis: Long = TIMEOUT_MILLIS,
     private val modelCall: GeminiCall = ::callFirebaseModel,
 ) : AiProvider {
@@ -35,30 +38,59 @@ class GeminiIntentProvider(
     override val source: IntentSource = IntentSource.CLOUD
 
     override suspend fun parse(text: String, context: ParseContext): ProviderResult {
+        CloudInputGuard.blockReason(text)?.let { return ProviderResult.Unavailable(it) }
         if (!isOnline()) return ProviderResult.Unavailable(UnavailableReason.OFFLINE)
 
-        val json = try {
-            withTimeout(timeoutMillis) {
-                modelCall(modelNameProvider(), buildSystemInstruction(context), text)
-            }
-        } catch (e: TimeoutCancellationException) {
+        val modelName = modelNameProvider()
+        val instruction = buildSystemInstruction(context)
+        val blocked = try {
+            reserveCloudCall(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return ProviderResult.Unavailable(UnavailableReason.ERROR)
+        }
+        if (blocked != null) return ProviderResult.Unavailable(blocked)
+
+        val json = try {
+            withTimeoutOrNull(timeoutMillis) { modelCall(modelName, instruction, text) }
+                ?: return ProviderResult.Unavailable(UnavailableReason.ERROR)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return ProviderResult.Unavailable(mapError(e))
+            val reason = mapError(e)
+            if (reason == UnavailableReason.RATE_LIMITED) {
+                try {
+                    recordCloudRateLimit()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The cooldown is still active in memory if it could not be saved.
+                }
+            }
+            return ProviderResult.Unavailable(reason)
         }
 
-        val intent = IntentJsonMapper.map(json, text, context.categoryNames)
+        val cloudCategories = context.categoryNames.filter {
+            IntentJsonMapper.matchCategory(it, standardCategories) != null
+        }
+        val intent = IntentJsonMapper.map(json, text, cloudCategories)
             ?: return ProviderResult.Unavailable(UnavailableReason.ERROR)
-        return ProviderResult.Success(intent, CONFIDENCE, IntentSource.CLOUD)
+        val grounded = GroundedIntent.validate(intent, text, context.categoryNames)
+        return ProviderResult.Success(grounded, CONFIDENCE, IntentSource.CLOUD)
     }
 
     companion object {
         const val TIMEOUT_MILLIS = 12_000L
         const val CONFIDENCE = 0.85f
+        private const val MAX_OUTPUT_TOKENS = 1_024
+        private val standardCategories = listOf(
+            CategoryKeywordMatcher.FOOD, CategoryKeywordMatcher.HOUSING, CategoryKeywordMatcher.TRANSPORT,
+            CategoryKeywordMatcher.SHOPPING, CategoryKeywordMatcher.ENTERTAINMENT,
+            CategoryKeywordMatcher.STUDY, CategoryKeywordMatcher.ALLOWANCE,
+        )
 
-        /** Quota and rate limiting are told apart from every other failure; App Check/permission is a plain error. */
+        /** Remote service capacity errors trigger a cooldown. */
         fun mapError(error: Throwable): UnavailableReason {
             val chain = generateSequence(error) { it.cause }.take(5).toList()
             val quota = chain.any {
@@ -70,13 +102,13 @@ class GeminiIntentProvider(
                     "resource_exhausted" in message ||
                     "resource exhausted" in message
             }
-            return if (quota) UnavailableReason.QUOTA_EXCEEDED else UnavailableReason.ERROR
+            return if (quota) UnavailableReason.RATE_LIMITED else UnavailableReason.ERROR
         }
 
         internal fun buildSystemInstruction(context: ParseContext): String {
             val today = Instant.ofEpochMilli(context.nowEpochMillis).atZone(context.zoneId)
             val date = DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd", Locale.ENGLISH).format(today)
-            val categories = context.categoryNames.joinToString(", ") { "\"$it\"" }.ifEmpty { "(none)" }
+            val categories = standardCategories.joinToString(", ") { "\"$it\"" }
             return """
                 You classify one Vietnamese sentence from a student's personal finance app into a JSON intent.
                 Only classify. Never compute totals, never invent amounts, never answer the question itself.
@@ -94,7 +126,7 @@ class GeminiIntentProvider(
                 Period codes: TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH, LAST_N_DAYS (also set days, 1 to 90).
                 type is EXPENSE or INCOME (default EXPENSE). payment_method is CASH, BANK_TRANSFER, MOMO or OTHER.
                 day_offset is 0 for today, -1 for yesterday, and so on (never positive).
-                category must be exactly one of these names, otherwise omit it: $categories
+                Set category only when supported by the sentence, using exactly one of these standard names: $categories
                 Omit every field that does not apply. Keep note short and in the user's own words.
             """.trimIndent()
         }
@@ -113,7 +145,7 @@ class GeminiIntentProvider(
                     ),
                     "amount" to Schema.integer(),
                     "type" to Schema.enumeration(listOf("EXPENSE", "INCOME")),
-                    "category" to Schema.string(),
+                    "category" to Schema.enumeration(standardCategories),
                     "note" to Schema.string(),
                     "payment_method" to Schema.enumeration(listOf("CASH", "BANK_TRANSFER", "MOMO", "OTHER")),
                     "day_offset" to Schema.integer(),
@@ -129,15 +161,17 @@ class GeminiIntentProvider(
             )
         }
 
+        internal fun generationConfigBuilder(): GenerationConfig.Builder = GenerationConfig.Builder().apply {
+            responseMimeType = "application/json"
+            responseSchema = GeminiIntentProvider.responseSchema
+            temperature = 0f
+            maxOutputTokens = MAX_OUTPUT_TOKENS
+        }
+
         private suspend fun callFirebaseModel(modelName: String, systemInstruction: String, userText: String): String {
-            val schema = responseSchema
             val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
                 modelName = modelName,
-                generationConfig = generationConfig {
-                    responseMimeType = "application/json"
-                    responseSchema = schema
-                    temperature = 0f
-                },
+                generationConfig = generationConfigBuilder().build(),
                 systemInstruction = content { text(systemInstruction) },
             )
             return model.generateContent(userText).text.orEmpty()

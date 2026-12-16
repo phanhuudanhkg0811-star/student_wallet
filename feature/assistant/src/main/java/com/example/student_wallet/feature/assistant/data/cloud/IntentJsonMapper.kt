@@ -29,6 +29,7 @@ object IntentJsonMapper {
 
         val intentName = obj.optStringOrNull("intent") ?: return unknown
         val category = obj.optStringOrNull("category")?.let { matchCategory(it, categoryNames) }
+        if (obj.has("category") && !obj.isNull("category") && category == null) return unknown
 
         return when (intentName.uppercase()) {
             "ADD_TRANSACTION" -> {

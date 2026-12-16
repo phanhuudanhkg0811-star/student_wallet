@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.assistant.domain
 
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
+import com.example.student_wallet.feature.assistant.data.rules.FoldedText
 import kotlin.coroutines.cancellation.CancellationException
 
 /** What the caller allows for the cloud provider on this request. */
@@ -11,7 +14,9 @@ enum class CloudAccess {
 
     /** The user explicitly declined sending questions to the cloud. */
     DECLINED,
-    QUOTA_EXCEEDED,
+
+    /** This action is handled on the device regardless of the consent preference. */
+    LOCAL_ONLY,
 }
 
 data class RouteResult(
@@ -37,32 +42,58 @@ class IntentRouter(
     private val cloudEnabled: () -> Boolean = { true },
 ) {
 
-    suspend fun route(text: String, context: ParseContext, cloudAccess: CloudAccess): RouteResult {
-        val local = safeParse(onDevice, text, context)
+    suspend fun route(text: String, context: ParseContext, cloudAccess: CloudAccess): RouteResult =
+        route(text, context) { cloudAccess }
 
-        if (local is ProviderResult.Success && local.confidence >= threshold) {
-            return RouteResult(intent = local.intent, source = IntentSource.ON_DEVICE)
+    internal suspend fun route(text: String, context: ParseContext, cloudAccess: suspend () -> CloudAccess): RouteResult {
+        val blocked = CloudInputGuard.blockReason(text)
+        if (blocked != null) return RouteResult(
+            intent = AssistantIntent.Unknown(""),
+            source = IntentSource.ON_DEVICE,
+            cloudFallbackReason = blocked,
+        )
+
+        val unknown = AssistantIntent.Unknown(text)
+        val folded = FoldedText(text)
+        val asksForCategory = EXPLICIT_CATEGORY.containsMatchIn(folded.folded) ||
+            CategoryKeywordMatcher.match(folded, SEEDED_EXPENSE_CATEGORIES, TransactionType.EXPENSE) != null
+        fun preservesRequestedCategory(intent: AssistantIntent): Boolean = when (intent) {
+            is AssistantIntent.SpendingQuery -> intent.type != TransactionType.EXPENSE ||
+                !asksForCategory || intent.categoryName != null
+            is AssistantIntent.ComparePeriods -> !asksForCategory || intent.categoryName != null
+            else -> true
         }
-
-        val fallbackIntent = (local as? ProviderResult.Success)?.intent ?: AssistantIntent.Unknown(text)
-        fun fallback(reason: UnavailableReason, needsConsent: Boolean = false) = RouteResult(
-            intent = fallbackIntent,
+        fun fallback(reason: UnavailableReason? = null, needsConsent: Boolean = false) = RouteResult(
+            intent = unknown,
             source = IntentSource.ON_DEVICE,
             cloudFallbackReason = reason,
             needsConsent = needsConsent,
         )
 
+        if (CloudInputGuard.isClearlyOutOfScope(text)) return fallback()
+        val inScope = CloudInputGuard.isFinanceRequest(text, context.categoryNames)
+        val local = safeParse(onDevice, text, context)
+        if (local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
+            val intent = local.intent
+            val unsupportedTotal = intent is AssistantIntent.SpendingQuery && intent.categoryName == null && !inScope
+            if (!unsupportedTotal && intent !is AssistantIntent.Unknown) {
+                return RouteResult(intent = intent, source = IntentSource.ON_DEVICE)
+            }
+        }
+        if (!inScope) return fallback()
         if (!cloudEnabled()) return fallback(UnavailableReason.DISABLED)
 
-        return when (cloudAccess) {
+        return when (cloudAccess()) {
             CloudAccess.NEEDS_CONSENT -> fallback(UnavailableReason.NOT_CONSENTED, needsConsent = true)
             CloudAccess.DECLINED -> fallback(UnavailableReason.NOT_CONSENTED)
-            CloudAccess.QUOTA_EXCEEDED -> fallback(UnavailableReason.QUOTA_EXCEEDED)
+            CloudAccess.LOCAL_ONLY -> fallback()
             CloudAccess.ALLOWED -> {
                 val remote = safeParse(cloud, text, context)
                 when (remote) {
                     is ProviderResult.Success -> RouteResult(
-                        intent = remote.intent,
+                        intent = remote.intent.takeIf {
+                            remote.confidence >= threshold && preservesRequestedCategory(it)
+                        } ?: unknown,
                         source = IntentSource.CLOUD,
                         cloudUsed = true,
                     )
@@ -82,6 +113,15 @@ class IntentRouter(
         }
 
     companion object {
+        private val EXPLICIT_CATEGORY = Regex("""\b(?:chi(?: tieu)?|tieu|ton|xai)\s+(?:cho|vao|ve)\s+\p{L}""")
+        private val SEEDED_EXPENSE_CATEGORIES = listOf(
+            CategoryKeywordMatcher.FOOD,
+            CategoryKeywordMatcher.HOUSING,
+            CategoryKeywordMatcher.TRANSPORT,
+            CategoryKeywordMatcher.SHOPPING,
+            CategoryKeywordMatcher.ENTERTAINMENT,
+            CategoryKeywordMatcher.STUDY,
+        )
         const val DEFAULT_THRESHOLD = 0.75f
     }
 }

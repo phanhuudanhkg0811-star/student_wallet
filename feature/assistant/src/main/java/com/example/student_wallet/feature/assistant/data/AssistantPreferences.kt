@@ -6,14 +6,23 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.student_wallet.feature.assistant.domain.CloudCallAttempt
+import com.example.student_wallet.feature.assistant.domain.CloudCallReservation
+import com.example.student_wallet.feature.assistant.domain.QuotaPolicy
 import com.example.student_wallet.feature.assistant.domain.QuotaState
+import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 private val Context.assistantDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "assistant_prefs",
@@ -36,6 +45,11 @@ interface AssistantPreferences {
 
     suspend fun saveQuotaState(state: QuotaState)
 
+    /** Null when one attempt has been reserved. Reads consent and updates quota together. */
+    suspend fun reserveCloudCall(text: String, dailyCap: Int): UnavailableReason? = UnavailableReason.ERROR
+
+    suspend fun recordCloudRateLimit() = Unit
+
     /** Stores the report, keeping only the most recent [MAX_REPORTS]. */
     suspend fun addReport(report: ReportedMessage)
 
@@ -46,30 +60,70 @@ interface AssistantPreferences {
     }
 }
 
-class DataStoreAssistantPreferences(
-    private val context: Context,
+class DataStoreAssistantPreferences internal constructor(
+    private val store: DataStore<Preferences>,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : AssistantPreferences {
 
-    private val store get() = context.assistantDataStore
+    constructor(context: Context) : this(context.assistantDataStore)
 
-    override val cloudConsent: Flow<Boolean?> = context.assistantDataStore.data.map { it[KEY_CONSENT] }
+    private val inMemoryBackoffUntil = AtomicLong()
+
+    override val cloudConsent: Flow<Boolean?> = store.data.map { it[KEY_CONSENT] }
 
     override suspend fun setCloudConsent(granted: Boolean) {
         store.edit { it[KEY_CONSENT] = granted }
     }
 
-    override suspend fun quotaState(): QuotaState {
-        val prefs = store.data.first()
-        return QuotaState(
-            dayKey = prefs[KEY_QUOTA_DAY] ?: "",
-            count = prefs[KEY_QUOTA_COUNT] ?: 0,
-        )
-    }
+    override suspend fun quotaState(): QuotaState = readQuota(store.data.first())
 
     override suspend fun saveQuotaState(state: QuotaState) {
         store.edit {
             it[KEY_QUOTA_DAY] = state.dayKey
             it[KEY_QUOTA_COUNT] = state.count
+        }
+    }
+
+    override suspend fun reserveCloudCall(text: String, dailyCap: Int): UnavailableReason? {
+        val requestHash = requestHash(text)
+        var blocked: UnavailableReason? = UnavailableReason.ERROR
+        store.edit { prefs ->
+            if (prefs[KEY_CONSENT] != true) {
+                blocked = UnavailableReason.NOT_CONSENTED
+                return@edit
+            }
+            val now = clock()
+            val backoffUntil = maxOf(prefs[KEY_CLOUD_BACKOFF_UNTIL] ?: 0L, inMemoryBackoffUntil.get())
+            if (now < backoffUntil) {
+                blocked = UnavailableReason.RATE_LIMITED
+                return@edit
+            }
+            val policy = QuotaPolicy(maxPerDay = dailyCap, clock = { now })
+            val attempts = prefs[KEY_CLOUD_ATTEMPTS].orEmpty().map { entry ->
+                val (time, hash) = entry.split(':', limit = 2)
+                require(SHA_256_BASE64.matches(hash))
+                CloudCallAttempt(time.toLong(), hash)
+            }
+            when (val reservation = policy.reserve(readQuota(prefs), attempts, requestHash)) {
+                is CloudCallReservation.Blocked -> blocked = reservation.reason
+                is CloudCallReservation.Allowed -> {
+                    prefs[KEY_QUOTA_DAY] = reservation.quota.dayKey
+                    prefs[KEY_QUOTA_COUNT] = reservation.quota.count
+                    prefs[KEY_CLOUD_ATTEMPTS] = reservation.recentAttempts.map {
+                        "${it.atEpochMillis}:${it.requestHash}"
+                    }.toSet()
+                    blocked = null
+                }
+            }
+        }
+        return blocked
+    }
+
+    override suspend fun recordCloudRateLimit() {
+        val until = clock() + CLOUD_BACKOFF_MILLIS
+        val deadline = inMemoryBackoffUntil.updateAndGet { maxOf(it, until) }
+        store.edit { prefs ->
+            prefs[KEY_CLOUD_BACKOFF_UNTIL] = maxOf(prefs[KEY_CLOUD_BACKOFF_UNTIL] ?: 0L, deadline)
         }
     }
 
@@ -88,10 +142,31 @@ class DataStoreAssistantPreferences(
             .mapNotNull(ReportCodec::decode)
             .sortedBy { it.timestampEpochMillis }
 
+    private fun readQuota(prefs: Preferences): QuotaState = QuotaState(
+        dayKey = prefs[KEY_QUOTA_DAY] ?: "",
+        count = prefs[KEY_QUOTA_COUNT] ?: 0,
+    )
+
+    private fun requestHash(text: String): String {
+        val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+            .lowercase(Locale.ROOT)
+            .replace(INVISIBLE, "")
+            .replace(WHITESPACE, " ")
+            .trim()
+        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+        return Base64.getEncoder().encodeToString(digest)
+    }
+
     private companion object {
+        const val CLOUD_BACKOFF_MILLIS = 60_000L
+        val INVISIBLE = Regex("[\\p{Cf}]")
+        val WHITESPACE = Regex("[\\p{Z}\\s]+")
+        val SHA_256_BASE64 = Regex("[A-Za-z0-9+/]{43}=")
         val KEY_CONSENT = booleanPreferencesKey("cloud_consent")
         val KEY_QUOTA_DAY = stringPreferencesKey("quota_day")
         val KEY_QUOTA_COUNT = intPreferencesKey("quota_count")
+        val KEY_CLOUD_ATTEMPTS = stringSetPreferencesKey("cloud_attempts")
+        val KEY_CLOUD_BACKOFF_UNTIL = longPreferencesKey("cloud_backoff_until")
         val KEY_REPORTS = stringSetPreferencesKey("reported_messages")
     }
 }

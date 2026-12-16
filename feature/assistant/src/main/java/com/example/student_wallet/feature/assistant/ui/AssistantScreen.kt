@@ -36,18 +36,21 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -55,25 +58,37 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.ui.components.AssistantInputBar
 import com.example.student_wallet.feature.assistant.ui.components.AssistantMascot
 import com.example.student_wallet.feature.assistant.ui.components.AssistantWelcome
+import com.example.student_wallet.feature.assistant.ui.components.CelebratingMascot
 import com.example.student_wallet.feature.assistant.ui.components.ChatBubble
 import com.example.student_wallet.feature.assistant.ui.components.CloudConsentDialog
 import com.example.student_wallet.feature.assistant.ui.components.DraftTransactionSheet
-import com.example.student_wallet.feature.assistant.ui.components.MascotPose
 import com.example.student_wallet.feature.assistant.ui.components.MealSuggestionsSheet
+import com.example.student_wallet.feature.assistant.ui.components.QuickStatsSheet
 import com.example.student_wallet.feature.assistant.ui.components.SuggestionChipsRow
 import com.example.student_wallet.feature.assistant.ui.components.ThinkingBubble
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+import com.example.student_wallet.feature.assistant.ui.components.rememberAssistantMotionEnabled
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
 @Composable
-fun AssistantScreen(onBack: () -> Unit) {
+fun AssistantScreen(openMealSuggestionsOnEntry: Boolean = false, onBack: () -> Unit) {
     val viewModel: AssistantViewModel = koinViewModel()
+    var mealSuggestionsOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openMealSuggestionsOnEntry) {
+        if (openMealSuggestionsOnEntry && !mealSuggestionsOpened) {
+            mealSuggestionsOpened = true
+            viewModel.onIntent(AssistantUiIntent.OpenMealSuggestions)
+        }
+    }
     AssistantContent(viewModel = viewModel, onBack = onBack)
 }
 
@@ -85,8 +100,11 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val inputFocus = remember { FocusRequester() }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val inForeground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val motionEnabled = rememberAssistantMotionEnabled(inForeground)
     val onIntent = viewModel::onIntent
+    var showQuickStats by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(context) {
         onIntent(AssistantUiIntent.VoiceAvailabilityChanged(SpeechRecognizer.isRecognitionAvailable(context)))
@@ -141,7 +159,11 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val keyboardOverlapsDraft = pendingDraft && imeOverlapDp > 0.dp
     LaunchedEffect(itemCount, latestMessage?.id, keyboardOverlapsDraft) {
         if (itemCount > 0) {
-            listState.animateScrollToItem(itemCount - 1)
+            if (motionEnabled) {
+                listState.animateScrollToItem(itemCount - 1)
+            } else {
+                listState.scrollToItem(itemCount - 1)
+            }
             if (pendingDraft && !state.isThinking) draftAction.bringIntoView()
         }
     }
@@ -156,6 +178,17 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = {
+                            keyboard?.hide()
+                            showQuickStats = true
+                        },
+                        enabled = !state.isThinking,
+                    ) {
+                        Text("Thống kê nhanh")
                     }
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
@@ -195,8 +228,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                                 message = welcome.text,
                                 onMeals = { onIntent(AssistantUiIntent.OpenMealSuggestions) },
                                 onQuickEntry = {
-                                    inputFocus.requestFocus()
-                                    keyboard?.show()
+                                    onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống"))
                                 },
                                 onSpending = {
                                     onIntent(AssistantUiIntent.SuggestionClicked("Chi tiêu tháng này"))
@@ -217,7 +249,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         )
                     }
                     if (state.isThinking) {
-                        item(key = "thinking") { ThinkingBubble() }
+                        item(key = "thinking") { ThinkingBubble(motionEnabled = motionEnabled) }
                     }
                 }
 
@@ -227,7 +259,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            AssistantMascot(Modifier.size(32.dp), pose = MascotPose.WAVE)
+                            val saved = data.visuals.message == "Đã lưu giao dịch" ||
+                                data.visuals.message == "Đã cập nhật giao dịch"
+                            if (saved) {
+                                key(data) { CelebratingMascot(motionEnabled, Modifier.size(32.dp)) }
+                            } else {
+                                AssistantMascot(Modifier.size(32.dp))
+                            }
                             Text(data.visuals.message)
                         }
                     }
@@ -263,7 +301,6 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                                 onIntent(AssistantUiIntent.SendMessage(state.input))
                             },
                             onMic = launchSpeech,
-                            inputFocus = inputFocus,
                         )
                     }
                 }
@@ -290,9 +327,22 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
         CloudConsentDialog(onAnswer = { onIntent(AssistantUiIntent.ConsentAnswered(it)) })
     }
 
+    if (showQuickStats) {
+        QuickStatsSheet(
+            cloudCallsToday = state.cloudCallsToday,
+            dailyCloudLimit = state.dailyCloudLimit,
+            onSelect = { question ->
+                showQuickStats = false
+                onIntent(AssistantUiIntent.SuggestionClicked(question))
+            },
+            onDismiss = { showQuickStats = false },
+        )
+    }
+
     state.mealBudget?.let { budget ->
         MealSuggestionsSheet(
-            budget,
+            initialBudget = budget,
+            motionEnabled = motionEnabled,
             onRecord = { name -> onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = name)) },
             onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) },
         )

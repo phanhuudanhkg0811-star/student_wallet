@@ -19,8 +19,11 @@ data class ParseContext(
 enum class UnavailableReason {
     OFFLINE,
     QUOTA_EXCEEDED,
+    RATE_LIMITED,
     DISABLED,
     NOT_CONSENTED,
+    SENSITIVE,
+    INVALID_INPUT,
     ERROR,
 }
 

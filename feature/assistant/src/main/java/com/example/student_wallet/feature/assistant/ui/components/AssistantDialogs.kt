@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -23,20 +25,30 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -44,6 +56,8 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.assistant.ui.DRAFT_CATEGORY_REQUIRED
+import com.example.student_wallet.feature.assistant.ui.DraftAmountInput
 import com.example.student_wallet.feature.assistant.ui.DraftEditorState
 
 @Composable
@@ -54,9 +68,9 @@ fun CloudConsentDialog(onAnswer: (Boolean) -> Unit) {
         title = { Text("Dùng Gemini cho câu khó?") },
         text = {
             Text(
-                "Khi trợ lý trên máy chưa hiểu rõ câu hỏi, ứng dụng có thể gửi riêng nội dung câu hỏi " +
-                    "tới Google Gemini để phân tích. Giao dịch và số dư của bạn không bao giờ rời khỏi thiết bị; " +
-                    "mọi con số vẫn được tính trên máy. Bạn có đồng ý không?",
+                "Khi cần Gemini, ứng dụng chỉ gửi nội dung câu hỏi đang xét. Lịch sử chat, danh sách danh mục " +
+                    "và giao dịch của bạn được giữ trên máy. Bộ lọc chỉ nhận biết được một số dạng thông tin " +
+                    "nhạy cảm, nên hãy bỏ số tài khoản, số điện thoại và thông tin riêng tư khỏi câu hỏi.",
             )
         },
         confirmButton = { Button(onClick = { onAnswer(true) }) { Text("Đồng ý") } },
@@ -78,92 +92,207 @@ fun DraftTransactionSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    var showDiscard by rememberSaveable(draft.messageId) { mutableStateOf(false) }
+    val latestDraft by rememberUpdatedState(draft)
+    val confirmSheetValueChange: (SheetValue) -> Boolean = remember {
+        { target ->
+            when {
+                target != SheetValue.Hidden -> true
+                latestDraft.isSaving -> false
+                latestDraft.hasUnsavedChanges -> {
+                    showDiscard = true
+                    false
+                }
+                else -> true
+            }
+        }
+    }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = confirmSheetValueChange,
+    )
+    LaunchedEffect(showDiscard) {
+        if (showDiscard && !sheetState.isVisible) sheetState.show()
+    }
+    val requestDismiss: () -> Unit = {
+        if (!latestDraft.isSaving) {
+            if (latestDraft.hasUnsavedChanges) showDiscard = true else onDismiss()
+        }
+    }
+
+    ModalBottomSheet(
+        // Back can invoke this even when confirmValueChange vetoed the hide.
+        onDismissRequest = { if (!sheetState.isVisible) requestDismiss() },
+        sheetState = sheetState,
+        sheetGesturesEnabled = !draft.isSaving,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !draft.isSaving),
+    ) {
+        val categoriesOfType = categories.filter { it.type == draft.type }
+        val amountInput = remember(draft.amountText) { DraftAmountInput.parse(draft.amountText) }
+        val amountError = amountInput.error?.takeIf { draft.amountText.isNotBlank() || draft.error == it }
+        val amountHelp = amountError ?: amountInput.amount?.let { MoneyFormatter.format(it, currency) }
+        val categoryError = draft.error?.takeIf { it == DRAFT_CATEGORY_REQUIRED }
+        val saveError = draft.error?.takeUnless { it == amountInput.error || it == categoryError }
+        val amountErrorLocation = remember { BringIntoViewRequester() }
+        val categoryErrorLocation = remember { BringIntoViewRequester() }
+        val saveErrorLocation = remember { BringIntoViewRequester() }
+        var validationAttempt by remember { mutableIntStateOf(0) }
+        val errorLocation = when (draft.error) {
+            null -> null
+            amountInput.error -> amountErrorLocation
+            DRAFT_CATEGORY_REQUIRED -> categoryErrorLocation
+            else -> saveErrorLocation
+        }
+        LaunchedEffect(errorLocation, validationAttempt) {
+            if (errorLocation != null) {
+                withFrameNanos { }
+                errorLocation.bringIntoView()
+            }
+        }
+
+        val amountFocus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        var focusBlankAmount by rememberSaveable(draft.messageId) { mutableStateOf(draft.amountText.isBlank()) }
+        val sheetValue = sheetState.currentValue
+        LaunchedEffect(sheetValue, showDiscard) {
+            if (sheetValue == SheetValue.Expanded && focusBlankAmount && !showDiscard) {
+                focusBlankAmount = false
+                amountFocus.requestFocus()
+                keyboard?.show()
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp),
         ) {
-            Text(
-                if (draft.transactionId == null) "Xác nhận giao dịch" else "Sửa giao dịch",
-                style = MaterialTheme.typography.titleLarge,
-            )
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val types = listOf(TransactionType.EXPENSE to "Chi", TransactionType.INCOME to "Thu")
-                types.forEachIndexed { index, (type, label) ->
-                    SegmentedButton(
-                        selected = draft.type == type,
-                        onClick = { onTypeChange(type) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
-                    ) { Text(label) }
-                }
-            }
-
-            val amount = draft.amountText.toLongOrNull()
-            OutlinedTextField(
-                value = draft.amountText,
-                onValueChange = onAmountChange,
-                label = { Text("Số tiền") },
-                singleLine = true,
-                isError = draft.error != null && (amount == null || amount <= 0),
-                supportingText = amount?.takeIf { it > 0 }?.let { { Text(MoneyFormatter.format(it, currency)) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            CategoryDropdown(
-                categories = categories.filter { it.type == draft.type },
-                selectedId = draft.categoryId,
-                onSelect = onCategoryChange,
-            )
-
-            OutlinedTextField(
-                value = draft.note,
-                onValueChange = onNoteChange,
-                label = { Text("Ghi chú") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Text("Phương thức thanh toán", style = MaterialTheme.typography.labelLarge)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PaymentMethod.entries.forEach { method ->
-                    FilterChip(
-                        selected = draft.paymentMethod == method,
-                        onClick = { onPaymentMethodChange(method) },
-                        label = { Text(paymentLabel(method)) },
+                Text(
+                    if (draft.transactionId == null) "Xác nhận giao dịch" else "Sửa giao dịch",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    val types = listOf(TransactionType.EXPENSE to "Chi", TransactionType.INCOME to "Thu")
+                    types.forEachIndexed { index, (type, label) ->
+                        SegmentedButton(
+                            selected = draft.type == type,
+                            onClick = { onTypeChange(type) },
+                            enabled = !draft.isSaving,
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
+                        ) { Text(label) }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = draft.amountText,
+                    onValueChange = onAmountChange,
+                    label = { Text("Số tiền") },
+                    singleLine = true,
+                    enabled = !draft.isSaving,
+                    isError = amountError != null,
+                    supportingText = amountHelp?.let { message ->
+                        { Text(message, modifier = Modifier.bringIntoViewRequester(amountErrorLocation)) }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
+                )
+
+                CategoryDropdown(
+                    categories = categoriesOfType,
+                    selectedId = draft.categoryId,
+                    enabled = !draft.isSaving,
+                    error = categoryError,
+                    errorModifier = Modifier.bringIntoViewRequester(categoryErrorLocation),
+                    onSelect = onCategoryChange,
+                )
+
+                OutlinedTextField(
+                    value = draft.note,
+                    onValueChange = onNoteChange,
+                    label = { Text("Ghi chú") },
+                    singleLine = true,
+                    enabled = !draft.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Text("Phương thức thanh toán", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PaymentMethod.entries.forEach { method ->
+                        FilterChip(
+                            selected = draft.paymentMethod == method,
+                            onClick = { onPaymentMethodChange(method) },
+                            enabled = !draft.isSaving,
+                            label = { Text(paymentLabel(method)) },
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Ngày: ${formatDate(draft.timestampEpochMillis)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                saveError?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.bringIntoViewRequester(saveErrorLocation),
                     )
                 }
             }
 
-            Text(
-                text = "Ngày: ${formatDate(draft.timestampEpochMillis)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            draft.error?.let {
-                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDismiss, enabled = !draft.isSaving, modifier = Modifier.weight(1f)) { Text("Hủy") }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = requestDismiss, enabled = !draft.isSaving, modifier = Modifier.weight(1f)) {
+                    Text("Hủy")
+                }
                 Button(
-                    onClick = onConfirm,
+                    onClick = {
+                        onConfirm()
+                        validationAttempt++
+                    },
                     enabled = !draft.isSaving,
                     modifier = Modifier.weight(1f),
-                ) { Text(if (draft.transactionId == null) "Lưu" else "Lưu thay đổi") }
+                ) {
+                    Text(when {
+                        draft.isSaving -> "Đang lưu…"
+                        draft.transactionId == null -> "Lưu"
+                        else -> "Lưu thay đổi"
+                    })
+                }
             }
         }
+    }
+
+    if (showDiscard && !draft.isSaving) {
+        AlertDialog(
+            onDismissRequest = { showDiscard = false },
+            title = { Text("Bỏ thay đổi?") },
+            text = { Text("Những thay đổi trong giao dịch này chưa được lưu.") },
+            confirmButton = {
+                TextButton(onClick = { if (!latestDraft.isSaving) onDismiss() }) { Text("Bỏ thay đổi") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscard = false }) { Text("Tiếp tục chỉnh sửa") }
+            },
+        )
     }
 }
 
@@ -172,6 +301,9 @@ fun DraftTransactionSheet(
 private fun CategoryDropdown(
     categories: List<Category>,
     selectedId: Long?,
+    enabled: Boolean,
+    error: String?,
+    errorModifier: Modifier,
     onSelect: (Long) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -181,12 +313,14 @@ private fun CategoryDropdown(
             value = selected?.let { "${it.emoji} ${it.name}" } ?: "",
             onValueChange = {},
             readOnly = true,
-            label = { Text("Danh mục") },
-            placeholder = { Text("Chọn danh mục") },
+            enabled = enabled,
+            label = { Text(if (selected == null) "Chọn danh mục" else "Danh mục") },
+            isError = error != null,
+            supportingText = error?.let { { Text(it, modifier = errorModifier) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (categories.isEmpty()) {

@@ -49,10 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -83,6 +85,8 @@ private object AppRoutes {
     const val SECURITY = "security"
     const val AUDIT_JOURNAL = "audit_journal"
     const val ASSISTANT = "assistant"
+    const val SHOW_MEAL_SUGGESTIONS = "showMealSuggestions"
+    const val ASSISTANT_DESTINATION = "$ASSISTANT?$SHOW_MEAL_SUGGESTIONS={$SHOW_MEAL_SUGGESTIONS}"
 }
 
 private val bottomNavTabs = listOf(
@@ -242,6 +246,11 @@ fun StudentWalletMainScreen(
                     onOpenAssistant = {
                         navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
                     },
+                    onOpenMealSuggestions = {
+                        navController.navigate("${AppRoutes.ASSISTANT}?${AppRoutes.SHOW_MEAL_SUGGESTIONS}=true") {
+                            launchSingleTop = true
+                        }
+                    },
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
                 )
                 AnimatedVisibility(
@@ -354,8 +363,17 @@ fun StudentWalletMainScreen(
             ) {
                 AuditJournalScreen(onBack = { navController.popBackStack() })
             }
-            composable(AppRoutes.ASSISTANT) {
-                AssistantScreen(onBack = { navController.popBackStack() })
+            composable(
+                route = AppRoutes.ASSISTANT_DESTINATION,
+                arguments = listOf(navArgument(AppRoutes.SHOW_MEAL_SUGGESTIONS) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }),
+            ) { entry ->
+                AssistantScreen(
+                    openMealSuggestionsOnEntry = entry.arguments?.getBoolean(AppRoutes.SHOW_MEAL_SUGGESTIONS) == true,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }

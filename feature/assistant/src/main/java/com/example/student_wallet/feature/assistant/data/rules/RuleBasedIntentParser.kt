@@ -129,7 +129,8 @@ class RuleBasedIntentParser : AiProvider {
         amount: AmountMatch,
         categoryNames: List<String>,
     ): Pair<AssistantIntent, Float> {
-        val income = (INCOME_ADD.matches(text) || CategoryKeywordMatcher.hasIncomeKeyword(text)) &&
+        val income = (INCOME_ADD.matches(text) ||
+            (CategoryKeywordMatcher.hasIncomeKeyword(text) && !RIDE_TO_WORK.containsMatchIn(text.folded))) &&
             !EXPENSE_OVERRIDE.matches(text)
         val type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
 
@@ -231,6 +232,9 @@ class RuleBasedIntentParser : AiProvider {
             "ba chuyển", "mẹ chuyển", "bố chuyển",
         )
         val EXPENSE_OVERRIDE = PhraseSet("gửi mẹ", "gửi ba", "gửi bố", "trả lương", "chuyển cho", "trả nợ")
+        val RIDE_TO_WORK = Regex(
+            """\b(?:dat|di|bat|goi)\s+(?:xe\s+)?(?:grab(?:bike|car)?|be|taxi|gojek|xanh sm|buyt|bus|om|xe)\s+(?:di|toi|den(?:\s+cho)?)\s+lam them\b""",
+        )
         val PAY_MOMO = PhraseSet("momo", "ví momo", "qua momo", "bằng momo")
         val PAY_BANK = PhraseSet(
             "ck", "chuyển khoản", "=thẻ", "quẹt thẻ", "thẻ tín dụng", "the atm", "bank", "banking",

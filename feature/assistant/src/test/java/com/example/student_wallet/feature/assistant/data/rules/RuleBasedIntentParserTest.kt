@@ -55,6 +55,24 @@ class RuleBasedIntentParserTest {
     }
 
     @Test
+    fun rideToPartTimeWorkIsTransportSpendingWhileWagesAreIncome() {
+        val beRide = add("đặt be đi làm thêm 25k")
+        assertEquals(TransactionType.EXPENSE, beRide.type)
+        assertEquals("Di chuyển", beRide.categoryName)
+        assertEquals(25_000L, beRide.amount)
+
+        val grabRide = add("đi Grab đến chỗ làm thêm 30k")
+        assertEquals(TransactionType.EXPENSE, grabRide.type)
+        assertEquals("Di chuyển", grabRide.categoryName)
+        assertEquals(30_000L, grabRide.amount)
+
+        val wages = add("nhận lương làm thêm 2tr")
+        assertEquals(TransactionType.INCOME, wages.type)
+        assertEquals("Trợ cấp / Lương", wages.categoryName)
+        assertEquals(2_000_000L, wages.amount)
+    }
+
+    @Test
     fun `payment methods`() {
         assertEquals(PaymentMethod.MOMO, add("trà sữa 45k momo").paymentMethod)
         assertEquals(PaymentMethod.BANK_TRANSFER, add("tiền trọ 2tr5 ck").paymentMethod)

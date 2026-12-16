@@ -1,5 +1,9 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,13 +23,16 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -44,11 +51,23 @@ private val mealIdeas = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MealSuggestionsSheet(initialBudget: Long, onRecord: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun MealSuggestionsSheet(
+    initialBudget: Long,
+    motionEnabled: Boolean,
+    onRecord: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var budget by rememberSaveable(initialBudget) { mutableLongStateOf(initialBudget) }
     var selectedName by rememberSaveable(initialBudget) { mutableStateOf<String?>(null) }
     val options = mealIdeas.filter { it.price <= budget }.takeLast(3)
     val selection = options.firstOrNull { it.name == selectedName }
+    val reveal = remember { Animatable(1f) }
+    LaunchedEffect(options, motionEnabled) {
+        if (motionEnabled && options.isNotEmpty()) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(230))
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -59,7 +78,7 @@ internal fun MealSuggestionsSheet(initialBudget: Long, onRecord: (String) -> Uni
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AssistantMascot(Modifier.size(62.dp), pose = MascotPose.WAVE)
+                CelebratingMascot(motionEnabled, Modifier.size(62.dp))
                 Column {
                     Text("Hôm nay ăn gì?", style = MaterialTheme.typography.headlineSmall)
                     Text("Trong mức ${MoneyFormatter.format(budget)} mỗi bữa", style = MaterialTheme.typography.bodyMedium)
@@ -82,15 +101,26 @@ internal fun MealSuggestionsSheet(initialBudget: Long, onRecord: (String) -> Uni
             }
             options.forEach { meal ->
                 val selected = meal == selection
+                val rowColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    animationSpec = if (motionEnabled) tween(180) else snap(),
+                    label = "mealSelection",
+                )
                 Surface(
                     modifier = Modifier.fillMaxWidth().selectable(
                         selected = selected, role = Role.RadioButton, onClick = { selectedName = meal.name },
                     ),
                     shape = RoundedCornerShape(14.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = rowColor,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 13.dp)
+                            .graphicsLayer {
+                                val progress = if (motionEnabled) reveal.value else 1f
+                                alpha = 0.8f + progress * 0.2f
+                                translationY = (1f - progress) * 3.dp.toPx()
+                            },
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

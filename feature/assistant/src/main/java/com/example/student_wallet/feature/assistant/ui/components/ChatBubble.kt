@@ -1,5 +1,11 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +22,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -31,12 +36,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.ui.ChatMessage
 import com.example.student_wallet.feature.assistant.ui.ChatRole
+import kotlin.math.PI
+import kotlin.math.sin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -161,13 +173,27 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ThinkingBubble(modifier: Modifier = Modifier) {
+internal fun ThinkingBubble(motionEnabled: Boolean, modifier: Modifier = Modifier) {
+    val pulse = if (motionEnabled) {
+        rememberInfiniteTransition(label = "assistantThinking").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1_600, easing = LinearEasing)),
+            label = "pulse",
+        )
+    } else null
+    val dotColor = MaterialTheme.colorScheme.primary
     Row(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        AssistantMascot(Modifier.size(36.dp), pose = MascotPose.BLINK)
+        AssistantMascot(
+            modifier = Modifier.size(36.dp).graphicsLayer {
+                rotationZ = pulse?.let { sin(it.value * 2 * PI).toFloat() * 4f } ?: 0f
+            },
+            pose = MascotPose.BLINK,
+        )
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -178,8 +204,23 @@ fun ThinkingBubble(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                 Text("Mình đang xem…", style = MaterialTheme.typography.bodyMedium)
+                Canvas(Modifier.size(width = 20.dp, height = 14.dp)) {
+                    repeat(3) { index ->
+                        val lift = pulse?.let {
+                            sin((it.value - index * 0.16f) * 2 * PI).toFloat().coerceAtLeast(0f)
+                        } ?: 0f
+                        drawCircle(
+                            color = dotColor,
+                            alpha = 0.55f + lift * 0.45f,
+                            radius = 2.dp.toPx(),
+                            center = Offset(
+                                x = size.width * (index + 1) / 4f,
+                                y = center.y - lift * 2.dp.toPx(),
+                            ),
+                        )
+                    }
+                }
             }
         }
     }
