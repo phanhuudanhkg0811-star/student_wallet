@@ -130,6 +130,15 @@ class MonthlyTrendsViewModelTest {
         assertFalse(vm.uiState.value.canGoForward)
     }
 
+    @Test fun currentMonthExcludesFutureRowsUntilTheyBecomeDue() = runTest(dispatcher) {
+        val vm = model(FakeRepository(listOf(row(72000, "2026-12-11T03:01:00Z"))))
+        assertEquals(0L, vm.uiState.value.comparison?.current?.expense)
+        clock += 60_000
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(72000L, vm.uiState.value.comparison?.current?.expense)
+    }
+
     @Test fun futureDatedRowsAreReachableWithoutChangingTheDefaultMonth() = runTest(dispatcher) {
         val vm = model(FakeRepository(listOf(row(100, "2027-01-10T00:00:00Z"))))
         assertEquals(YearMonth.of(2026, 12), vm.uiState.value.comparison?.month)

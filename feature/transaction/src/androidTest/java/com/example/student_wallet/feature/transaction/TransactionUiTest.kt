@@ -38,6 +38,21 @@ class TransactionUiTest {
 
     private val food = Category(1, "Ăn uống", "🍜", TransactionType.EXPENSE, 0xFF006C51L)
 
+    @Test fun pendingUndoBlocksImportUntilResolved() {
+        val row = Transaction(1, 5000, TransactionType.EXPENSE, 1, food.name, food.emoji,
+            "Cafe", PaymentMethod.CASH, 0)
+        var pending by mutableStateOf(listOf(PendingDeletion(row, Long.MAX_VALUE)))
+        compose.setContent {
+            Student_walletTheme {
+                TransactionContent(TransactionUiState(isLoading = false, pendingDeletions = pending),
+                    {}, {}, LedgerSearch(), {}, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Nhập sao kê").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { pending = emptyList() }
+        compose.onNodeWithText("Nhập sao kê").assertIsEnabled()
+    }
+
     @Test fun ledgerFiltersRowsAndUpdatesSignedTotals() {
         val lunch = Transaction(1, 35_000, TransactionType.EXPENSE, food.id, food.name, food.emoji,
             "Cơm trưa", PaymentMethod.CASH, System.currentTimeMillis())
