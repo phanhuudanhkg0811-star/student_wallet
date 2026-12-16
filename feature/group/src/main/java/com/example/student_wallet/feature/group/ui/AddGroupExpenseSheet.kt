@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +69,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -97,6 +105,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /**
  * 4-mode expense composer modal bottom sheet (Feature 20):
@@ -192,8 +201,38 @@ internal fun ExpenseComposerContent(
         }
     }
 
+    val neutralPrompt = if (state.splitMode == SplitMode.BY_ITEM) {
+        stringResource(R.string.group_composer_by_item_neutral_prompt)
+    } else {
+        stringResource(R.string.group_composer_neutral_prompt)
+    }
+    val validationAnnouncement = when {
+        state.submitError != null -> state.submitError
+        isUntouchedBlank -> null
+        invalidResult != null -> buildString {
+            append(invalidResult.reason)
+            if (invalidResult.discrepancyAmount != 0L) {
+                append(". Đang lệch: ")
+                append(formatNonBreakingMoney(invalidResult.discrepancyAmount, currency))
+            } else if (invalidResult.remainingBps != 0) {
+                append(". Phần trăm còn lệch: ")
+                append(String.format("%.2f%%", invalidResult.remainingBps / 100.0))
+            }
+        }
+        validResult != null && state.hasInteracted -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
+        else -> null
+    }
+    var settledValidationAnnouncement by remember { mutableStateOf<String?>(null) }
+    val view = LocalView.current
+    LaunchedEffect(validationAnnouncement) {
+        delay(500)
+        settledValidationAnnouncement = validationAnnouncement
+        validationAnnouncement?.let(view::announceForAccessibility)
+    }
+
+    Box(modifier = modifier) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
@@ -239,12 +278,6 @@ internal fun ExpenseComposerContent(
             isUntouchedBlank -> Icons.Rounded.Info
             else -> Icons.Rounded.ErrorOutline
         }
-        val neutralPrompt = if (state.splitMode == SplitMode.BY_ITEM) {
-            stringResource(R.string.group_composer_by_item_neutral_prompt)
-        } else {
-            stringResource(R.string.group_composer_neutral_prompt)
-        }
-
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -264,7 +297,16 @@ internal fun ExpenseComposerContent(
                     tint = bannerTint,
                     modifier = Modifier.size(18.dp),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            contentDescription = settledValidationAnnouncement ?: neutralPrompt
+                            if (settledValidationAnnouncement != null) {
+                                liveRegion = LiveRegionMode.Polite
+                            }
+                        },
+                ) {
                     Text(
                         text = when {
                             isBannerReady -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
@@ -326,7 +368,9 @@ internal fun ExpenseComposerContent(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             ),
-                            modifier = Modifier.width(IntrinsicSize.Min),
+                            modifier = Modifier
+                                .width(IntrinsicSize.Min)
+                                .semantics { contentDescription = "Tổng số tiền khoản chi" },
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.Center) {
                                     if (state.amountInput.isEmpty()) {
@@ -650,6 +694,7 @@ internal fun ExpenseComposerContent(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -756,7 +801,11 @@ private fun PercentageSplitSection(
                         suffix = { Text("%") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(108.dp),
+                        modifier = Modifier
+                            .width(108.dp)
+                            .semantics {
+                                contentDescription = "Phần trăm phải trả của ${member.displayName}"
+                            },
                         shape = RoundedCornerShape(14.dp),
                     )
                 }
@@ -796,7 +845,11 @@ private fun FixedSplitSection(
                         suffix = { Text(currency.symbol) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(140.dp),
+                        modifier = Modifier
+                            .width(140.dp)
+                            .semantics {
+                                contentDescription = "Số tiền phải trả của ${member.displayName}"
+                            },
                         shape = RoundedCornerShape(14.dp),
                     )
                 }

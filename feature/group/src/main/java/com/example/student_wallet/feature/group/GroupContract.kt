@@ -122,6 +122,7 @@ data class TimelineDetailState(
 data class SafeRevertConfirmState(
     val event: GroupActivityEvent,
     val isReverting: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 @Immutable

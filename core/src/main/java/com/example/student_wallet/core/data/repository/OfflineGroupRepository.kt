@@ -321,6 +321,16 @@ class OfflineGroupRepository(
             val group = groupDao.getGroupById(draft.groupId) ?: error("Nhóm không tồn tại")
             check(!group.isArchived) { "Nhóm đang lưu trữ ở chế độ chỉ đọc" }
 
+            val expenseMemberIds = buildSet {
+                add(draft.payerMemberId)
+                draft.shares.forEach { add(it.memberId) }
+                draft.items.forEach { item -> addAll(item.assignedMemberIds) }
+            }
+            val activeMemberIds = groupDao.getMemberships(draft.groupId, expenseMemberIds.toList())
+                .filter { it.status == GroupMemberStatus.ACTIVE.name }
+                .mapTo(mutableSetOf()) { it.memberId }
+            check(activeMemberIds.containsAll(expenseMemberIds)) { "Tất cả thành viên liên quan phải đang hoạt động trong nhóm" }
+
             val expenseId = groupDao.insertExpense(
                 GroupExpenseEntity(
                     groupId = draft.groupId,
@@ -390,6 +400,11 @@ class OfflineGroupRepository(
         database.withTransaction {
             val group = groupDao.getGroupById(draft.groupId) ?: error("Nhóm không tồn tại")
             check(!group.isArchived) { "Nhóm đang lưu trữ ở chế độ chỉ đọc" }
+            val memberships = groupDao.getMemberships(draft.groupId, listOf(draft.fromMemberId, draft.toMemberId))
+                .mapTo(mutableSetOf()) { it.memberId }
+            check(memberships.containsAll(listOf(draft.fromMemberId, draft.toMemberId))) {
+                "Người trả và người nhận phải là thành viên của nhóm"
+            }
             val fromMember = groupDao.getMemberById(draft.fromMemberId)
                 ?: error("Thành viên trả không tồn tại")
             val toMember = groupDao.getMemberById(draft.toMemberId)
