@@ -45,6 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.GroupType
@@ -388,19 +392,24 @@ private fun ColorSwatchRow(
     selectedColorHex: Long,
     onSelect: (Long) -> Unit,
 ) {
+    val colorNames = listOf("xanh l??", "xanh d????ng", "h??? ph??ch", "n??u", "xanh ng???c", "x??m xanh", "cam", "xanh l??")
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        GroupViewModel.AVATAR_PALETTE.forEach { hex ->
+        GroupViewModel.AVATAR_PALETTE.forEachIndexed { index, hex ->
             val selected = hex == selectedColorHex
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable { onSelect(hex) },
+                    .semantics {
+                        contentDescription = "M??u ${colorNames[index]}"
+                        this.selected = selected
+                    }
+                    .clickable(role = Role.RadioButton) { onSelect(hex) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(

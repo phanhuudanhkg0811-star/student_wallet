@@ -1,0 +1,101 @@
+# group	sentence	expected  (group: entry|question; expected: ADD|amount|E/I|category or -|CASH/BANK/MOMO/OTHER|dayOffset ; SPEND|period|E/I|category or - ; TOP|period|limit ; CMP|current|previous ; RECENT|limit ; HELP ; UNKNOWN ; period: TODAY YDAY TW LW TM LM D<n>)
+entry	bún bò 35k	ADD|35000|E|Ăn uống|CASH|0
+entry	ca phe sua da 25k	ADD|25000|E|Ăn uống|CASH|0
+entry	trà sữa 45k momo	ADD|45000|E|Ăn uống|MOMO|0
+entry	an trua com tam 30k	ADD|30000|E|Ăn uống|CASH|0
+entry	hôm qua đổ xăng 50k	ADD|50000|E|Di chuyển|CASH|-1
+entry	grab đi học 23k	ADD|23000|E|Di chuyển|CASH|0
+entry	tiền trọ tháng 11 2tr5 ck	ADD|2500000|E|Tiền trọ & điện nước|BANK|0
+entry	đóng tiền điện 350k	ADD|350000|E|Tiền trọ & điện nước|CASH|0
+entry	tien nuoc thang nay 80k	ADD|80000|E|Tiền trọ & điện nước|CASH|0
+entry	Wifi 150k chuyển khoản cho chủ nhà	ADD|150000|E|Tiền trọ & điện nước|BANK|0
+entry	mua sách giáo trình 120.000đ	ADD|120000|E|Học tập|CASH|0
+entry	photo tài liệu ôn thi 15k	ADD|15000|E|Học tập|CASH|0
+entry	đóng học phí 7tr2 chuyển khoản	ADD|7200000|E|Học tập|BANK|0
+entry	xem phim cgv với crush 180k	ADD|180000|E|Giải trí|CASH|0
+entry	nap game 100k	ADD|100000|E|Giải trí|CASH|0
+entry	đi siêu thị 230k	ADD|230000|E|Đi chợ / Mua sắm|CASH|0
+entry	đặt be đi làm thêm 25k	ADD|25000|E|Di chuyển|CASH|0
+entry	mua áo trên shopee 189k	ADD|189000|E|Đi chợ / Mua sắm|CASH|0
+entry	nhận lương 3tr	ADD|3000000|I|Trợ cấp / Lương|CASH|0
+entry	mẹ gửi 2 triệu	ADD|2000000|I|Trợ cấp / Lương|CASH|0
+entry	nhan hoc bong 5tr	ADD|5000000|I|Trợ cấp / Lương|CASH|0
+entry	hôm kia ăn lẩu với bạn 150k	ADD|150000|E|Ăn uống|CASH|-2
+entry	3 ngày trước gửi xe 5k	ADD|5000|E|Di chuyển|CASH|-3
+entry	uống trà sữa với crush hết 90 cành	ADD|90000|E|Ăn uống|CASH|0
+entry	pho 40 nghin	ADD|40000|E|Ăn uống|CASH|0
+entry	bánh mì pate 20 ngàn	ADD|20000|E|Ăn uống|CASH|0
+entry	mua thuốc cảm 45k	ADD|45000|E|-|CASH|0
+entry	taxi ra sân bay 250k	ADD|250000|E|Di chuyển|CASH|0
+entry	karaoke voi ban be 200k	ADD|200000|E|Giải trí|CASH|0
+entry	netflix 70k thẻ	ADD|70000|E|Giải trí|BANK|0
+entry	ăn sáng xôi 10k	ADD|10000|E|Ăn uống|CASH|0
+entry	tối qua ăn ốc 120k	ADD|120000|E|Ăn uống|CASH|-1
+entry	cafe 29k quẹt thẻ	ADD|29000|E|Ăn uống|BANK|0
+entry	sửa xe 80k	ADD|80000|E|Di chuyển|CASH|0
+entry	mua rau thịt ở chợ 85k	ADD|85000|E|Đi chợ / Mua sắm|CASH|0
+entry	cho bạn mượn 200k	ADD|200000|E|-|CASH|0
+entry	lương part time 1tr8	ADD|1800000|I|Trợ cấp / Lương|CASH|0
+entry	được cho 500k	ADD|500000|I|Trợ cấp / Lương|CASH|0
+entry	ba chuyen khoan 3tr	ADD|3000000|I|Trợ cấp / Lương|BANK|0
+entry	tiền thưởng câu lạc bộ 300k	ADD|300000|I|Trợ cấp / Lương|CASH|0
+entry	trả nợ thằng bạn 2 lít	ADD|200000|E|-|CASH|0
+entry	1 củ tiền nhà	ADD|1000000|E|Tiền trọ & điện nước|CASH|0
+entry	mua giày 1tr rưỡi	ADD|1500000|E|Đi chợ / Mua sắm|CASH|0
+entry	an toi 45k hom qua	ADD|45000|E|Ăn uống|CASH|-1
+entry	gửi mẹ 1tr	ADD|1000000|E|-|CASH|0
+entry	dc ba cho 300k	ADD|300000|I|Trợ cấp / Lương|CASH|0
+entry	highlands 55k momo	ADD|55000|E|Ăn uống|MOMO|0
+entry	vé xe về quê 180k	ADD|180000|E|Di chuyển|CASH|0
+entry	mua bút với vở 32k	ADD|32000|E|Học tập|CASH|0
+entry	khóa học ielts online 1.5 triệu	ADD|1500000|E|Học tập|CASH|0
+entry	ăn bún đậu với tụi nó hết 2 xị	ADD|200000|E|Ăn uống|CASH|0
+entry	đóng tiền mạng 4g 70k	ADD|70000|E|Tiền trọ & điện nước|CASH|0
+entry	shopee mua kem đánh răng 45k	ADD|45000|E|Đi chợ / Mua sắm|CASH|0
+entry	mua do an vat 30k	ADD|30000|E|Ăn uống|CASH|0
+entry	đám cưới bạn cùng lớp 500k	ADD|500000|E|-|CASH|0
+entry	120000 tiền gửi xe tháng	ADD|120000|E|Di chuyển|CASH|0
+entry	trả tiền phòng 2tr800 ck	ADD|2800000|E|Tiền trọ & điện nước|BANK|0
+entry	ăn sáng bánh cuốn 25k hqua	ADD|25000|E|Ăn uống|CASH|-1
+entry	sáng nay ăn phở 40k	ADD|40000|E|Ăn uống|CASH|0
+entry	mẹ cho 1 củ	ADD|1000000|I|Trợ cấp / Lương|CASH|0
+question	tháng này tiêu bao nhiêu	SPEND|TM|E|-
+question	hôm nay xài hết bn rồi	SPEND|TODAY|E|-
+question	tuần này ăn uống hết bao nhiêu	SPEND|TW|E|Ăn uống
+question	thang truoc tieu bao nhieu	SPEND|LM|E|-
+question	tuần trước tiền xăng xe bao nhiêu?	SPEND|LW|E|Di chuyển
+question	hôm qua mua gì	SPEND|YDAY|E|-
+question	tuần rồi đi grab tốn nhiêu	SPEND|LW|E|Di chuyển
+question	tháng này nhận được bao nhiêu tiền	SPEND|TM|I|-
+question	luong thang nay bao nhieu	SPEND|TM|I|-
+question	tháng này tiêu nhiều nhất vào gì	TOP|TM|3
+question	tuan nay xai nhieu nhat cho cai gi	TOP|TW|3
+question	top 5 danh mục tháng trước	TOP|LM|5
+question	tháng này so với tháng trước thế nào	CMP|TM|LM
+question	so sánh chi tiêu tuần này với tuần trước	CMP|TW|LW
+question	so voi thang truoc thi sao	CMP|TM|LM
+question	cho xem lịch sử chi tiêu	RECENT|5
+question	xem 10 giao dịch mới nhất	RECENT|10
+question	giao dich gan day	RECENT|5
+question	tổng chi tháng này	SPEND|TM|E|-
+question	tiền trọ tháng này hết bao nhiêu	SPEND|TM|E|Tiền trọ & điện nước
+question	tháng này đi chợ tốn bao nhiêu	SPEND|TM|E|Đi chợ / Mua sắm
+question	cafe tuần này bn tiền	SPEND|TW|E|Ăn uống
+question	bao nhiêu tiền giải trí tháng trước	SPEND|LM|E|Giải trí
+question	hom nay tieu gi chua	SPEND|TODAY|E|-
+question	chi tiêu 30 ngày gần đây	SPEND|D30|E|-
+question	tuần này thu được bao nhiêu	SPEND|TW|I|-
+question	học tập tháng này tốn bao nhiêu	SPEND|TM|E|Học tập
+question	tháng trước mẹ gửi tổng cộng bao nhiêu	SPEND|LM|I|-
+question	bạn làm được gì	HELP
+question	giúp mình với	HELP
+question	thu nhập tháng trước	SPEND|LM|I|-
+question	so với tuần trước tuần này ăn uống nhiều hơn ko	CMP|TW|LW
+question	tháng này tiêu có nhiều hơn tháng trước không	CMP|TM|LM
+question	hôm qua với hôm nay hôm nào tiêu nhiều hơn	CMP|TODAY|YDAY
+question	tiền ăn tuần trước bao nhiêu	SPEND|LW|E|Ăn uống
+question	thống kê chi tiêu tuần này	SPEND|TW|E|-
+question	tháng này mình xài hết bao nhiêu rồi?	SPEND|TM|E|-
+question	di chuyen thang nay het bn	SPEND|TM|E|Di chuyển
+question	thang nay toi tieu nhieu nhat cho viec gi vay	TOP|TM|3
+question	mấy khoản vừa nhập	RECENT|5

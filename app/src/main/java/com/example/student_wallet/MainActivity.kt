@@ -20,7 +20,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,15 +49,19 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.assistant.ui.AssistantLauncher
+import com.example.student_wallet.feature.assistant.ui.AssistantScreen
 import com.example.student_wallet.feature.budget.BudgetScreen
 import com.example.student_wallet.feature.group.GroupScreen
 import com.example.student_wallet.feature.scanner.ScannerRoutes
@@ -77,6 +84,9 @@ private object AppRoutes {
     const val GROUP = "group"
     const val SECURITY = "security"
     const val AUDIT_JOURNAL = "audit_journal"
+    const val ASSISTANT = "assistant"
+    const val SHOW_MEAL_SUGGESTIONS = "showMealSuggestions"
+    const val ASSISTANT_DESTINATION = "$ASSISTANT?$SHOW_MEAL_SUGGESTIONS={$SHOW_MEAL_SUGGESTIONS}"
 }
 
 private val bottomNavTabs = listOf(
@@ -94,6 +104,7 @@ class MainActivity : FragmentActivity() {
         val onboarding = getSharedPreferences("student_wallet_onboarding", MODE_PRIVATE)
         setContent {
             var welcomeCompleted by remember { mutableStateOf(onboarding.getBoolean("welcome_completed", false)) }
+            val isFirstWalletVisit = remember { !welcomeCompleted }
             val settingsRepository: SettingsRepository = koinInject()
             val appLockManager: AppLockManager = koinInject()
             val settings by settingsRepository.observeSettings()
@@ -135,7 +146,11 @@ class MainActivity : FragmentActivity() {
                             label = "welcomeToWallet",
                         ) { completed ->
                             if (completed) {
-                                StudentWalletMainScreen(settings = settings, isAppLocked = lockState.isLocked)
+                                StudentWalletMainScreen(
+                                    settings = settings,
+                                    isAppLocked = lockState.isLocked,
+                                    isFirstWalletVisit = isFirstWalletVisit,
+                                )
                             } else {
                                 WelcomeScreen(
                                     onContinue = {
@@ -178,7 +193,11 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false) {
+fun StudentWalletMainScreen(
+    settings: UserSettings,
+    isAppLocked: Boolean = false,
+    isFirstWalletVisit: Boolean = false,
+) {
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -207,28 +226,50 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
     }
 
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
+    val showAssistantFab = !isAppLocked &&
+        (showFab || currentRoute == AppRoutes.BUDGET || currentRoute == AppRoutes.GROUP)
     val showBottomBar = !isAppLocked && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            AnimatedVisibility(
-                visible = showFab,
-                enter = scaleIn(WalletMotion.SnappySpring) + fadeIn(tween(180)),
-                exit = scaleOut(tween(150)) + fadeOut(tween(140)),
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FloatingActionButton(
-                    onClick = openQuickAddTransaction,
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 4.dp,
-                        pressedElevation = 1.dp,
-                    ),
+                AssistantLauncher(
+                    visible = showAssistantFab,
+                    isHome = currentRoute == AppRoutes.HOME,
+                    isBudgetOpen = currentRoute == AppRoutes.BUDGET,
+                    isFirstWalletVisit = isFirstWalletVisit,
+                    onOpenAssistant = {
+                        navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
+                    },
+                    onOpenMealSuggestions = {
+                        navController.navigate("${AppRoutes.ASSISTANT}?${AppRoutes.SHOW_MEAL_SUGGESTIONS}=true") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
+                )
+                AnimatedVisibility(
+                    visible = showFab,
+                    enter = scaleIn(WalletMotion.SnappySpring) + fadeIn(tween(180)),
+                    exit = scaleOut(tween(150)) + fadeOut(tween(140)),
                 ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = "Thêm giao dịch")
+                    FloatingActionButton(
+                        onClick = openQuickAddTransaction,
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = 4.dp,
+                            pressedElevation = 1.dp,
+                        ),
+                    ) {
+                        Icon(imageVector = Icons.Filled.Add, contentDescription = "Thêm giao dịch")
+                    }
                 }
             }
         },
@@ -321,6 +362,18 @@ fun StudentWalletMainScreen(settings: UserSettings, isAppLocked: Boolean = false
                 },
             ) {
                 AuditJournalScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = AppRoutes.ASSISTANT_DESTINATION,
+                arguments = listOf(navArgument(AppRoutes.SHOW_MEAL_SUGGESTIONS) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }),
+            ) { entry ->
+                AssistantScreen(
+                    openMealSuggestionsOnEntry = entry.arguments?.getBoolean(AppRoutes.SHOW_MEAL_SUGGESTIONS) == true,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }

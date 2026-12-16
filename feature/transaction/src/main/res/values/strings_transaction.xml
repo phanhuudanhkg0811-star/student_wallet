@@ -41,6 +41,7 @@
     <string name="transaction_no_results">Không có giao dịch phù hợp. Thử đổi từ khóa hoặc đặt lại bộ lọc.</string>
     <string name="transaction_add">Thêm giao dịch</string>
     <string name="transaction_edit">Sửa giao dịch</string>
+    <string name="transaction_create_similar">Tạo giao dịch tương tự</string>
     <string name="transaction_details">Chi tiết giao dịch</string>
     <string name="transaction_today">Hôm nay</string>
     <string name="transaction_yesterday">Hôm qua</string>

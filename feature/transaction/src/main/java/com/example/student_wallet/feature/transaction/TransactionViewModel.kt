@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -67,7 +68,9 @@ class TransactionViewModel internal constructor(
         val rows: List<Transaction>,
         val tokens: List<String> = emptyList(),
         val failed: Boolean = false,
-    )
+    ) {
+        val summary = LedgerSummary(rows)
+    }
 
     init { addCloseable(index) }
 
@@ -81,8 +84,13 @@ class TransactionViewModel internal constructor(
     val messages = notices.receiveAsFlow()
 
     private val snapshot = reload.flatMapLatest {
-        combine(repository.observeTransactions(), repository.observeCategories(), settings.observeSettings()) { rows, categories, preferences ->
-            Snapshot(rows.filterNot { it.isDeleted }.sortedWith(compareByDescending<Transaction> { it.timestampEpochMillis }.thenByDescending { it.id }), categories, preferences)
+        val active = repository.observeTransactions().mapLatest { rows ->
+            rows.filterNot { it.isDeleted }.sortedWith(
+                compareByDescending<Transaction> { it.timestampEpochMillis }.thenByDescending { it.id },
+            )
+        }.flowOn(searchDispatcher)
+        combine(active, repository.observeCategories(), settings.observeSettings()) { rows, categories, preferences ->
+            Snapshot(rows, categories, preferences)
         }.catch { error ->
             if (error is CancellationException) throw error
             emit(Snapshot(failed = true))
@@ -104,14 +112,14 @@ class TransactionViewModel internal constructor(
                     Results(data, query, emptyList(), failed = true)
                 }
             }
-        }
+        }.flowOn(searchDispatcher)
 
     val uiState = combine(results, local) { result, state ->
         val data = result.data
         TransactionUiState(
             isLoading = false, loadFailed = data.failed, transactions = data.transactions,
             categories = data.categories, currency = data.settings.currency,
-            visibleTransactions = result.rows, appliedSearch = result.query,
+            visibleTransactions = result.rows, appliedSearch = result.query, summary = result.summary,
             highlights = result.tokens, searchFailed = result.failed,
             draft = state.draft, selected = state.selectedId?.let { id -> data.transactions.find { it.id == id } },
             formError = state.formError, isMutating = state.isMutating, pendingDeletions = state.pending,
@@ -119,6 +127,19 @@ class TransactionViewModel internal constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionUiState())
 
     fun retry() { reload.value++ }
+    fun prepareSearch() {
+        val rows = uiState.value.transactions
+        if (rows.isEmpty()) return
+        viewModelScope.launch(searchDispatcher) {
+            try {
+                index.prepare(rows)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The first search retries preparation and surfaces any persistent error.
+            }
+        }
+    }
     fun search(value: LedgerSearch) { criteria.value = value }
     fun showDetails(id: Long) { local.update { it.copy(selectedId = id) } }
     fun closeDetails() { local.update { it.copy(selectedId = null) } }
@@ -137,6 +158,12 @@ class TransactionViewModel internal constructor(
     fun edit(transaction: Transaction) {
         if (local.value.isMutating) return
         local.update { it.copy(draft = TransactionDraft.from(transaction), selectedId = null, formError = null) }
+    }
+
+    fun createSimilar(transaction: Transaction) {
+        if (local.value.isMutating) return
+        val draft = TransactionDraft.from(transaction).copy(original = null, timestamp = now())
+        local.update { it.copy(draft = draft, selectedId = null, formError = null) }
     }
 
     fun dismissEditor() {

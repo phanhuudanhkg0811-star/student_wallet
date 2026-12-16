@@ -115,6 +115,66 @@ class TransactionViewModelTest {
         assertEquals(0, repo.inserts)
     }
 
+    @Test fun createSimilarOpensAnIndependentDraftWithoutWriting() = runTest(dispatcher) {
+        val row = transaction(5).copy(paymentMethod = PaymentMethod.MOMO, receiptImagePath = "/receipts/original.webp")
+        val (vm, repo) = model(FakeRepository(listOf(row)))
+        vm.showDetails(row.id); runCurrent()
+        vm.createSimilar(row); runCurrent()
+
+        val draft = requireNotNull(vm.uiState.value.draft)
+        assertNull(draft.original)
+        assertEquals(row.amount.toString(), draft.expression)
+        assertEquals(row.type, draft.type)
+        assertEquals(row.categoryId, draft.categoryId)
+        assertEquals(row.paymentMethod, draft.paymentMethod)
+        assertEquals(row.note, draft.note)
+        assertEquals(1234L, draft.timestamp)
+        assertNull(vm.uiState.value.selected)
+        assertEquals(0, repo.inserts)
+        vm.dismissEditor(); runCurrent()
+        assertNull(vm.uiState.value.draft)
+        assertEquals(listOf(row), repo.rows.value)
+    }
+
+    @Test fun createSimilarSavesANewRowWithoutReceiptAndGuardsDoubleSave() = runTest(dispatcher) {
+        val row = transaction(5).copy(type = TransactionType.INCOME, categoryId = 7,
+            categoryName = "Trợ cấp / Lương", categoryEmoji = "💸", receiptImagePath = "/receipts/original.webp")
+        val (vm, repo) = model(FakeRepository(listOf(row)))
+        vm.createSimilar(row); runCurrent()
+        repo.saveGate = CompletableDeferred()
+        vm.save(); vm.save(); runCurrent()
+        assertTrue(vm.uiState.value.isMutating)
+        vm.createSimilar(transaction(6)); runCurrent()
+        assertEquals(TransactionType.INCOME, vm.uiState.value.draft?.type)
+        repo.saveGate!!.complete(Unit); runCurrent()
+
+        assertEquals(1, repo.inserts)
+        assertEquals(row, repo.rows.value.first { it.id == row.id })
+        val saved = repo.rows.value.single { it.id != row.id }
+        assertEquals(row.copy(id = saved.id, timestampEpochMillis = 1234, receiptImagePath = null), saved)
+        assertNull(vm.uiState.value.draft)
+        assertEquals(TransactionMessage.Created, vm.messages.first())
+    }
+
+    @Test fun createSimilarStillValidatesCategoryAndCanRetryStorageFailure() = runTest(dispatcher) {
+        val row = transaction(5).copy(categoryId = 999)
+        val (vm, repo) = model(FakeRepository(listOf(row)))
+        vm.createSimilar(row); runCurrent()
+        vm.save(); runCurrent()
+        assertEquals(TransactionMessage.CategoryRequired, vm.uiState.value.formError)
+        assertEquals(0, repo.inserts)
+        vm.changeDraft { it.copy(categoryId = 1) }; runCurrent()
+        repo.failWrites = true
+        vm.save(); runCurrent()
+        assertEquals(TransactionMessage.StorageFailure, vm.uiState.value.formError)
+        assertNotNull(vm.uiState.value.draft)
+        assertEquals(listOf(row), repo.rows.value)
+        repo.failWrites = false
+        vm.save(); runCurrent()
+        assertEquals(1, repo.inserts)
+        assertNull(vm.uiState.value.draft)
+    }
+
     @Test fun editingAnExternallyDeletedRowDoesNotRecreateIt() = runTest(dispatcher) {
         val row = transaction(5)
         val (vm, repo) = model(FakeRepository(listOf(row)))

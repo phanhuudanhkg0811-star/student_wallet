@@ -27,6 +27,7 @@ import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.MinCashFlowOptimizer
+import com.example.student_wallet.feature.group.domain.SplitCalculationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -300,6 +302,105 @@ class GroupViewModelTest {
         viewModel.onIntent(GroupIntent.SelectTimelineTypeFilter(TimelineTypeFilter.REVERT))
         assertEquals(1, viewModel.uiState.value.filteredTimelineEvents.size)
         assertEquals(GroupActivityType.REVERT_SETTLEMENT, viewModel.uiState.value.filteredTimelineEvents.single().eventType)
+    }
+
+    private suspend fun TestScope.openItemizedExpense() {
+        val (groupId, _, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Bữa trưa"))
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
+    }
+
+    private fun addLineItem(name: String, amount: Long) {
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemName(name))
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemAmount(amount.toString()))
+        viewModel.onIntent(GroupIntent.AddLineItemToComposer)
+    }
+
+    @Test
+    fun removeLineItem_recalculatesTotalAndSavesOnlyRemainingShares() = runTest {
+        openItemizedExpense()
+        addLineItem("Cơm", 50_000L)
+        addLineItem("Nước", 30_000L)
+        assertEquals("80000", viewModel.uiState.value.expenseComposer!!.amountInput)
+
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
+        val composer = viewModel.uiState.value.expenseComposer!!
+        assertEquals("50000", composer.amountInput)
+        assertTrue(composer.validation is SplitCalculationResult.Valid)
+
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        advanceUntilIdle()
+        val saved = viewModel.uiState.value.activeExpenses.single()
+        assertEquals(50_000L, saved.totalAmount)
+        assertEquals("Cơm", saved.items.single().itemName)
+        assertEquals(listOf(25_000L, 25_000L), saved.shares.map { it.shareAmount })
+    }
+
+    @Test
+    fun removeLineItem_lastItemClearsAutoTotalAndAllowsReplacement() = runTest {
+        openItemizedExpense()
+        addLineItem("Cơm", 50_000L)
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(0))
+        val empty = viewModel.uiState.value.expenseComposer!!
+        assertEquals("", empty.amountInput)
+        assertTrue(empty.hasInteracted)
+        assertTrue(empty.validation is SplitCalculationResult.Invalid)
+
+        addLineItem("Phở", 40_000L)
+        val replacement = viewModel.uiState.value.expenseComposer!!
+        assertEquals("40000", replacement.amountInput)
+        assertTrue(replacement.validation is SplitCalculationResult.Valid)
+    }
+
+    @Test
+    fun removeLineItem_keepsManualTotalEvenWhenItMatchedItems() = runTest {
+        openItemizedExpense()
+        addLineItem("Cơm", 50_000L)
+        addLineItem("Nước", 30_000L)
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("80000"))
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
+
+        val composer = viewModel.uiState.value.expenseComposer!!
+        assertEquals("80000", composer.amountInput)
+        assertEquals(30_000L, (composer.validation as SplitCalculationResult.Invalid).discrepancyAmount)
+    }
+
+    @Test
+    fun removeLineItem_clearedManualAmountResumesAutomaticTotals() = runTest {
+        openItemizedExpense()
+        addLineItem("Cơm", 50_000L)
+        addLineItem("Nước", 30_000L)
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("100000"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount(""))
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
+        assertEquals("80000", viewModel.uiState.value.expenseComposer!!.amountInput)
+
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(0))
+        val composer = viewModel.uiState.value.expenseComposer!!
+        assertEquals("30000", composer.amountInput)
+        assertTrue(composer.validation is SplitCalculationResult.Valid)
+    }
+
+    @Test
+    fun removeLineItem_preservesPresetAcrossFurtherItemEdits() = runTest {
+        openItemizedExpense()
+        addLineItem("Cơm", 50_000L)
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
+        viewModel.onIntent(GroupIntent.ApplyExpenseAmountPreset(50_000L))
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
+        addLineItem("Nước", 30_000L)
+        assertEquals("50000", viewModel.uiState.value.expenseComposer!!.amountInput)
+
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Valid)
     }
 
     @Test

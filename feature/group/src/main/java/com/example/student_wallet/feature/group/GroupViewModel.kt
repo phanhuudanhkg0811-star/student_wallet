@@ -295,20 +295,8 @@ class GroupViewModel(
             GroupIntent.OpenExpenseComposer -> openExpenseComposer()
             GroupIntent.DismissExpenseComposer -> _uiState.update { it.copy(expenseComposer = null) }
             is GroupIntent.UpdateExpenseTitle -> updateComposer { copy(title = intent.value, submitError = null) }
-            is GroupIntent.UpdateExpenseAmount -> updateComposerAndValidate {
-                copy(
-                    amountInput = intent.value.filter(Char::isDigit),
-                    hasInteracted = true,
-                    submitError = null,
-                )
-            }
-            is GroupIntent.ApplyExpenseAmountPreset -> updateComposerAndValidate {
-                copy(
-                    amountInput = intent.amount.toString(),
-                    hasInteracted = true,
-                    submitError = null,
-                )
-            }
+            is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(intent.value.filter(Char::isDigit))
+            is GroupIntent.ApplyExpenseAmountPreset -> setExpenseAmount(intent.amount.toString())
             is GroupIntent.UpdateExpenseDate -> updateComposer { copy(expenseAtMillis = intent.epochMillis, submitError = null) }
             is GroupIntent.UpdateExpenseNote -> updateComposer {
                 copy(
@@ -323,11 +311,15 @@ class GroupViewModel(
                 copy(payerMemberId = intent.memberId, submitError = null)
             }
             is GroupIntent.SelectExpenseSplitMode -> updateComposerAndValidate {
-                copy(
-                    splitMode = intent.mode,
-                    hasInteracted = hasInteracted || amountInput.isNotBlank() || lineItems.isNotEmpty(),
-                    submitError = null,
-                )
+                if (intent.mode == SplitMode.BY_ITEM) {
+                    withLineItems(lineItems).copy(splitMode = intent.mode)
+                } else {
+                    copy(
+                        splitMode = intent.mode,
+                        hasInteracted = hasInteracted || amountInput.isNotBlank() || lineItems.isNotEmpty(),
+                        submitError = null,
+                    )
+                }
             }
             is GroupIntent.ToggleExpenseParticipant -> toggleExpenseParticipant(intent.memberId)
             is GroupIntent.UpdatePercentageInput -> updateComposerAndValidate {
@@ -360,8 +352,7 @@ class GroupViewModel(
             }
             GroupIntent.AddLineItemToComposer -> addLineItemToComposer()
             is GroupIntent.RemoveLineItemFromComposer -> updateComposerAndValidate {
-                val next = lineItems.filterIndexed { idx, _ -> idx != intent.index }
-                copy(lineItems = next, submitError = null)
+                withLineItems(lineItems.filterIndexed { idx, _ -> idx != intent.index })
             }
             GroupIntent.SubmitExpenseComposer -> submitExpense()
 
@@ -826,6 +817,27 @@ class GroupViewModel(
         }
     }
 
+    private fun setExpenseAmount(amount: String) {
+        updateComposerAndValidate {
+            copy(
+                amountInput = amount,
+                hasExplicitAmount = amount.isNotEmpty(),
+                hasInteracted = true,
+                submitError = null,
+            )
+        }
+    }
+
+    private fun ExpenseComposerState.withLineItems(items: List<LineItemDraftInput>) = copy(
+        lineItems = items,
+        amountInput = when {
+            hasExplicitAmount -> amountInput
+            items.isEmpty() -> ""
+            else -> items.sumOf { it.itemAmount }.toString()
+        },
+        submitError = null,
+    )
+
     private fun addLineItemToComposer() {
         val composer = _uiState.value.expenseComposer ?: return
         val itemName = composer.newItemName.trim()
@@ -842,25 +854,16 @@ class GroupViewModel(
             updateComposer { copy(submitError = "Chọn ít nhất 1 người cho món này", errorTrigger = errorTrigger + 1) }
             return
         }
-        val nextItems = composer.lineItems + LineItemDraftInput(
+        val item = LineItemDraftInput(
             itemName = itemName,
             itemAmount = itemAmount,
             assignedMemberIds = composer.newItemAssigneeIds,
         )
-        val totalFromItems = nextItems.sumOf { it.itemAmount }
-        val nextAmountText = if (composer.amountInput.isBlank() || composer.amountInput.toLongOrNull() == composer.lineItems.sumOf { it.itemAmount }) {
-            totalFromItems.toString()
-        } else {
-            composer.amountInput
-        }
         updateComposerAndValidate {
-            copy(
-                lineItems = nextItems,
-                amountInput = nextAmountText,
+            withLineItems(lineItems + item).copy(
                 newItemName = "",
                 newItemAmountInput = "",
                 hasInteracted = true,
-                submitError = null,
             )
         }
     }
