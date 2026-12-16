@@ -94,6 +94,7 @@ data class ExpenseComposerState(
     val isSaving: Boolean = false,
     val hasInteracted: Boolean = false,
     val isNoteExpanded: Boolean = false,
+    val hasExplicitAmount: Boolean = amountInput.isNotEmpty(),
 )
 
 @Immutable
