@@ -26,6 +26,7 @@ import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.MinCashFlowOptimizer
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
 import kotlinx.coroutines.CompletableDeferred
