@@ -16,6 +16,7 @@ import com.example.student_wallet.core.data.repository.OfflineTransactionReposit
 import com.example.student_wallet.core.domain.export.ReportExporter
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
 import org.koin.android.ext.koin.androidContext
@@ -48,6 +49,7 @@ val coreModule = module {
         )
     }
     single<TransactionRepository> { get<OfflineTransactionRepository>() }
+    single<ReceiptLinks> { get<OfflineTransactionRepository>() }
     single<TransactionEditor> { get<OfflineTransactionRepository>() }
 
     single<GroupRepository> {
