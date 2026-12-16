@@ -1,7 +1,7 @@
 # Tổng hợp tính năng StudentWallet
 
 Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều **6 tính năng / thành viên** (xem bảng phân công chi tiết tại [TEAM_ALLOCATION.md](TEAM_ALLOCATION.md)).
-*(Các tính năng **02, 06, 08, 14** tạm đánh dấu **`[TBD]`** — 4 bạn được **tự do đề xuất ý tưởng, không bị ràng buộc phải khớp với module hiện tại** và có thể làm vào giai đoạn cuối).*
+*(Các tính năng **02, 06, 08** tạm đánh dấu **`[TBD]`** — mỗi người phụ trách có thể đề xuất ý tưởng thuộc bất kỳ module nào và làm vào giai đoạn cuối).*
 
 ---
 
@@ -16,12 +16,12 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | **17** | Bulk Data Import (CSV / Excel) | Đọc sao kê `.csv`, `.xlsx`, bảng Preview, map cột, import trên Coroutine IO, lọc trùng lặp. |
 | **26** | Periodic Trend Comparison | Phân tích biến động thu/chi theo từng tháng (MoM), tự sinh nhận xét xu hướng, tính Savings Rate. |
 
-## 2. Module `:feature:scanner` — Phụ trách: Phi Hoang Duc (`6 tính năng`)
+## 2. Modules `:feature:scanner` và `:feature:assistant` — Phụ trách: Phi Hoang Duc (`6 tính năng`)
 
 | ID | Tính năng | Mô tả ngắn & Công nghệ |
 | :-: | :--- | :--- |
 | **13** | Automatic Receipt Capture | CameraX + thuật toán Laplacian variance tự chụp khi ảnh nét nhất, hỗ trợ flash, tap-to-focus, chọn từ Gallery. |
-| **14** | `[TBD - Duc tự chọn]` | *Tự do đề xuất ý tưởng (không bắt buộc thuộc scanner; có thể làm cuối).* |
+| **14** | Trợ lý tài chính AI | [`:feature:assistant`](../feature/assistant/README.md) nhận câu nói hoặc câu gõ tiếng Việt, phân tích câu thông dụng trên máy và dùng Gemini qua Firebase AI Logic để nhận diện ý định cho câu phức tạp. App tính số liệu từ Room và luôn yêu cầu xác nhận trước khi lưu giao dịch. |
 | **15** | Receipt Verification & Matching | Review Assistant đối chiếu ảnh gốc + dữ liệu OCR, sửa nhanh, tự map danh mục (`WinMart -> Groceries`), lưu WebP. |
 | **16** | VietQR & MoMo QR Reader | ML Kit Barcode Scanning giải mã chuẩn EMVCo, tách STK, ngân hàng, số tiền, nội dung chuyển khoản vào form. |
 | **18** | Local Receipt Image Library | Xem ảnh hóa đơn độ phân giải cao với Coil, hỗ trợ xoay `90°`, zoom, xóa giải phóng bộ nhớ. |

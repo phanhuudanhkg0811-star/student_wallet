@@ -1,0 +1,136 @@
+package com.example.student_wallet.feature.assistant.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CompareArrows
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.assistant.ui.QuickStatsShortcut
+
+private val shortcutsBySection = QuickStatsShortcut.entries.groupBy(QuickStatsShortcut::section)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun QuickStatsSheet(
+    cloudCallsToday: Int?,
+    dailyCloudLimit: Int,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ) {
+            item {
+                Text(
+                    "Thống kê nhanh",
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    "Tính từ giao dịch trong sổ trên máy",
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            for ((section, shortcuts) in shortcutsBySection) {
+                item(key = section.name) {
+                    Text(
+                        section.title,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp).semantics { heading() },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                items(shortcuts, key = { it.name }) { shortcut ->
+                    QuickStatsRow(shortcut, onClick = { onSelect(shortcut.question) })
+                }
+            }
+            if (cloudCallsToday != null) {
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
+                    Text(
+                        "Gemini hôm nay · $cloudCallsToday/$dailyCloudLimit lượt",
+                        modifier = Modifier.padding(top = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickStatsRow(shortcut: QuickStatsShortcut, onClick: () -> Unit) {
+    val icon = when (shortcut) {
+        QuickStatsShortcut.TODAY_SPENDING -> Icons.Outlined.Today
+        QuickStatsShortcut.MONTHLY_INCOME -> Icons.Outlined.AccountBalanceWallet
+        QuickStatsShortcut.MONTHLY_FOOD_SPENDING -> Icons.Outlined.RestaurantMenu
+        QuickStatsShortcut.TOP_CATEGORIES -> Icons.Outlined.PieChart
+        QuickStatsShortcut.MONTH_COMPARISON -> Icons.Outlined.CompareArrows
+        QuickStatsShortcut.RECENT_TRANSACTIONS -> Icons.Outlined.History
+        QuickStatsShortcut.WEEK_SPENDING -> Icons.Outlined.DateRange
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+        Text(shortcut.question, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+}

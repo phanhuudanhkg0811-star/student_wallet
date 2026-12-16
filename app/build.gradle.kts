@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+if (layout.projectDirectory.file("google-services.json").asFile.isFile) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.example.student_wallet"
     compileSdk {
@@ -42,9 +46,13 @@ dependencies {
     implementation(project(":feature:budget"))
     implementation(project(":feature:group"))
     implementation(project(":feature:security"))
+    implementation(project(":feature:assistant"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

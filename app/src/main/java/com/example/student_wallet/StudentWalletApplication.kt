@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.example.student_wallet.core.di.coreModule
+import com.example.student_wallet.feature.assistant.di.assistantModule
 import com.example.student_wallet.feature.budget.BudgetAlertMonitor
 import com.example.student_wallet.feature.budget.budgetModule
 import com.example.student_wallet.feature.group.di.groupModule
@@ -11,6 +12,7 @@ import com.example.student_wallet.feature.scanner.di.scannerModule
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.transaction.di.transactionModule
+import com.google.firebase.FirebaseApp
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -24,10 +26,13 @@ class StudentWalletApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (FirebaseApp.initializeApp(this) != null) {
+            AppCheckInstaller.install()
+        }
         startKoin {
             androidLogger()
             androidContext(this@StudentWalletApplication)
-            modules(coreModule, securityModule, scannerModule, transactionModule, budgetModule, groupModule)
+            modules(coreModule, securityModule, scannerModule, transactionModule, budgetModule, groupModule, assistantModule)
         }
 
         budgetAlertMonitor.start()
