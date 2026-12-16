@@ -773,6 +773,52 @@ class GroupViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun amountSanitizationAndValidation_enforceAmountPolicyLimits() = runTest {
+        val (groupId, _, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+
+        // Strips non-digits and caps at 9 digits
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("abc12.345đ"))
+        assertEquals("12345", viewModel.uiState.value.expenseComposer!!.amountInput)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("9".repeat(20)))
+        assertEquals("999999999", viewModel.uiState.value.expenseComposer!!.amountInput)
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Invalid)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("999000001"))
+        assertEquals("999000001", viewModel.uiState.value.expenseComposer!!.amountInput)
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Invalid)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("999000000"))
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Valid)
+
+        // Fixed and line item inputs also cap at 9 digits
+        viewModel.onIntent(GroupIntent.UpdateFixedAmountInput(1L, "8".repeat(20)))
+        assertEquals("888888888", viewModel.uiState.value.expenseComposer!!.fixedInputs[1L])
+
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemAmount("7".repeat(20)))
+        assertEquals("777777777", viewModel.uiState.value.expenseComposer!!.newItemAmountInput)
+    }
+
+    @Test
+    fun expenseComposerState_hasUnsavedChangesReflectsEditableFields() {
+        val base = ExpenseComposerState(groupId = 1L, payerMemberId = 1L)
+        assertFalse(base.hasUnsavedChanges)
+        assertTrue(base.copy(title = "Bữa trưa").hasUnsavedChanges)
+        assertTrue(base.copy(amountInput = "50000").hasUnsavedChanges)
+        assertTrue(base.copy(note = "Ghi chú").hasUnsavedChanges)
+        assertTrue(base.copy(newItemName = "Trà sữa").hasUnsavedChanges)
+        assertTrue(base.copy(newItemAmountInput = "35000").hasUnsavedChanges)
+        assertTrue(
+            base.copy(
+                lineItems = listOf(LineItemDraftInput(itemName = "Món 1", itemAmount = 20_000L, assignedMemberIds = listOf(1L))),
+            ).hasUnsavedChanges,
+        )
+    }
+
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow

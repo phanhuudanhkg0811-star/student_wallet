@@ -568,7 +568,7 @@ fun SafeRevertConfirmDialog(
                 ),
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(if (state.isReverting) "Đang hoàn tác..." else "Hoàn tác ngay")
+                Text(if (state.isReverting) "Đang hoàn tác…" else "Hoàn tác ngay")
             }
         },
         dismissButton = {

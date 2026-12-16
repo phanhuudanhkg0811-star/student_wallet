@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.export.ReportExporter
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.DebtSettlement
 import com.example.student_wallet.core.domain.model.DebtSettlementDraft
 import com.example.student_wallet.core.domain.model.ExpenseGroup
@@ -280,7 +281,7 @@ class GroupViewModel(
             GroupIntent.OpenExpenseComposer -> openExpenseComposer()
             GroupIntent.DismissExpenseComposer -> _uiState.update { it.copy(expenseComposer = null) }
             is GroupIntent.UpdateExpenseTitle -> updateComposer { copy(title = intent.value, submitError = null) }
-            is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(intent.value.filter(Char::isDigit))
+            is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(AmountPolicy.sanitizeDigits(intent.value))
             is GroupIntent.ApplyExpenseAmountPreset -> setExpenseAmount(intent.amount.toString())
             is GroupIntent.UpdateExpenseDate -> updateComposer { copy(expenseAtMillis = intent.epochMillis, submitError = null) }
             is GroupIntent.UpdateExpenseNote -> updateComposer {
@@ -316,7 +317,7 @@ class GroupViewModel(
                 )
             }
             is GroupIntent.UpdateFixedAmountInput -> updateComposerAndValidate {
-                val digits = intent.value.filter(Char::isDigit)
+                val digits = AmountPolicy.sanitizeDigits(intent.value)
                 copy(
                     fixedInputs = fixedInputs + (intent.memberId to digits),
                     hasInteracted = true,
@@ -325,7 +326,7 @@ class GroupViewModel(
             }
             is GroupIntent.UpdateNewLineItemName -> updateComposer { copy(newItemName = intent.value, submitError = null) }
             is GroupIntent.UpdateNewLineItemAmount -> updateComposer {
-                copy(newItemAmountInput = intent.value.filter(Char::isDigit), submitError = null)
+                copy(newItemAmountInput = AmountPolicy.sanitizeDigits(intent.value), submitError = null)
             }
             is GroupIntent.ToggleNewLineItemAssignee -> updateComposer {
                 val updated = if (intent.memberId in newItemAssigneeIds) {
@@ -346,7 +347,7 @@ class GroupViewModel(
             is GroupIntent.UpdateSettlementAmount -> _uiState.update {
                 it.copy(
                     settlementConfirm = it.settlementConfirm?.copy(
-                        amountInput = intent.value.filter(Char::isDigit),
+                        amountInput = AmountPolicy.sanitizeDigits(intent.value),
                         errorMessage = null,
                     ),
                 )
@@ -826,13 +827,13 @@ class GroupViewModel(
     private fun addLineItemToComposer() {
         val composer = _uiState.value.expenseComposer ?: return
         val itemName = composer.newItemName.trim()
-        val itemAmount = composer.newItemAmountInput.toLongOrNull() ?: 0L
+        val itemAmount = AmountPolicy.parsePositive(composer.newItemAmountInput)
         if (itemName.isEmpty()) {
             updateComposer { copy(submitError = "Nhập tên món", errorTrigger = errorTrigger + 1) }
             return
         }
-        if (itemAmount <= 0L) {
-            updateComposer { copy(submitError = "Giá món phải lớn hơn 0", errorTrigger = errorTrigger + 1) }
+        if (itemAmount == null) {
+            updateComposer { copy(submitError = "Giá món phải lớn hơn 0 và không quá 999.000.000 đ", errorTrigger = errorTrigger + 1) }
             return
         }
         if (composer.newItemAssigneeIds.isEmpty()) {
@@ -961,8 +962,8 @@ class GroupViewModel(
     private fun submitSettlement() {
         val confirm = _uiState.value.settlementConfirm ?: return
         if (confirm.isSaving) return
-        val amount = confirm.amountInput.toLongOrNull() ?: 0L
-        if (amount !in ExpenseSplitCalculator.MIN_AMOUNT..ExpenseSplitCalculator.MAX_AMOUNT) {
+        val amount = AmountPolicy.parsePositive(confirm.amountInput)
+        if (amount == null) {
             _uiState.update {
                 it.copy(
                     settlementConfirm = confirm.copy(

@@ -88,8 +88,18 @@ class GroupExpenseAccessibilityTest {
         compose.onNodeWithContentDescription("Còn thiếu 40000 đ", substring = true).assert(polite)
         compose.runOnIdle {
             state.value = state.value.copy(
+                title = "",
                 validation = ExpenseSplitCalculator.calculateFixed(50_000L, listOf(1L to 50_000L)),
             )
+        }
+        compose.waitUntil(2_000) {
+            compose.onAllNodes(
+                androidx.compose.ui.test.hasContentDescription("Nhập tiêu đề để lưu", substring = true),
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Khớp 0\u00A0đ · Nhập tiêu đề để lưu").assert(polite)
+        compose.runOnIdle {
+            state.value = state.value.copy(title = "Unrelated title edit")
         }
         compose.waitUntil(2_000) {
             compose.onAllNodes(

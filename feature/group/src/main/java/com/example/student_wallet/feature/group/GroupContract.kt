@@ -95,7 +95,15 @@ data class ExpenseComposerState(
     val hasInteracted: Boolean = false,
     val isNoteExpanded: Boolean = false,
     val hasExplicitAmount: Boolean = amountInput.isNotEmpty(),
-)
+) {
+    val hasUnsavedChanges: Boolean
+        get() = title.isNotBlank() ||
+            amountInput.isNotBlank() ||
+            note.isNotBlank() ||
+            lineItems.isNotEmpty() ||
+            newItemName.isNotBlank() ||
+            newItemAmountInput.isNotBlank()
+}
 
 @Immutable
 data class SettlementConfirmState(
