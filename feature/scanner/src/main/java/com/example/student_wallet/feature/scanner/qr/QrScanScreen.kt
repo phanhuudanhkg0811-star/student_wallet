@@ -335,10 +335,7 @@ private fun ResultPane(
         Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             state.savedTransaction?.let { saved ->
-                val recipient = payment.recipientName?.takeIf { it.isNotBlank() }
-                    ?: payment.accountNumber?.let { "${PaymentQrDraftMapper.accountLabel(payment).lowercase()} ${maskedAccount(it)}" }
-                    ?: PaymentQrDraftMapper.sourceLabel(payment.source)
-                SavedConfirmation("Đã ghi sổ ${MoneyFormatter.format(saved.amount)} cho $recipient vào danh mục ${saved.categoryName}.")
+                SavedConfirmation(qrSaveConfirmation(payment, saved))
             }
             Text(NO_TRANSFER_NOTICE, style = MaterialTheme.typography.bodyMedium)
             ScannerAction("Xong", onClick = onExit)
