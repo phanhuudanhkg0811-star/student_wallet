@@ -42,6 +42,7 @@ internal fun TransactionDetails(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    onCreateSimilar: () -> Unit,
     originY: Float = .5f,
     categoryColorHex: Long? = null,
 ) {
@@ -87,6 +88,12 @@ internal fun TransactionDetails(
                 Icon(Icons.Outlined.Edit, null, Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.transaction_edit))
+            }
+            OutlinedButton(onClick = onCreateSimilar, enabled = !busy, shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.transaction_create_similar))
             }
             TextButton(onClick = onDelete, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
