@@ -21,6 +21,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
+import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
+import com.example.student_wallet.core.domain.format.MoneyFormatter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -59,7 +67,22 @@ fun AssistantInputBar(
     onMic: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val canSend = enabled && composer.text.isNotBlank()
+    val raw = composer.text.toString()
+    val canSend = enabled && raw.isNotBlank() && raw.trim().length <= CloudInputGuard.MAX_CHARS
+    val hint by produceState<String?>(null, raw) {
+        value = null
+        if (raw.trim().length > CloudInputGuard.MAX_CHARS) {
+            value = "Tối đa 300 ký tự · ${raw.trim().length}/300"
+        } else if (raw.length >= 3 && raw.length <= CloudInputGuard.MAX_CHARS) {
+            delay(110)
+            value = withContext(Dispatchers.Default) { moneyPreview(raw) }
+        }
+    }
+    hint?.let { preview ->
+        Text(preview, style = MaterialTheme.typography.labelLarge,
+            color = if (raw.length > CloudInputGuard.MAX_CHARS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            maxLines = 2, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp))
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -71,7 +94,7 @@ fun AssistantInputBar(
             state = composer,
             enabled = enabled,
             modifier = Modifier.weight(1f),
-            placeholder = { Text("Hỏi hoặc ghi: \"ăn trưa 35k\"") },
+            placeholder = { Text("Hỏi hoặc ghi khoản…") },
             shape = RoundedCornerShape(24.dp),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -90,4 +113,16 @@ fun AssistantInputBar(
             Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = "Gửi")
         }
     }
+}
+
+private fun moneyPreview(raw: String): String? {
+    if (CloudInputGuard.blockReason(raw) != null) return null
+    val text = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
+    val prices = VietnameseAmountParser.findAllAmounts(text).filter {
+        text.substring(it.start, it.endExclusive).any(Char::isLetter)
+    }
+    if (prices.isEmpty()) return null
+    return prices.take(2).joinToString("   ·   ") {
+        "${text.substring(it.start, it.endExclusive)} = ${MoneyFormatter.format(it.amount)}"
+    }.let { if (prices.size > 2) "$it  +${prices.size - 2}" else it }
 }

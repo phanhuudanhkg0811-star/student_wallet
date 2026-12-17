@@ -23,6 +23,7 @@ data class PlanPreview(
     val usesCurrentMonth: Boolean = false,
     val existing: Boolean = false,
     val applied: Boolean = false,
+    val fixed: Map<Long, Long> = emptyMap(),
 )
 
 object BudgetPlanner {
@@ -34,13 +35,16 @@ object BudgetPlanner {
 
     fun propose(
         today: LocalDate, zone: ZoneId, history: List<Transaction>, categories: List<Category>,
-        income: Long, saving: Long, existing: Boolean = false,
+        income: Long, saving: Long, existing: Boolean = false, fixed: Map<Long, Long> = emptyMap(),
     ): PlanPreview {
         require(income in 1..999_000_000L && saving in 0 until income)
         val month = YearMonth.from(today)
         val next = month.plusMonths(1)
         val plan = BudgetPlan(next.atDay(1), next.atEndOfMonth(), income)
         val expenses = categories.filter { it.type == TransactionType.EXPENSE && it.id > 0 }
+        require(fixed.all { (id, amount) -> amount in 1..income && expenses.any { it.id == id } })
+        val flexible = expenses.filterNot { it.id in fixed }
+        require(fixed.values.sum() <= income - saving)
         val byMonth = history.filter { it.type == TransactionType.EXPENSE && !it.isDeleted }
             .groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone)) }
         val weights = listOf(5L, 3L, 2L)
@@ -48,7 +52,7 @@ object BudgetPlanner {
         val recent = byMonth[month].orEmpty()
         val useCurrent = months.all { it.isEmpty() } && recent.isNotEmpty()
         val recurring = mutableSetOf<Long>()
-        val scores = expenses.associateWith { cat ->
+        val scores = flexible.associateWith { cat ->
             val sums = months.map { rows -> rows.filter { it.categoryId == cat.id }.sumOf { it.amount } }
             val low = sums.min()
             if (low > 0 && sums.max() <= low * 1.20) recurring += cat.id
@@ -56,15 +60,17 @@ object BudgetPlanner {
             else sums.indices.sumOf { weights[it] * sums[it].toDouble() }
         }
         val total = scores.values.sum()
-        val spendable = income - saving
+        val spendable = income - saving - fixed.values.sum()
         var remaining = spendable
-        val limits = expenses.sortedBy { scores.getValue(it) }.mapIndexed { index, category ->
-            val share = if (total > 0) scores.getValue(category) / total else 1.0 / expenses.size
-            val amount = if (index == expenses.lastIndex) remaining else min(remaining, (share * spendable).toLong())
+        require(flexible.isNotEmpty() || spendable == 0L || expenses.isEmpty()) { "Chưa có danh mục để phân bổ phần tiền còn lại." }
+        val locked = expenses.filter { it.id in fixed }.map { BudgetLimit(plan.key, it.id, it.name, fixed.getValue(it.id)) }
+        val limits = (locked + flexible.sortedBy { scores.getValue(it) }.mapIndexed { index, category ->
+            val share = if (total > 0) scores.getValue(category) / total else 1.0 / flexible.size
+            val amount = if (index == flexible.lastIndex) remaining else min(remaining, (share * spendable).toLong())
             remaining -= amount
             BudgetLimit(plan.key, category.id, category.name, amount)
-        }.sortedByDescending { it.amount }
-        return PlanPreview(plan, saving, limits, months.count { it.isNotEmpty() }, recurring, usesCurrentMonth = useCurrent, existing = existing)
+        }).sortedByDescending { it.amount }
+        return PlanPreview(plan, saving, limits, months.count { it.isNotEmpty() }, recurring, usesCurrentMonth = useCurrent, existing = existing, fixed = fixed)
     }
 }
 
@@ -89,6 +95,7 @@ class FinancialInsightEngine(
     suspend fun apply(preview: PlanPreview) {
         require(!preview.existing && !preview.applied && preview.limits.isNotEmpty())
         require(preview.limits.all { it.amount >= 0 } && preview.limits.sumOf { it.amount } == preview.plan.income - preview.saving)
+        require(preview.limits.all { it.categoryId !in preview.fixed || preview.fixed[it.categoryId] == it.amount })
         writer.create(preview.plan, preview.limits)
     }
 
@@ -98,20 +105,42 @@ class FinancialInsightEngine(
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         fun at(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val start = today.withDayOfMonth(1)
+        val throughToday = at(today.plusDays(1))
+        if (turn is Turn.Goal) return ScenarioMath.goal(turn, money)
+        if (turn is Turn.Scenario) {
+            val range = turn.period.toDateRange(now, zone)
+            val current = ledger.between(range.startInclusive, min(throughToday, range.endExclusive))
+            val past = if (turn.compare) ledger.between(at(start.minusMonths(1)), at(start)) else emptyList()
+            return ScenarioMath.simulate(turn, current, past, money)
+        }
+        if (turn == Turn.Recurring) {
+            val repeats = ScenarioMath.recurring(ledger.between(at(start.minusMonths(3)), throughToday), today, zone)
+            if (repeats.isEmpty()) return AssistantAnswer("Chưa thấy khoản có cùng ghi chú và danh mục ở cả ba tháng trước, ngày ghi lệch tối đa 5 ngày và số tiền lệch tối đa 20%.")
+            val evidence = repeats.flatMap { it.rows }
+            return AssistantAnswer("Tìm thấy ${repeats.size} khoản có thể lặp lại. Kiểm tra ba tháng đã ghi trước khi tính vào dự báo.",
+                listOf(AnswerCard.Analysis("Có thể lặp hàng tháng", repeats.map {
+                    Metric(it.name, it.amount, "Quanh ngày ${it.day} · " + if (it.paid) "Đã ghi tháng này" else "Chưa thấy trong sổ tháng này")
+                }), AnswerCard.Evidence(evidence.take(20), evidence.size)))
+        }
         if (turn is Turn.Plan) {
             val rows = ledger.between(at(start.minusMonths(3)), at(today.plusDays(1)))
             val exists = budgets.observePlans().first().any {
                 it.start == start.plusMonths(1) && it.end == start.plusMonths(2).minusDays(1)
             }
-            val preview = BudgetPlanner.propose(today, zone, rows, categories, turn.income, turn.saving, exists)
+            if (turn.fixed.isNotEmpty() && categories.none { it.type == TransactionType.EXPENSE && it.id !in turn.fixed } &&
+                turn.fixed.values.sum() < turn.income - turn.saving) {
+                return AssistantAnswer("Cần có danh mục chưa khóa để phân bổ tiền còn lại.")
+            }
+            val preview = BudgetPlanner.propose(today, zone, rows, categories, turn.income, turn.saving, exists, turn.fixed)
             if (preview.limits.isEmpty()) return AssistantAnswer("Cần có danh mục chi trước khi lên kế hoạch.")
             val basis = if (preview.usesCurrentMonth) "Chưa có tháng trọn vẹn. Tỷ lệ tạm dựa trên các khoản đã ghi tháng này. Bạn kiểm tra cả các mục 0 đ nhé."
                 else if (preview.historyMonths == 0) "Chưa có lịch sử chi trong ba tháng trước, mình chia đều để bạn điều chỉnh."
                 else "Tỷ lệ dựa trên ${preview.historyMonths} tháng có khoản chi, ưu tiên tháng gần nhất."
-            return AssistantAnswer("Bạn có thể chi ${money(turn.income - turn.saving)} tháng tới. $basis", listOf(AnswerCard.Plan(preview)))
+            val free = turn.income - turn.saving - turn.fixed.values.sum()
+            val daily = free / preview.plan.start.lengthOfMonth()
+            return AssistantAnswer("Còn ${money(free)} linh hoạt, khoảng ${money(daily)}/ngày trong ${preview.plan.start.lengthOfMonth()} ngày. $basis", listOf(AnswerCard.Plan(preview)))
         }
         require(turn is Turn.Analysis)
-        val throughToday = at(today.plusDays(1))
         return when (turn.kind) {
             AnalysisKind.CASH_FLOW -> {
                 val range = turn.period.toDateRange(now, zone)
@@ -127,7 +156,7 @@ class FinancialInsightEngine(
                 val previous = start.minusMonths(1)
                 val days = min(today.dayOfMonth, previous.lengthOfMonth())
                 suspend fun expenses(from: LocalDate) = ledger.categoryTotals(at(from), at(from.plusDays(days.toLong())))
-                    .filter { it.type == TransactionType.EXPENSE.name }.associateBy { it.categoryName }
+                    .filter { it.type == TransactionType.EXPENSE.name && (turn.category == null || it.categoryName == turn.category) }.associateBy { it.categoryName }
                 val current = expenses(start)
                 val past = expenses(previous)
                 if (current.isEmpty() || past.isEmpty()) return AssistantAnswer("Cần có chi tiêu ở cả hai tháng để so sánh cùng kỳ.")
@@ -135,8 +164,10 @@ class FinancialInsightEngine(
                 val changes = (current.keys + past.keys).map { name ->
                     val before = past[name]
                     val after = current[name]
+                    val averages = if (before != null && after != null)
+                        " · TB/lần ${money(before.amount / before.count)} → ${money(after.amount / after.count)}" else ""
                     Metric(name, (after?.amount ?: 0L) - (before?.amount ?: 0L),
-                        "${money(before?.amount ?: 0)} → ${money(after?.amount ?: 0)} · ${before?.count ?: 0} → ${after?.count ?: 0} lần")
+                        "${money(before?.amount ?: 0)} → ${money(after?.amount ?: 0)} · ${before?.count ?: 0} → ${after?.count ?: 0} lần$averages")
                 }.sortedByDescending { it.amount }
                 val biggest = changes.firstOrNull { it.amount > 0 }
                 val detail = biggest?.let { " ${it.label} tăng nhiều nhất, thêm ${money(it.amount)}." }.orEmpty()
@@ -162,7 +193,9 @@ class FinancialInsightEngine(
                 val days = month.lengthOfMonth() - today.dayOfMonth
                 if (days == 0) return AssistantAnswer("Hôm nay là ngày cuối tháng. Bạn có thể lên kế hoạch tháng tới.")
                 val from = today.minusDays(6)
-                val recent = ledger.between(at(from), throughToday).filter { it.type == TransactionType.EXPENSE }
+                val history = ledger.between(at(start.minusMonths(3)), throughToday)
+                val recent = history.filter { it.type == TransactionType.EXPENSE && it.timestampEpochMillis >= at(from) }
+                val due = ScenarioMath.recurring(history, today, zone).filter { !it.paid && it.day > today.dayOfMonth }
                 if (recent.isEmpty()) return AssistantAnswer("Chưa có khoản chi trong 7 ngày qua để dự báo.")
                 val trend = project(recent.map { it.amount }, days)
                 val recordedDays = recent.map { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }.distinct().size
@@ -179,6 +212,11 @@ class FinancialInsightEngine(
                     add(Metric("Trung bình 7 ngày", trend.daily, "${recent.size} khoản chi trong $recordedDays ngày có ghi chép"))
                     add(Metric("Chi thêm nếu giữ nhịp", trend.additional))
                     add(Metric("Cuối tháng nếu giữ nhịp", projected))
+                    if (due.isNotEmpty()) {
+                        val extra = due.sumOf { it.amount }
+                        add(Metric("Nếu còn phải trả ${due.size} khoản lặp", projected - extra,
+                            "Giả định chi thêm ${money(extra)} cho " + due.joinToString { it.name } + ". Chưa tự trừ vào sổ."))
+                    }
                     trend.excludingLargest?.let {
                         add(Metric("Nếu khoản lớn nhất không lặp lại", balance - it,
                             "Giữ nguyên số dư, chỉ loại ${money(trend.largest)} khỏi mức chi dự kiến."))

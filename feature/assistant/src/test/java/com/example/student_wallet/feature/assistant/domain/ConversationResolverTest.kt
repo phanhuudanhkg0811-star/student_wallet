@@ -84,7 +84,7 @@ class ConversationResolverTest {
         val follow = turn("Còn tháng trước thì sao?", ConversationContext(lastQuery = query)) as Turn.Query
         assertEquals(query.copy(period = Period.LastMonth), follow.intent)
         assertTrue(turn("Ví nhẹ đi bao nhiêu?") is Turn.Question)
-        assertNull(turn("Tổng chi kể từ đầu tháng, ví nhẹ đi bao nhiêu?"))
+        assertEquals(Turn.Query(AssistantIntent.SpendingQuery(Period.ThisMonth)), turn("Tổng chi kể từ đầu tháng, ví nhẹ đi bao nhiêu?"))
         assertNull(LocalAssistantHelp.answer("Thu trừ chi tháng này"))
         assertEquals(Turn.Analysis(AnalysisKind.CASH_FLOW), turn("Thu trừ chi tháng này"))
     }

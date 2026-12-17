@@ -10,6 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun AssistantWelcome(
     message: String,
+    onAsk: (String) -> Unit,
     onMeals: () -> Unit,
     onQuickEntry: () -> Unit,
     onSpending: () -> Unit,
@@ -50,9 +54,16 @@ internal fun AssistantWelcome(
                 }
             }
         }
-        WelcomeAction("Gợi ý món dưới 35k", Icons.Filled.RestaurantMenu, onMeals)
+        Text("Thử ngay trên máy", style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 10.dp))
         WelcomeAction("Ghi nhanh tiền ăn", Icons.Filled.EditNote, onQuickEntry)
         WelcomeAction("Xem chi tiêu tháng này", Icons.Filled.Insights, onSpending)
+        WelcomeAction("Nếu giảm 20% tiền ăn?", Icons.Filled.AccountBalanceWallet) { onAsk("Nếu giảm 20% tiền ăn tháng này?") }
+        WelcomeAction("Lập kế hoạch tháng tới", Icons.Filled.DateRange) { onAsk("Lập kế hoạch tháng tới") }
+        WelcomeAction("Gợi ý món dưới 35k", Icons.Filled.RestaurantMenu, onMeals)
+        TextButton(onClick = { onAsk("Cách viết tiền") }, modifier = Modifier.fillMaxWidth()) {
+            Text("1 lít, 1 lốp, 1 củ là bao nhiêu?")
+        }
     }
 }
 

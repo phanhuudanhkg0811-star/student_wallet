@@ -117,7 +117,11 @@ class GeminiIntentProvider(
                 Only classify. Never compute totals, never invent amounts, never answer the question itself.
                 Today is $date (timezone ${context.zoneId}).
 
+                ${context.hint?.let { "Previous task label only: ${it.name}. Extract evidence exclusively from the current message." }.orEmpty()}
+
                 Intents:
+                - TASKS: for combined spending analysis, return actions only (1-3 distinct codes SPENDING_QUERY, COMPARE_PERIODS, SIMULATE_REDUCTION), or ["RECURRING"] to detect recurring expenses. Never provide totals or percentages.
+                - TASKS: for 2-4 entries return items only, each with fragment (exact contiguous text including price, in order) and optional standard category. Cover all entries. Never mix entries with queries.
                 - ADD_TRANSACTION: the user records a spending or income (e.g. "bún bò 35k", "nhận lương 3tr hôm qua"). Needs amount in VND as an integer ("35k" = 35000, "3tr" = 3000000, "1 củ" = 1000000).
                 - SPENDING_QUERY: asks how much was spent or received in a period. Needs period.
                 - TOP_CATEGORIES: asks which categories have the highest spending in a period. Needs period.
@@ -149,9 +153,16 @@ class GeminiIntentProvider(
                     "intent" to Schema.enumeration(
                         listOf(
                             "ADD_TRANSACTION", "SPENDING_QUERY", "TOP_CATEGORIES", "COMPARE_PERIODS",
-                            "RECENT_TRANSACTIONS", "CASH_FLOW", "INSIGHTS", "FORECAST", "UNUSUAL", "PLAN_BUDGET", "HELP", "UNKNOWN",
+                            "TASKS", "RECENT_TRANSACTIONS", "CASH_FLOW", "INSIGHTS", "FORECAST", "UNUSUAL", "PLAN_BUDGET", "HELP", "UNKNOWN",
                         ),
                     ),
+                    "actions" to Schema.array(Schema.enumeration(
+                        listOf("SPENDING_QUERY", "COMPARE_PERIODS", "SIMULATE_REDUCTION", "RECURRING"),
+                    )),
+                    "items" to Schema.array(Schema.obj(
+                        mapOf("fragment" to Schema.string(), "category" to Schema.enumeration(standardCategories)),
+                        optionalProperties = listOf("category"),
+                    )),
                     "amount" to Schema.integer(),
                     "type" to Schema.enumeration(listOf("EXPENSE", "INCOME")),
                     "category" to Schema.enumeration(standardCategories),
@@ -164,7 +175,7 @@ class GeminiIntentProvider(
                     "limit" to Schema.integer(),
                 ),
                 optionalProperties = listOf(
-                    "amount", "type", "category", "note", "payment_method", "day_offset",
+                    "actions", "items", "amount", "type", "category", "note", "payment_method", "day_offset",
                     "period", "previous_period", "days", "limit",
                 ),
             )

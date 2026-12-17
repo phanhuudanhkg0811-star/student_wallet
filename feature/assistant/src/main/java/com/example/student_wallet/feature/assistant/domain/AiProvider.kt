@@ -14,6 +14,8 @@ data class ParseContext(
     val categoryNames: List<String>,
     val nowEpochMillis: Long,
     val zoneId: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh"),
+    val hint: ContextHint? = null,
+    val batch: Boolean = false,
 )
 
 enum class UnavailableReason {

@@ -39,7 +39,7 @@ class LocalAnswerEngine : AnswerEngine {
             is AssistantIntent.RecentTransactions -> ctx.recent(intent)
             is AssistantIntent.AddTransaction -> ctx.draft(intent)
             AssistantIntent.Help -> AssistantAnswer(HELP_TEXT)
-            is AssistantIntent.Report, AssistantIntent.PlanBudget,
+            is com.example.student_wallet.feature.assistant.domain.GuidedRequest, is AssistantIntent.Report, AssistantIntent.PlanBudget,
             is AssistantIntent.Unknown -> AssistantAnswer(UNKNOWN_TEXT)
         }
     }

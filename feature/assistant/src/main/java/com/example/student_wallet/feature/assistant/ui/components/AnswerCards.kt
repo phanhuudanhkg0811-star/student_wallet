@@ -65,6 +65,7 @@ fun AnswerCardView(
 ) {
     CardSurface(modifier) {
         when (card) {
+            is AnswerCard.Evidence -> EvidenceCard(card, currency)
             is AnswerCard.Batch -> BatchCard(messageId, card.rows, currency, busy, motion, draftActionModifier, send)
             is AnswerCard.Analysis -> AnalysisCard(card, currency)
             is AnswerCard.Plan -> PlanCard(messageId, card.preview, currency, busy, send)
@@ -309,6 +310,8 @@ private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Mo
             }
         }
         if (draft.note.isNotBlank()) Text(draft.note, style = MaterialTheme.typography.bodyMedium)
+        Text("${formatDate(draft.timestampEpochMillis)} · ${paymentLabel(draft.paymentMethod)}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isSaved) {
             OutlinedButton(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
                 Text("Mở giao dịch")

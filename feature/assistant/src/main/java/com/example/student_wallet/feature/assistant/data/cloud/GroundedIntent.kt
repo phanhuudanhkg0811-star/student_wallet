@@ -25,6 +25,7 @@ internal object GroundedIntent {
         val unknown = AssistantIntent.Unknown(raw)
         val category = CategoryKeywordMatcher.match(text, categoryNames)
         return when (intent) {
+            is com.example.student_wallet.feature.assistant.domain.GuidedRequest -> intent // Every fragment was checked by GuidedRequestMapper.
             is AssistantIntent.Report -> {
                 val requested = periods.singleOrNull() ?: Period.ThisMonth
                 val evidence = when (intent.kind) {

@@ -234,6 +234,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         item(key = welcome.id) {
                             AssistantWelcome(
                                 message = welcome.text,
+                                onAsk = { onIntent(AssistantUiIntent.SuggestionClicked(it)) },
                                 onMeals = { onIntent(AssistantUiIntent.OpenMealSuggestions) },
                                 onQuickEntry = {
                                     onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống"))
@@ -286,7 +287,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     Column(modifier = Modifier.padding(top = 8.dp)) {
                         if (conversation.isNotEmpty()) {
                             SuggestionChipsRow(
-                                suggestions = listOf("Gợi ý món") + state.suggestions,
+                                suggestions = buildList {
+                                    if (state.canUndo) add("Hoàn tác sửa")
+                                    addAll(state.suggestions)
+                                    add("Gợi ý món")
+                                    add("Cách viết tiền")
+                                    add("Bắt đầu lại")
+                                }.distinct(),
                                 enabled = !state.isThinking && state.busyMessage == null,
                                 onClick = { suggestion ->
                                     if (suggestion == "Gợi ý món") {
@@ -344,6 +351,8 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
             tokens = state.tokensToday,
             consent = state.cloudConsent,
             setConsent = { onIntent(AssistantUiIntent.SetConsent(it)) },
+            shareLabel = state.shareTaskLabel,
+            onShare = { onIntent(AssistantUiIntent.ShareTaskLabel(it)) },
             dailyCloudLimit = state.dailyCloudLimit,
             onSelect = { question ->
                 showQuickStats = false

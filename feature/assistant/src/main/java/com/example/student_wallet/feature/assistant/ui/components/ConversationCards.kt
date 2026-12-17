@@ -52,7 +52,7 @@ internal fun BatchCard(
                 Modifier.weight(1f).clickable(!busy) { send(AssistantUiIntent.EditRow(id, index)) }
                     .heightIn(min = 56.dp).padding(vertical = 8.dp),
             ) {
-                Text(row.note.ifBlank { row.categoryName }, fontWeight = FontWeight.Medium)
+                Text("${index + 1}. ${row.note.ifBlank { row.categoryName }}", fontWeight = FontWeight.Medium)
                 Text((if (row.type == TransactionType.INCOME) "+ " else "− ") + money(row.amount),
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text(row.categoryName.ifBlank { "Chọn danh mục" } + " · " + paymentLabel(row.paymentMethod),
@@ -79,13 +79,34 @@ internal fun BatchCard(
 }
 
 @Composable
+internal fun EvidenceCard(card: AnswerCard.Evidence, currency: CurrencyOption) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (expanded) "Thu gọn" else "Đối chiếu ${card.total} giao dịch")
+    }
+    if (expanded) {
+        card.rows.forEach {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(it.note.ifBlank { it.categoryName }, style = MaterialTheme.typography.bodyMedium)
+                    Text(formatDate(it.timestampEpochMillis), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(MoneyFormatter.format(it.amount, currency), fontWeight = FontWeight.SemiBold)
+            }
+            HorizontalDivider()
+        }
+        if (card.total > card.rows.size) Text("Đang hiện ${card.rows.size} / ${card.total} khoản.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
 internal fun AnalysisCard(card: AnswerCard.Analysis, currency: CurrencyOption) {
-    Text(card.title, style = MaterialTheme.typography.titleMedium)
+    Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     val largest = card.rows.maxOfOrNull { abs(it.amount) }?.coerceAtLeast(1) ?: 1
     card.rows.forEach { metric ->
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(metric.label, style = MaterialTheme.typography.bodyMedium)
-            Text(MoneyFormatter.format(metric.amount, currency), fontWeight = FontWeight.Bold,
+            Text(MoneyFormatter.format(metric.amount, currency), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 color = if (metric.amount < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             LinearProgressIndicator(progress = { abs(metric.amount).toFloat() / largest }, modifier = Modifier.fillMaxWidth())
             if (metric.caption.isNotEmpty()) Text(metric.caption, style = MaterialTheme.typography.bodySmall)
@@ -102,7 +123,17 @@ internal fun PlanCard(
     val available = preview.plan.income - preview.saving
     Text("Tháng ${preview.plan.start.monthValue}/${preview.plan.start.year}", style = MaterialTheme.typography.titleMedium)
     Text("Thu ${money(preview.plan.income)} · Để dành ${money(preview.saving)}", style = MaterialTheme.typography.bodyMedium)
-    val dominant = preview.limits.firstOrNull { it.amount > available / 2 }
+    val free = available - preview.fixed.values.sum()
+    val flexibleCount = preview.limits.count { it.categoryId !in preview.fixed }
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Linh hoạt mỗi ngày", style = MaterialTheme.typography.labelLarge)
+            Text(money(free / preview.plan.start.lengthOfMonth()), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("${money(free)} trong ${preview.plan.start.lengthOfMonth()} ngày", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    val dominant = preview.limits.firstOrNull { it.categoryId !in preview.fixed && it.amount > available / 2 }
     if (dominant != null && preview.limits.size > 1 && !preview.existing && !preview.applied) {
         Text("${dominant.name} chiếm hơn nửa ngân sách. Nếu có khoản mua một lần, bạn có thể chia đều khi điều chỉnh.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
@@ -111,6 +142,7 @@ internal fun PlanCard(
     preview.limits.forEach { limit ->
         Text("${limit.name} · ${money(limit.amount)}", modifier = Modifier.padding(top = 9.dp))
         LinearProgressIndicator(progress = { limit.amount.toFloat() / available }, modifier = Modifier.fillMaxWidth())
+        if (limit.categoryId in preview.fixed) Text("Đã khóa · Chi cố định", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         if (limit.categoryId in preview.recurring) Text("Mức chi ổn định 3 tháng", style = MaterialTheme.typography.labelSmall)
     }
     when {
@@ -130,8 +162,9 @@ internal fun PlanCard(
                 Column {
                     Text(if (left < 0) "Vượt ${money(-left)}" else "Còn phân bổ ${money(left)}")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = {
-                            values = BudgetPlanner.splitEvenly(available, preview.limits.size).map { it.toString() }
+                        TextButton(enabled = flexibleCount > 0, onClick = {
+                            val split = BudgetPlanner.splitEvenly(free, flexibleCount).iterator()
+                            values = preview.limits.map { (preview.fixed[it.categoryId] ?: split.next()).toString() }
                         }) { Text("Chia đều") }
                         TextButton(onClick = {
                             values = preview.limits.map { it.amount.toString() }
@@ -141,11 +174,12 @@ internal fun PlanCard(
                         preview.limits.forEachIndexed { index, limit ->
                             OutlinedTextField(
                                 value = values[index],
+                                readOnly = limit.categoryId in preview.fixed,
                                 onValueChange = { input ->
                                     values = values.mapIndexed { i, old -> if (index == i) input else old }
                                 },
                                 isError = amounts[index] == null, singleLine = true,
-                                label = { Text(limit.name + " (đ)") },
+                                label = { Text(limit.name + if (limit.categoryId in preview.fixed) " · Cố định" else " (đ)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             )
                         }

@@ -8,6 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +80,18 @@ fun ChatBubble(
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!isUser) AssistantMascot(Modifier.size(36.dp))
+            if (!isUser) {
+                val tilt = remember(message.id) { Animatable(0f) }
+                val question = message.cards.any { it is AnswerCard.Choices }
+                LaunchedEffect(message.id, motion) {
+                    if (motion && (question || message.cards.isNotEmpty())) {
+                        tilt.animateTo(if (question) -10f else 6f, tween(160))
+                        tilt.animateTo(0f, tween(220))
+                    } else tilt.snapTo(0f)
+                }
+                AssistantMascot(Modifier.size(36.dp).graphicsLayer { rotationZ = tilt.value },
+                    if (question && motion) MascotPose.WAVE else MascotPose.IDLE)
+            }
             Box(Modifier.weight(1f, fill = false)) {
                 Surface(
                     shape = RoundedCornerShape(
@@ -110,7 +127,7 @@ fun ChatBubble(
                 }
             }
             if (canReport) {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = "Tùy chọn",
@@ -144,15 +161,16 @@ fun ChatBubble(
             }
         }
 
-        message.source?.let { SourceBadge(it, Modifier.padding(top = 4.dp, start = avatarSpace + 4.dp)) }
+        message.source?.let { SourceBadge(it, Modifier.padding(start = avatarSpace + 4.dp), message.routingDetail) }
     }
 }
 
 @Composable
-fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier) {
+fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier, detail: String? = null) {
+    var showDetail by remember { mutableStateOf(false) }
     val (label, icon) = when (source) {
         IntentSource.ON_DEVICE -> "Trên máy" to Icons.Outlined.PhoneAndroid
-        IntentSource.CLOUD -> "Gemini" to Icons.Filled.AutoAwesome
+        IntentSource.CLOUD -> "Gemini · Tính trên máy" to Icons.Filled.AutoAwesome
     }
     Surface(
         shape = RoundedCornerShape(50),
@@ -166,17 +184,20 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier) {
         } else {
             MaterialTheme.colorScheme.onSecondaryContainer
         },
-        modifier = modifier,
+        modifier = modifier.clickable(onClickLabel = "Xem cách xử lý câu hỏi") { showDetail = true }.padding(vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(12.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall)
+            Text(text = "$label  ⓘ", style = MaterialTheme.typography.labelMedium)
         }
     }
+    if (showDetail) AlertDialog(onDismissRequest = { showDetail = false }, title = { Text(label) },
+        text = { Text(detail ?: "Câu này được xử lý trên thiết bị.") },
+        confirmButton = { TextButton(onClick = { showDetail = false }) { Text("Đã hiểu") } })
 }
 
 @Composable

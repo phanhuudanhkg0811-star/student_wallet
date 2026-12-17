@@ -46,6 +46,8 @@ internal fun QuickStatsSheet(
     cloudCallsToday: Int?,
     tokens: Long?,
     consent: Boolean?,
+    shareLabel: Boolean,
+    onShare: (Boolean) -> Unit,
     setConsent: (Boolean) -> Unit,
     dailyCloudLimit: Int,
     onSelect: (String) -> Unit,
@@ -90,7 +92,7 @@ internal fun QuickStatsSheet(
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 14.dp))
             }
             items(listOf("Dòng tiền ròng tháng này", "Phân tích chi tiêu cùng kỳ", "Khoản chi bất thường",
-                "Dự báo cuối tháng", "Lập kế hoạch tháng tới")) { question ->
+                "Dự báo cuối tháng", "Khoản chi định kỳ", "Nếu giảm 20% tiền ăn tháng này?", "Lập kế hoạch tháng tới")) { question ->
                 Text(question, modifier = Modifier.fillMaxWidth().clickable { onSelect(question) }.padding(vertical = 15.dp))
             }
             if (cloudCallsToday != null) {
@@ -110,6 +112,14 @@ internal fun QuickStatsSheet(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Dùng Gemini cho câu khó", modifier = Modifier.weight(1f))
                             androidx.compose.material3.Switch(checked = consent, onCheckedChange = setConsent)
+                        }
+                        if (consent) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Gửi nhãn tác vụ trước trong phiên này", modifier = Modifier.weight(1f))
+                                androidx.compose.material3.Switch(checked = shareLabel, onCheckedChange = onShare)
+                            }
+                            Text("Tùy chọn này chỉ bổ sung nhãn như “chi tiêu” hoặc “lập ngân sách”. Không gửi lại tin nhắn cũ hay số liệu trong sổ.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("Khi bật, câu hỏi khó được gửi đến Gemini để phân loại. Hãy bỏ thông tin riêng tư trước khi gửi.",
                             style = MaterialTheme.typography.bodySmall)

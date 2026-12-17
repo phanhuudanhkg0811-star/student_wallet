@@ -20,6 +20,7 @@ data class ChatMessage(
     val cards: List<AnswerCard> = emptyList(),
     /** null for local system messages (welcome, save confirmations): no badge is shown. */
     val source: IntentSource? = null,
+    val routingDetail: String? = null,
     val timestampEpochMillis: Long,
 )
 
@@ -45,6 +46,8 @@ data class AssistantUiState(
     val isUsingCloud: Boolean = false,
     val tokensToday: Long? = null,
     val cloudConsent: Boolean? = null,
+    val shareTaskLabel: Boolean = false,
+    val canUndo: Boolean = false,
     val busyMessage: String? = null,
     val recentMeals: List<Pair<String, Long>> = emptyList(),
     val isThinking: Boolean = false,
@@ -77,6 +80,7 @@ sealed interface AssistantUiIntent {
     data class RemoveRow(val id: String, val index: Int) : AssistantUiIntent
     data class SaveBatch(val id: String) : AssistantUiIntent
     data class ApplyPlan(val id: String, val amounts: List<Long>) : AssistantUiIntent
+    data class ShareTaskLabel(val allow: Boolean) : AssistantUiIntent
     data class SetConsent(val allow: Boolean) : AssistantUiIntent
     data object ConfirmDraft : AssistantUiIntent
     data object DismissDraft : AssistantUiIntent
@@ -102,7 +106,7 @@ object AssistantDefaults {
         "Tiêu nhiều nhất vào gì",
     )
 
-    const val WELCOME_TEXT = "Mình giúp bạn ghi nhiều khoản, xem chi tiêu và lập ngân sách. Thử “buffet 100k, cà phê 25k” nhé."
+    const val WELCOME_TEXT = "Bạn cứ nói như thường ngày. Thử “buffet 1 lốp, cà phê 25k” để ghi hai khoản cùng lúc."
 
     const val DEFAULT_MEAL_BUDGET = 35_000L
     const val MAX_AMOUNT = 999_000_000L

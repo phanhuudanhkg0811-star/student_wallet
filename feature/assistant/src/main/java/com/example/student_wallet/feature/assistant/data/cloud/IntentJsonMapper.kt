@@ -29,6 +29,8 @@ object IntentJsonMapper {
         val unknown = AssistantIntent.Unknown(originalText)
 
         val intentName = obj.optStringOrNull("intent") ?: return unknown
+        if (intentName == "TASKS") return GuidedRequestMapper.decode(obj, originalText, categoryNames) ?: unknown
+        if (obj.has("actions") || obj.has("items")) return unknown
         val category = obj.optStringOrNull("category")?.let { matchCategory(it, categoryNames) }
         if (obj.has("category") && !obj.isNull("category") && category == null) return unknown
 
