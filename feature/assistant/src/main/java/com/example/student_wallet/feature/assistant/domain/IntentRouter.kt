@@ -65,7 +65,8 @@ class IntentRouter(
         }
         if (CloudInputGuard.isClearlyOutOfScope(text)) return RouteResult(unknown, IntentSource.ON_DEVICE)
         val local = safeParse(onDevice, text, context)
-        val localDraft = (local as? ProviderResult.Success)?.takeIf { it.confidence >= 0.6f }
+        val complexRequest = context.batch || Regex("""\b(?:ngon tien|deu nhu lich|lap di lap lai|that chat|tiet che|han che|doi chieu)\b""").containsMatchIn(folded.folded)
+        val localDraft = (local as? ProviderResult.Success)?.takeIf { it.confidence >= 0.6f && !complexRequest }
             ?.intent as? AssistantIntent.AddTransaction
         fun fallback(reason: UnavailableReason? = null, needsConsent: Boolean = false) = RouteResult(
             intent = localDraft ?: unknown,
@@ -75,7 +76,7 @@ class IntentRouter(
         )
 
         val inScope = CloudInputGuard.isFinanceRequest(text, context.categoryNames)
-        if (local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
+        if (!complexRequest && local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
             val intent = local.intent
             val unsupportedTotal = intent is AssistantIntent.SpendingQuery && intent.categoryName == null && !inScope
             if (!unsupportedTotal && intent !is AssistantIntent.Unknown) {
@@ -93,10 +94,11 @@ class IntentRouter(
                 val remote = safeParse(cloud, text, context)
                 when (remote) {
                     is ProviderResult.Success -> if (remote.intent is AssistantIntent.Unknown && localDraft != null) {
-                        fallback()
+                        fallback().copy(cloudUsed = true)
                     } else RouteResult(
                         intent = remote.intent.takeIf {
-                            remote.confidence >= threshold && preservesRequestedCategory(it)
+                            remote.confidence >= threshold && preservesRequestedCategory(it) &&
+                                (!complexRequest || it is GuidedRequest || it is AssistantIntent.Unknown)
                         } ?: unknown,
                         source = IntentSource.CLOUD,
                         cloudUsed = true,

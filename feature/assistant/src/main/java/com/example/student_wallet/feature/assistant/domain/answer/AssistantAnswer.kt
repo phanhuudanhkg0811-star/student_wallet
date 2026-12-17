@@ -14,6 +14,7 @@ data class AssistantAnswer(
 )
 
 sealed interface AnswerCard {
+    data class Evidence(val rows: List<Transaction>, val total: Int) : AnswerCard
     data class Batch(val rows: List<Transaction>) : AnswerCard
     data class Analysis(val title: String, val rows: List<Metric>) : AnswerCard
     data class Plan(val preview: PlanPreview) : AnswerCard

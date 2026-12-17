@@ -669,6 +669,41 @@ class AssistantViewModelTest {
         job.cancel()
     }
 
+    @Test fun localEditsUndoAndExpiryLeaveTheLedgerUntouched() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) {
+            vm.onIntent(AssistantUiIntent.SendMessage(text))
+            advanceUntilIdle()
+        }
+        fun latest() = (vm.uiState.value.messages.last().cards.single() as com.example.student_wallet.feature.assistant.domain.answer.AnswerCard.Batch).rows.map { it.amount }
+        send("Buffet 1 lốp, cà phê 25k")
+        assertEquals(listOf(100000L, 25000L), latest())
+        send("Sửa khoản thứ hai thành 2 lít")
+        assertEquals(listOf(100000L, 200000L), latest())
+        send("Hoàn tác sửa")
+        assertEquals(listOf(100000L, 25000L), latest())
+        requestTime += 600001L
+        send("Sửa khoản thứ hai thành 80k")
+        assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
+    @Test fun contextHintRequiresSeparateOptIn() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        for (enabled in listOf(false, true)) {
+            vm.onIntent(AssistantUiIntent.SendMessage("Buffet 1 lốp, cà phê 25k"))
+            advanceUntilIdle()
+            if (enabled) vm.onIntent(AssistantUiIntent.ShareTaskLabel(true))
+            vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
+            advanceUntilIdle()
+            assertEquals(if (enabled) com.example.student_wallet.feature.assistant.domain.ContextHint.DRAFT else null, cloud.lastContext?.hint)
+        }
+        assertEquals(2, cloud.calls)
+        job.cancel()
+    }
+
     private class FakeProvider(override val source: IntentSource) : AiProvider {
         var result: ProviderResult = ProviderResult.Unavailable(UnavailableReason.DISABLED)
         var calls = 0

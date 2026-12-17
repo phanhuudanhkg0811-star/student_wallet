@@ -41,7 +41,7 @@ object CategoryKeywordMatcher {
         Rule(
             TRANSPORT, TransactionType.EXPENSE,
             listOf(
-                "xe công nghệ", "bảo dưỡng xe", "grab", "grabbike", "grab bike", "grabcar", "=be", "xanh sm", "gojek", "taxi", "xăng", "đổ xăng",
+                "thay lốp", "vá lốp", "lốp xe", "xe công nghệ", "bảo dưỡng xe", "grab", "grabbike", "grab bike", "grabcar", "=be", "xanh sm", "gojek", "taxi", "xăng", "đổ xăng",
                 "xe buýt", "xe bus", "bus", "buýt", "gửi xe", "giữ xe", "vé xe", "xe ôm", "rửa xe", "sửa xe",
                 "thay nhớt", "vá xe", "bơm xe", "vé tàu", "vé máy bay", "metro", "đi lại", "di chuyển", "tiền xe",
             ),
@@ -116,7 +116,15 @@ object CategoryKeywordMatcher {
             if (type != null && rule.type != type) continue
             val name = byFolded[FoldedText.fold(rule.category)] ?: continue
             for ((phrase, strict) in rule.phrases) {
-                if (text.find(phrase, strict).isNotEmpty()) {
+                val hits = text.find(phrase, strict)
+                if (hits.isEmpty()) continue
+                // "hiện tại liệu mình..." spans two clauses, not the study keyword "tài liệu".
+                if (phrase == "tài liệu" && hits.all { hit ->
+                        val prefix = FoldedText.fold(text.original.take(hit.first))
+                        val actual = text.original.substring(hit).lowercase()
+                        actual.startsWith("tại ") || Regex("""\bhien\s+$""").containsMatchIn(prefix)
+                    }) continue
+                if (hits.isNotEmpty()) {
                     val score = phrase.length
                     if (best == null || score > best.second) best = name to score
                 }

@@ -33,6 +33,9 @@ object VietnameseAmountParser {
         Unit("tram", 100, Strength.MONEY, false),
         Unit("canh", 1_000, Strength.SLANG, false),
         Unit("vnd", 1, Strength.MONEY, false),
+        Unit("lop", 100_000, Strength.SLANG, false),
+        Unit("xich", 100_000, Strength.SLANG, false),
+        Unit("chai", 1_000_000, Strength.SLANG, false),
         Unit("lit", 100_000, Strength.SLANG, false),
         Unit("ng", 1_000, Strength.MONEY, false),
         Unit("tr", 1_000_000, Strength.MONEY, true),
@@ -66,6 +69,17 @@ object VietnameseAmountParser {
     fun findAllAmounts(text: String): List<AmountMatch> =
         findCandidates(FoldedText(text)).map { it.first }
 
+    // Never drop an invalid price while retaining the other rows of the same command.
+    private val explicitPrice = Regex("""(?<![\p{L}\d])\d+(?:[.,]\d+)*\s*(?:nghin|ngan|trieu|tr|k|vnd|dong|d)(?:\d+)?\b""")
+    internal fun hasRejectedPrice(text: FoldedText, matches: List<AmountMatch>): Boolean =
+        explicitPrice.findAll(text.folded).any { token ->
+            val span = text.originalRange(token.range.first, token.range.last + 1)
+            matches.none { it.start <= span.first && it.endExclusive > span.last }
+        } || NUMBER.findAll(text.folded).any { number ->
+            val value = parseAt(text, number)?.first
+            value != null && value !in 1..MAX_AMOUNT
+        }
+
     /** Amounts written with an explicit money unit ("30k", "3k", "1tr"); more than one hints at a multi-item entry. */
     internal fun findExplicit(text: FoldedText): List<AmountMatch> =
         findCandidates(text).filter { it.second == Strength.MONEY }.map { it.first }
@@ -76,17 +90,35 @@ object VietnameseAmountParser {
         for (m in NUMBER.findAll(s)) {
             val start = m.range.first
             if (start > 0 && s[start - 1].isLetter()) continue
-            val parsed = parseAt(s, m) ?: continue
+            val parsed = parseAt(text, m) ?: continue
             val (value, endExclusive, strength) = parsed
             if (value <= 0L || value > MAX_AMOUNT) continue
             val range = text.originalRange(start, endExclusive)
             if (range.first < (result.lastOrNull()?.first?.endExclusive ?: 0)) continue
             result += AmountMatch(value, range.first, range.last + 1) to strength
         }
-        return result
+        val merged = mutableListOf<Pair<AmountMatch, Strength>>()
+        val candidates = (result + SpokenMoney.matches(text).map { it to Strength.MONEY }).sortedBy { it.first.start }
+        for ((hit, strength) in candidates) {
+            val prior = merged.lastOrNull()?.first
+            if (prior != null) {
+                if (hit.start < prior.endExclusive) continue
+                val label = FoldedText.fold(text.original.substring(prior.start, prior.endExclusive))
+                if (prior.amount % 1_000_000 == 0L && hit.amount < 1_000_000L &&
+                    Regex("""(?:trieu|tr|cu)$""").containsMatchIn(label) &&
+                    text.original.substring(prior.endExclusive, hit.start).isBlank() &&
+                    Regex("""(?:ngan|nghin|k)$""").containsMatchIn(FoldedText.fold(text.original.substring(hit.start, hit.endExclusive)))) {
+                    merged[merged.lastIndex] = prior.copy(amount = prior.amount + hit.amount, endExclusive = hit.endExclusive) to Strength.MONEY
+                    continue
+                }
+            }
+            merged += hit to strength
+        }
+        return merged.filter { it.first.amount in 1..MAX_AMOUNT }
     }
 
-    private fun parseAt(s: String, m: MatchResult): Triple<Long, Int, Strength>? {
+    private fun parseAt(text: FoldedText, m: MatchResult): Triple<Long, Int, Strength>? {
+        val s = text.folded
         var pos = m.range.last + 1
         val afterNumber = pos
         pos = skipSpaces(s, pos)
@@ -99,6 +131,7 @@ object VietnameseAmountParser {
             if (startsWithWord(s, skipSpaces(s, afterNumber), COUNTER_WORDS)) return null
             return Triple(number.toLong(), afterNumber, Strength.PLAIN)
         }
+        if (SpokenMoney.isQuantity(text, m.range.first, pos + unit.word.length, unit.word)) return null
         if (unit.word == "canh") {
             val before = s.substring(0, m.range.first)
             val after = skipSpaces(s, pos + unit.word.length)
