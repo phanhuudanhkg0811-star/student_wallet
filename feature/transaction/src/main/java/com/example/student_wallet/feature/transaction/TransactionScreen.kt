@@ -52,6 +52,7 @@ import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.search.filterSummary
 import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
+import com.example.student_wallet.feature.transaction.ui.LedgerColors
 import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
 import com.example.student_wallet.feature.transaction.ui.LedgerSnackbar
@@ -120,7 +121,8 @@ fun TransactionScreen(
             targetState = showTrends, modifier = Modifier.padding(padding).fillMaxSize(),
             transitionSpec = {
                 val direction = if (targetState) 1 else -1
-                (fadeIn(tween(300)) + slideInHorizontally(tween(320)) { direction * it / 6 })
+                (fadeIn(tween(240)) + scaleIn(tween(300), initialScale = .97f) +
+                    slideInHorizontally(tween(320)) { direction * it / 6 })
                     .togetherWith(fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { -direction * it / 8 })
             }, label = "ledgerPage",
         ) { trends ->
@@ -296,13 +298,30 @@ internal fun TransactionContent(
                     }
                 }
                 if (!query.active) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = onRecurring) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(
+                            onClick = onRecurring, shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(.9f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        ) {
                             Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_recurring_tab))
                         }
-                        TextButton(onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty()) {
+                        FilledTonalButton(
+                            onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty(),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ),
+                        ) {
                             Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_import))
@@ -391,19 +410,22 @@ private fun UndoSnackbar(pending: PendingDeletion, currency: CurrencyOption, bus
         }
     }
     val fraction by animateFloatAsState(remaining / 5f, tween(240), label = "undoTime")
+    val accent by animateColorAsState(if (remaining <= 2) LedgerColors.Apricot else LedgerColors.Mint, label = "undoUrgency")
     Snackbar(
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        containerColor = LedgerColors.Ink, contentColor = Color.White,
         action = {
-            TextButton(
+            Button(
                 onClick = onUndo, enabled = !busy && remaining > 0,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inverseOnSurface),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = LedgerColors.Ink),
             ) { Text(stringResource(R.string.transaction_undo), fontWeight = FontWeight.Bold) }
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.inversePrimary, strokeWidth = 3.dp)
+                color = accent, trackColor = Color.White.copy(alpha = .18f), strokeWidth = 3.dp)
             Text(pluralStringResource(R.plurals.transaction_deleted, remaining,
                 MoneyFormatter.format(pending.transaction.amount, currency), remaining))
         }
