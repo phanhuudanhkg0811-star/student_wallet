@@ -28,9 +28,11 @@ import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.ui.LedgerTotals
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
+import com.example.student_wallet.feature.transaction.ui.TransactionDateKeys
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -111,6 +113,35 @@ class TransactionUiTest {
         compose.onNodeWithText("+2.500.000 đ", useUnmergedTree = true)
             .assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         assertEquals(1, results.single().lineCount)
+    }
+
+    @Test fun largeFontKeepsTheDateIntactAndAllKeysReachable() {
+        var dateOpened = false
+        val pressed = mutableListOf<String>()
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                Student_walletTheme {
+                    Box(Modifier.width(296.dp)) {
+                        TransactionDateKeys("17/12/2026", true, { dateOpened = true }) { pressed.add(it) }
+                    }
+                }
+            }
+        }
+        val layout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("17/12/2026", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        val text = layout.single()
+        assertEquals(1, text.lineCount)
+        assertEquals("17/12/2026".length, text.getLineEnd(0, visibleEnd = true))
+        // Glyph metrics are fractional, while the placed size is rounded to pixels.
+        assertTrue(text.getLineRight(0) <= text.size.width + 1f)
+        assertTrue(text.getLineBottom(0) <= text.size.height + 1f)
+        compose.onNodeWithText("17/12/2026").performTouchInput { click() }
+        listOf("C", "00", ".").forEach { compose.onNodeWithText(it, useUnmergedTree = true).performTouchInput { click() } }
+        compose.runOnIdle {
+            assertEquals(true, dateOpened)
+            assertEquals(listOf("C", "00", "."), pressed)
+        }
     }
 
     @Test fun advancedPaymentsSurviveCollapse() {

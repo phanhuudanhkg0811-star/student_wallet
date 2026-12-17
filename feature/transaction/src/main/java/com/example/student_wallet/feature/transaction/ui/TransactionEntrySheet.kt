@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -67,8 +68,9 @@ internal fun TransactionEntrySheet(
             val density = LocalDensity.current
             val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
             val compact = maxHeight < 740.dp || density.fontScale > 1.2f
-            // On very short windows keep everything scrollable, including the keypad.
-            val dock = !keyboardOpen && maxHeight >= (455 + 88 * density.fontScale).dp
+            // Keep the extra row of keys together with the keypad on short, large-type screens.
+            val extraKeyRow = if (density.fontScale > 1.2f) 56.dp else 0.dp
+            val dock = !keyboardOpen && maxHeight >= (455 + 88 * density.fontScale).dp + extraKeyRow
             val gap = if (compact) 4.dp else 10.dp
             val typeSelector: @Composable () -> Unit = {
                 LedgerSegments(TransactionType.entries.map { it.label() }, draft.type.ordinal, editable) { index ->
@@ -123,20 +125,11 @@ internal fun TransactionEntrySheet(
                         ) { method -> onChange { it.copy(paymentMethod = method) } }
                     }
                     if (categories.isEmpty()) Text(stringResource(R.string.transaction_no_categories))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { showDatePicker = true }, enabled = editable,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraSmall,
-                            contentPadding = PaddingValues(4.dp),
-                        ) {
-                            val date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault())
-                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                            Icon(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_pick_date), Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(date, style = MaterialTheme.typography.labelLarge)
-                        }
-                        listOf("C", "00", ".").forEach { CalculatorKey(it, editable, Modifier.width(48.dp), pressKey) }
-                    }
+                    TransactionDateKeys(
+                        date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                        enabled = editable, onDate = { showDatePicker = true }, onKey = pressKey,
+                    )
                     if (draft.timestamp > System.currentTimeMillis()) {
                         Text(stringResource(R.string.transaction_future), style = MaterialTheme.typography.bodySmall)
                     }
@@ -178,6 +171,38 @@ internal fun TransactionEntrySheet(
             }) { Text(stringResource(R.string.transaction_confirm)) } },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.transaction_cancel)) } },
         ) { DatePicker(state = dateState) }
+    }
+}
+
+@Composable
+internal fun TransactionDateKeys(date: String, enabled: Boolean, onDate: () -> Unit, onKey: (String) -> Unit) {
+    val style = MaterialTheme.typography.labelLarge
+    val dateWidth = rememberTextMeasurer().measure(date, style, softWrap = false).size.width
+    val dateButton: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(
+            onClick = onDate, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.extraSmall, contentPadding = PaddingValues(4.dp),
+        ) {
+            Icon(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_pick_date), Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(date, style = style)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val keyWidth = 48.dp
+        val dateMinWidth = with(LocalDensity.current) { dateWidth.toDp() } + 17.dp + 6.dp + 8.dp
+        val stacked = maxWidth < dateMinWidth + (keyWidth + gap) * 3
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (stacked) dateButton(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!stacked) dateButton(Modifier.weight(1f))
+                listOf("C", "00", ".").forEach { key ->
+                    CalculatorKey(key, enabled, if (stacked) Modifier.weight(1f) else Modifier.width(keyWidth), onKey)
+                }
+            }
+        }
     }
 }
 
