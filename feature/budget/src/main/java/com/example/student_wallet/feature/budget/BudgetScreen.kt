@@ -1,8 +1,18 @@
 package com.example.student_wallet.feature.budget
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +27,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -39,6 +55,7 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.ui.components.BudgetProgressBar
 import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
+import com.example.student_wallet.core.ui.motion.WalletMotion
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.YearMonth
@@ -403,7 +420,7 @@ private fun TransferPanel(
 
 private val chartColors = listOf(Color(0xFF006C51), Color(0xFFE08A00), Color(0xFF406376), Color(0xFFBA1A1A), Color(0xFF73549A), Color(0xFF547D22))
 @Composable
-private fun SpendingCharts(
+internal fun SpendingCharts(
     budgetPeriod: BudgetPeriod,
     expenses: List<Spending>,
     today: LocalDate,
@@ -439,7 +456,69 @@ private fun SpendingCharts(
     }
     val total = totals.sumOf { it.value }
     BudgetHero("Tổng chi · ${period.start} – ${period.end}", money(total))
-    if (total == 0L) { Text("Chưa có giao dịch chi tiêu trong kỳ."); return }
+    val filtered = spending.filter { activeCategory == null || it.categoryId == activeCategory }
+    val dailyTotals = BudgetEngine.dailyTotals(period, filtered)
+    val accessibleCategory = activeCategory?.let(::categoryName)
+        ?: stringResource(R.string.budget_accessible_all_categories)
+    val accessibleTotal = money(filtered.sumOf { it.amount })
+    val accessibleSummary = stringResource(
+        if (total == 0L) R.string.budget_accessible_summary_empty else R.string.budget_accessible_summary,
+        period.start,
+        period.end,
+        accessibleCategory,
+        accessibleTotal,
+    )
+    val expandedAnnouncement = stringResource(R.string.budget_accessible_expanded)
+    val collapsedAnnouncement = stringResource(R.string.budget_accessible_collapsed)
+    var dailyExpanded by rememberSaveable(mode, activeCategory, period.start, period.end) { mutableStateOf(false) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = accessibleSummary },
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.budget_accessible_summary_title), style = MaterialTheme.typography.titleMedium)
+            Text("${period.start} – ${period.end} · $accessibleCategory")
+            Text(if (total == 0L) stringResource(R.string.budget_accessible_empty_period) else accessibleTotal)
+            TextButton(
+                onClick = { dailyExpanded = !dailyExpanded },
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                    role = Role.Button
+                    stateDescription = if (dailyExpanded) expandedAnnouncement else collapsedAnnouncement
+                },
+            ) { Text(stringResource(if (dailyExpanded) R.string.budget_accessible_collapse else R.string.budget_accessible_expand)) }
+            val disclosureAnimationsEnabled = ValueAnimator.areAnimatorsEnabled()
+            val disclosureEnter = if (disclosureAnimationsEnabled) {
+                fadeIn(tween(WalletMotion.DURATION_SHORT)) + expandVertically(tween(WalletMotion.DURATION_SHORT))
+            } else EnterTransition.None
+            val disclosureExit = if (disclosureAnimationsEnabled) {
+                fadeOut(tween(WalletMotion.DURATION_SHORT)) + shrinkVertically(tween(WalletMotion.DURATION_SHORT))
+            } else ExitTransition.None
+            androidx.compose.animation.AnimatedVisibility(
+                visible = dailyExpanded,
+                enter = disclosureEnter,
+                exit = disclosureExit,
+            ) {
+                if (total == 0L) {
+                    Text(stringResource(R.string.budget_accessible_empty_daily))
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                        items(dailyTotals, key = { it.first.toString() }) { (date, value) ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                                    .semantics { contentDescription = "$date, ${money(value)}" },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(date.toString())
+                                Text(money(value), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (total == 0L) return
     Text("Cơ cấu chi tiêu", style = MaterialTheme.typography.titleMedium)
     Canvas(Modifier.fillMaxWidth().height(220.dp).pointerInput(totals) {
         detectTapGestures { point ->
@@ -466,10 +545,8 @@ private fun SpendingCharts(
         Box(Modifier.size(12.dp).background(tints[index], RoundedCornerShape(3.dp)))
         FilterChip(activeCategory == entry.key, { selected = if (activeCategory == entry.key) null else entry.key }, label = { Text("${categoryName(entry.key)}: ${money(entry.value)}") }, modifier = Modifier.padding(start = 8.dp))
     } }
-    val filtered = spending.filter { activeCategory == null || it.categoryId == activeCategory }
     Text("${activeCategory?.let(::categoryName) ?: "Tất cả danh mục"} • ${money(filtered.sumOf { it.amount })}")
     Text("Chi tiêu theo thời gian", style = MaterialTheme.typography.titleMedium)
-    val dailyTotals = BudgetEngine.dailyTotals(period, filtered)
     val bars = when (mode) {
         1 -> dailyTotals.chunked(1)
         3 -> dailyTotals.groupBy { YearMonth.from(it.first) }.values.toList()
