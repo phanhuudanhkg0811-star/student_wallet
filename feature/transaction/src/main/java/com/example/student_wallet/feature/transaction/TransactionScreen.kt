@@ -239,20 +239,21 @@ internal fun TransactionContent(
     val summary = state.summary?.takeIf { !pending && it.zone == zone }
         ?: remember(rows, zone) { LedgerSummary(rows, zone) }
     val groups = summary.groups
+    val largeText = LocalDensity.current.fontScale > 1.2f
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = if (largeText) 8.dp else 18.dp),
         state = listState,
     ) {
         item(key = "heading") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = if (largeText) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.transaction_title), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.transaction_heading), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold)
                 }
-                if (LocalDensity.current.fontScale > 1.2f) {
+                if (largeText) {
                     FilledTonalIconButton(onClick = onTrends) {
                         Icon(Icons.AutoMirrored.Outlined.TrendingUp, stringResource(R.string.transaction_trends_tab))
                     }
@@ -268,7 +269,10 @@ internal fun TransactionContent(
                 summary.totals)
         }
         item(key = "search") {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.padding(top = if (largeText) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (largeText) 6.dp else 10.dp),
+            ) {
                 SearchBar(query, onSearch, onFilters, onSearchFocus)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
