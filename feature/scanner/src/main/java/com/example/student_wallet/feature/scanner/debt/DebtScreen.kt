@@ -128,7 +128,7 @@ private fun DebtPaymentContent(
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (page == DebtPage.DETAIL && state.selected != null) {
-                DebtStatusAction(state.selected, onIntent, state.isSaving || state.isAttaching)
+                DebtStatusAction(state.selected, state.linkedTransaction, onIntent, state.isSaving || state.isAttaching)
             }
         },
     ) { padding ->
@@ -161,6 +161,7 @@ private fun DebtPaymentContent(
             )
             state.selected != null -> DebtDetailPage(
                 request = state.selected,
+                transaction = state.linkedTransaction,
                 isAttaching = state.isAttaching || state.isSaving,
                 onIntent = onIntent,
                 onPickReceipt = onPickReceipt,

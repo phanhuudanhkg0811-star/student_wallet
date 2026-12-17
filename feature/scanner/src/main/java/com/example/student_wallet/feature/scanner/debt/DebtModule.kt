@@ -9,8 +9,14 @@ import org.koin.dsl.module
 val debtModule = module {
     single<DebtStore> { DataStoreDebtStore(context = androidContext()) }
     single { ReceiptDeletion(get(), get(), get()) }
+    single { DebtPayments(get(), RoomDebtWallet(get())) }
     viewModel {
         val deletion = get<ReceiptDeletion>()
-        DebtViewModel(store = get(), imageStore = get(), deleteOrphan = deletion::deleteOrphan)
+        DebtViewModel(
+            store = get(),
+            payments = get(),
+            imageStore = get(),
+            deleteOrphan = deletion::deleteOrphan,
+        )
     }
 }
