@@ -65,6 +65,8 @@ class SecurityViewModel(
             activeBackupDialog = local.activeBackupDialog,
             backupDialogError = local.backupDialogError,
             isBackupBusy = local.isBackupBusy,
+            recoveryPending = local.recoveryPending,
+            recoveryError = local.recoveryError,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -72,15 +74,19 @@ class SecurityViewModel(
         initialValue = SecurityUiState(),
     )
 
+    init {
+        refreshPendingRecovery()
+    }
+
     fun onIntent(intent: SecurityIntent) {
         when (intent) {
-            is SecurityIntent.SelectTheme -> launchBlock {
+            is SecurityIntent.SelectTheme -> writeSetting(SecuritySetting.THEME) {
                 settingsRepository.setThemeMode(intent.themeMode)
             }
-            is SecurityIntent.ToggleDynamicColor -> launchBlock {
+            is SecurityIntent.ToggleDynamicColor -> writeSetting(SecuritySetting.DYNAMIC_COLOR) {
                 settingsRepository.setDynamicColor(intent.enabled)
             }
-            is SecurityIntent.SelectCurrency -> launchBlock {
+            is SecurityIntent.SelectCurrency -> writeSetting(SecuritySetting.CURRENCY) {
                 settingsRepository.setCurrency(intent.currency)
                 _effects.send(SecurityEffect.RefreshWidgets)
             }
@@ -94,10 +100,10 @@ class SecurityViewModel(
             is SecurityIntent.SubmitCreatePin -> submitCreatePin(intent.newPin)
             is SecurityIntent.SubmitChangePin -> submitChangePin(intent.oldPin, intent.newPin)
             is SecurityIntent.SubmitDisablePin -> submitDisablePin(intent.currentPin)
-            is SecurityIntent.ToggleBiometricLock -> launchBlock {
+            is SecurityIntent.ToggleBiometricLock -> writeSetting(SecuritySetting.BIOMETRIC_LOCK) {
                 appLockManager.setBiometricEnabled(intent.enabled)
             }
-            is SecurityIntent.SelectAutoLockSeconds -> launchBlock {
+            is SecurityIntent.SelectAutoLockSeconds -> writeSetting(SecuritySetting.AUTO_LOCK_DELAY) {
                 appLockManager.setAutoLockSeconds(intent.seconds)
             }
             SecurityIntent.LockNowClick -> appLockManager.lockNow()
@@ -108,7 +114,11 @@ class SecurityViewModel(
             is SecurityIntent.ExportToStream -> exportToStream(intent.openStream)
             SecurityIntent.OpenCreateBackupSheet -> openCreateBackupSheet()
             SecurityIntent.RequestOpenBackupPicker -> launchBlock {
-                _effects.send(SecurityEffect.LaunchOpenBackupDocument)
+                if (backupCoordinator.hasPendingRecovery()) {
+                    localState.update { it.copy(recoveryPending = true) }
+                } else {
+                    _effects.send(SecurityEffect.LaunchOpenBackupDocument)
+                }
             }
             is SecurityIntent.RequestSaveBackup -> requestSaveBackup(intent.passphrase)
             is SecurityIntent.RequestShareBackup -> requestShareBackup(intent.passphrase)
@@ -116,6 +126,7 @@ class SecurityViewModel(
             is SecurityIntent.BackupFilePicked -> onBackupFilePicked(intent.fileName, intent.openStream)
             is SecurityIntent.InspectRestoreWithPassphrase -> inspectRestoreBackup(intent.passphrase)
             SecurityIntent.ConfirmRestoreBackup -> confirmRestoreBackup()
+            SecurityIntent.RetryWalletRecovery -> retryWalletRecovery()
             SecurityIntent.DismissBackupDialog -> dismissBackupDialog()
         }
     }
@@ -128,6 +139,18 @@ class SecurityViewModel(
 
     private fun launchBlock(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
+    }
+
+    private fun writeSetting(setting: SecuritySetting, write: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                write()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _effects.send(SecurityEffect.SettingWriteFailed(setting))
+            }
+        }
     }
 
     private fun openTogglePinDialog() {
@@ -408,6 +431,8 @@ class SecurityViewModel(
                         isBackupBusy = false,
                     )
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -426,19 +451,57 @@ class SecurityViewModel(
                 val summary = backupCoordinator.confirmStagedRestore()
                 pendingRestoreOpenStream = null
                 localState.update {
-                    it.copy(activeBackupDialog = null, backupDialogError = null, isBackupBusy = false)
+                    it.copy(
+                        activeBackupDialog = null,
+                        backupDialogError = null,
+                        isBackupBusy = false,
+                        recoveryPending = false,
+                        recoveryError = null,
+                    )
                 }
                 _effects.send(
                     SecurityEffect.ShowMessage(
                         "Khôi phục thành công ${summary.transactionCount} giao dịch và ${summary.receiptCount} ảnh hóa đơn.",
                     ),
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                refreshPendingRecovery()
+                throw cancelled
             } catch (e: Exception) {
+                val recoveryPending = backupCoordinator.hasPendingRecovery()
                 localState.update {
                     it.copy(
                         isBackupBusy = false,
                         backupDialogError = e.message ?: "Khôi phục dữ liệu thất bại.",
+                        recoveryPending = recoveryPending,
+                        recoveryError = if (recoveryPending) e.message else null,
                     )
+                }
+            }
+        }
+    }
+
+    private fun refreshPendingRecovery() {
+        viewModelScope.launch {
+            runCatching { backupCoordinator.hasPendingRecovery() }
+                .onSuccess { pending -> localState.update { it.copy(recoveryPending = pending) } }
+        }
+    }
+
+    private fun retryWalletRecovery() {
+        viewModelScope.launch {
+            localState.update { it.copy(isBackupBusy = true, recoveryError = null) }
+            try {
+                backupCoordinator.retryPendingRecovery()
+                localState.update {
+                    it.copy(isBackupBusy = false, recoveryPending = false, recoveryError = null)
+                }
+                _effects.send(SecurityEffect.ShowMessage("Đã khôi phục ví từ bản phục hồi."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                localState.update {
+                    it.copy(isBackupBusy = false, recoveryPending = true, recoveryError = error.message)
                 }
             }
         }
@@ -466,6 +529,8 @@ class SecurityViewModel(
         val activeBackupDialog: BackupDialogState? = null,
         val backupDialogError: String? = null,
         val isBackupBusy: Boolean = false,
+        val recoveryPending: Boolean = false,
+        val recoveryError: String? = null,
     )
 
     private companion object {
