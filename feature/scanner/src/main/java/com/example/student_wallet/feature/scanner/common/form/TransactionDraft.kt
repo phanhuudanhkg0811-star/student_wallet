@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.common.form
 
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
@@ -22,7 +23,7 @@ enum class DraftError(val message: String) {
 
 object TransactionDrafts {
 
-    const val MAX_AMOUNT = 999_000_000L
+    const val MAX_AMOUNT = AmountPolicy.MAX_AMOUNT
     private val groupedAmount = Regex("""0*[0-9]{1,3}([., ])[0-9]{3}(?:\1[0-9]{3})*""")
     private val currencySuffixes = listOf("đ", "₫", "VND")
 
@@ -41,7 +42,7 @@ object TransactionDrafts {
 
     fun parseAmount(amountText: String): Long? =
         sanitizeAmountText(amountText).takeIf { text -> text.all { it in '0'..'9' } }
-            ?.toLongOrNull()?.takeIf { it in 1..MAX_AMOUNT }
+            ?.let(AmountPolicy::parsePositive)
 
     fun selectedCategory(draft: TransactionDraft, categories: List<Category>): Category? =
         categories.firstOrNull { it.id == draft.categoryId && it.type == draft.type }

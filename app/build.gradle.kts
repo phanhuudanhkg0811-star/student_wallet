@@ -71,6 +71,13 @@ android {
     }
 }
 
+// Opt in only for a demo device registered under the previous Firebase Android client.
+if (providers.gradleProperty("legacyDemo").orNull == "true") {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) {
+        it.applicationId.set("com.example.student_wallet")
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":feature:transaction"))

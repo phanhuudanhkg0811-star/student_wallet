@@ -75,7 +75,7 @@ val GROUP_SCROLL_BOTTOM_CLEARANCE: Dp = 112.dp
 fun formatNonBreakingMoney(
     amount: Long,
     currency: CurrencyOption,
-): String = MoneyFormatter.format(amount, currency).replace(' ', '\u00A0')
+): String = MoneyFormatter.formatNonBreaking(amount, currency)
 
 /**
  * Returns `true` when Android accessibility animator scale is disabled (`0f`).

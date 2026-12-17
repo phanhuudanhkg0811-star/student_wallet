@@ -304,7 +304,7 @@ private fun DateField(timestampEpochMillis: Long, onDateChange: (Long) -> Unit) 
     }
 }
 
-private fun PaymentMethod.label(): String = when (this) {
+internal fun PaymentMethod.label(): String = when (this) {
     PaymentMethod.CASH -> "Tiền mặt"
     PaymentMethod.BANK_TRANSFER -> "Chuyển khoản"
     PaymentMethod.MOMO -> "MoMo"

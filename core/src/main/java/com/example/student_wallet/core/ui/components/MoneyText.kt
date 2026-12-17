@@ -22,9 +22,9 @@ fun MoneyText(
     fontWeight: FontWeight = FontWeight.Bold,
 ) {
     val text = when (isIncome) {
-        null -> MoneyFormatter.format(amount, currency)
-        true -> MoneyFormatter.formatSigned(amount, isIncome = true, currency = currency)
-        false -> MoneyFormatter.formatSigned(amount, isIncome = false, currency = currency)
+        null -> MoneyFormatter.formatNonBreaking(amount, currency)
+        true -> MoneyFormatter.formatSignedNonBreaking(amount, isIncome = true, currency = currency)
+        false -> MoneyFormatter.formatSignedNonBreaking(amount, isIncome = false, currency = currency)
     }
     val color = when (isIncome) {
         true -> MaterialTheme.financeColors.income
@@ -34,7 +34,10 @@ fun MoneyText(
     Text(
         text = text,
         color = color,
-        style = style.copy(fontWeight = fontWeight),
+        style = style.copy(
+            fontWeight = fontWeight,
+            fontFeatureSettings = style.fontFeatureSettings ?: "tnum",
+        ),
         modifier = modifier,
     )
 }

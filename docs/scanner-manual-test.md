@@ -62,16 +62,20 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 5. Nếu có mã thử không kèm số tiền, kiểm tra biểu mẫu yêu cầu nhập số trước khi lưu.
 6. Chọn ảnh **06**, kiểm tra có hai lựa chọn. Chọn đúng tên nhận 68.000 đ. Tài khoản mặc định chỉ thấy đuôi 0000. Chạm biểu tượng mắt, kiểm tra số tự ẩn sau 10 giây hoặc khi chuyển ứng dụng. Sao chép và kiểm tra giá trị đầy đủ bằng dữ liệu mẫu.
 7. Với mã EMVCo có ngoại tệ, thiếu loại tiền hoặc số tiền lẻ, kiểm tra có cảnh báo và ô số tiền trống. Không tự quy đổi.
+8. Nếu có thêm ảnh VietQR ghi `30,000` ở trường số tiền (mã tiền tệ VND), kiểm tra bản nháp tự điền 30.000 đ và không báo lỗi. Với `30,50` hoặc `3,00,000`, ô số tiền phải để trống và có cảnh báo.
 
 ### F22 · Thu nợ bằng QR
 
 1. Từ trung tâm Scanner, chọn **Thu nợ bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
 2. Bấm **Tạo yêu cầu trả nợ**, nhập Minh Anh, `120000`, nội dung **Chia tiền ăn tối**. Bấm **Tạo mã VietQR**.
 3. Mở yêu cầu trong **Chờ nhận**, bấm QR để phóng to rồi chạm để đóng. Tổng chờ nhận phải tăng 120.000 đ so với trước khi tạo.
-4. Trên dữ liệu mẫu, chọn **Đánh dấu đã nhận tiền**, đính kèm ảnh **02**. Kiểm tra yêu cầu bên **Đã nhận** và tổng chờ nhận giảm 120.000 đ.
-5. Mở lại, chọn **Hoàn tác xác nhận**. Kiểm tra yêu cầu trở lại **Chờ nhận** rồi đánh dấu đã nhận một lần nữa để thử bộ lọc thư viện.
-6. Mở menu **⋮** trong chi tiết. Đổi ảnh, gỡ ảnh rồi đính kèm lại ảnh **02**. Thử xóa yêu cầu và bấm **Hủy**.
-7. Thử nhập 13 chữ số ở ô tiền và 20 ký tự ở ô tài khoản. Bấm nút tạo hoặc lưu, kiểm tra có báo lỗi và đầu vào không bị cắt. Bấm quay lại rồi **Tiếp tục sửa**, kiểm tra dữ liệu còn nguyên. Sau đó chọn **Bỏ bản nháp**.
+4. Chọn **Đánh dấu đã nhận tiền** rồi **Hủy**. Kiểm tra yêu cầu vẫn chờ nhận và số dư Ví chưa đổi. Mở lại, giữ **Ghi vào Ví** và bấm **Xác nhận** liên tiếp. Đính kèm ảnh **02**.
+5. Kiểm tra tổng chờ nhận giảm 120.000 đ. Ví và tổng thu tăng đúng 120.000 đ với một khoản **Thu hồi nợ** bằng chuyển khoản. Mở lại ứng dụng, vào **Đã nhận → Xem giao dịch** để kiểm tra số tiền và ghi chú.
+6. Chọn **Hoàn tác xác nhận → Hủy** rồi thử lại với **Hoàn tác**. Chỉ giao dịch liên kết được xóa. Số dư và tổng thu về như cũ, yêu cầu trở lại **Chờ nhận** và vẫn còn biên lai.
+7. Xác nhận lại, bỏ chọn **Ghi vào Ví**. Kiểm tra yêu cầu đã nhận, Ví không đổi và không có nút xem giao dịch. Mở menu **⋮**, đổi ảnh, gỡ ảnh rồi đính kèm lại ảnh **02**. Thử xóa yêu cầu và bấm **Hủy**.
+8. Với yêu cầu mẫu khác đã ghi vào Ví, sửa giao dịch trong Ví. Kiểm tra F22 hiển thị dữ liệu mới và chặn hoàn tác để tránh xóa nhầm. Xóa yêu cầu mẫu này và kiểm tra giao dịch vẫn còn trong Ví.
+9. Tạo yêu cầu 1.000.000.000 đ. Kiểm tra **Ghi vào Ví** bị vô hiệu hóa kèm lý do vượt giới hạn, vẫn có thể xác nhận đã nhận.
+10. Thử nhập 13 chữ số ở ô tiền và 20 ký tự ở ô tài khoản. Bấm nút tạo hoặc lưu, kiểm tra có báo lỗi và đầu vào không bị cắt. Bấm quay lại rồi **Tiếp tục sửa**, kiểm tra dữ liệu còn nguyên. Sau đó chọn **Bỏ bản nháp**.
 
 ### F18 · Ảnh và biên lai
 

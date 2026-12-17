@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,9 +58,22 @@ fun AnswerCardView(
     onStartExpense: (String?) -> Unit,
     modifier: Modifier = Modifier,
     draftActionModifier: Modifier = Modifier,
+    messageId: String = "",
+    busy: Boolean = false,
+    motion: Boolean = true,
+    send: (com.example.student_wallet.feature.assistant.ui.AssistantUiIntent) -> Unit = {},
 ) {
     CardSurface(modifier) {
         when (card) {
+            is AnswerCard.Evidence -> EvidenceCard(card, currency)
+            is AnswerCard.Batch -> BatchCard(messageId, card.rows, currency, busy, motion, draftActionModifier, send)
+            is AnswerCard.Analysis -> AnalysisCard(card, currency)
+            is AnswerCard.Plan -> PlanCard(messageId, card.preview, currency, busy, send)
+            is AnswerCard.Choices -> card.options.forEach { choice ->
+                OutlinedButton(onClick = { send(com.example.student_wallet.feature.assistant.ui.AssistantUiIntent.SuggestionClicked(choice)) }) {
+                    Text(choice)
+                }
+            }
             is AnswerCard.Summary -> SummaryCard(card, currency)
             is AnswerCard.RecordFirstExpense -> FilledTonalButton(
                 onClick = { onStartExpense(card.categoryName) },
@@ -69,7 +83,7 @@ fun AnswerCardView(
                 Text("Ghi khoản đầu tiên", modifier = Modifier.padding(start = 6.dp))
             }
             is AnswerCard.CategoryBreakdown -> CategoryBreakdownCard(card, currency)
-            is AnswerCard.TransactionList -> TransactionListCard(card, currency)
+            is AnswerCard.TransactionList -> TransactionListCard(card, currency, onOpenDraft)
             is AnswerCard.Comparison -> ComparisonCard(card, currency)
             is AnswerCard.DraftTransaction -> DraftCard(card.draft, currency, draftActionModifier) { onOpenDraft(card.draft) }
         }
@@ -179,7 +193,7 @@ private fun CategoryShareRow(item: CategoryShare, currency: CurrencyOption) {
 }
 
 @Composable
-private fun TransactionListCard(card: AnswerCard.TransactionList, currency: CurrencyOption) {
+private fun TransactionListCard(card: AnswerCard.TransactionList, currency: CurrencyOption, open: (Transaction) -> Unit) {
     CardTitle(card.title)
     if (card.items.isEmpty()) {
         Text(
@@ -198,6 +212,7 @@ private fun TransactionListCard(card: AnswerCard.TransactionList, currency: Curr
             isIncome = tx.type == TransactionType.INCOME,
             currency = currency,
         )
+        if (tx.id > 0) TextButton(onClick = { open(tx) }) { Text("Mở giao dịch") }
         if (index < card.items.lastIndex) {
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         }
@@ -259,7 +274,7 @@ private fun ComparisonValue(label: String, amount: Long, currency: CurrencyOptio
 }
 
 @Composable
-private fun DraftCard(draft: Transaction, currency: CurrencyOption, actionModifier: Modifier, onOpen: () -> Unit) {
+private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Modifier, onOpen: () -> Unit) {
     val isSaved = draft.id > 0
     val kind = if (draft.type == TransactionType.INCOME) "Khoản thu" else "Khoản chi"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -295,12 +310,14 @@ private fun DraftCard(draft: Transaction, currency: CurrencyOption, actionModifi
             }
         }
         if (draft.note.isNotBlank()) Text(draft.note, style = MaterialTheme.typography.bodyMedium)
+        Text("${formatDate(draft.timestampEpochMillis)} · ${paymentLabel(draft.paymentMethod)}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isSaved) {
-            OutlinedButton(onClick = onOpen, modifier = actionModifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
                 Text("Mở giao dịch")
             }
         } else {
-            Button(onClick = onOpen, modifier = actionModifier.fillMaxWidth()) {
+            Button(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Kiểm tra & lưu", modifier = Modifier.padding(start = 6.dp))
             }

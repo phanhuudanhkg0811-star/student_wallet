@@ -16,6 +16,10 @@ data class TransactionDraft(
     val timestamp: Long,
     val note: String = "",
 ) {
+    val hasUnsavedChanges: Boolean
+        get() = expression != (original?.amount?.toString().orEmpty()) ||
+            note != (original?.note.orEmpty())
+
     fun transaction(categories: List<Category>): Transaction {
         val amount = FinancialCalculator.amount(expression)
         val category = categories.firstOrNull { it.id == categoryId && it.type == type }

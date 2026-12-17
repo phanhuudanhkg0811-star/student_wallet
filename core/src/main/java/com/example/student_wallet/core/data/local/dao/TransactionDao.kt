@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.student_wallet.core.data.local.entity.TransactionEntity
+import com.example.student_wallet.core.domain.repository.CategoryTotal
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -12,8 +13,37 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY timestampEpochMillis DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    // Include soft-deleted rows so callers can distinguish a pending undo from a missing entry.
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun findById(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    fun observeById(id: Long): Flow<TransactionEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: TransactionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(rows: List<TransactionEntity>): List<Long>
+
+    @Query("""
+        SELECT type, categoryName, SUM(amount) AS amount, COUNT(*) AS count
+        FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis >= :start
+        AND timestampEpochMillis < :endExclusive GROUP BY type, categoryName
+    """)
+    suspend fun categoryTotals(start: Long, endExclusive: Long): List<CategoryTotal>
+
+    @Query("""
+        SELECT * FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis >= :start
+        AND timestampEpochMillis < :endExclusive ORDER BY timestampEpochMillis DESC
+    """)
+    suspend fun between(start: Long, endExclusive: Long): List<TransactionEntity>
+
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0)
+        FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis < :endExclusive
+    """)
+    suspend fun balanceBefore(endExclusive: Long): Long
 
     @Query("""
         UPDATE transactions SET amount = :amount, type = :type,

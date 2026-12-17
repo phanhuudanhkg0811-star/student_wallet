@@ -53,13 +53,16 @@ private val mealIdeas = listOf(
 @Composable
 internal fun MealSuggestionsSheet(
     initialBudget: Long,
+    recentMeals: List<Pair<String, Long>> = emptyList(),
     motionEnabled: Boolean,
     onRecord: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var budget by rememberSaveable(initialBudget) { mutableLongStateOf(initialBudget) }
     var selectedName by rememberSaveable(initialBudget) { mutableStateOf<String?>(null) }
-    val options = mealIdeas.filter { it.price <= budget }.takeLast(3)
+    val favorites = recentMeals.filter { it.second <= budget }.take(2).map { MealIdea(it.first, it.second) }
+    val options = (favorites + mealIdeas.filter { it.price <= budget }.asReversed())
+        .distinctBy { it.name.lowercase() }.take(3)
     val selection = options.firstOrNull { it.name == selectedName }
     val reveal = remember { Animatable(1f) }
     LaunchedEffect(options, motionEnabled) {
@@ -123,7 +126,7 @@ internal fun MealSuggestionsSheet(
                             },
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(if (meal in favorites) "${meal.name} · Đã ăn" else meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         Text(MoneyFormatter.format(meal.price), color = MaterialTheme.colorScheme.primary)
                     }
                 }

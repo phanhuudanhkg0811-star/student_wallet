@@ -3,6 +3,8 @@ package com.example.student_wallet.feature.assistant.domain.answer
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import com.example.student_wallet.feature.assistant.domain.Metric
+import com.example.student_wallet.feature.assistant.domain.PlanPreview
 import java.time.ZoneId
 
 /** Reply rendered in the chat: a short Vietnamese sentence plus optional rich cards. */
@@ -12,6 +14,12 @@ data class AssistantAnswer(
 )
 
 sealed interface AnswerCard {
+    data class Evidence(val rows: List<Transaction>, val total: Int) : AnswerCard
+    data class Batch(val rows: List<Transaction>) : AnswerCard
+    data class Analysis(val title: String, val rows: List<Metric>) : AnswerCard
+    data class Plan(val preview: PlanPreview) : AnswerCard
+    data class Choices(val options: List<String>) : AnswerCard
+
     data class Summary(
         val amount: Long,
         val category: String,

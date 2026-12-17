@@ -41,6 +41,9 @@ interface AssistantPreferences {
 
     suspend fun setCloudConsent(granted: Boolean)
 
+    suspend fun tokensToday(): Long? = null
+    suspend fun recordTokens(count: Long) {}
+
     suspend fun quotaState(): QuotaState
 
     suspend fun saveQuotaState(state: QuotaState)
@@ -76,6 +79,21 @@ class DataStoreAssistantPreferences internal constructor(
     }
 
     override suspend fun quotaState(): QuotaState = readQuota(store.data.first())
+
+    override suspend fun tokensToday(): Long? {
+        val prefs = store.data.first()
+        return prefs[KEY_TOKEN_TOTAL]?.takeIf { prefs[KEY_TOKEN_DAY] == QuotaPolicy(clock = clock).todayKey() }
+    }
+
+    override suspend fun recordTokens(count: Long) {
+        if (count <= 0) return
+        store.edit { prefs ->
+            val today = QuotaPolicy(clock = clock).todayKey()
+            val prior = prefs[KEY_TOKEN_TOTAL]?.takeIf { prefs[KEY_TOKEN_DAY] == today } ?: 0L
+            prefs[KEY_TOKEN_TOTAL] = prior + count
+            prefs[KEY_TOKEN_DAY] = today
+        }
+    }
 
     override suspend fun saveQuotaState(state: QuotaState) {
         store.edit {
@@ -163,6 +181,8 @@ class DataStoreAssistantPreferences internal constructor(
         val WHITESPACE = Regex("[\\p{Z}\\s]+")
         val SHA_256_BASE64 = Regex("[A-Za-z0-9+/]{43}=")
         val KEY_CONSENT = booleanPreferencesKey("cloud_consent")
+        val KEY_TOKEN_DAY = stringPreferencesKey("token_day")
+        val KEY_TOKEN_TOTAL = longPreferencesKey("token_total")
         val KEY_QUOTA_DAY = stringPreferencesKey("quota_day")
         val KEY_QUOTA_COUNT = intPreferencesKey("quota_count")
         val KEY_CLOUD_ATTEMPTS = stringSetPreferencesKey("cloud_attempts")

@@ -9,6 +9,7 @@ import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountP
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseDateParser
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Period
+import com.example.student_wallet.feature.assistant.domain.AnalysisKind
 
 /** Validates the fields that control local reads and drafts using evidence in the current sentence. */
 internal object GroundedIntent {
@@ -24,8 +25,31 @@ internal object GroundedIntent {
         val unknown = AssistantIntent.Unknown(raw)
         val category = CategoryKeywordMatcher.match(text, categoryNames)
         return when (intent) {
+            is com.example.student_wallet.feature.assistant.domain.GuidedRequest -> intent // Every fragment was checked by GuidedRequestMapper.
+            is AssistantIntent.Report -> {
+                val requested = periods.singleOrNull() ?: Period.ThisMonth
+                val evidence = when (intent.kind) {
+                    AnalysisKind.CASH_FLOW -> Regex("""\b(?:thu.+chi|vao.+ra|du ra|am hay du|thu chi|rong)\b""")
+                    AnalysisKind.INSIGHTS -> Regex("""\b(?:do dau|nguyen nhan|keo .+ len|doi len|phinh|tang|giam|bien dong)\b""")
+                    AnalysisKind.FORECAST -> Regex("""\b(?:cuoi thang|cam cu|tru duoc|keo dai|du dung|se con|con lai moi ngay)\b""")
+                    AnalysisKind.UNUSUAL -> Regex("""\b(?:la thuong|khac la|vuot xa|khac han|bat thuong|dot bien|ngoai le)\b""")
+                }
+                intent.takeIf {
+                    periods.size <= 1 && requested == intent.period &&
+                        (it.kind == AnalysisKind.CASH_FLOW || requested == Period.ThisMonth) &&
+                        VietnameseAmountParser.find(text) == null && category == null &&
+                        !UNSUPPORTED_DATE.containsMatchIn(text.folded) && evidence.containsMatchIn(text.folded)
+                } ?: unknown
+            }
+            AssistantIntent.PlanBudget -> intent.takeIf {
+                periods.isEmpty() && category == null && VietnameseAmountParser.find(text) == null &&
+                    !UNSUPPORTED_DATE.containsMatchIn(text.folded) &&
+                    Regex("""\b(?:thang sau|thang toi|thang tiep theo)\b""").containsMatchIn(text.folded) &&
+                    Regex("""\b(?:ngan sach|chi tieu|thu nhap|han muc)\b""").containsMatchIn(text.folded)
+            } ?: unknown
             is AssistantIntent.AddTransaction ->
-                validateTransaction(intent, local, text, periods) ?: unknown
+                if (intent.categoryName != null && intent.categoryName !in categoryNames) unknown
+                else validateTransaction(intent, local, text, periods) ?: unknown
             is AssistantIntent.SpendingQuery ->
                 intent.takeIf { validSpending(it, local, text, periods, category) } ?: unknown
             is AssistantIntent.TopCategories ->
@@ -70,12 +94,12 @@ internal object GroundedIntent {
         ) return null
         if (proposed.type != draft.type || proposed.paymentMethod != draft.paymentMethod ||
             proposed.dayOffset != draft.dayOffset ||
-            (proposed.categoryName != null && proposed.categoryName != draft.categoryName)
+            (draft.categoryName != null && proposed.categoryName != null && proposed.categoryName != draft.categoryName)
         ) return null
         val note = proposed.note.takeIf { it.isNotBlank() && text.original.contains(it, ignoreCase = true) }
             ?: draft.note.takeIf { it.isNotBlank() && text.original.contains(it, ignoreCase = true) }
             ?: text.original.trim().take(MAX_NOTE_LENGTH)
-        return draft.copy(note = note.take(MAX_NOTE_LENGTH))
+        return draft.copy(note = note.take(MAX_NOTE_LENGTH), categoryName = draft.categoryName ?: proposed.categoryName)
     }
 
     private fun validSpending(

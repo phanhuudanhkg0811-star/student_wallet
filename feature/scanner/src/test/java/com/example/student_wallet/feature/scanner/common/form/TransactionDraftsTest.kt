@@ -20,6 +20,7 @@ class TransactionDraftsTest {
     fun `amount keeps digits only`() {
         assertEquals("1250000", TransactionDrafts.sanitizeAmountText("1.250.000 đ"))
         assertEquals("", TransactionDrafts.sanitizeAmountText("000"))
+        assertEquals("100", TransactionDrafts.sanitizeAmountText("000100"))
     }
 
     @Test
@@ -42,6 +43,7 @@ class TransactionDraftsTest {
         assertNull(TransactionDrafts.parseAmount("999000001"))
         assertNull(TransactionDrafts.parseAmount(""))
         assertNull(TransactionDrafts.parseAmount("0"))
+        assertEquals(100L, TransactionDrafts.parseAmount("000100"))
     }
 
     @Test

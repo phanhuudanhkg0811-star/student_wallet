@@ -63,17 +63,20 @@ class IntentRouter(
             is AssistantIntent.ComparePeriods -> !asksForCategory || intent.categoryName != null
             else -> true
         }
+        if (CloudInputGuard.isClearlyOutOfScope(text)) return RouteResult(unknown, IntentSource.ON_DEVICE)
+        val local = safeParse(onDevice, text, context)
+        val complexRequest = context.batch || Regex("""\b(?:ngon tien|deu nhu lich|lap di lap lai|that chat|tiet che|han che|doi chieu)\b""").containsMatchIn(folded.folded)
+        val localDraft = (local as? ProviderResult.Success)?.takeIf { it.confidence >= 0.6f && !complexRequest }
+            ?.intent as? AssistantIntent.AddTransaction
         fun fallback(reason: UnavailableReason? = null, needsConsent: Boolean = false) = RouteResult(
-            intent = unknown,
+            intent = localDraft ?: unknown,
             source = IntentSource.ON_DEVICE,
             cloudFallbackReason = reason,
             needsConsent = needsConsent,
         )
 
-        if (CloudInputGuard.isClearlyOutOfScope(text)) return fallback()
         val inScope = CloudInputGuard.isFinanceRequest(text, context.categoryNames)
-        val local = safeParse(onDevice, text, context)
-        if (local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
+        if (!complexRequest && local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
             val intent = local.intent
             val unsupportedTotal = intent is AssistantIntent.SpendingQuery && intent.categoryName == null && !inScope
             if (!unsupportedTotal && intent !is AssistantIntent.Unknown) {
@@ -90,9 +93,12 @@ class IntentRouter(
             CloudAccess.ALLOWED -> {
                 val remote = safeParse(cloud, text, context)
                 when (remote) {
-                    is ProviderResult.Success -> RouteResult(
+                    is ProviderResult.Success -> if (remote.intent is AssistantIntent.Unknown && localDraft != null) {
+                        fallback().copy(cloudUsed = true)
+                    } else RouteResult(
                         intent = remote.intent.takeIf {
-                            remote.confidence >= threshold && preservesRequestedCategory(it)
+                            remote.confidence >= threshold && preservesRequestedCategory(it) &&
+                                (!complexRequest || it is GuidedRequest || it is AssistantIntent.Unknown)
                         } ?: unknown,
                         source = IntentSource.CLOUD,
                         cloudUsed = true,

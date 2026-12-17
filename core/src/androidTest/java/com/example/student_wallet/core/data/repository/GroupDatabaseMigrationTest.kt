@@ -9,6 +9,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.MIGRATION_2_3
 import com.example.student_wallet.core.domain.model.ExpenseSplitShare
+import com.example.student_wallet.core.domain.model.ExpenseLineItem
+import com.example.student_wallet.core.domain.model.DebtSettlementDraft
 import com.example.student_wallet.core.domain.model.GroupDeleteResult
 import com.example.student_wallet.core.domain.model.GroupExpenseDraft
 import com.example.student_wallet.core.domain.model.GroupType
@@ -179,5 +181,81 @@ class GroupDatabaseMigrationTest {
         assertEquals(GroupDeleteResult.Deleted, deleteResult)
         assertEquals(1, repo.observeGroups().first().size)
         assertEquals(group2Id, repo.observeGroups().first().first().id)
+    }
+
+    @Test
+    fun financialWritesRequireTargetGroupMembershipAndAllowFormerMemberSettlement() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        migratedDb = db
+        val repo = OfflineGroupRepository(database = db, groupDao = db.groupDao())
+
+        val groupId = repo.createGroup(
+            name = "Nhóm mục tiêu",
+            groupType = GroupType.ROOMMATE,
+            description = "",
+            defaultSplitMode = SplitMode.EQUAL,
+            members = listOf(
+                MemberDraft.New("An", 0xFF0A6847L, isCurrentUser = true),
+                MemberDraft.New("Bình", 0xFF285F75L),
+            ),
+        ).getOrThrow()
+        val otherGroupId = repo.createGroup(
+            name = "Nhóm khác",
+            groupType = GroupType.CUSTOM,
+            description = "",
+            defaultSplitMode = SplitMode.EQUAL,
+            members = listOf(MemberDraft.New("Chi", 0xFF8B5E3CL)),
+        ).getOrThrow()
+        val members = repo.observeGroupDetail(groupId).first()!!.group.members.map { it.member }
+        val payerId = members[0].id
+        val formerCandidateId = members[1].id
+        val otherMemberId = repo.observeGroupDetail(otherGroupId).first()!!.group.members.single().member.id
+
+        val originalExpense = repo.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Chi phí ban đầu",
+                payerMemberId = payerId,
+                totalAmount = 1_000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(formerCandidateId, 500L)),
+            ),
+        ).getOrThrow()
+        repo.recordSettlement(
+            DebtSettlementDraft(groupId, formerCandidateId, payerId, 500L),
+        ).getOrThrow()
+        assertTrue(repo.removeMemberFromGroup(groupId, formerCandidateId) is com.example.student_wallet.core.domain.model.MemberRemovalResult.MarkedFormer)
+        val baseline = repo.observeGroupDetail(groupId).first()!!
+
+        val invalidExpenses = listOf(
+            GroupExpenseDraft(groupId, "Người trả sai nhóm", otherMemberId, 100L, SplitMode.EQUAL, shares = listOf(ExpenseSplitShare(payerId, 100L))),
+            GroupExpenseDraft(groupId, "Người chia sai nhóm", payerId, 100L, SplitMode.EQUAL, shares = listOf(ExpenseSplitShare(otherMemberId, 100L))),
+            GroupExpenseDraft(groupId, "Người giao món sai nhóm", payerId, 100L, SplitMode.BY_ITEM,
+                shares = listOf(ExpenseSplitShare(payerId, 100L)),
+                items = listOf(ExpenseLineItem(itemName = "Món", itemAmount = 100L, assignedMemberIds = listOf(otherMemberId)))),
+            GroupExpenseDraft(groupId, "Thành viên cũ không được chi", payerId, 100L, SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(formerCandidateId, 100L))),
+        )
+        invalidExpenses.forEach { draft ->
+            assertTrue("${draft.title} should be rejected", repo.recordExpense(draft).isFailure)
+            val after = repo.observeGroupDetail(groupId).first()!!
+            assertEquals(baseline.expenses.size, after.expenses.size)
+            assertEquals(baseline.activityEvents.size, after.activityEvents.size)
+        }
+
+        assertTrue(repo.recordSettlement(DebtSettlementDraft(groupId, otherMemberId, payerId, 100L)).isFailure)
+        assertTrue(repo.recordSettlement(DebtSettlementDraft(groupId, payerId, otherMemberId, 100L)).isFailure)
+        var afterInvalidSettlements = repo.observeGroupDetail(groupId).first()!!
+        assertEquals(baseline.settlements.size, afterInvalidSettlements.settlements.size)
+        assertEquals(baseline.activityEvents.size, afterInvalidSettlements.activityEvents.size)
+
+        repo.recordSettlement(DebtSettlementDraft(groupId, formerCandidateId, payerId, 100L)).getOrThrow()
+        afterInvalidSettlements = repo.observeGroupDetail(groupId).first()!!
+        assertEquals(baseline.settlements.size + 1, afterInvalidSettlements.settlements.size)
+        assertEquals(baseline.activityEvents.size + 1, afterInvalidSettlements.activityEvents.size)
+        assertTrue(afterInvalidSettlements.expenses.any { it.id == originalExpense })
     }
 }

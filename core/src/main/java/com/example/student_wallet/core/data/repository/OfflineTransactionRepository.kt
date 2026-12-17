@@ -9,13 +9,27 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
+import com.example.student_wallet.core.domain.repository.LedgerOperations
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class OfflineTransactionRepository(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
-) : TransactionRepository, TransactionEditor, ReceiptLinks {
+) : TransactionRepository, TransactionEditor, ReceiptLinks, LedgerOperations {
+
+    override suspend fun addTransactions(rows: List<Transaction>): List<Long> {
+        require(rows.isNotEmpty() && rows.all { it.id == 0L && it.categoryId > 0 && it.amount > 0 && !it.isDeleted })
+        return transactionDao.insertAll(rows.map { it.toEntity() })
+    }
+
+    override suspend fun categoryTotals(start: Long, endExclusive: Long) =
+        transactionDao.categoryTotals(start, endExclusive)
+
+    override suspend fun between(start: Long, endExclusive: Long) =
+        transactionDao.between(start, endExclusive).map { it.toDomain() }
+
+    override suspend fun balanceBefore(endExclusive: Long) = transactionDao.balanceBefore(endExclusive)
 
     override suspend fun linkedIds(path: String) = transactionDao.receiptIds(path)
 

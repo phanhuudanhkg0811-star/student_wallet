@@ -85,6 +85,9 @@ class RuleBasedEvalTest {
         is AssistantIntent.ComparePeriods -> "CMP|${code(intent.current)}|${code(intent.previous)}"
         is AssistantIntent.RecentTransactions -> "RECENT|${intent.limit}"
         AssistantIntent.Help -> "HELP"
+        is com.example.student_wallet.feature.assistant.domain.GuidedRequest -> "TASKS"
+        is AssistantIntent.Report -> intent.kind.name
+        AssistantIntent.PlanBudget -> "PLAN_BUDGET"
         is AssistantIntent.Unknown -> "UNKNOWN"
     }
 

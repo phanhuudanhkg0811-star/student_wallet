@@ -106,6 +106,7 @@ internal fun homeColors(): HomeColors =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) darkHomeColors else lightHomeColors
 
 internal data class HomeTxItem(
+    val id: Long,
     val category: String,
     val title: String,
     val timeLabel: String,
@@ -211,6 +212,7 @@ internal fun HomeRecentTransactions(
     currency: CurrencyOption,
     colors: HomeColors,
     onOpenTransaction: () -> Unit,
+    onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
 ) {
     HomePanel(colors) {
         Column {
@@ -225,7 +227,9 @@ internal fun HomeRecentTransactions(
             }
             items.forEachIndexed { index, transaction ->
                 if (index > 0) HorizontalDivider(color = colors.edge)
-                HomeTransactionRow(transaction, currency, colors, onOpenTransaction)
+                HomeTransactionRow(transaction, currency, colors) {
+                    onOpenTransactionDetail(transaction.id)
+                }
             }
         }
     }

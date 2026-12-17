@@ -26,7 +26,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +40,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -104,6 +107,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val inForeground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val motionEnabled = rememberAssistantMotionEnabled(inForeground)
     val onIntent = viewModel::onIntent
+    // Keep keystrokes synchronous. The combined ViewModel flow can lag behind IME edits.
+    val inputFocus = remember { FocusRequester() }
+    var quickEntry by rememberSaveable { mutableStateOf(false) }
+    val composer = remember { TextFieldState(state.input) }
+    LaunchedEffect(composer) {
+        snapshotFlow { composer.text.toString() }.collect { onIntent(AssistantUiIntent.UpdateInput(it)) }
+    }
     var showQuickStats by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(context) {
@@ -148,7 +158,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val welcomeMessage = state.messages.firstOrNull()?.takeIf { conversation.isEmpty() }
     val itemCount = conversation.size + (if (welcomeMessage != null) 1 else 0) + (if (state.isThinking) 1 else 0)
     val latestMessage = conversation.lastOrNull()
-    val pendingDraft = latestMessage?.cards?.any { it is AnswerCard.DraftTransaction && it.draft.id == 0L } == true
+    val pendingDraft = latestMessage?.cards?.any { it is AnswerCard.Batch || it is AnswerCard.DraftTransaction && it.draft.id == 0L } == true
 
     // The host Scaffold already pads this screen above its bottom bar, so only the part of the
     // keyboard that overlaps this screen is added as padding.
@@ -156,6 +166,10 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     var gapBelowPx by remember { mutableIntStateOf(0) }
     val imeOverlapDp = with(density) { (imeBottomPx - gapBelowPx).coerceAtLeast(0).toDp() }
+    val typing = imeBottomPx > 0
+    LaunchedEffect(typing, welcomeMessage == null) {
+        if (!typing || welcomeMessage == null) quickEntry = false
+    }
     val keyboardOverlapsDraft = pendingDraft && imeOverlapDp > 0.dp
     LaunchedEffect(itemCount, latestMessage?.id, keyboardOverlapsDraft) {
         if (itemCount > 0) {
@@ -186,14 +200,14 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                             keyboard?.hide()
                             showQuickStats = true
                         },
-                        enabled = !state.isThinking,
+                        enabled = !state.isThinking && state.busyMessage == null,
                     ) {
                         Text("Thống kê nhanh")
                     }
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
@@ -220,15 +234,26 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         .weight(1f)
                         .fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = if (welcomeMessage != null) Arrangement.Center else Arrangement.spacedBy(12.dp),
                 ) {
                     welcomeMessage?.let { welcome ->
                         item(key = welcome.id) {
                             AssistantWelcome(
                                 message = welcome.text,
+                                motionEnabled = motionEnabled,
+                                typing = typing,
+                                quickEntry = quickEntry,
+                                onManualEntry = {
+                                    keyboard?.hide()
+                                    quickEntry = false
+                                    onIntent(AssistantUiIntent.StartExpense())
+                                },
+                                onPlan = { onIntent(AssistantUiIntent.SuggestionClicked("Lập kế hoạch tháng tới")) },
                                 onMeals = { onIntent(AssistantUiIntent.OpenMealSuggestions) },
                                 onQuickEntry = {
-                                    onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống"))
+                                    quickEntry = true
+                                    inputFocus.requestFocus()
+                                    keyboard?.show()
                                 },
                                 onSpending = {
                                     onIntent(AssistantUiIntent.SuggestionClicked("Chi tiêu tháng này"))
@@ -239,6 +264,9 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     items(conversation, key = { it.id }) { message ->
                         ChatBubble(
                             message = message,
+                            send = onIntent,
+                            busy = state.busyMessage != null || state.isThinking,
+                            motion = motionEnabled,
                             currency = state.currency,
                             onOpenDraft = { draft -> onIntent(AssistantUiIntent.OpenDraft(message.id, draft)) },
                             onStartExpense = { onIntent(AssistantUiIntent.StartExpense(categoryName = it)) },
@@ -249,7 +277,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         )
                     }
                     if (state.isThinking) {
-                        item(key = "thinking") { ThinkingBubble(motionEnabled = motionEnabled) }
+                        item(key = "thinking") { ThinkingBubble(motionEnabled = motionEnabled, cloud = state.isUsingCloud) }
                     }
                 }
 
@@ -271,12 +299,17 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     }
                 }
 
-                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
                         if (conversation.isNotEmpty()) {
                             SuggestionChipsRow(
-                                suggestions = listOf("Gợi ý món") + state.suggestions,
-                                enabled = !state.isThinking,
+                                suggestions = buildList {
+                                    if (state.canUndo) add("Hoàn tác sửa")
+                                    addAll(state.suggestions)
+                                    add("Gợi ý món")
+                                    add("Bắt đầu lại")
+                                }.distinct(),
+                                enabled = !state.isThinking && state.busyMessage == null,
                                 onClick = { suggestion ->
                                     if (suggestion == "Gợi ý món") {
                                         keyboard?.hide()
@@ -287,18 +320,16 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                                 },
                             )
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(top = 4.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                        )
                         AssistantInputBar(
-                            text = state.input,
-                            enabled = !state.isThinking,
+                            inputFocus = inputFocus,
+                            quickEntry = quickEntry && welcomeMessage != null,
+                            composer = composer,
+                            enabled = !state.isThinking && state.busyMessage == null,
                             voiceAvailable = state.voiceAvailable,
-                            onTextChange = { onIntent(AssistantUiIntent.UpdateInput(it)) },
                             onSend = {
                                 keyboard?.hide()
-                                onIntent(AssistantUiIntent.SendMessage(state.input))
+                                onIntent(AssistantUiIntent.SendMessage(composer.text.toString()))
+                                composer.clearText()
                             },
                             onMic = launchSpeech,
                         )
@@ -330,6 +361,11 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     if (showQuickStats) {
         QuickStatsSheet(
             cloudCallsToday = state.cloudCallsToday,
+            tokens = state.tokensToday,
+            consent = state.cloudConsent,
+            setConsent = { onIntent(AssistantUiIntent.SetConsent(it)) },
+            shareLabel = state.shareTaskLabel,
+            onShare = { onIntent(AssistantUiIntent.ShareTaskLabel(it)) },
             dailyCloudLimit = state.dailyCloudLimit,
             onSelect = { question ->
                 showQuickStats = false
@@ -342,6 +378,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     state.mealBudget?.let { budget ->
         MealSuggestionsSheet(
             initialBudget = budget,
+            recentMeals = state.recentMeals,
             motionEnabled = motionEnabled,
             onRecord = { name -> onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = name)) },
             onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) },

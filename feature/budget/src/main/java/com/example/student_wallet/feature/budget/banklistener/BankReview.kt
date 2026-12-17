@@ -2,7 +2,9 @@ package com.example.student_wallet.feature.budget.banklistener
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -60,8 +62,22 @@ internal fun BankReview(message: (String) -> Unit) {
         }
     }
 
-    Text("Chọn ứng dụng ngân hàng được phép phân tích. Giao dịch được lưu sau khi xác nhận.")
-    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.secondaryContainer,
+    ) {
+        Text(
+            "Chọn ứng dụng ngân hàng được phép phân tích. Giao dịch chỉ được lưu sau khi xác nhận.",
+            modifier = Modifier.padding(14.dp),
+            color = colors.onSecondaryContainer,
+        )
+    }
+    FilledTonalButton(
+        onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Text("Quản lý quyền đọc thông báo")
     }
     OutlinedTextField(search, { search = it }, label = { Text("Tìm ứng dụng ngân hàng đã cài") }, modifier = Modifier.fillMaxWidth())
@@ -74,6 +90,14 @@ internal fun BankReview(message: (String) -> Unit) {
             Switch(id in enabled, { checked -> change { inbox.select(id, checked) } }, enabled = !busy)
         }
     }
+    if (matches.isEmpty()) {
+        Text(
+            if (apps.isEmpty()) "Chưa có ứng dụng nguồn nào được tìm thấy trên thiết bị."
+            else "Nhập tên ứng dụng đã cài để chọn nguồn thông báo.",
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
     Text("Chờ kiểm tra (${pending.size})", style = MaterialTheme.typography.titleMedium)
     if (pending.isEmpty()) Text("Chưa có giao dịch nhận diện được.")
     pending.forEach { item -> key(item.draft.fingerprint) {
@@ -83,22 +107,67 @@ internal fun BankReview(message: (String) -> Unit) {
         var categoryId by remember { mutableStateOf<Long?>(null) }
         val amount = input.toLongOrNull()?.takeIf { it in 1..BudgetEngine.MAX_AMOUNT }
         val category = categories.find { it.id == categoryId && it.type == type }
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(1.dp, colors.outlineVariant),
+        ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(apps[item.source] ?: item.source, style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(input, { input = it.filter(Char::isDigit).take(9) }, label = { Text("Số tiền (VND)") })
-                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Nội dung") })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(input, { input = it.filter(Char::isDigit).take(9) }, label = { Text("Số tiền (VND)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Nội dung") }, modifier = Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TransactionType.entries.forEach { option ->
-                        FilterChip(type == option, { type = option; categoryId = null }, label = { Text(if (option == TransactionType.INCOME) "Thu" else "Chi") })
+                        val selected = type == option
+                        val selectedContainer = if (option == TransactionType.INCOME) colors.secondaryContainer else colors.errorContainer
+                        val selectedContent = if (option == TransactionType.INCOME) colors.onSecondaryContainer else colors.onErrorContainer
+                        FilterChip(
+                            selected = selected,
+                            onClick = { type = option; categoryId = null },
+                            label = { Text(if (option == TransactionType.INCOME) "Thu" else "Chi") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = selectedContainer,
+                                selectedLabelColor = selectedContent,
+                            ),
+                        )
                     }
                 }
-                categories.filter { it.type == type }.forEach { option ->
-                    FilterChip(categoryId == option.id, { categoryId = option.id }, label = { Text(option.name) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.filter { it.type == type }.forEach { option ->
+                        FilterChip(
+                            selected = categoryId == option.id,
+                            onClick = { categoryId = option.id },
+                            label = { Text(option.name) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.primaryContainer,
+                                selectedLabelColor = colors.onPrimaryContainer,
+                            ),
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { change { inbox.finish(item.draft.fingerprint) } }, enabled = !busy) { Text("Bỏ qua") }
-                    Button(enabled = !busy && category != null && amount != null, onClick = {
+                if (category == null) {
+                    Text(
+                        "Chọn danh mục để bật xác nhận và lưu.",
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { change { inbox.finish(item.draft.fingerprint) } },
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Bỏ qua", maxLines = 1) }
+                    Button(
+                        enabled = !busy && category != null && amount != null,
+                        modifier = Modifier.weight(1.45f),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = colors.primaryContainer,
+                            disabledContentColor = colors.onPrimaryContainer,
+                        ),
+                        onClick = {
                         if (amount == null || category == null) return@Button
                         val transaction = Transaction(
                             amount = amount, type = type, categoryId = category.id, categoryName = category.name,
@@ -117,7 +186,7 @@ internal fun BankReview(message: (String) -> Unit) {
                             }
                             if (similar) confirmDuplicate = { change { save() } } else save()
                         }
-                    }) { Text("Xác nhận và lưu") }
+                    }) { Text("Xác nhận và lưu", maxLines = 1) }
                 }
             }
         }

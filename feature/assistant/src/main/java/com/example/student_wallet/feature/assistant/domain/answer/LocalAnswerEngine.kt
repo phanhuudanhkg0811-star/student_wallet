@@ -39,6 +39,7 @@ class LocalAnswerEngine : AnswerEngine {
             is AssistantIntent.RecentTransactions -> ctx.recent(intent)
             is AssistantIntent.AddTransaction -> ctx.draft(intent)
             AssistantIntent.Help -> AssistantAnswer(HELP_TEXT)
+            is com.example.student_wallet.feature.assistant.domain.GuidedRequest, is AssistantIntent.Report, AssistantIntent.PlanBudget,
             is AssistantIntent.Unknown -> AssistantAnswer(UNKNOWN_TEXT)
         }
     }
@@ -227,7 +228,7 @@ class LocalAnswerEngine : AnswerEngine {
             "Bạn có thể nói với mình những câu như:\n" + EXAMPLES.joinToString("\n") { "• $it" }
 
         val UNKNOWN_TEXT: String =
-            "Xin lỗi, mình chưa hiểu ý bạn. Bạn thử nói kiểu:\n" +
+            "Mình cần thêm thông tin. Bạn có thể nhập khoản tiền hoặc chọn kỳ muốn xem, ví dụ\n" +
                 EXAMPLES.take(3).joinToString("\n") { "• $it" }
 
         private fun verbOf(type: TransactionType): String =

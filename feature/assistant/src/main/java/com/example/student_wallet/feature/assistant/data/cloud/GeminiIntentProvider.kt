@@ -32,7 +32,8 @@ class GeminiIntentProvider(
     private val reserveCloudCall: suspend (String) -> UnavailableReason?,
     private val recordCloudRateLimit: suspend () -> Unit = {},
     private val timeoutMillis: Long = TIMEOUT_MILLIS,
-    private val modelCall: GeminiCall = ::callFirebaseModel,
+    private val modelCall: GeminiCall? = null,
+    private val recordTokens: suspend (Long) -> Unit = {},
 ) : AiProvider {
 
     override val source: IntentSource = IntentSource.CLOUD
@@ -53,7 +54,9 @@ class GeminiIntentProvider(
         if (blocked != null) return ProviderResult.Unavailable(blocked)
 
         val json = try {
-            withTimeoutOrNull(timeoutMillis) { modelCall(modelName, instruction, text) }
+            withTimeoutOrNull(timeoutMillis) {
+                modelCall?.invoke(modelName, instruction, text) ?: callFirebaseModel(modelName, instruction, text, recordTokens)
+            }
                 ?: return ProviderResult.Unavailable(UnavailableReason.ERROR)
         } catch (e: CancellationException) {
             throw e
@@ -114,12 +117,22 @@ class GeminiIntentProvider(
                 Only classify. Never compute totals, never invent amounts, never answer the question itself.
                 Today is $date (timezone ${context.zoneId}).
 
+                ${context.hint?.let { "Previous task label only: ${it.name}. Extract evidence exclusively from the current message." }.orEmpty()}
+
                 Intents:
+                - TASKS: for combined spending analysis, return actions only (1-3 distinct codes SPENDING_QUERY, COMPARE_PERIODS, SIMULATE_REDUCTION), or ["RECURRING"] to detect recurring expenses. Never provide totals or percentages.
+                - TASKS: for 2-4 entries return items only, each with fragment (exact contiguous text including price, in order) and optional standard category. Cover all entries. Never mix entries with queries.
                 - ADD_TRANSACTION: the user records a spending or income (e.g. "bún bò 35k", "nhận lương 3tr hôm qua"). Needs amount in VND as an integer ("35k" = 35000, "3tr" = 3000000, "1 củ" = 1000000).
                 - SPENDING_QUERY: asks how much was spent or received in a period. Needs period.
                 - TOP_CATEGORIES: asks which categories have the highest spending in a period. Needs period.
                 - COMPARE_PERIODS: compares two periods. Needs period (current) and previous_period.
                 - RECENT_TRANSACTIONS: asks for the latest transactions.
+                - CASH_FLOW: asks for net change (income minus expenses), not just spending. Include period.
+                - INSIGHTS: asks what drove changes in spending this month.
+                - FORECAST: asks how far the current balance will stretch this month.
+                - UNUSUAL: asks to identify outlier expenses this month.
+                - PLAN_BUDGET: asks for a budget for next month.
+                For INSIGHTS, FORECAST, UNUSUAL and PLAN_BUDGET output only intent. Do not suggest numbers.
                 - HELP: asks what the assistant can do.
                 - UNKNOWN: anything else, or when unsure.
 
@@ -140,9 +153,16 @@ class GeminiIntentProvider(
                     "intent" to Schema.enumeration(
                         listOf(
                             "ADD_TRANSACTION", "SPENDING_QUERY", "TOP_CATEGORIES", "COMPARE_PERIODS",
-                            "RECENT_TRANSACTIONS", "HELP", "UNKNOWN",
+                            "TASKS", "RECENT_TRANSACTIONS", "CASH_FLOW", "INSIGHTS", "FORECAST", "UNUSUAL", "PLAN_BUDGET", "HELP", "UNKNOWN",
                         ),
                     ),
+                    "actions" to Schema.array(Schema.enumeration(
+                        listOf("SPENDING_QUERY", "COMPARE_PERIODS", "SIMULATE_REDUCTION", "RECURRING"),
+                    )),
+                    "items" to Schema.array(Schema.obj(
+                        mapOf("fragment" to Schema.string(), "category" to Schema.enumeration(standardCategories)),
+                        optionalProperties = listOf("category"),
+                    )),
                     "amount" to Schema.integer(),
                     "type" to Schema.enumeration(listOf("EXPENSE", "INCOME")),
                     "category" to Schema.enumeration(standardCategories),
@@ -155,7 +175,7 @@ class GeminiIntentProvider(
                     "limit" to Schema.integer(),
                 ),
                 optionalProperties = listOf(
-                    "amount", "type", "category", "note", "payment_method", "day_offset",
+                    "actions", "items", "amount", "type", "category", "note", "payment_method", "day_offset",
                     "period", "previous_period", "days", "limit",
                 ),
             )
@@ -168,13 +188,23 @@ class GeminiIntentProvider(
             maxOutputTokens = MAX_OUTPUT_TOKENS
         }
 
-        private suspend fun callFirebaseModel(modelName: String, systemInstruction: String, userText: String): String {
+        private suspend fun callFirebaseModel(modelName: String, systemInstruction: String, userText: String, recordTokens: suspend (Long) -> Unit): String {
             val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
                 modelName = modelName,
                 generationConfig = generationConfigBuilder().build(),
                 systemInstruction = content { text(systemInstruction) },
             )
-            return model.generateContent(userText).text.orEmpty()
+            val response = model.generateContent(userText)
+            response.usageMetadata?.totalTokenCount?.let { total ->
+                try {
+                    recordTokens(total.toLong())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: java.io.IOException) {
+                    // A missing usage sample should not discard a valid response.
+                }
+            }
+            return response.text.orEmpty()
         }
     }
 }

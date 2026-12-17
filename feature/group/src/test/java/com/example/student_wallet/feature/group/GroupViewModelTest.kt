@@ -26,8 +26,11 @@ import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.MinCashFlowOptimizer
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +44,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -105,6 +109,172 @@ class GroupViewModelTest {
 
         assertEquals(2, viewModel.uiState.value.hubGroups.size)
         assertEquals(2, viewModel.uiState.value.allMembers.size)
+    }
+
+    @Test
+    fun expenseSubmission_ignoresDuplicateWhileSaving_andAllowsRetryAfterFailure() = runTest {
+        val (groupId, payerId, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        repository.expenseGate = CompletableDeferred()
+        repository.expenseEntered = CompletableDeferred()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Bữa ăn"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("1000"))
+        viewModel.onIntent(GroupIntent.SelectExpensePayer(payerId))
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        runCurrent()
+        assertEquals(1, repository.expenseCalls)
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        runCurrent()
+        assertEquals(1, repository.expenseCalls)
+        repository.expenseGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        repository.failNextExpense = true
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Bữa sáng"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("1000"))
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.expenseComposer!!.isSaving)
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.expenseComposer)
+    }
+
+    @Test
+    fun settlementSubmission_ignoresDuplicateWhileSaving_andAllowsRetryAfterFailure() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        repository.settlementGate = CompletableDeferred()
+        repository.settlementEntered = CompletableDeferred()
+        viewModel.onIntent(GroupIntent.OpenSettlementConfirm(viewModel.uiState.value.optimizedTransfers.single()))
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+        runCurrent()
+        assertEquals(1, repository.settlementCalls)
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+        runCurrent()
+        assertEquals(1, repository.settlementCalls)
+        repository.settlementGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa phụ",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        advanceUntilIdle()
+        repository.failNextSettlement = true
+        viewModel.onIntent(GroupIntent.OpenSettlementConfirm(viewModel.uiState.value.optimizedTransfers.single()))
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.settlementConfirm!!.isSaving)
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.settlementConfirm)
+    }
+
+    @Test
+    fun hubAndDetailUseMatchingSharedFinancialSummary() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        val hubSummary = viewModel.uiState.value.hubGroups.single()
+        assertEquals(hubSummary.remainingUnsettledDebt, viewModel.uiState.value.remainingUnsettledDebt)
+        assertEquals(hubSummary.settledRatio, viewModel.uiState.value.settlementCompletionRatio)
+    }
+
+    @Test
+    fun safeRevertFailureKeepsConfirmationRetryable() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        val event = viewModel.uiState.value.filteredTimelineEvents.first { it.eventType == GroupActivityType.EXPENSE }
+        viewModel.onIntent(GroupIntent.RequestSafeRevert(event))
+        repository.safeRevertFailure = IllegalStateException("Storage unavailable")
+        val effects = mutableListOf<GroupEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.toList(effects)
+        }
+        viewModel.onIntent(GroupIntent.ConfirmSafeRevert)
+        advanceUntilIdle()
+        assertEquals("Storage unavailable", viewModel.uiState.value.safeRevertConfirm?.errorMessage)
+        assertFalse(viewModel.uiState.value.safeRevertConfirm!!.isReverting)
+        assertTrue("Failed revert must not emit success feedback", effects.isEmpty())
+
+        viewModel.onIntent(GroupIntent.ConfirmSafeRevert)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.safeRevertConfirm)
+        assertEquals(1, effects.filterIsInstance<GroupEffect.HapticConfirm>().size)
+        assertEquals(1, effects.filterIsInstance<GroupEffect.ShowMessage>().size)
+    }
+
+    @Test
+    fun safeRevertCancellationIsNotConvertedToOrdinaryError() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        val event = viewModel.uiState.value.filteredTimelineEvents.first { it.eventType == GroupActivityType.EXPENSE }
+        viewModel.onIntent(GroupIntent.RequestSafeRevert(event))
+        repository.safeRevertFailure = CancellationException("cancelled")
+        val effects = mutableListOf<GroupEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.toList(effects)
+        }
+        viewModel.onIntent(GroupIntent.ConfirmSafeRevert)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.safeRevertConfirm?.errorMessage)
+        assertTrue(viewModel.uiState.value.safeRevertConfirm!!.isReverting)
+        assertTrue("Cancelled revert must not emit success feedback", effects.isEmpty())
     }
 
     @Test
@@ -604,6 +774,52 @@ class GroupViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun amountSanitizationAndValidation_enforceAmountPolicyLimits() = runTest {
+        val (groupId, _, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+
+        // Strips non-digits and caps at 9 digits
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("abc12.345đ"))
+        assertEquals("12345", viewModel.uiState.value.expenseComposer!!.amountInput)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("9".repeat(20)))
+        assertEquals("999999999", viewModel.uiState.value.expenseComposer!!.amountInput)
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Invalid)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("999000001"))
+        assertEquals("999000001", viewModel.uiState.value.expenseComposer!!.amountInput)
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Invalid)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("999000000"))
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Valid)
+
+        // Fixed and line item inputs also cap at 9 digits
+        viewModel.onIntent(GroupIntent.UpdateFixedAmountInput(1L, "8".repeat(20)))
+        assertEquals("888888888", viewModel.uiState.value.expenseComposer!!.fixedInputs[1L])
+
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemAmount("7".repeat(20)))
+        assertEquals("777777777", viewModel.uiState.value.expenseComposer!!.newItemAmountInput)
+    }
+
+    @Test
+    fun expenseComposerState_hasUnsavedChangesReflectsEditableFields() {
+        val base = ExpenseComposerState(groupId = 1L, payerMemberId = 1L)
+        assertFalse(base.hasUnsavedChanges)
+        assertTrue(base.copy(title = "Bữa trưa").hasUnsavedChanges)
+        assertTrue(base.copy(amountInput = "50000").hasUnsavedChanges)
+        assertTrue(base.copy(note = "Ghi chú").hasUnsavedChanges)
+        assertTrue(base.copy(newItemName = "Trà sữa").hasUnsavedChanges)
+        assertTrue(base.copy(newItemAmountInput = "35000").hasUnsavedChanges)
+        assertTrue(
+            base.copy(
+                lineItems = listOf(LineItemDraftInput(itemName = "Món 1", itemAmount = 20_000L, assignedMemberIds = listOf(1L))),
+            ).hasUnsavedChanges,
+        )
+    }
+
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow
@@ -623,6 +839,15 @@ class GroupViewModelTest {
 
     private class FakeGroupRepository : GroupRepository {
         var shouldThrowOnObserve: Boolean = false
+        var expenseCalls = 0
+        var settlementCalls = 0
+        var expenseGate: CompletableDeferred<Unit>? = null
+        var expenseEntered: CompletableDeferred<Unit>? = null
+        var settlementGate: CompletableDeferred<Unit>? = null
+        var settlementEntered: CompletableDeferred<Unit>? = null
+        var failNextExpense = false
+        var failNextSettlement = false
+        var safeRevertFailure: Throwable? = null
         private var nextGroupId = 1L
         private var nextMemberId = 1L
         private var nextExpenseId = 1L
@@ -752,6 +977,14 @@ class GroupViewModelTest {
         }
 
         override suspend fun recordExpense(draft: GroupExpenseDraft): Result<Long> = runCatching {
+            expenseCalls++
+            expenseEntered?.complete(Unit)
+            expenseGate?.await()
+            expenseGate = null
+            if (failNextExpense) {
+                failNextExpense = false
+                error("Expense write failed")
+            }
             val id = nextExpenseId++
             val exp = GroupExpense(id, draft.groupId, draft.title, draft.payerMemberId, draft.totalAmount, draft.splitMode, draft.note, draft.expenseAtMillis, id, false, null, draft.shares, draft.items)
             expenses.getOrPut(draft.groupId) { mutableListOf() }.add(exp)
@@ -763,6 +996,14 @@ class GroupViewModelTest {
         }
 
         override suspend fun recordSettlement(draft: DebtSettlementDraft): Result<Long> = runCatching {
+            settlementCalls++
+            settlementEntered?.complete(Unit)
+            settlementGate?.await()
+            settlementGate = null
+            if (failNextSettlement) {
+                failNextSettlement = false
+                error("Settlement write failed")
+            }
             val id = nextSettlementId++
             val st = DebtSettlement(id, draft.groupId, draft.fromMemberId, draft.toMemberId, draft.amount, draft.note, draft.settledAtMillis, false, null)
             settlements.getOrPut(draft.groupId) { mutableListOf() }.add(st)
@@ -774,6 +1015,7 @@ class GroupViewModelTest {
         }
 
         override suspend fun safeRevertExpense(expenseId: Long): SafeRevertResult {
+            safeRevertFailure?.let { safeRevertFailure = null; throw it }
             for ((gid, list) in expenses) {
                 val idx = list.indexOfFirst { it.id == expenseId }
                 if (idx >= 0) {
@@ -793,6 +1035,7 @@ class GroupViewModelTest {
         }
 
         override suspend fun safeRevertSettlement(settlementId: Long): SafeRevertResult {
+            safeRevertFailure?.let { safeRevertFailure = null; throw it }
             for ((gid, list) in settlements) {
                 val idx = list.indexOfFirst { it.id == settlementId }
                 if (idx >= 0) {

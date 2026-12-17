@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.assistant.di
 
 import android.content.Context
+import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngine
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
@@ -36,16 +37,20 @@ val assistantModule = module {
                 modelNameProvider = { remoteConfig.modelName },
                 isOnline = { isNetworkAvailable(androidContext()) },
                 reserveCloudCall = { preferences.reserveCloudCall(it, remoteConfig.dailyCap) },
+                recordTokens = preferences::recordTokens,
                 recordCloudRateLimit = preferences::recordCloudRateLimit,
             ),
             cloudEnabled = { remoteConfig.cloudEnabled },
         )
     }
+    single { FinancialInsightEngine(get(), get(), get(), get()) }
     single<AnswerEngine> { LocalAnswerEngine() }
     viewModel {
         AssistantViewModel(
             transactionRepository = get(),
             transactionEditor = get(),
+            ledger = get(),
+            insights = get(),
             settingsRepository = get(),
             router = get(),
             answerEngine = get(),

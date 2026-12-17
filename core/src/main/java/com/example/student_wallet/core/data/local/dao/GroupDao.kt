@@ -72,6 +72,9 @@ interface GroupDao {
     @Query("SELECT * FROM group_members WHERE groupId = :groupId AND memberId = :memberId LIMIT 1")
     suspend fun getMembership(groupId: Long, memberId: Long): GroupMemberCrossRef?
 
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId AND memberId IN (:memberIds)")
+    suspend fun getMemberships(groupId: Long, memberIds: List<Long>): List<GroupMemberCrossRef>
+
     @Query("SELECT * FROM group_expenses WHERE groupId = :groupId")
     suspend fun getGroupExpenses(groupId: Long): List<GroupExpenseEntity>
 

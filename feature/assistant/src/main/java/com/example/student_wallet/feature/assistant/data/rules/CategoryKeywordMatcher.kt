@@ -28,7 +28,7 @@ object CategoryKeywordMatcher {
         Rule(
             FOOD, TransactionType.EXPENSE,
             listOf(
-                "bún", "phở", "cơm", "cơm tấm", "cafe", "café", "cà phê", "cafê", "cf", "coffee", "trà sữa",
+                "buffet", "bufet", "sushi", "tokbokki", "mì ý", "ramen", "bún", "phở", "cơm", "cơm tấm", "cafe", "café", "cà phê", "cafê", "cf", "coffee", "trà sữa",
                 "ăn sáng", "ăn trưa", "ăn tối", "ăn vặt", "ăn khuya", "ăn cơm", "đi ăn", "ăn uống", "tiền ăn",
                 "đồ ăn", "thức ăn", "bánh mì", "bánh", "=mì", "mì tôm", "mì cay", "hủ tiếu", "hủ tíu", "bánh canh",
                 "miến", "cháo", "xôi", "lẩu", "nướng", "gà rán", "kfc", "lotteria", "mcdonald", "pizza", "=trà",
@@ -41,7 +41,7 @@ object CategoryKeywordMatcher {
         Rule(
             TRANSPORT, TransactionType.EXPENSE,
             listOf(
-                "grab", "grabbike", "grab bike", "grabcar", "=be", "xanh sm", "gojek", "taxi", "xăng", "đổ xăng",
+                "thay lốp", "vá lốp", "lốp xe", "xe công nghệ", "bảo dưỡng xe", "grab", "grabbike", "grab bike", "grabcar", "=be", "xanh sm", "gojek", "taxi", "xăng", "đổ xăng",
                 "xe buýt", "xe bus", "bus", "buýt", "gửi xe", "giữ xe", "vé xe", "xe ôm", "rửa xe", "sửa xe",
                 "thay nhớt", "vá xe", "bơm xe", "vé tàu", "vé máy bay", "metro", "đi lại", "di chuyển", "tiền xe",
             ),
@@ -57,6 +57,7 @@ object CategoryKeywordMatcher {
         Rule(
             SHOPPING, TransactionType.EXPENSE,
             listOf(
+                "tủ lạnh", "laptop", "máy giặt", "bàn phím", "màn hình", "nồi cơm", "máy lạnh",
                 "siêu thị", "đi chợ", "=chợ", "winmart", "vinmart", "bách hóa xanh", "bách hoá xanh", "bhx",
                 "coopmart", "co.op", "circle k", "circlek", "gs25", "family mart", "familymart", "ministop",
                 "7-eleven", "tạp hóa", "tạp hoá", "shopee", "lazada", "tiki", "tiktok shop", "quần áo", "=áo",
@@ -68,7 +69,7 @@ object CategoryKeywordMatcher {
         Rule(
             ENTERTAINMENT, TransactionType.EXPENSE,
             listOf(
-                "phim", "xem phim", "rạp", "cgv", "lotte cinema", "galaxy", "game", "nạp game", "karaoke", "=hát",
+                "steam", "discord nitro", "phim", "xem phim", "rạp", "cgv", "lotte cinema", "galaxy", "game", "nạp game", "karaoke", "=hát",
                 "netflix", "spotify", "youtube premium", "du lịch", "đi chơi", "chơi", "bida", "bi-a", "bowling",
                 "concert", "công viên", "sở thú", "giải trí",
             ),
@@ -84,7 +85,7 @@ object CategoryKeywordMatcher {
         Rule(
             ALLOWANCE, TransactionType.INCOME,
             listOf(
-                "lương", "tiền lương", "trợ cấp", "phụ cấp", "mẹ gửi", "ba gửi", "bố gửi", "mẹ cho", "ba cho",
+                "freelance", "lương", "tiền lương", "trợ cấp", "phụ cấp", "mẹ gửi", "ba gửi", "bố gửi", "mẹ cho", "ba cho",
                 "bố cho", "mẹ chuyển", "ba chuyển", "bố chuyển", "ông bà cho", "học bổng", "thưởng", "tiền thưởng",
                 "lì xì", "làm thêm", "part time", "parttime", "gia sư", "dạy kèm", "được cho", "tiền tiêu vặt",
             ),
@@ -115,7 +116,15 @@ object CategoryKeywordMatcher {
             if (type != null && rule.type != type) continue
             val name = byFolded[FoldedText.fold(rule.category)] ?: continue
             for ((phrase, strict) in rule.phrases) {
-                if (text.find(phrase, strict).isNotEmpty()) {
+                val hits = text.find(phrase, strict)
+                if (hits.isEmpty()) continue
+                // "hiện tại liệu mình..." spans two clauses, not the study keyword "tài liệu".
+                if (phrase == "tài liệu" && hits.all { hit ->
+                        val prefix = FoldedText.fold(text.original.take(hit.first))
+                        val actual = text.original.substring(hit).lowercase()
+                        actual.startsWith("tại ") || Regex("""\bhien\s+$""").containsMatchIn(prefix)
+                    }) continue
+                if (hits.isNotEmpty()) {
                     val score = phrase.length
                     if (best == null || score > best.second) best = name to score
                 }

@@ -48,6 +48,47 @@ class VietQrTest {
         assertEquals("Nguyen Van Duc", payment.recipientName)
     }
 
+    private fun vietQrWithAmount(raw: String, currency: String = "704"): String {
+        val template = VietQrBuilder.build(request.copy(amount = null))
+        val fields = requireNotNull(EmvcoTlv.decode(template)).dropLast(1).flatMap {
+            if (it.tag == "53") listOf(TlvField("53", currency), TlvField("54", raw)) else listOf(it)
+        }
+        return signed(EmvcoTlv.encode(fields))
+    }
+
+    @Test
+    fun `reads comma grouped whole dong in a VietQR after checking the original checksum`() {
+        val payload = vietQrWithAmount("30,000")
+        val payment = parsedPayment(payload)
+
+        assertEquals(30_000L, payment.amount)
+        assertEquals(false, payment.invalidAmount)
+        assertEquals(1_234_567L, parsedPayment(vietQrWithAmount("1,234,567")).amount)
+        assertEquals(VietQrBuilder.MAX_AMOUNT, parsedPayment(vietQrWithAmount("999,999,999,999")).amount)
+        assertEquals(PaymentQrResult.ChecksumMismatch, PaymentQrParser.parse(payload.replace("30,000", "90,000")))
+    }
+
+    @Test
+    fun `does not strip malformed groups or fractional separators`() {
+        val invalid = listOf(
+            "30,50", "0,500", ",000", "30,,000", "1234,567", "1,23,456",
+            "30.000", "30,000.25", "-30,000", "1,000,000,000,000",
+        )
+        for (raw in invalid) {
+            val payment = parsedPayment(vietQrWithAmount(raw))
+
+            assertEquals(raw, null, payment.amount)
+            assertEquals(raw, true, payment.invalidAmount)
+        }
+    }
+
+    @Test
+    fun `comma grouping is limited to VND bank transfers`() {
+        assertEquals(null, parsedPayment(vietQrWithAmount("30,000", "840")).amount)
+        assertEquals(null, parsedPayment(signed("0002015303704540630,000")).amount)
+        assertEquals(null, parsedPayment("2|99|0900000000|MAU||0|0|30,000").amount)
+    }
+
     @Test
     fun `long content is cut to the bank limit`() {
         val payload = VietQrBuilder.build(request.copy(content = "a".repeat(60)))

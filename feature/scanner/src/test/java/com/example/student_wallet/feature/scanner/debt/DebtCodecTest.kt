@@ -38,6 +38,19 @@ class DebtCodecTest {
     }
 
     @Test
+    fun linkedAndLegacyRecordsCanCoexist() {
+        val legacy = "1|old|An|2000||970436|DEMO0000|A|10|20|"
+        val linked = awkward.copy(walletTransactionId = 55L)
+        val encoded = DebtCodec.encodeRequests(listOf(linked))
+        val broken = listOf(encoded.dropLast(2) + "0", encoded.dropLast(2) + "bad")
+        val data = DebtCodec.decodeRequests((listOf(legacy, encoded) + broken).joinToString("\n"))
+        assertNull(data.requests.first().walletTransactionId)
+        assertEquals(legacy, DebtCodec.encodeRequests(data.requests.take(1)))
+        assertEquals(linked, data.requests.last())
+        assertEquals(broken, data.unreadable)
+    }
+
+    @Test
     fun emptyTextHoldsNoRequests() {
         val decoded = DebtCodec.decodeRequests(DebtCodec.encodeRequests(emptyList()))
 

@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.group.domain
 
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.ExpenseLineItem
 import com.example.student_wallet.core.domain.model.ExpenseSplitShare
 import com.example.student_wallet.core.domain.model.SplitMode
@@ -32,7 +33,7 @@ sealed interface SplitCalculationResult {
 object ExpenseSplitCalculator {
 
     const val MIN_AMOUNT = 1L
-    const val MAX_AMOUNT = 999_000_000L
+    const val MAX_AMOUNT = AmountPolicy.MAX_AMOUNT
     const val TOTAL_PERCENTAGE_BPS = 10_000
 
     fun calculateEqual(
