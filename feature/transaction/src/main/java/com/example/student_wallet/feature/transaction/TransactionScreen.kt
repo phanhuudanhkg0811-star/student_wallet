@@ -25,11 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,7 @@ fun TransactionScreen(
     openEntryRequest: Int = 0,
     isAppLocked: Boolean = false,
     viewModel: TransactionViewModel = koinViewModel(),
+    assistant: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
@@ -87,13 +91,24 @@ fun TransactionScreen(
                 message == TransactionMessage.Created || message == TransactionMessage.Updated))
         }
     }
+    val haptic = LocalHapticFeedback.current
     val ledgerList = rememberLazyListState()
     BackHandler(enabled = showTrends && !isAppLocked && state.draft == null) { showTrends = false }
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (!isAppLocked) TransactionActionBar(
+                assistant = assistant,
+                enabled = !state.isMutating,
+                onCreate = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.create()
+                },
+            )
+        },
         snackbarHost = {
-            Column(Modifier.padding(bottom = 80.dp)) {
+            Column(Modifier.padding(bottom = 8.dp)) {
                 state.pendingDeletions.lastOrNull()?.let { pending ->
                     UndoSnackbar(pending, state.currency, state.isMutating) { viewModel.undo(pending.transaction.id) }
                 }
@@ -159,6 +174,47 @@ fun TransactionScreen(
     }
 }
 
+// Measured by Scaffold so the list, trends and undo never sit underneath the two actions.
+@Composable
+internal fun TransactionActionBar(
+    assistant: @Composable () -> Unit,
+    enabled: Boolean,
+    onCreate: () -> Unit,
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val barWidth = maxWidth.coerceAtMost(520.dp)
+        Row(
+            Modifier.width(barWidth),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The assistant may expand to show a budget notice. Keep room for at least the add icon.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val label = stringResource(R.string.transaction_add)
+                val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                val textWidth = rememberTextMeasurer().measure(label, labelStyle, softWrap = false).size.width
+                val showLabel = maxWidth >= with(LocalDensity.current) { textWidth.toDp() } + 48.dp
+                Button(
+                    onClick = onCreate, enabled = enabled, shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    contentPadding = PaddingValues(8.dp),
+                ) {
+                    Icon(Icons.Filled.Add, if (showLabel) null else label)
+                    if (showLabel) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = labelStyle)
+                    }
+                }
+            }
+            Box(Modifier.widthIn(max = (barWidth - 68.dp).coerceAtLeast(0.dp))) { assistant() }
+        }
+    }
+}
+
 @Composable
 internal fun TransactionContent(
     state: TransactionUiState,
@@ -185,7 +241,7 @@ internal fun TransactionContent(
     val groups = summary.groups
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(18.dp),
         state = listState,
     ) {
         item(key = "heading") {
@@ -334,7 +390,12 @@ private fun UndoSnackbar(pending: PendingDeletion, currency: CurrencyOption, bus
     Snackbar(
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        action = { TextButton(onClick = onUndo, enabled = !busy && remaining > 0) { Text(stringResource(R.string.transaction_undo)) } },
+        action = {
+            TextButton(
+                onClick = onUndo, enabled = !busy && remaining > 0,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inverseOnSurface),
+            ) { Text(stringResource(R.string.transaction_undo), fontWeight = FontWeight.Bold) }
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(24.dp),
