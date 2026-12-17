@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,8 +57,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.backup.BackupPreviewInfo
 import com.example.student_wallet.feature.security.backup.WalletCrypto
 import java.time.Instant
@@ -65,6 +68,34 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val backupTimestampFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+
+@Composable
+internal fun WalletRecoveryNotice(
+    isBusy: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+) {
+    WalletSettingsCard {
+        Text(
+            text = stringResource(R.string.security_recovery_required_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(
+            text = error ?: stringResource(R.string.security_recovery_required_message),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(
+            onClick = onRetry,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            if (isBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.security_recovery_retry))
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
