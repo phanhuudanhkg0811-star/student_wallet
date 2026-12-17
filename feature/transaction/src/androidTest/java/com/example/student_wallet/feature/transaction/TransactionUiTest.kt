@@ -232,6 +232,31 @@ class TransactionUiTest {
         compose.onNodeWithText("Tạo giao dịch tương tự").assertIsNotEnabled()
     }
 
+    @Test fun amountWarningOnlyAppearsAboveTheLimit() {
+        var expression by mutableStateOf("")
+        compose.setContent {
+            Student_walletTheme {
+                TransactionEntrySheet(
+                    TransactionUiState(isLoading = false, categories = listOf(food),
+                        draft = TransactionDraft(timestamp = 0, categoryId = food.id, expression = expression)),
+                    onChange = {}, onKey = {}, onSave = {}, onDismiss = {},
+                )
+            }
+        }
+        val warning = compose.onNodeWithText("Số tiền vượt mức tối đa 999.000.000 đồng.")
+        val save = compose.onNodeWithText("Lưu giao dịch")
+        compose.onNodeWithText("Nhập phép tính", substring = true).assertDoesNotExist()
+        warning.assertDoesNotExist()
+        for (input in listOf("999000001", "999000000+1")) {
+            compose.runOnIdle { expression = input }
+            warning.assertIsDisplayed()
+            save.assertIsNotEnabled()
+            compose.runOnIdle { expression = "999000000" }
+            warning.assertDoesNotExist()
+            save.assertIsEnabled()
+        }
+    }
+
     @Test fun keypadEditsTheDraftAndSaveRemainsAccessible() {
         var saved: TransactionDraft? = null
         compose.setContent {

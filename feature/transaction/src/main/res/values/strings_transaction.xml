@@ -46,7 +46,7 @@
     <string name="transaction_today">Hôm nay</string>
     <string name="transaction_yesterday">Hôm qua</string>
     <string name="transaction_amount">Số tiền</string>
-    <string name="transaction_amount_hint">Nhập phép tính · Tối đa 999 triệu · Số nguyên đồng</string>
+    <string name="transaction_amount_above_limit">Số tiền vượt mức tối đa 999.000.000 đồng.</string>
     <string name="transaction_category">Danh mục</string>
     <string name="transaction_no_categories">Chưa tải được danh mục cho loại giao dịch này.</string>
     <string name="transaction_note">Ghi chú</string>

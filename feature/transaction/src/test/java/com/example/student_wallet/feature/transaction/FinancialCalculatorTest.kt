@@ -18,7 +18,8 @@ class FinancialCalculatorTest {
     @Test fun boundariesAndFractionalDongAreRejectedWithoutRounding() {
         assertEquals(999_000_000L, Calculator.amount("999000000"))
         assertEquals(1L, Calculator.amount("1"))
-        listOf("0", "-1", "999000001").forEach { fails(it, AmountError.OUT_OF_RANGE) }
+        listOf("999000001", "999000000+1", "999000000.1").forEach { fails(it, AmountError.ABOVE_LIMIT) }
+        listOf("0", "-1").forEach { fails(it, AmountError.OUT_OF_RANGE) }
         fails("5÷2", AmountError.FRACTIONAL)
         fails("0.1+0.2", AmountError.FRACTIONAL)
     }

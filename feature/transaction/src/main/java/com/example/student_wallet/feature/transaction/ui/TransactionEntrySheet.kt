@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -31,7 +30,10 @@ import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.TransactionMessage
 import com.example.student_wallet.feature.transaction.TransactionUiState
+import com.example.student_wallet.feature.transaction.entry.AmountError
+import com.example.student_wallet.feature.transaction.entry.AmountException
 import com.example.student_wallet.feature.transaction.entry.CategorySuggester
 import com.example.student_wallet.feature.transaction.entry.EntryDates
 import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
@@ -52,6 +54,12 @@ internal fun TransactionEntrySheet(
     val draft = state.draft ?: return
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val editable = !state.isMutating
+    val preview = remember(draft.expression) {
+        if (draft.expression.isBlank()) null else runCatching { FinancialCalculator.amount(draft.expression) }
+    }
+    val aboveLimit = (preview?.exceptionOrNull() as? AmountException)?.reason == AmountError.ABOVE_LIMIT
+    val result = preview?.getOrNull()?.takeIf { draft.expression.any { it in "+-×÷" } }
+    val error = if (aboveLimit) TransactionMessage.Amount(AmountError.ABOVE_LIMIT) else state.formError
     val categories = state.categories.filter { it.type == draft.type }
     val suggestion = CategorySuggester.suggest(draft.note, draft.type, categories)
     ModalBottomSheet(
@@ -86,14 +94,14 @@ internal fun TransactionEntrySheet(
                     editable, onDismiss)
                 if (dock) {
                     typeSelector()
-                    AmountDisplay(draft.expression, state.currency, draft.type, compact)
+                    AmountDisplay(draft.expression, result, state.currency, draft.type, compact)
                 }
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     if (!dock) typeSelector()
-                    if (!dock && !keyboardOpen) AmountDisplay(draft.expression, state.currency, draft.type, compact)
+                    if (!dock && !keyboardOpen) AmountDisplay(draft.expression, result, state.currency, draft.type, compact)
                     OutlinedTextField(
                         value = draft.note, onValueChange = { note -> onChange { it.copy(note = note.take(500)) } },
                         enabled = editable, label = { Text(stringResource(R.string.transaction_note)) },
@@ -143,11 +151,11 @@ internal fun TransactionEntrySheet(
                     if (!dock && !keyboardOpen) FinancialKeypad(editable, pressKey)
                 }
                 if (dock) FinancialKeypad(editable, pressKey)
-                state.formError?.let {
+                error?.let {
                     Text(it.text(), Modifier.shakeOnTrigger(1), color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                Button(onClick = onSave, enabled = editable && !state.isLoading && !state.loadFailed,
+                Button(onClick = onSave, enabled = editable && !aboveLimit && !state.isLoading && !state.loadFailed,
                     shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                     if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                     else Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
@@ -207,7 +215,7 @@ internal fun TransactionDateKeys(date: String, enabled: Boolean, onDate: () -> U
 }
 
 @Composable
-private fun AmountDisplay(expression: String, currency: CurrencyOption, type: TransactionType, compact: Boolean) {
+private fun AmountDisplay(expression: String, result: Long?, currency: CurrencyOption, type: TransactionType, compact: Boolean) {
     val finance = MaterialTheme.financeColors
     val tint by animateColorAsState(
         if (type == TransactionType.INCOME) LedgerColors.Mint else LedgerColors.Apricot, label = "amountTint",
@@ -235,15 +243,9 @@ private fun AmountDisplay(expression: String, currency: CurrencyOption, type: Tr
             Text(FinancialCalculator.display(expression).ifEmpty { "0" },
                 modifier = Modifier.horizontalScroll(scroll).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value },
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            val result = remember(expression) {
-                if (expression.any { it in "+-×÷" }) runCatching { FinancialCalculator.amount(expression) }.getOrNull() else null
-            }
             if (result != null) {
                 Text("= " + MoneyFormatter.format(result, currency), color = tint,
                     style = MaterialTheme.typography.titleSmall)
-            } else if (expression.isEmpty() && !compact) {
-                Text(stringResource(R.string.transaction_amount_hint), style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center, color = Color.White.copy(alpha = .90f))
             }
         }
     }

@@ -2,7 +2,7 @@ package com.example.student_wallet.feature.transaction.entry
 
 import java.math.BigInteger
 
-enum class AmountError { EMPTY, INCOMPLETE, DIVISION_BY_ZERO, FRACTIONAL, OUT_OF_RANGE }
+enum class AmountError { EMPTY, INCOMPLETE, DIVISION_BY_ZERO, FRACTIONAL, ABOVE_LIMIT, OUT_OF_RANGE }
 
 class AmountException(val reason: AmountError) : IllegalArgumentException(reason.name)
 
@@ -19,8 +19,9 @@ object FinancialCalculator {
 
     fun amount(expression: String): Long {
         val value = parse(expression)
-        if (value.top.signum() <= 0 || value.top > value.bottom * BigInteger.valueOf(MAX_AMOUNT)) {
-            throw AmountException(AmountError.OUT_OF_RANGE)
+        if (value.top.signum() <= 0) throw AmountException(AmountError.OUT_OF_RANGE)
+        if (value.top > value.bottom * BigInteger.valueOf(MAX_AMOUNT)) {
+            throw AmountException(AmountError.ABOVE_LIMIT)
         }
         val (whole, remainder) = value.top.divideAndRemainder(value.bottom)
         if (remainder != BigInteger.ZERO) throw AmountException(AmountError.FRACTIONAL)

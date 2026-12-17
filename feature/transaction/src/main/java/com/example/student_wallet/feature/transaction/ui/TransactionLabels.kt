@@ -35,6 +35,7 @@ internal fun TransactionMessage.resourceId(): Int = when (this) {
         AmountError.INCOMPLETE -> R.string.transaction_amount_incomplete
         AmountError.DIVISION_BY_ZERO -> R.string.transaction_division_by_zero
         AmountError.FRACTIONAL -> R.string.transaction_amount_fractional
+        AmountError.ABOVE_LIMIT -> R.string.transaction_amount_above_limit
         AmountError.OUT_OF_RANGE -> R.string.transaction_amount_out_of_range
     }
 }
