@@ -1,5 +1,9 @@
 package com.example.student_wallet.core.data.repository
 
+import com.example.student_wallet.core.data.local.entity.toEntity
+import com.example.student_wallet.core.domain.repository.BudgetLimit
+import com.example.student_wallet.core.domain.repository.BudgetPlan
+import java.time.LocalDate
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -79,6 +83,36 @@ class TransactionEditorDatabaseTest {
         assertFalse(repository.restore(42))
         assertFalse(repository.deletePermanently(42))
         assertTrue(repository.observeTransactions().first().isEmpty())
+    }
+
+    @Test fun batchIsAtomicAndSummariesRespectRangeAndDeletion() = runBlocking {
+        val expense = row().copy(categoryId = 1, amount = 35_000, timestampEpochMillis = 100)
+        val income = expense.copy(type = TransactionType.INCOME, amount = 100_000, timestampEpochMillis = 200)
+        val ids = repository.addTransactions(listOf(expense, income))
+        assertEquals(2, ids.distinct().size)
+        assertEquals(65_000L, repository.balanceBefore(201))
+        assertEquals(35_000L, repository.categoryTotals(100, 200).single().amount)
+        assertEquals(ids.last(), repository.between(200, 201).single().id)
+        val duplicate = expense.copy(id = ids.last()).toEntity()
+        val failure = runCatching { database.transactionDao().insertAll(listOf(expense.toEntity(), duplicate)) }
+        assertTrue(failure.isFailure)
+        assertEquals(2, repository.between(100, 201).size)
+        assertTrue(repository.softDelete(ids.first()))
+        assertEquals(100_000L, repository.balanceBefore(201))
+        assertEquals("INCOME", repository.categoryTotals(100, 201).single().type)
+    }
+
+    @Test fun invalidPlanRollsBackAndDuplicateCannotOverwrite() = runBlocking {
+        val budgets = RoomBudgetRepository(database)
+        val plan = BudgetPlan(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), 1000)
+        val one = BudgetLimit(plan.key, 1, "Ăn uống", 700)
+        val two = BudgetLimit(plan.key, 2, "Di chuyển", 400)
+        assertTrue(runCatching { budgets.create(plan, listOf(one, two)) }.isFailure)
+        assertTrue(budgets.observePlans().first().isEmpty())
+        assertTrue(budgets.observeBudgets().first().isEmpty())
+        budgets.create(plan, listOf(one))
+        assertTrue(runCatching { budgets.create(plan, listOf(two)) }.isFailure)
+        assertEquals(listOf(one), budgets.observeBudgets().first())
     }
 
     private fun row() = Transaction(
