@@ -212,7 +212,7 @@ fun DraftTransactionSheet(
                     selectedId = draft.categoryId,
                     enabled = !draft.isSaving,
                     error = categoryError,
-                    errorModifier = Modifier.bringIntoViewRequester(categoryErrorLocation),
+                    modifier = Modifier.bringIntoViewRequester(categoryErrorLocation),
                     onSelect = onCategoryChange,
                 )
 
@@ -273,6 +273,7 @@ fun DraftTransactionSheet(
                 ) {
                     Text(when {
                         draft.isSaving -> "Đang lưu…"
+                        draft.batchIndex != null -> "Cập nhật"
                         draft.transactionId == null -> "Lưu"
                         else -> "Lưu thay đổi"
                     })
@@ -303,7 +304,7 @@ private fun CategoryDropdown(
     selectedId: Long?,
     enabled: Boolean,
     error: String?,
-    errorModifier: Modifier,
+    modifier: Modifier,
     onSelect: (Long) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -316,7 +317,7 @@ private fun CategoryDropdown(
             enabled = enabled,
             label = { Text(if (selected == null) "Chọn danh mục" else "Danh mục") },
             isError = error != null,
-            supportingText = error?.let { { Text(it, modifier = errorModifier) } },
+            supportingText = error?.let { { Text(it, modifier = modifier) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()

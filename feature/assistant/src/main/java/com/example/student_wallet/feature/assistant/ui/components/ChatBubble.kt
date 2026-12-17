@@ -60,6 +60,9 @@ fun ChatBubble(
     onReport: () -> Unit,
     modifier: Modifier = Modifier,
     draftActionModifier: Modifier = Modifier,
+    busy: Boolean = false,
+    motion: Boolean = true,
+    send: (com.example.student_wallet.feature.assistant.ui.AssistantUiIntent) -> Unit = {},
 ) {
     val isUser = message.role == ChatRole.USER
     var menuOpen by remember { mutableStateOf(false) }
@@ -127,6 +130,10 @@ fun ChatBubble(
             ) {
                 message.cards.forEach { card ->
                     AnswerCardView(
+                        messageId = message.id,
+                        send = send,
+                        busy = busy,
+                        motion = motion,
                         card = card,
                         currency = currency,
                         onOpenDraft = onOpenDraft,
@@ -173,7 +180,7 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ThinkingBubble(motionEnabled: Boolean, modifier: Modifier = Modifier) {
+internal fun ThinkingBubble(motionEnabled: Boolean, modifier: Modifier = Modifier, cloud: Boolean = false) {
     val pulse = if (motionEnabled) {
         rememberInfiniteTransition(label = "assistantThinking").animateFloat(
             initialValue = 0f,
@@ -204,7 +211,7 @@ internal fun ThinkingBubble(motionEnabled: Boolean, modifier: Modifier = Modifie
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Mình đang xem…", style = MaterialTheme.typography.bodyMedium)
+                Text(if (cloud) "Gemini đang phân tích…" else "Mình đang xem…", style = MaterialTheme.typography.bodyMedium)
                 Canvas(Modifier.size(width = 20.dp, height = 14.dp)) {
                     repeat(3) { index ->
                         val lift = pulse?.let {

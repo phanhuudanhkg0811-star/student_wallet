@@ -4,6 +4,7 @@ import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Period
+import com.example.student_wallet.feature.assistant.domain.AnalysisKind
 import org.json.JSONException
 import org.json.JSONObject
 import java.text.Normalizer
@@ -32,6 +33,15 @@ object IntentJsonMapper {
         if (obj.has("category") && !obj.isNull("category") && category == null) return unknown
 
         return when (intentName.uppercase()) {
+            "CASH_FLOW", "FORECAST", "INSIGHTS", "UNUSUAL", "PLAN_BUDGET" -> {
+                if (obj.keys().asSequence().any { it != "intent" && it != "period" }) return unknown
+                if (intentName.equals("PLAN_BUDGET", true)) {
+                    return if (!obj.has("period")) AssistantIntent.PlanBudget else unknown
+                }
+                val period = if (obj.has("period")) parsePeriod(obj.optStringOrNull("period"), obj) ?: return unknown
+                    else Period.ThisMonth
+                AssistantIntent.Report(AnalysisKind.valueOf(intentName.uppercase()), period)
+            }
             "ADD_TRANSACTION" -> {
                 val amount = obj.optLongOrNull("amount")
                 if (amount == null || amount !in 1..MAX_AMOUNT) return unknown

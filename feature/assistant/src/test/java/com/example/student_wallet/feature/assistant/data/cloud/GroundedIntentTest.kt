@@ -4,6 +4,7 @@ import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Period
+import com.example.student_wallet.feature.assistant.domain.AnalysisKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,6 +12,20 @@ class GroundedIntentTest {
     private val categories = listOf("Ăn uống", "Di chuyển", "Mục riêng")
 
     private fun validate(intent: AssistantIntent, text: String) = GroundedIntent.validate(intent, text, categories)
+
+    @Test
+    fun cloudCanOnlyChooseReportsSupportedByTheCurrentQuestion() {
+        val text = "Khoản chi nào khác lạ tháng này?"
+        val expected = AssistantIntent.Report(AnalysisKind.UNUSUAL)
+        val intent = IntentJsonMapper.map("""{"intent":"UNUSUAL"}""", text, categories)
+        assertEquals(expected, validate(requireNotNull(intent), text))
+        assertEquals(AssistantIntent.Unknown(text), validate(AssistantIntent.Report(AnalysisKind.FORECAST), text))
+        assertEquals(AssistantIntent.Unknown(text), validate(expected.copy(period = Period.LastMonth), text))
+        assertEquals(AssistantIntent.Unknown(text), IntentJsonMapper.map("""{"intent":"UNUSUAL","amount":80000}""", text, categories))
+        val plan = "Sắp xếp chi tiêu tháng tới"
+        assertEquals(AssistantIntent.PlanBudget, validate(AssistantIntent.PlanBudget, plan))
+        assertEquals(AssistantIntent.Unknown(text), validate(AssistantIntent.PlanBudget, text))
+    }
 
     @Test
     fun `draft needs one matching amount and independently verified fields`() {

@@ -278,9 +278,9 @@ class LocalAnswerEngineTest {
     }
 
     @Test
-    fun `unknown apologises and gives three examples`() {
+    fun `unknown prompts for details and gives three examples`() {
         val answer = ask(AssistantIntent.Unknown("abc xyz"), sample)
-        assertTrue(answer.text.startsWith("Xin lỗi"))
+        assertTrue(answer.text.contains("thêm thông tin"))
         assertEquals(3, answer.text.lines().count { it.startsWith("•") })
     }
 

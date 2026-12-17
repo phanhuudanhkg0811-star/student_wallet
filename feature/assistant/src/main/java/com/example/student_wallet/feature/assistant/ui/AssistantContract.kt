@@ -35,12 +35,18 @@ data class DraftEditorState(
     val error: String? = null,
     val isSaving: Boolean = false,
     val transactionId: Long? = null,
+    val batchIndex: Int? = null,
     val hasUnsavedChanges: Boolean = false,
 )
 
 data class AssistantUiState(
     val messages: List<ChatMessage> = emptyList(),
     val input: String = "",
+    val isUsingCloud: Boolean = false,
+    val tokensToday: Long? = null,
+    val cloudConsent: Boolean? = null,
+    val busyMessage: String? = null,
+    val recentMeals: List<Pair<String, Long>> = emptyList(),
     val isThinking: Boolean = false,
     val draft: DraftEditorState? = null,
     val categories: List<Category> = emptyList(),
@@ -67,6 +73,11 @@ sealed interface AssistantUiIntent {
     data class UpdateDraftCategory(val categoryId: Long) : AssistantUiIntent
     data class UpdateDraftNote(val note: String) : AssistantUiIntent
     data class UpdateDraftPaymentMethod(val method: PaymentMethod) : AssistantUiIntent
+    data class EditRow(val id: String, val index: Int) : AssistantUiIntent
+    data class RemoveRow(val id: String, val index: Int) : AssistantUiIntent
+    data class SaveBatch(val id: String) : AssistantUiIntent
+    data class ApplyPlan(val id: String, val amounts: List<Long>) : AssistantUiIntent
+    data class SetConsent(val allow: Boolean) : AssistantUiIntent
     data object ConfirmDraft : AssistantUiIntent
     data object DismissDraft : AssistantUiIntent
 
@@ -91,7 +102,7 @@ object AssistantDefaults {
         "Tiêu nhiều nhất vào gì",
     )
 
-    const val WELCOME_TEXT = "Mình giúp bạn chọn món vừa túi tiền, ghi khoản chi và xem lại tiền đã tiêu."
+    const val WELCOME_TEXT = "Mình giúp bạn ghi nhiều khoản, xem chi tiêu và lập ngân sách. Thử “buffet 100k, cà phê 25k” nhé."
 
     const val DEFAULT_MEAL_BUDGET = 35_000L
     const val MAX_AMOUNT = 999_000_000L

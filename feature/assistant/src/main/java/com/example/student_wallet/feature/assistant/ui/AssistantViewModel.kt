@@ -1,5 +1,11 @@
 package com.example.student_wallet.feature.assistant.ui
 
+import com.example.student_wallet.core.domain.repository.LedgerOperations
+import com.example.student_wallet.feature.assistant.domain.ConversationContext
+import com.example.student_wallet.feature.assistant.domain.ConversationResolver
+import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngine
+import com.example.student_wallet.feature.assistant.domain.Turn
+import com.example.student_wallet.feature.assistant.domain.toDateRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -53,7 +59,10 @@ class AssistantViewModel(
     private val clock: () -> Long,
     private val zoneId: ZoneId,
     private val dailyCap: () -> Int = { QuotaPolicy.DEFAULT_MAX_PER_DAY },
+    private val ledger: LedgerOperations? = null,
+    private val insights: FinancialInsightEngine? = null,
 ) : ViewModel() {
+    private var conversation = ConversationContext()
 
     private var messageCounter = 0L
     private var pendingConsentText: String? = null
@@ -96,12 +105,25 @@ class AssistantViewModel(
     }
 
     fun onIntent(intent: AssistantUiIntent) {
+        if (localState.value.busyMessage != null) return
         when (intent) {
+            is AssistantUiIntent.EditRow -> editRow(intent.id, intent.index)
+            is AssistantUiIntent.RemoveRow -> removeRow(intent.id, intent.index)
+            is AssistantUiIntent.SaveBatch -> saveBatch(intent.id)
+            is AssistantUiIntent.ApplyPlan -> applyPlan(intent)
+            is AssistantUiIntent.SetConsent -> viewModelScope.launch {
+                try {
+                    preferences.setCloudConsent(intent.allow)
+                    refreshCloudUsage()
+                } catch (e: java.io.IOException) {
+                    _effects.trySend(AssistantEffect.ShowSnackbar("Chưa cập nhật được lựa chọn Gemini."))
+                }
+            }
             is AssistantUiIntent.UpdateInput -> localState.update { it.copy(input = intent.text) }
             is AssistantUiIntent.SendMessage -> send(intent.text)
             is AssistantUiIntent.SuggestionClicked -> send(intent.text, localOnly = true)
             AssistantUiIntent.OpenMealSuggestions ->
-                localState.update { it.copy(mealBudget = AssistantDefaults.DEFAULT_MEAL_BUDGET) }
+                openMeals(AssistantDefaults.DEFAULT_MEAL_BUDGET)
             AssistantUiIntent.DismissMealSuggestions -> localState.update { it.copy(mealBudget = null) }
             is AssistantUiIntent.VoiceResult -> intent.text?.takeIf { it.isNotBlank() }?.let(::send)
             is AssistantUiIntent.VoiceAvailabilityChanged ->
@@ -161,7 +183,8 @@ class AssistantViewModel(
         }
         if (MEAL_REQUEST.containsMatchIn(FoldedText.fold(text))) {
             val budget = VietnameseAmountParser.parse(text) ?: AssistantDefaults.DEFAULT_MEAL_BUDGET
-            localState.update { it.copy(input = "", mealBudget = budget) }
+            localState.update { it.copy(input = "") }
+            openMeals(budget)
             return
         }
         val previous = state.messages.lastOrNull { it.role == ChatRole.USER }
@@ -169,7 +192,7 @@ class AssistantViewModel(
             clock() - previous.timestampEpochMillis in 0L until REPEAT_WINDOW_MILLIS
         ) return
         val userMessage = chatMessage(ChatRole.USER, text)
-        val helpReply = LocalAssistantHelp.answer(text)?.let { chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE) }
+        val helpReply = LocalAssistantHelp.answer(text)?.takeUnless { conversation.planning }?.let { chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE) }
         localState.update {
             it.copy(
                 input = "",
@@ -186,18 +209,37 @@ class AssistantViewModel(
         try {
             val categories = transactionRepository.observeCategories().first()
             val now = clock()
+            val turn = ConversationResolver.resolve(text, conversation, categories, pendingRows())
+            if (turn != null) {
+                handleTurn(turn, categories, now)
+                return
+            }
             val context = ParseContext(
                 categoryNames = categories.map { it.name },
                 nowEpochMillis = now,
                 zoneId = zoneId,
             )
-            val result = router.route(text, context) { cloudAccess ?: currentCloudAccess() }
+            val result = router.route(text, context) {
+                val access = cloudAccess ?: currentCloudAccess()
+                if (access == CloudAccess.ALLOWED) localState.update { it.copy(isUsingCloud = true) }
+                access
+            }
             if (result.needsConsent) {
                 pendingConsentText = text
                 localState.update { it.copy(isThinking = false, showConsentDialog = true) }
                 return
             }
+            conversation = ConversationContext(lastQuery = result.intent)
             notifyFallback(result)
+            val financialTurn = when (val intent = result.intent) {
+                is AssistantIntent.Report -> Turn.Analysis(intent.kind, intent.period)
+                AssistantIntent.PlanBudget -> Turn.Question("Thu nhập dự kiến tháng tới là bao nhiêu?", ConversationContext(planning = true))
+                else -> null
+            }
+            if (financialTurn != null) {
+                handleTurn(financialTurn, categories, now, result)
+                return
+            }
             val answer = buildAnswer(result.intent, categories, now)
             appendAssistant(answer, result)
         } catch (e: CancellationException) {
@@ -213,6 +255,7 @@ class AssistantViewModel(
                 )
             }
         } finally {
+            localState.update { it.copy(isUsingCloud = false) }
             refreshCloudUsage()
         }
     }
@@ -238,7 +281,9 @@ class AssistantViewModel(
         } catch (e: Exception) {
             null
         }
-        localState.update { it.copy(cloudCallsToday = usedToday, dailyCloudLimit = limit) }
+        val tokens = runCatching { preferences.tokensToday() }.getOrNull()
+        val consent = runCatching { preferences.cloudConsent.first() }.getOrNull()
+        localState.update { it.copy(cloudCallsToday = usedToday, dailyCloudLimit = limit, tokensToday = tokens, cloudConsent = consent) }
     }
 
     private fun notifyFallback(result: RouteResult) {
@@ -253,13 +298,183 @@ class AssistantViewModel(
         if (message != null) _effects.trySend(AssistantEffect.ShowSnackbar(message))
     }
 
+
+    private fun openMeals(budget: Long) {
+        localState.update { it.copy(mealBudget = budget) }
+        viewModelScope.launch {
+            try {
+                val history = ledger?.between(clock() - 90L * 86_400_000, clock()).orEmpty()
+                val meals = history.filter {
+                    it.type == TransactionType.EXPENSE && it.categoryName == "Ăn uống" &&
+                        it.note.length in 2..38 && CloudInputGuard.blockReason(it.note) == null
+                }.groupBy { it.note }.entries.sortedByDescending { it.value.size }.take(10)
+                    .map { (note, rows) -> note to rows.map { it.amount }.sorted()[rows.size / 2] }
+                localState.update { it.copy(recentMeals = meals) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The built-in menu remains available when the ledger cannot be read.
+            }
+        }
+    }
+
+    private fun card(id: String?) = localState.value.messages.firstOrNull { it.id == id }?.cards?.firstOrNull()
+
+    private fun pendingRows(): List<Transaction> = when (val current = card(conversation.draftMessageId)) {
+        is AnswerCard.Batch -> current.rows.filter { it.id == 0L }
+        is AnswerCard.DraftTransaction -> listOf(current.draft).filter { it.id == 0L }
+        else -> emptyList()
+    }
+
+    private fun replaceCard(id: String, replacement: AnswerCard, text: String? = null) {
+        localState.update { state ->
+            state.copy(messages = state.messages.map {
+                if (it.id == id) it.copy(cards = listOf(replacement), text = text ?: it.text) else it
+            })
+        }
+    }
+
+    private fun updateRows(id: String, rows: List<Transaction>) {
+        val replacement = if (rows.size == 1) AnswerCard.DraftTransaction(rows.single()) else AnswerCard.Batch(rows)
+        replaceCard(id, replacement, if (rows.size == 1) "Bạn kiểm tra lại khoản này nhé." else "Bạn kiểm tra ${rows.size} khoản trước khi lưu nhé.")
+    }
+
+    private fun editRow(id: String, index: Int) {
+        val row = (card(id) as? AnswerCard.Batch)?.rows?.getOrNull(index) ?: return
+        if (row.id != 0L || localState.value.draft != null) return
+        val editor = editorState(id, row).copy(batchIndex = index)
+        draftBaseline = editor
+        localState.update { it.copy(draft = editor) }
+    }
+
+    private fun removeRow(id: String, index: Int) {
+        val batch = card(id) as? AnswerCard.Batch ?: return
+        if (batch.rows.any { it.id > 0 } || index !in batch.rows.indices) return
+        updateRows(id, batch.rows.filterIndexed { i, _ -> i != index })
+    }
+
+    private fun saveBatch(id: String) {
+        val batch = card(id) as? AnswerCard.Batch ?: return
+        val rows = batch.rows
+        if (rows.any { it.id > 0 } || rows.size < 2) return
+        runWrite(id) {
+            val categories = transactionRepository.observeCategories().first()
+            require(rows.all { row ->
+                row.amount in 1..AssistantDefaults.MAX_AMOUNT && categories.any { it.id == row.categoryId && it.type == row.type }
+            }) { "Bạn kiểm tra số tiền và danh mục của từng dòng nhé." }
+            val ids = requireNotNull(ledger).addTransactions(rows)
+            val saved = rows.zip(ids) { row, key -> row.copy(id = key) }
+            replaceCard(id, AnswerCard.TransactionList("Đã ghi vào sổ", saved), "Đã lưu ${saved.size} khoản.")
+            if (conversation.draftMessageId == id) conversation = ConversationContext()
+            _effects.trySend(AssistantEffect.ShowSnackbar("Đã lưu giao dịch"))
+        }
+    }
+
+    private fun applyPlan(intent: AssistantUiIntent.ApplyPlan) {
+        val preview = (card(intent.id) as? AnswerCard.Plan)?.preview ?: return
+        if (preview.applied || preview.existing || intent.amounts.size != preview.limits.size) return
+        val adjusted = preview.copy(limits = preview.limits.zip(intent.amounts) { limit, value -> limit.copy(amount = value) })
+        runWrite(intent.id) {
+            requireNotNull(insights).apply(adjusted)
+            replaceCard(intent.id, AnswerCard.Plan(adjusted.copy(applied = true)), "Đã tạo ngân sách tháng tới.")
+            _effects.trySend(AssistantEffect.ShowSnackbar("Đã tạo ngân sách"))
+        }
+    }
+
+    private fun runWrite(id: String, write: suspend () -> Unit) {
+        if (localState.value.busyMessage != null || localState.value.isThinking || localState.value.draft != null) return
+        localState.update { it.copy(busyMessage = id) }
+        viewModelScope.launch {
+            try {
+                write()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = (e as? IllegalArgumentException)?.message ?: "Chưa lưu được. Bạn thử lại nhé."
+                _effects.trySend(AssistantEffect.ShowSnackbar(message))
+            } finally {
+                localState.update { it.copy(busyMessage = null) }
+            }
+        }
+    }
+
+    private suspend fun handleTurn(
+        turn: Turn, categories: List<Category>, now: Long,
+        route: RouteResult = RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE),
+    ) {
+        val currency = settingsRepository.observeSettings().first().currency
+        val money = { amount: Long -> MoneyFormatter.format(amount, currency) }
+        val answer = when (turn) {
+            is Turn.Query -> {
+                conversation = ConversationContext(lastQuery = turn.intent)
+                buildAnswer(turn.intent, categories, now)
+            }
+            is Turn.Question -> {
+                conversation = turn.context
+                val estimate = if (turn.context.planning && turn.context.income == null) {
+                    insights?.suggestedIncome(now, zoneId)
+                } else null
+                val question = if (estimate == null) turn.text else
+                    turn.text + " Trung bình ${estimate.second} tháng có thu gần đây là ${money(estimate.first)}."
+                val options = buildList {
+                    addAll(turn.options)
+                    if (estimate != null) add("Thu nhập ${estimate.first}đ")
+                    if (turn.context.planning && turn.context.income != null) add("0")
+                    if (turn.context.missingAmount != null || turn.context.planning) add("Hủy")
+                }
+                AssistantAnswer(question, if (options.isEmpty()) emptyList() else listOf(AnswerCard.Choices(options)))
+            }
+            is Turn.Drafts -> {
+                val rows = turn.entries.rows.map { entry ->
+                    val day = java.time.Instant.ofEpochMilli(now).atZone(zoneId).plusDays(entry.dayOffset.toLong())
+                    val cat = categories.find { it.type == entry.type && it.name == entry.categoryName }
+                    Transaction(
+                        amount = entry.amount, type = entry.type, note = entry.note,
+                        categoryId = cat?.id ?: 0L, categoryName = cat?.name.orEmpty(), categoryEmoji = cat?.emoji.orEmpty(),
+                        paymentMethod = entry.paymentMethod, timestampEpochMillis = day.toInstant().toEpochMilli(),
+                    )
+                }
+                val result = if (rows.size == 1) AnswerCard.DraftTransaction(rows.single()) else AnswerCard.Batch(rows)
+                val prompt = if (rows.size == 1) "Bạn kiểm tra khoản này nhé." else "Mình tìm thấy ${rows.size} khoản. Chạm từng dòng để chỉnh."
+                AssistantAnswer(turn.entries.explanation ?: prompt, listOf(result))
+            }
+            is Turn.Edit -> {
+                val id = requireNotNull(conversation.draftMessageId)
+                val rows = pendingRows().toMutableList()
+                rows[turn.index] = turn.row
+                // Move the revised preview to the latest reply, leaving only one actionable copy.
+                localState.update { state ->
+                    state.copy(messages = state.messages.map {
+                        if (it.id == id) it.copy(cards = emptyList(), text = "Đã thay bằng bản nháp mới bên dưới.") else it
+                    })
+                }
+                val revised = if (rows.size == 1) AnswerCard.DraftTransaction(rows.single()) else AnswerCard.Batch(rows)
+                AssistantAnswer("Đã sửa bản nháp thành ${money(turn.row.amount)}.", listOf(revised))
+            }
+            is Turn.Analysis, is Turn.Plan -> {
+                conversation = ConversationContext()
+                requireNotNull(insights).answer(turn, categories, now, zoneId, money)
+            }
+        }
+        appendAssistant(answer, route)
+    }
+
     private suspend fun buildAnswer(
         intent: AssistantIntent,
         categories: List<Category>,
         now: Long,
     ): AssistantAnswer {
         val needsData = intent !is AssistantIntent.Unknown && intent != AssistantIntent.Help
-        val transactions = if (needsData) transactionRepository.observeTransactions().first() else emptyList()
+        val period = when (intent) {
+            is AssistantIntent.SpendingQuery -> intent.period
+            is AssistantIntent.TopCategories -> intent.period
+            else -> null
+        }
+        val transactions = when {
+            !needsData || intent is AssistantIntent.AddTransaction -> emptyList()
+            ledger != null && period != null -> period.toDateRange(now, zoneId).let { ledger.between(it.startInclusive, it.endExclusive) }
+            else -> transactionRepository.observeTransactions().first()
+        }
         val currency = if (needsData) settingsRepository.observeSettings().first().currency else uiState.value.currency
         return answerEngine.answer(
             intent = intent,
@@ -272,11 +487,16 @@ class AssistantViewModel(
     }
 
     private fun appendAssistant(answer: AssistantAnswer, result: RouteResult) {
+        val messageId = nextId()
+        val draft = answer.cards.firstOrNull()
+        if (draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction) {
+            conversation = ConversationContext(draftMessageId = messageId)
+        }
         localState.update {
             it.copy(
                 isThinking = false,
                 messages = it.messages + ChatMessage(
-                    id = nextId(),
+                    id = messageId,
                     role = ChatRole.ASSISTANT,
                     text = answer.text,
                     cards = answer.cards,
@@ -378,6 +598,7 @@ class AssistantViewModel(
             cards = listOf(AnswerCard.DraftTransaction(transaction)),
             timestampEpochMillis = clock(),
         )
+        conversation = ConversationContext(draftMessageId = message.id)
         val draft = editorState(message.id, transaction)
         localState.update { it.copy(mealBudget = null, draft = draft, messages = it.messages + message) }
     }
@@ -423,12 +644,21 @@ class AssistantViewModel(
                     paymentMethod = draft.paymentMethod,
                     timestampEpochMillis = draft.timestampEpochMillis,
                 )
+                if (draft.batchIndex != null) {
+                    val batch = requireNotNull(card(draft.messageId) as? AnswerCard.Batch)
+                    val revised = batch.rows.toMutableList()
+                    revised[draft.batchIndex] = transaction
+                    updateRows(draft.messageId, revised)
+                    localState.update { it.copy(draft = null) }
+                    return@launch
+                }
                 val editing = draft.transactionId != null
                 if (editing && !transactionEditor.update(transaction)) {
                     showSaveError(draft, "Giao dịch không còn trong sổ.")
                     return@launch
                 }
                 val saved = if (editing) transaction else transaction.copy(id = transactionRepository.addTransaction(transaction))
+                if (draft.messageId == conversation.draftMessageId) conversation = ConversationContext()
                 val kind = if (draft.type == TransactionType.EXPENSE) "khoản chi" else "khoản thu"
                 val action = if (editing) "Đã cập nhật" else "Đã lưu"
                 val reply = ChatMessage(
@@ -442,7 +672,11 @@ class AssistantViewModel(
                     val refreshed = state.messages.map { message ->
                         if (message.id == draft.messageId) {
                             message.copy(cards = message.cards.map { card ->
-                                if (card is AnswerCard.DraftTransaction) card.copy(draft = saved) else card
+                                when (card) {
+                                    is AnswerCard.DraftTransaction -> card.copy(draft = saved)
+                                    is AnswerCard.TransactionList -> card.copy(items = card.items.map { if (it.id == saved.id) saved else it })
+                                    else -> card
+                                }
                             })
                         } else message
                     }

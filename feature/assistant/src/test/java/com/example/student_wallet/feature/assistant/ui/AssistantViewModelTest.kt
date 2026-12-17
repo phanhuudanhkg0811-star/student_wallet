@@ -7,6 +7,8 @@ import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.repository.LedgerOperations
+import com.example.student_wallet.core.domain.repository.CategoryTotal
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
 import com.example.student_wallet.core.domain.repository.TransactionRepository
@@ -82,6 +84,7 @@ class AssistantViewModelTest {
             transactionEditor = transactionRepo,
             settingsRepository = FakeSettingsRepository(),
             router = IntentRouter(onDevice, cloud),
+            ledger = transactionRepo,
             answerEngine = engine,
             preferences = prefs,
             clock = { requestTime },
@@ -631,6 +634,41 @@ class AssistantViewModelTest {
 
     // region fakes
 
+    @Test
+    fun batchCanBeRevisedAndConfirmedOnlyOnce() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("buffet 100k, cà phê 20k"))
+        advanceUntilIdle()
+        val original = vm.uiState.value.messages.last()
+        assertTrue(original.cards.single() is AnswerCard.Batch)
+        vm.onIntent(AssistantUiIntent.SendMessage("Sửa buffet thành 150k"))
+        advanceUntilIdle()
+        val revised = vm.uiState.value.messages.last()
+        assertTrue(vm.uiState.value.messages.first { it.id == original.id }.cards.isEmpty())
+        assertTrue(transactionRepo.rows.isEmpty())
+        assertEquals(0, cloud.calls)
+        vm.onIntent(AssistantUiIntent.SaveBatch(original.id))
+        vm.onIntent(AssistantUiIntent.EditRow(revised.id, 1))
+        vm.onIntent(AssistantUiIntent.UpdateDraftAmount("30000"))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        advanceUntilIdle()
+        assertTrue(transactionRepo.rows.isEmpty())
+        val gate = CompletableDeferred<Unit>()
+        transactionRepo.addGate = gate
+        repeat(2) { vm.onIntent(AssistantUiIntent.SaveBatch(revised.id)) }
+        runCurrent()
+        assertEquals(revised.id, vm.uiState.value.busyMessage)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.SaveBatch(revised.id))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.busyMessage)
+        assertEquals(listOf(150000L, 30000L), transactionRepo.rows.map { it.amount })
+        val list = vm.uiState.value.messages.last().cards.single() as AnswerCard.TransactionList
+        assertEquals(transactionRepo.rows, list.items)
+        job.cancel()
+    }
+
     private class FakeProvider(override val source: IntentSource) : AiProvider {
         var result: ProviderResult = ProviderResult.Unavailable(UnavailableReason.DISABLED)
         var calls = 0
@@ -661,7 +699,11 @@ class AssistantViewModelTest {
         )
     }
 
-    private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository, TransactionEditor {
+    private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository, TransactionEditor, LedgerOperations {
+        override suspend fun between(start: Long, endExclusive: Long) = rows.filter { it.timestampEpochMillis in start until endExclusive }
+        override suspend fun balanceBefore(endExclusive: Long): Long = error("Not used")
+        override suspend fun categoryTotals(start: Long, endExclusive: Long): List<CategoryTotal> = error("Not used")
+        override suspend fun addTransactions(rows: List<Transaction>) = rows.map { addTransaction(it) }
         val added = mutableListOf<Transaction>()
         var addGate: CompletableDeferred<Unit>? = null
         var categoriesGate: CompletableDeferred<Unit>? = null

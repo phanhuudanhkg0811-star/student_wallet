@@ -27,8 +27,8 @@ object VietnameseDateParser {
         Regex("""\b(\d{1,3})\s*(?:ngay|hom|bua)\s*(?:truoc|trc)\b""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { -it }
         },
-        Regex("""\b(?:hom kia|bua kia|hkia)\b""") to { _ -> -2 },
-        Regex("""\b(?:hom qua|bua qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> -1 },
+        Regex("""\b(?:hom kia|bua kia|hkia|hom truoc nua)\b""") to { _ -> -2 },
+        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> -1 },
         Regex("""\b(?:hom nay|bua nay|hnay|$PARTS_OF_DAY nay)\b""") to { _ -> 0 },
     )
 
@@ -37,7 +37,7 @@ object VietnameseDateParser {
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { Period.LastNDays(it) }
         },
         Regex("""\b(?:hom nay|bua nay|hnay|$PARTS_OF_DAY nay)\b""") to { _ -> Period.Today },
-        Regex("""\b(?:hom qua|bua qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> Period.Yesterday },
+        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> Period.Yesterday },
         Regex("""\btuan\s*(?:nay|hien tai)\b""") to { _ -> Period.ThisWeek },
         Regex("""\btuan\s*(?:truoc|roi|trc)\b""") to { _ -> Period.LastWeek },
         Regex("""\btuan\s*(?:qua|vua qua)\b""") to { _ -> Period.LastNDays(7) },
