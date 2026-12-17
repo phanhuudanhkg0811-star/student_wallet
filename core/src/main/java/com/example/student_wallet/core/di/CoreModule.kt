@@ -19,6 +19,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
+import com.example.student_wallet.core.domain.repository.LedgerOperations
+import com.example.student_wallet.core.domain.repository.NewBudgetWriter
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -36,6 +38,8 @@ val coreModule = module {
 
     single { RoomBudgetRepository(get()) }
     single<BankTransactionWriter> { RoomBankTransactionWriter(get(), get()) }
+    single<NewBudgetWriter> { get<RoomBudgetRepository>() }
+    single<LedgerOperations> { get<OfflineTransactionRepository>() }
     single<BudgetRepository> { get<RoomBudgetRepository>() }
     single<SavingGoalRepository> { get<RoomBudgetRepository>() }
     single { get<AppDatabase>().transactionDao() }
