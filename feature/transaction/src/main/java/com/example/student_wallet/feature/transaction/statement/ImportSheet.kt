@@ -151,7 +151,12 @@ internal fun ImportContent(
             }
         }
         if (map != null && !mismatch) {
-            AnimatedContent(listOf(valid, duplicates, rows.size - valid - duplicates), label = "importCounts") {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            AnimatedContent(
+                targetState = listOf(valid, duplicates, rows.size - valid - duplicates),
+                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                label = "importCounts",
+            ) {
                 Text(stringResource(R.string.transaction_import_summary, it[0], it[1], it[2]),
                     style = MaterialTheme.typography.labelLarge)
             }
