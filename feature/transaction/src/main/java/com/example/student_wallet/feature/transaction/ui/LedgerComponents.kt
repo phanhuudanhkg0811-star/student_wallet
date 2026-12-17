@@ -8,6 +8,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +34,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.student_wallet.core.ui.components.WalletOrnaments
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
@@ -210,6 +217,8 @@ internal fun <T> LedgerPicker(
     value: String,
     options: List<T>,
     optionText: @Composable (T) -> String,
+    selected: T?,
+    dayGrid: Boolean = false,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selectedColorHex: Long? = null,
@@ -217,9 +226,11 @@ internal fun <T> LedgerPicker(
     onPick: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val available = enabled && options.isNotEmpty()
     Box(modifier) {
         Surface(
-            onClick = { expanded = true }, enabled = enabled && options.isNotEmpty(),
+            onClick = { focus.clearFocus(); expanded = true }, enabled = available,
             shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
@@ -235,21 +246,71 @@ internal fun <T> LedgerPicker(
                 Icon(Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface) {
-            options.forEach { item ->
-                DropdownMenuItem(
-                    text = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            optionColorHex?.invoke(item)?.let { Box(Modifier.size(8.dp).background(Color(it), CircleShape)) }
-                            Text(optionText(item))
+    }
+    if (expanded && available) {
+        Dialog(
+            onDismissRequest = { expanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val colors = MaterialTheme.colorScheme
+            val index = options.indexOfFirst { it == selected }
+            val grid = rememberLazyGridState(initialFirstVisibleItemIndex = index.coerceAtLeast(0))
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
+                    .widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 520.dp),
+                shape = MaterialTheme.shapes.extraLarge, color = colors.surface,
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { expanded = false }) {
+                            Icon(Icons.Outlined.Close, stringResource(R.string.transaction_close))
                         }
-                    },
-                    onClick = {
-                        expanded = false
-                        onPick(item)
-                    },
-                )
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
+                    val cell = maxOf(48.dp, 32.dp * LocalDensity.current.fontScale)
+                    LazyVerticalGrid(
+                        columns = if (dayGrid) GridCells.Adaptive(cell) else GridCells.Fixed(1),
+                        state = grid, modifier = Modifier.weight(1f, fill = false).selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(options.size) { i ->
+                            val item = options[i]
+                            val active = i == index
+                            val shape = MaterialTheme.shapes.medium
+                            val background = when {
+                                !active -> Color.Transparent
+                                dayGrid -> colors.primary
+                                else -> colors.primaryContainer
+                            }
+                            val foreground = when {
+                                !active -> colors.onSurface
+                                dayGrid -> colors.onPrimary
+                                else -> colors.onPrimaryContainer
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(background)
+                                    .selectable(selected = active, role = Role.RadioButton) {
+                                        expanded = false
+                                        onPick(item)
+                                    }.padding(horizontal = if (dayGrid) 2.dp else 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                optionColorHex?.invoke(item)?.let {
+                                    Box(Modifier.size(10.dp).background(Color(it), CircleShape))
+                                }
+                                Text(optionText(item), Modifier.weight(1f), color = foreground,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    textAlign = if (dayGrid) TextAlign.Center else TextAlign.Start)
+                                if (active && !dayGrid) Icon(Icons.Outlined.Check, null, tint = foreground)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

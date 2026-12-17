@@ -147,6 +147,7 @@ internal fun SearchFilterSheet(
                     label = stringResource(R.string.transaction_category),
                     value = categories.find { it.id == categoryId }?.name ?: all,
                     options = listOf(null) + categories,
+                    selected = categories.find { it.id == categoryId },
                     optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
                     selectedColorHex = categories.find { it.id == categoryId }?.colorHex,
                     optionColorHex = { it?.colorHex },

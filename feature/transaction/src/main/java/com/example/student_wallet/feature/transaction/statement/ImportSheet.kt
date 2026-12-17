@@ -90,12 +90,12 @@ internal fun ImportContent(
                         @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
                             else "${i + 1} · ${file.headers[i].take(50)}"
                         LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
-                            columns, { label(it) }, enabled = !state.busy) { change(map.copy(date = it)) }
+                            columns, { label(it) }, selected = map.date, enabled = !state.busy) { change(map.copy(date = it)) }
                         LedgerPicker(stringResource(R.string.transaction_amount), label(map.amount),
-                            columns, { label(it) }, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
+                            columns, { label(it) }, selected = map.amount, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
                         val skip = stringResource(R.string.transaction_import_skip)
                         LedgerPicker(stringResource(R.string.transaction_note), if (map.note < 0) skip else label(map.note),
-                            listOf(-1) + columns, { if (it < 0) skip else label(it) }, enabled = !state.busy) {
+                            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note, enabled = !state.busy) {
                             change(map.copy(note = it))
                         }
                         LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
@@ -108,8 +108,10 @@ internal fun ImportContent(
                             if (map.direction != Direction.SIGNED && expense != (map.direction == Direction.EXPENSE)) continue
                             val options = state.categories.filter { it.type == type }
                             val id = if (expense) map.expenseId else map.incomeId
-                            LedgerPicker(type.label(), options.find { it.id == id }?.name
-                                ?: stringResource(R.string.transaction_category_required), options, { it.name },
+                            val category = options.find { it.id == id }
+                            LedgerPicker(type.label(), category?.name
+                                ?: stringResource(R.string.transaction_confirm), options, { it.name },
+                                selected = category, selectedColorHex = category?.colorHex, optionColorHex = { it.colorHex },
                                 enabled = !state.busy) {
                                 change(if (expense) map.copy(expenseId = it.id) else map.copy(incomeId = it.id))
                             }
