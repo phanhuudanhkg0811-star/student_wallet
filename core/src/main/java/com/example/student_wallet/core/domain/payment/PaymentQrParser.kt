@@ -94,7 +94,9 @@ object PaymentQrParser {
         }
         val currency = fields.valueOf("53")
         val rawAmount = fields.valueOf("54")
-        val amount = rawAmount?.let(::parseAmount)
+        val amount = rawAmount?.let {
+            parseAmount(it, allowGrouping = source == PaymentQrSource.VIETQR && currency == VietQrSpec.CURRENCY_VND)
+        }
         val additionalData = fields.valueOf("62")?.let(EmvcoTlv::decode)
 
         return PaymentQrResult.Success(
@@ -114,7 +116,16 @@ object PaymentQrParser {
     /** Whole VND; "50000" and "50000.00" are accepted, zero, negative and junk values are not. */
     private val wholeAmount = Regex("""[0-9]+(?:\.0{1,2})?""")
 
-    private fun parseAmount(text: String): Long? =
-        text.trim().takeIf { it.matches(wholeAmount) }?.substringBefore('.')?.toLongOrNull()
-            ?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
+    // Some bank apps put grouped whole dong (e.g. "30,000") in VietQR tag 54.
+    private val groupedVnd = Regex("""[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3}""")
+
+    private fun parseAmount(text: String, allowGrouping: Boolean = false): Long? {
+        val value = text.trim()
+        val digits = when {
+            wholeAmount.matches(value) -> value.substringBefore('.')
+            allowGrouping && groupedVnd.matches(value) -> value.replace(",", "")
+            else -> return null
+        }
+        return digits.toLongOrNull()?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
+    }
 }
