@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.transaction.entry
 
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import java.math.BigInteger
 
 enum class AmountError { EMPTY, INCOMPLETE, DIVISION_BY_ZERO, FRACTIONAL, ABOVE_LIMIT, OUT_OF_RANGE }
@@ -8,7 +9,7 @@ class AmountException(val reason: AmountError) : IllegalArgumentException(reason
 
 /** Exact rational arithmetic with normal operator precedence and no implicit rounding of VND. */
 object FinancialCalculator {
-    const val MAX_AMOUNT = 999_000_000L
+    const val MAX_AMOUNT = AmountPolicy.MAX_AMOUNT
     const val MAX_EXPRESSION_LENGTH = 80
 
     private fun parse(expression: String): Fraction {

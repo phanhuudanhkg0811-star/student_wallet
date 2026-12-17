@@ -78,8 +78,8 @@ internal fun ImportContent(
             stringResource(if (file == null) R.string.transaction_import_error else R.string.transaction_storage_failure),
             color = MaterialTheme.colorScheme.error,
         )
-        LazyColumn(Modifier.weight(1f, fill = false), state = list, verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 12.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
+            state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
             item {
                 if (file != null && map?.valid == true && !mismatch) {
                     ImportTotals(rows, state.overrides, currency, !state.busy, pick)

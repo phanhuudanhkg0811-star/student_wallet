@@ -272,6 +272,28 @@ class TransactionUiTest {
         compose.onNodeWithText("Tạo giao dịch tương tự").assertIsNotEnabled()
     }
 
+    @Test fun categoryOnlyChangeCanBeResumedOrDiscarded() {
+        var closed = false
+        compose.setContent {
+            Student_walletTheme {
+                var draft by remember { mutableStateOf(TransactionDraft(timestamp = 0)) }
+                TransactionEntrySheet(
+                    TransactionUiState(isLoading = false, categories = listOf(food), draft = draft),
+                    onChange = { draft = it(draft) }, onKey = {}, onSave = {}, onDismiss = { closed = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Danh mục").performScrollTo().performClick()
+        compose.onNodeWithText("Ăn uống").performClick()
+        compose.onNodeWithContentDescription("Đóng").performClick()
+        compose.onNodeWithText("Tiếp tục sửa").performClick()
+        compose.onNodeWithText("Ăn uống").assertExists()
+        compose.runOnIdle { assertTrue(!closed) }
+        compose.onNodeWithContentDescription("Đóng").performClick()
+        compose.onNodeWithText("Bỏ thay đổi").performClick()
+        compose.runOnIdle { assertTrue(closed) }
+    }
+
     @Test fun amountWarningOnlyAppearsAboveTheLimit() {
         var expression by mutableStateOf("")
         compose.setContent {

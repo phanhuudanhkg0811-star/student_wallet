@@ -144,10 +144,11 @@ class TransactionViewModel internal constructor(
     fun showDetails(id: Long) { local.update { it.copy(selectedId = id) } }
     fun closeDetails() { local.update { it.copy(selectedId = null) } }
 
-    fun handleEntryRequest(request: Int) {
+    fun handleEntryRequest(request: Int, detailRequested: Boolean = false) {
         if (request <= lastEntryRequest) return
         lastEntryRequest = request
-        if (local.value.draft == null) create()
+        // Home can restore an old quick-add counter alongside a newer detail request.
+        if (!detailRequested && local.value.draft == null) create()
     }
 
     fun create() {

@@ -87,10 +87,12 @@ fun TransactionScreen(
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    LaunchedEffect(openEntryRequest) { viewModel.handleEntryRequest(openEntryRequest) }
-    LaunchedEffect(pendingTransactionDetailId, state.isLoading) {
+    LaunchedEffect(openEntryRequest, pendingTransactionDetailId) {
+        viewModel.handleEntryRequest(openEntryRequest, detailRequested = pendingTransactionDetailId != null)
+    }
+    LaunchedEffect(pendingTransactionDetailId, state.isLoading, state.draft != null, isAppLocked) {
         val targetId = pendingTransactionDetailId ?: return@LaunchedEffect
-        if (state.isLoading) return@LaunchedEffect
+        if (state.isLoading || state.draft != null || isAppLocked) return@LaunchedEffect
         if (showTrends) showTrends = false
         if (state.transactions.any { it.id == targetId }) {
             viewModel.showDetails(targetId)
