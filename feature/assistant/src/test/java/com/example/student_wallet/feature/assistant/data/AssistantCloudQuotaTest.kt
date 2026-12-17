@@ -1,32 +1,31 @@
 package com.example.student_wallet.feature.assistant.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.example.student_wallet.feature.assistant.domain.QuotaState
 import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.time.Instant
 
 class AssistantCloudQuotaTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     @Test
     fun `blocked attempts leave quota unchanged and normalized duplicates expire after thirty seconds`() = runTest {
         var now = Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
-        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) {
-            folder.root.resolve("assistant.preferences_pb")
-        }
+        val store = InMemoryPreferencesDataStore()
         val preferences = DataStoreAssistantPreferences(store) { now }
         assertEquals(UnavailableReason.NOT_CONSENTED, preferences.reserveCloudCall("Ăn uống", 20))
         assertEquals(QuotaState(), preferences.quotaState())
@@ -56,9 +55,7 @@ class AssistantCloudQuotaTest {
     @Test
     fun `latest cap and five per rolling minute are enforced across instances`() = runTest {
         var now = Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
-        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) {
-            folder.root.resolve("assistant.preferences_pb")
-        }
+        val store = InMemoryPreferencesDataStore()
         val first = DataStoreAssistantPreferences(store) { now }
         val second = DataStoreAssistantPreferences(store) { now }
         first.setCloudConsent(true)
@@ -83,9 +80,7 @@ class AssistantCloudQuotaTest {
     @Test
     fun `Vietnamese midnight resets the day but keeps rate limits and provider cooldown`() = runTest {
         var now = Instant.parse("2026-11-28T16:59:57Z").toEpochMilli()
-        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) {
-            folder.root.resolve("assistant.preferences_pb")
-        }
+        val store = InMemoryPreferencesDataStore()
         val first = DataStoreAssistantPreferences(store) { now }
         val second = DataStoreAssistantPreferences(store) { now }
         first.setCloudConsent(true)
@@ -106,9 +101,7 @@ class AssistantCloudQuotaTest {
 
     @Test
     fun `malformed quota history prevents a reservation`() = runTest {
-        val store = PreferenceDataStoreFactory.create(scope = backgroundScope) {
-            folder.root.resolve("assistant.preferences_pb")
-        }
+        val store = InMemoryPreferencesDataStore()
         val preferences = DataStoreAssistantPreferences(store)
         preferences.setCloudConsent(true)
         store.edit { it[stringSetPreferencesKey("cloud_attempts")] = setOf("unusable") }
@@ -116,5 +109,17 @@ class AssistantCloudQuotaTest {
         val reservation = runCatching { preferences.reserveCloudCall("câu hỏi", 20) }
         assertEquals(true, reservation.isFailure)
         assertEquals(QuotaState(), preferences.quotaState())
+    }
+
+    private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+        private val mutex = Mutex()
+        private val state = MutableStateFlow(emptyPreferences())
+
+        override val data: Flow<Preferences> = state
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            mutex.withLock {
+                transform(state.value).also { state.value = it }
+            }
     }
 }
