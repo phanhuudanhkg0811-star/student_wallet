@@ -26,7 +26,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -108,6 +108,8 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val motionEnabled = rememberAssistantMotionEnabled(inForeground)
     val onIntent = viewModel::onIntent
     // Keep keystrokes synchronous. The combined ViewModel flow can lag behind IME edits.
+    val inputFocus = remember { FocusRequester() }
+    var quickEntry by rememberSaveable { mutableStateOf(false) }
     val composer = remember { TextFieldState(state.input) }
     LaunchedEffect(composer) {
         snapshotFlow { composer.text.toString() }.collect { onIntent(AssistantUiIntent.UpdateInput(it)) }
@@ -164,6 +166,10 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     var gapBelowPx by remember { mutableIntStateOf(0) }
     val imeOverlapDp = with(density) { (imeBottomPx - gapBelowPx).coerceAtLeast(0).toDp() }
+    val typing = imeBottomPx > 0
+    LaunchedEffect(typing, welcomeMessage == null) {
+        if (!typing || welcomeMessage == null) quickEntry = false
+    }
     val keyboardOverlapsDraft = pendingDraft && imeOverlapDp > 0.dp
     LaunchedEffect(itemCount, latestMessage?.id, keyboardOverlapsDraft) {
         if (itemCount > 0) {
@@ -201,7 +207,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
@@ -228,16 +234,26 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         .weight(1f)
                         .fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = if (welcomeMessage != null) Arrangement.Center else Arrangement.spacedBy(12.dp),
                 ) {
                     welcomeMessage?.let { welcome ->
                         item(key = welcome.id) {
                             AssistantWelcome(
                                 message = welcome.text,
-                                onAsk = { onIntent(AssistantUiIntent.SuggestionClicked(it)) },
+                                motionEnabled = motionEnabled,
+                                typing = typing,
+                                quickEntry = quickEntry,
+                                onManualEntry = {
+                                    keyboard?.hide()
+                                    quickEntry = false
+                                    onIntent(AssistantUiIntent.StartExpense())
+                                },
+                                onPlan = { onIntent(AssistantUiIntent.SuggestionClicked("Lập kế hoạch tháng tới")) },
                                 onMeals = { onIntent(AssistantUiIntent.OpenMealSuggestions) },
                                 onQuickEntry = {
-                                    onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống"))
+                                    quickEntry = true
+                                    inputFocus.requestFocus()
+                                    keyboard?.show()
                                 },
                                 onSpending = {
                                     onIntent(AssistantUiIntent.SuggestionClicked("Chi tiêu tháng này"))
@@ -283,15 +299,14 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     }
                 }
 
-                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
                         if (conversation.isNotEmpty()) {
                             SuggestionChipsRow(
                                 suggestions = buildList {
                                     if (state.canUndo) add("Hoàn tác sửa")
                                     addAll(state.suggestions)
                                     add("Gợi ý món")
-                                    add("Cách viết tiền")
                                     add("Bắt đầu lại")
                                 }.distinct(),
                                 enabled = !state.isThinking && state.busyMessage == null,
@@ -305,11 +320,9 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                                 },
                             )
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(top = 4.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                        )
                         AssistantInputBar(
+                            inputFocus = inputFocus,
+                            quickEntry = quickEntry && welcomeMessage != null,
                             composer = composer,
                             enabled = !state.isThinking && state.busyMessage == null,
                             voiceAvailable = state.voiceAvailable,

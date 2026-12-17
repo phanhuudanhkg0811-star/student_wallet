@@ -106,7 +106,7 @@ object AssistantDefaults {
         "Tiêu nhiều nhất vào gì",
     )
 
-    const val WELCOME_TEXT = "Bạn cứ nói như thường ngày. Thử “buffet 1 lốp, cà phê 25k” để ghi hai khoản cùng lúc."
+    const val WELCOME_TEXT = "Hôm nay mình giúp gì cho bạn?"
 
     const val DEFAULT_MEAL_BUDGET = 35_000L
     const val MAX_AMOUNT = 999_000_000L

@@ -584,8 +584,8 @@ class AssistantViewModel(
             }.distinct().take(3).joinToString(" · ")
         } else ""
         val suggestions = when {
-            draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction -> listOf("Cách viết tiền", "Chi tiêu tháng này")
-            conversation.planning -> listOf("Hủy", "Cách viết tiền")
+            draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction -> listOf("Chi tiêu tháng này")
+            conversation.planning -> listOf("Hủy")
             conversation.scenario != null -> listOf("Còn tháng trước?", "Còn tháng này?", "Chi tiêu tháng này")
             conversation.goal != null -> listOf("Bắt đầu lại", "Lập kế hoạch tháng tới")
             draft is AnswerCard.Plan -> listOf("Dự báo cuối tháng", "Khoản chi định kỳ")

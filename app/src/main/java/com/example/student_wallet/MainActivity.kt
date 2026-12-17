@@ -23,6 +23,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -228,7 +231,9 @@ fun StudentWalletMainScreen(
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
     val showAssistantFab = !isAppLocked &&
         (showFab || currentRoute == AppRoutes.BUDGET || currentRoute == AppRoutes.GROUP)
-    val showBottomBar = !isAppLocked && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
+    val typingInAssistant = currentRoute == AppRoutes.ASSISTANT_DESTINATION &&
+        WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
