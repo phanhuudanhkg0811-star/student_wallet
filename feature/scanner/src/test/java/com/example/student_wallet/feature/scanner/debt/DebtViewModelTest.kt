@@ -1,6 +1,9 @@
 package com.example.student_wallet.feature.scanner.debt
 
 import android.net.Uri
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
 import kotlinx.coroutines.flow.emitAll
@@ -33,6 +36,8 @@ class DebtViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val store = DebtFakeStore()
+    private val wallet = FakeWallet()
+    private val payments = DebtPayments(store, wallet)
     private val images = DebtFakeImageStore()
     private val messages = mutableListOf<String>()
     private var clock = 1_000L
@@ -55,6 +60,7 @@ class DebtViewModelTest {
     private fun TestScope.createViewModel(): DebtViewModel {
         val viewModel = DebtViewModel(
             store = store,
+            payments = payments,
             imageStore = images,
             deleteOrphan = { images.delete(it) },
             now = { clock },
@@ -182,6 +188,94 @@ class DebtViewModelTest {
         assertNull(store.state.value.requests.single().paidAtEpochMillis)
         assertEquals(50_000L, viewModel.uiState.value.unpaidTotal)
         assertTrue(viewModel.uiState.value.paid.isEmpty())
+    }
+
+    @Test
+    fun confirmingTwicePostsOneIncomeAndUndoOnlyRemovesThatIncome() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request.copy(receiptPath = "p.jpg")))
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest("r"))
+        val pay = DebtIntent.SetPaid("r", paid = true, recordInWallet = true)
+        vm.onIntent(pay)
+        vm.onIntent(pay)
+        advanceUntilIdle()
+        send(vm, pay)
+
+        val tx = requireNotNull(vm.uiState.value.linkedTransaction)
+        assertEquals(1, wallet.count)
+        assertEquals(50_000L, tx.amount)
+        assertEquals("Thu hồi nợ", tx.categoryName)
+        assertEquals("Bình · Tiền ăn", tx.note)
+        assertEquals(TransactionType.INCOME, tx.type)
+        assertEquals(PaymentMethod.BANK_TRANSFER, tx.paymentMethod)
+        assertEquals(clock, tx.timestampEpochMillis)
+
+        val reopened = createViewModel()
+        send(reopened, DebtIntent.OpenRequest("r"))
+        assertEquals(tx, reopened.uiState.value.linkedTransaction)
+        send(reopened, DebtIntent.SetPaid("r", false, expectedTransactionId = tx.id + 1))
+        assertEquals(tx, wallet.row.value)
+        send(reopened, DebtIntent.SetPaid("r", false, expectedTransactionId = tx.id))
+        assertNull(wallet.row.value)
+        assertEquals(request.copy(receiptPath = "p.jpg"), store.state.value.requests.single())
+        send(reopened, pay)
+        assertEquals(2, wallet.count)
+        assertEquals(2L, reopened.uiState.value.selected?.walletTransactionId)
+    }
+
+    @Test
+    fun editingInWalletBlocksDeletionAndDeletingTheRequestKeepsIncome() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest("r"))
+        send(vm, DebtIntent.SetPaid("r", true, recordInWallet = true))
+        val edited = requireNotNull(wallet.row.value).copy(amount = 777L)
+        wallet.row.value = edited
+        send(vm, DebtIntent.SetPaid("r", false, expectedTransactionId = edited.id))
+        assertEquals(edited, vm.uiState.value.linkedTransaction)
+        assertTrue(store.state.value.requests.single().isPaid)
+        send(vm, DebtIntent.AskDelete("r"))
+        send(vm, DebtIntent.ConfirmDelete)
+        assertEquals(edited, wallet.row.value)
+        assertTrue(store.state.value.requests.isEmpty())
+    }
+
+    @Test
+    fun interruptedUndoCanBeRetriedWithoutPostingAgain() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val vm = createViewModel()
+        val confirm = DebtIntent.SetPaid("r", true, recordInWallet = true)
+        send(vm, confirm)
+        val undo = DebtIntent.SetPaid("r", false, expectedTransactionId = 1L)
+        store.failWrites = true
+        send(vm, undo)
+        assertNull(wallet.row.value)
+        assertTrue(store.state.value.requests.single().isPaid)
+        store.failWrites = false
+        val reopened = createViewModel()
+        send(reopened, confirm)
+        assertEquals(1, wallet.count)
+        send(reopened, undo)
+        assertEquals(request, store.state.value.requests.single())
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun failedLinkAndOversizedPaymentDoNotPostIncome() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val vm = createViewModel()
+        store.failWrites = true
+        send(vm, DebtIntent.SetPaid("r", true, recordInWallet = true))
+        assertNull(wallet.row.value)
+        assertEquals(request, store.state.value.requests.single())
+        store.failWrites = false
+        store.state.value = DebtData(account, listOf(request.copy(amount = 1_000_000_000L)))
+        send(vm, DebtIntent.SetPaid("r", true, recordInWallet = true))
+        assertNull(wallet.row.value)
+        assertFalse(store.state.value.requests.single().isPaid)
+        send(vm, DebtIntent.SetPaid("r", true))
+        assertTrue(store.state.value.requests.single().isPaid)
+        assertNull(wallet.row.value)
     }
 
     @Test
@@ -393,5 +487,24 @@ private class DebtFakeImageStore : ReceiptImageStore {
         if (refuseDelete) return false
         deleted += path
         return true
+    }
+}
+
+private class FakeWallet : DebtWallet {
+    val row = MutableStateFlow<Transaction?>(null)
+    var count = 0
+
+    override fun observe(id: Long) = row
+
+    override suspend fun post(request: RepaymentRequest, at: Long, link: suspend (Long) -> Unit) {
+        val id = (++count).toLong()
+        link(id)
+        row.value = request.income(at, 8, "↩️").copy(id = id)
+    }
+
+    override suspend fun reverse(request: RepaymentRequest) {
+        val current = row.value ?: return
+        if (!request.matchesIncome(current)) throw IncomeChanged()
+        row.value = null
     }
 }

@@ -12,6 +12,13 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY timestampEpochMillis DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    // Include soft-deleted rows so callers can distinguish a pending undo from a missing entry.
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun findById(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    fun observeById(id: Long): Flow<TransactionEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: TransactionEntity): Long
 

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -48,10 +47,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.ui.components.QrCodeImage
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.DetailToggle
-import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
 import com.example.student_wallet.feature.scanner.common.ui.SuccessIcon
 import com.example.student_wallet.feature.scanner.receipt.ReceiptImageViewer
@@ -60,6 +59,7 @@ import java.io.File
 @Composable
 internal fun DebtDetailPage(
     request: RepaymentRequest,
+    transaction: Transaction?,
     isAttaching: Boolean,
     onIntent: (DebtIntent) -> Unit,
     onPickReceipt: (requestId: String) -> Unit,
@@ -122,8 +122,7 @@ internal fun DebtDetailPage(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Text("Mục này chỉ xác nhận đã nhận số tiền trên. Khoản tiền chưa được ghi vào Ví.",
-                style = MaterialTheme.typography.bodyMedium)
+            WalletEntry(request, transaction)
         } else if (payload == null) {
             Text("Không tạo được mã QR từ thông tin đã lưu.", color = MaterialTheme.colorScheme.error)
         } else {
@@ -175,31 +174,6 @@ internal fun DebtDetailPage(
                     )
                     TextButton(onClick = { enlarged = false }) { Text("Đóng") }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun DebtStatusAction(request: RepaymentRequest, onIntent: (DebtIntent) -> Unit, busy: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (request.isPaid) {
-            OutlinedButton(
-                enabled = !busy,
-                onClick = { onIntent(DebtIntent.SetPaid(request.id, paid = false)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Hoàn tác xác nhận") }
-        } else {
-            Text(
-                "Kiểm tra tiền về trong ứng dụng ngân hàng. Thao tác này chỉ đánh dấu đã nhận và chưa ghi vào Ví.",
-                Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ScannerAction("Đánh dấu đã nhận tiền", !busy) {
-                onIntent(DebtIntent.SetPaid(request.id, paid = true))
             }
         }
     }
@@ -310,6 +284,7 @@ private fun ReceiptSection(
 
 @Composable
 internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtIntent) -> Unit) {
+    val walletNote = if (request.walletTransactionId != null) " Giao dịch trong Ví vẫn được giữ." else ""
     val pictureNote = if (request.receiptPath != null) {
         " Ảnh biên lai đính kèm cũng sẽ bị xóa."
     } else {
@@ -321,7 +296,7 @@ internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtInten
         text = {
             Text(
                 "Xóa khoản ${MoneyFormatter.format(request.amount)} của " +
-                    "${request.debtorName}. Không thể hoàn tác.$pictureNote",
+                    "${request.debtorName}. Không thể hoàn tác.$pictureNote$walletNote",
             )
         },
         confirmButton = {

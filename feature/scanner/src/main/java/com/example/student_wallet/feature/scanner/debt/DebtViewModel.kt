@@ -6,6 +6,7 @@ import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -21,7 +23,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class DebtViewModel(
+class DebtViewModel internal constructor(
+    private val payments: DebtPayments,
     private val store: DebtStore,
     private val imageStore: ReceiptImageStore,
     private val deleteOrphan: suspend (String) -> Unit,
@@ -44,7 +47,7 @@ class DebtViewModel(
         }
     }
 
-    val uiState: StateFlow<DebtUiState> = combine(snapshots, localState) { data, local ->
+    private val requests = combine(snapshots, localState) { data, local ->
         if (data == null) return@combine DebtUiState(isLoading = false, loadFailed = true)
         fun find(id: String?) = data.requests.firstOrNull { it.id == id }
         val (paid, unpaid) = data.requests.partition { it.isPaid }
@@ -64,6 +67,14 @@ class DebtViewModel(
             pendingDelete = find(local.pendingDeleteId),
             pendingReceiptRemoval = find(local.pendingReceiptRemovalId),
         )
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<DebtUiState> = requests.flatMapLatest { state ->
+        val id = state.selected?.walletTransactionId
+        if (id == null) flowOf(state) else payments.observe(id)
+            .map { state.copy(linkedTransaction = it) }
+            .catch { emit(state.copy(loadFailed = true)) }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -87,7 +98,7 @@ class DebtViewModel(
             DebtIntent.CreateRequest -> createRequest()
             is DebtIntent.OpenRequest -> localState.update { it.copy(selectedId = intent.id) }
             DebtIntent.Close -> closePage()
-            is DebtIntent.SetPaid -> setPaid(intent.id, intent.paid)
+            is DebtIntent.SetPaid -> setPaid(intent)
             is DebtIntent.AttachReceipt -> attachReceipt(intent.requestId, intent.importCopy)
             is DebtIntent.AskRemoveReceipt -> localState.update {
                 it.copy(pendingReceiptRemovalId = intent.id)
@@ -188,20 +199,24 @@ class DebtViewModel(
         }
     }
 
-    private fun setPaid(id: String, paid: Boolean) {
+    private fun setPaid(intent: DebtIntent.SetPaid) {
         localState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                store.update { data ->
-                    data.updateRequest(id) { request ->
-                        val paidAt = if (paid) request.paidAtEpochMillis ?: now() else null
-                        request.copy(paidAtEpochMillis = paidAt)
-                    }
-                }
-                localState.update { it.copy(tab = if (paid) DebtTab.PAID else DebtTab.UNPAID) }
-                showMessage(if (paid) "Đã xác nhận khoản tiền đã nhận." else "Đã chuyển về chờ nhận.")
-            } catch (e: IOException) {
-                showMessage("Không cập nhật được trạng thái. Vui lòng thử lại.")
+                val changed = withContext(NonCancellable) { payments.setPaid(intent, now()) }
+                if (!changed) return@launch
+                localState.update { it.copy(tab = if (intent.paid) DebtTab.PAID else DebtTab.UNPAID) }
+                showMessage(when {
+                    !intent.paid -> "Đã chuyển về chờ nhận."
+                    intent.recordInWallet -> "Đã nhận và ghi vào Ví."
+                    else -> "Đã nhận, không ghi vào Ví."
+                })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IncomeChanged) {
+                showMessage("Giao dịch đã thay đổi. Hãy kiểm tra lại trong Ví.")
+            } catch (_: Exception) {
+                showMessage("Chưa cập nhật xong. Hãy kiểm tra Ví và thử lại.")
             } finally {
                 localState.update { it.copy(isSaving = false) }
             }

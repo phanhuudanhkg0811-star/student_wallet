@@ -15,6 +15,7 @@ data class DecodedRequests(
 object DebtCodec {
 
     private const val VERSION = "1"
+    private const val LINKED_VERSION = "2"
     private const val FIELD_SEPARATOR = '|'
     private const val RECORD_SEPARATOR = '\n'
     private const val ESCAPE = '\\'
@@ -55,7 +56,7 @@ object DebtCodec {
 
     private fun encodeRequest(request: RepaymentRequest): String = encodeRecord(
         listOf(
-            VERSION,
+            if (request.walletTransactionId == null) VERSION else LINKED_VERSION,
             request.id,
             request.debtorName,
             request.amount.toString(),
@@ -66,11 +67,16 @@ object DebtCodec {
             request.createdAtEpochMillis.toString(),
             request.paidAtEpochMillis?.toString().orEmpty(),
             request.receiptPath.orEmpty(),
-        ),
+        ) + listOfNotNull(request.walletTransactionId?.toString()),
     )
 
     private fun decodeRequest(record: String): RepaymentRequest? {
-        val fields = decodeRecord(record, REQUEST_FIELD_COUNT) ?: return null
+        val linked = record.startsWith("$LINKED_VERSION$FIELD_SEPARATOR")
+        val fields = if (linked) {
+            decodeRecord(record, REQUEST_FIELD_COUNT + 1, LINKED_VERSION)
+        } else {
+            decodeRecord(record, REQUEST_FIELD_COUNT)
+        } ?: return null
         val id = fields[1].takeIf { it.isNotBlank() } ?: return null
         val amount = fields[3].toLongOrNull()
             ?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
@@ -82,6 +88,10 @@ object DebtCodec {
         ) ?: return null
         val createdAt = fields[8].toLongOrNull() ?: return null
         val paidAt = if (fields[9].isEmpty()) null else fields[9].toLongOrNull() ?: return null
+        val transactionId = if (linked) {
+            if (paidAt == null) return null
+            fields[11].toLongOrNull()?.takeIf { it > 0 } ?: return null
+        } else null
         return RepaymentRequest(
             id = id,
             debtorName = fields[2],
@@ -91,6 +101,7 @@ object DebtCodec {
             createdAtEpochMillis = createdAt,
             paidAtEpochMillis = paidAt,
             receiptPath = fields[10].ifEmpty { null },
+            walletTransactionId = transactionId,
         )
     }
 
@@ -107,9 +118,9 @@ object DebtCodec {
     private fun encodeRecord(fields: List<String>): String =
         fields.joinToString(FIELD_SEPARATOR.toString(), transform = ::escape)
 
-    private fun decodeRecord(record: String, fieldCount: Int): List<String>? {
+    private fun decodeRecord(record: String, fieldCount: Int, version: String = VERSION): List<String>? {
         val raw = record.split(FIELD_SEPARATOR)
-        if (raw.size != fieldCount || raw.first() != VERSION) return null
+        if (raw.size != fieldCount || raw.first() != version) return null
         return raw.map { unescape(it) ?: return null }
     }
 
