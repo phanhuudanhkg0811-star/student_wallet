@@ -6,7 +6,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,13 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.*
-import java.time.Instant
-import java.time.format.DateTimeFormatter
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,8 +55,22 @@ internal fun ImportContent(
     val map = state.mapping
     val file = state.statement
     val mismatch = file?.reportCurrency?.let { it != currency.name } == true
-    val dateFormat = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss") }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val list = remember(file) { LazyListState() }
+    var settings by remember(file) { mutableStateOf(map?.valid == false) }
+    var filter by remember(file, map) { mutableStateOf(PreviewFilter.ALL) }
+    var page by remember(rows, filter) { mutableIntStateOf(0) }
+    // A duplicate stays in the review list after selection so the user can undo it.
+    val filtered = remember(rows, filter) {
+        when (filter) {
+            PreviewFilter.ALL -> rows
+            PreviewFilter.DUPLICATES -> rows.filter { it.issue == Issue.DUPLICATE }
+            PreviewFilter.ERRORS -> rows.filter { it.issue != null && it.issue != Issue.DUPLICATE }
+        }
+    }
+    val pages = (filtered.size + PAGE_SIZE - 1) / PAGE_SIZE
+    val offset = page * PAGE_SIZE
+    val visibleRows = filtered.subList(offset, minOf(offset + PAGE_SIZE, filtered.size))
+    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
         SheetHeading(stringResource(R.string.transaction_import), !state.busy, close)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.waitingForUndo) Text(stringResource(R.string.transaction_wait_undo))
@@ -64,10 +78,12 @@ internal fun ImportContent(
             stringResource(if (file == null) R.string.transaction_import_error else R.string.transaction_storage_failure),
             color = MaterialTheme.colorScheme.error,
         )
-        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
+        LazyColumn(Modifier.weight(1f, fill = false), state = list, verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 12.dp)) {
             item {
-                LedgerHero {
+                if (file != null && map?.valid == true && !mismatch) {
+                    ImportTotals(rows, state.overrides, currency, !state.busy, pick)
+                } else LedgerHero {
                     Icon(Icons.Outlined.UploadFile, null, Modifier.size(34.dp))
                     Text(stringResource(R.string.transaction_import_title), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
@@ -84,101 +100,104 @@ internal fun ImportContent(
                 }
             }
             if (file != null && map != null && !mismatch) {
-                if (file.reportCurrency == null) item {
-                    LedgerPanel {
-                        val columns = file.headers.indices.toList()
-                        @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
-                            else "${i + 1} · ${file.headers[i].take(50)}"
-                        val detected = remember(file) { file.mapping(emptyList()) }
-                        val columnIcon: @Composable (Int) -> Unit = { column ->
-                            OptionEmoji(when (column) {
-                                -1 -> "⏭️"
-                                detected.date -> "📅"
-                                detected.amount -> "💰"
-                                detected.note -> "📝"
-                                else -> "📊"
-                            })
+                item {
+                    if (file.reportCurrency != null) {
+                        Text(stringResource(R.string.transaction_import_report), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        FilledTonalButton(onClick = { settings = !settings }, enabled = map.valid && !state.busy,
+                            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+                            Text(stringResource(R.string.transaction_import_settings), Modifier.weight(1f))
+                            Icon(if (settings || !map.valid) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                         }
-                        LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
-                            columns, { label(it) }, selected = map.date,
-                            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(date = it)) }
-                        LedgerPicker(stringResource(R.string.transaction_amount), label(map.amount),
-                            columns, { label(it) }, selected = map.amount,
-                            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
-                        val skip = stringResource(R.string.transaction_import_skip)
-                        LedgerPicker(stringResource(R.string.transaction_note), if (map.note < 0) skip else label(map.note),
-                            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note,
-                            optionIcon = columnIcon, enabled = !state.busy) {
-                            change(map.copy(note = it))
-                        }
-                        LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
-                            stringResource(R.string.transaction_expense), stringResource(R.string.transaction_income)),
-                            map.direction.ordinal, !state.busy) { change(map.copy(direction = Direction.entries[it])) }
-                        if (map.direction == Direction.SIGNED) Text(stringResource(R.string.transaction_import_sign),
-                            style = MaterialTheme.typography.bodySmall)
-                        for (type in TransactionType.entries) {
-                            val expense = type == TransactionType.EXPENSE
-                            if (map.direction != Direction.SIGNED && expense != (map.direction == Direction.EXPENSE)) continue
-                            val options = state.categories.filter { it.type == type }
-                            val id = if (expense) map.expenseId else map.incomeId
-                            val category = options.find { it.id == id }
-                            LedgerPicker(type.label(), category?.name
-                                ?: stringResource(R.string.transaction_confirm), options, { it.name },
-                                selected = category, selectedColorHex = category?.colorHex,
-                                optionIcon = { CategoryOptionIcon(it) },
-                                enabled = !state.busy) {
-                                change(if (expense) map.copy(expenseId = it.id) else map.copy(incomeId = it.id))
-                            }
-                        }
-                        if (!map.valid) Text(stringResource(R.string.transaction_import_mapping),
-                            color = MaterialTheme.colorScheme.error)
+                        if (settings || !map.valid) ImportMapping(file, map, state, change)
                     }
                 }
-                items(rows, key = { it.number }) { row ->
-                    LedgerPanel {
-                        Text(stringResource(R.string.transaction_import_row, row.number),
-                            style = MaterialTheme.typography.labelSmall)
-                        row.transaction?.let { tx ->
-                            val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(state.zone)
-                            Text(tx.note.ifBlank { tx.categoryName }, maxLines = 3, fontWeight = FontWeight.Bold)
-                            Text(date.format(dateFormat) + " · " + tx.categoryName + " · " + tx.paymentMethod.label())
-                            if (tx.timestampEpochMillis > System.currentTimeMillis()) {
-                                Text(stringResource(R.string.transaction_future), color = MaterialTheme.colorScheme.tertiary)
-                            }
-                            Text(MoneyFormatter.formatSigned(tx.amount, tx.type == TransactionType.INCOME, currency),
-                                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                if (map.valid) {
+                    item(key = "previewFilters") {
+                        LedgerSegments(PreviewFilter.entries.map { stringResource(it.title) }, filter.ordinal) {
+                            filter = PreviewFilter.entries[it]
                         }
-                        row.issue?.let {
-                            Text(stringResource(when (it) {
-                                Issue.NOTE -> R.string.transaction_import_long_note
-                                Issue.DATE -> R.string.transaction_import_bad_date
-                                Issue.AMOUNT -> R.string.transaction_amount_out_of_range
-                                Issue.CATEGORY -> R.string.transaction_category_required
-                                Issue.DUPLICATE -> R.string.transaction_import_duplicate
-                            }), color = MaterialTheme.colorScheme.error)
-                            if (it == Issue.DUPLICATE) {
-                                FilterChip(selected = row.number in state.overrides, enabled = !state.busy,
-                                    onClick = { toggle(row.number) },
-                                    label = { Text(stringResource(R.string.transaction_import_keep)) })
-                            }
-                        }
+                    }
+                    if (filtered.isEmpty()) item {
+                        Text(stringResource(R.string.transaction_import_no_rows), Modifier.padding(vertical = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(visibleRows, key = { it.number }) { row ->
+                        StatementRow(row, currency, state.zone, row.number in state.overrides, !state.busy, toggle)
                     }
                 }
             }
         }
-        if (map != null && !mismatch) {
+        if (map?.valid == true && !mismatch) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (pages > 1) PreviewPager(page, pages) {
+                page = it
+                // The file summary and mapping are the two items above the preview.
+                list.requestScrollToItem(2)
+            }
             AnimatedContent(
                 targetState = listOf(valid, duplicates, rows.size - valid - duplicates),
-                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                modifier = Modifier.padding(top = if (pages > 1) 0.dp else 8.dp, bottom = 4.dp),
                 label = "importCounts",
             ) {
                 Text(stringResource(R.string.transaction_import_summary, it[0], it[1], it[2]),
-                    style = MaterialTheme.typography.labelLarge)
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
             Button(onClick = save, enabled = valid > 0 && !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.transaction_import_save, valid))
             }
         }
+    }
+}
+
+@Composable
+private fun ImportMapping(file: Statement, map: Mapping, state: ImportState, change: (Mapping) -> Unit) {
+    LedgerPanel {
+        val columns = file.headers.indices.toList()
+        @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
+            else "${i + 1} · ${file.headers[i].take(50)}"
+        val detected = remember(file) { file.mapping(emptyList()) }
+        val columnIcon: @Composable (Int) -> Unit = { column ->
+            OptionEmoji(when (column) {
+                -1 -> "⏭️"
+                detected.date -> "📅"
+                detected.amount -> "💰"
+                detected.note -> "📝"
+                else -> "📊"
+            })
+        }
+        LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
+            columns, { label(it) }, selected = map.date,
+            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(date = it)) }
+        LedgerPicker(stringResource(R.string.transaction_amount), label(map.amount),
+            columns, { label(it) }, selected = map.amount,
+            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
+        val skip = stringResource(R.string.transaction_import_skip)
+        LedgerPicker(stringResource(R.string.transaction_note), if (map.note < 0) skip else label(map.note),
+            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note,
+            optionIcon = columnIcon, enabled = !state.busy) {
+            change(map.copy(note = it))
+        }
+        LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
+            stringResource(R.string.transaction_expense), stringResource(R.string.transaction_income)),
+            map.direction.ordinal, !state.busy) { change(map.copy(direction = Direction.entries[it])) }
+        if (map.direction == Direction.SIGNED) Text(stringResource(R.string.transaction_import_sign),
+            style = MaterialTheme.typography.bodySmall)
+        for (type in TransactionType.entries) {
+            val expense = type == TransactionType.EXPENSE
+            if (map.direction != Direction.SIGNED && expense != (map.direction == Direction.EXPENSE)) continue
+            val options = state.categories.filter { it.type == type }
+            val id = if (expense) map.expenseId else map.incomeId
+            val category = options.find { it.id == id }
+            LedgerPicker(type.label(), category?.name
+                ?: stringResource(R.string.transaction_confirm), options, { it.name },
+                selected = category, selectedColorHex = category?.colorHex,
+                optionIcon = { CategoryOptionIcon(it) },
+                enabled = !state.busy) {
+                change(if (expense) map.copy(expenseId = it.id) else map.copy(incomeId = it.id))
+            }
+        }
+        if (!map.valid) Text(stringResource(R.string.transaction_import_mapping),
+            color = MaterialTheme.colorScheme.error)
     }
 }
