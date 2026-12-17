@@ -79,9 +79,16 @@ internal class RecurringStore(
                 .filter { it.type == TransactionType.EXPENSE }.associateBy { it.id }
             var count = 0
             for (initial in plans) {
-                val category = categories[initial.expense.categoryId] ?: continue
                 var plan = initial
                 while (plan.due(now.zone) <= now) {
+                    val category = categories[plan.expense.categoryId]
+                    if (category == null) {
+                        // Missing categories make this occurrence non-actionable. Persist each
+                        // advance so a later category recreation cannot backfill skipped months.
+                        plan = plan.advance().copy(pendingId = null)
+                        save(plan)
+                        continue
+                    }
                     val transaction = plan.transaction(category, now.zone)
                     ledger.withTransaction {
                         // Journal Room's generated ID before commit. If the process dies between

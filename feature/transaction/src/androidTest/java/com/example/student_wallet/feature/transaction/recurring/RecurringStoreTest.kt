@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
+import com.example.student_wallet.core.data.local.entity.CategoryEntity
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
@@ -92,5 +93,31 @@ class RecurringStoreTest {
         store.postDue(january.plusMonths(1))
         assertEquals(listOf("Tiền phòng", "Điện"), repository.observeTransactions().first().map { it.note }.sorted())
         assertTrue(store.schedules.first().all { it.pendingId == null && it.month == YearMonth.of(2028, 2) })
+    }
+
+    @Test fun missingCategoryAdvancesEveryDueMonthWithoutBackfill() = runBlocking {
+        store.add(rent, january)
+        db.openHelper.writableDatabase.execSQL(
+            "DELETE FROM categories WHERE id = ?",
+            arrayOf<Any>(rent.categoryId),
+        )
+
+        assertEquals(0, store.postDue(january.plusMonths(2)))
+        assertTrue(repository.observeTransactions().first().isEmpty())
+        assertEquals(YearMonth.of(2028, 3), store.schedules.first().single().month)
+
+        db.categoryDao().insert(CategoryEntity(
+            id = rent.categoryId,
+            name = "Food recreated",
+            emoji = "F",
+            type = TransactionType.EXPENSE.name,
+            colorHex = 0xFF008000,
+        ))
+        assertEquals(0, store.postDue(january.plusMonths(2)))
+        assertTrue(repository.observeTransactions().first().isEmpty())
+
+        assertEquals(1, store.postDue(january.plusMonths(3)))
+        assertEquals(1, repository.observeTransactions().first().size)
+        assertEquals(YearMonth.of(2028, 4), store.schedules.first().single().month)
     }
 }
