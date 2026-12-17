@@ -29,7 +29,12 @@ import com.example.student_wallet.feature.transaction.ui.LedgerTotals
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionDateKeys
+import com.example.student_wallet.feature.transaction.trends.ExpenseBar
+import com.example.student_wallet.feature.transaction.trends.ExpenseChart
+import com.example.student_wallet.feature.transaction.trends.MonthlyComparison
+import com.example.student_wallet.feature.transaction.trends.MonthlyTotals
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -142,6 +147,51 @@ class TransactionUiTest {
             assertEquals(true, dateOpened)
             assertEquals(listOf("C", "00", "."), pressed)
         }
+    }
+
+    @Test fun changingCurrencyDuringCountUpShowsTheNewTotalImmediately() {
+        var total by mutableStateOf(100L)
+        var currency by mutableStateOf(CurrencyOption.VND)
+        compose.setContent {
+            Student_walletTheme {
+                LedgerTotals(emptyList(), currency, filtered = false, unavailable = false, totals = total to 0L)
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { total = 1_000_000L }
+        // Lay out the adaptive totals before advancing the animation clock.
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(96)
+        compose.onNodeWithText("+1.000.000 đ").assertExists()
+        compose.runOnIdle { currency = CurrencyOption.USD }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("+\$1,000,000").assertExists()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun selectingAnEmptyMonthKeepsTheBarSelectedAndClearsTheAmount() {
+        val month = YearMonth.of(2026, 12)
+        val bars = listOf(0L, 900_000L, 200_000L, 0L, 400_000L, 750_000L).mapIndexed { index, amount ->
+            ExpenseBar(month.minusMonths(5L - index), amount, selectable = index != 0)
+        }
+        compose.setContent {
+            Student_walletTheme {
+                var selected by remember { mutableStateOf(bars.last()) }
+                ExpenseChart(
+                    bars,
+                    MonthlyComparison(selected.month, MonthlyTotals(expense = selected.amount), MonthlyTotals()),
+                    CurrencyOption.VND,
+                ) { monthPicked -> selected = bars.first { it.month == monthPicked } }
+            }
+        }
+        compose.onNodeWithText("07").assertIsNotEnabled()
+        compose.onNodeWithText("08").performTouchInput { click() }
+        compose.onNodeWithText("08").assertIsSelected()
+        compose.onNodeWithText("900.000 đ").assertIsDisplayed()
+        compose.onNodeWithText("10").performTouchInput { click() }
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("0 đ").assertIsDisplayed()
     }
 
     @Test fun advancedPaymentsSurviveCollapse() {
