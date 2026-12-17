@@ -182,7 +182,7 @@ internal fun GroupExportSheetContent(
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Đang xuất báo cáo...")
+                Text("Đang xuất báo cáo…")
             } else {
                 Icon(Icons.Rounded.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))

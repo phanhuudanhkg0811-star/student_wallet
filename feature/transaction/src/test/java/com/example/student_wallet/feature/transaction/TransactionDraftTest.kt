@@ -47,4 +47,19 @@ class TransactionDraftTest {
         val picked = Instant.parse("2026-11-02T00:00:00Z").toEpochMilli()
         assertEquals(Instant.parse("2026-11-01T18:30:00Z").toEpochMilli(), EntryDates.withDate(original, picked, zone))
     }
+
+    @Test fun hasUnsavedChangesTracksNewEditAndRevert() {
+        val emptyNew = TransactionDraft(timestamp = 100L)
+        assertFalse(emptyNew.hasUnsavedChanges)
+        assertTrue(emptyNew.copy(expression = "50000").hasUnsavedChanges)
+        assertTrue(emptyNew.copy(note = "Cà phê").hasUnsavedChanges)
+
+        val original = Transaction(19, 50_000, TransactionType.EXPENSE, 41, "Ăn uống", "🍜", "Cũ", PaymentMethod.MOMO, 123, null)
+        val editDraft = TransactionDraft.from(original)
+        assertFalse(editDraft.hasUnsavedChanges)
+
+        val modified = editDraft.copy(expression = "60000")
+        assertTrue(modified.hasUnsavedChanges)
+        assertFalse(modified.copy(expression = "50000").hasUnsavedChanges)
+    }
 }

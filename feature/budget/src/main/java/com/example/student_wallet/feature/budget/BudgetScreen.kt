@@ -31,11 +31,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import com.example.student_wallet.feature.budget.banklistener.BankReview
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.ui.components.BudgetProgressBar
+import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.YearMonth
@@ -45,8 +47,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.atan2
 
-private fun amount(value: String): Long = value.toLongOrNull()?.takeIf { it in 0..BudgetEngine.MAX_AMOUNT }
-    ?: throw IllegalArgumentException("Nhập số nguyên từ 0 đến 999000000")
+internal fun amount(value: String): Long = AmountPolicy.parseNonNegative(value)
+    ?: throw IllegalArgumentException("Nhập số nguyên từ 0 đến ${AmountPolicy.MAX_AMOUNT}")
 
 @Composable
 fun BudgetScreen(
@@ -242,7 +244,14 @@ private fun Field(label: String, value: String, change: (String) -> Unit) {
 }
 @Composable
 private fun AmountField(label: String, value: String, currency: CurrencyOption, change: (String) -> Unit) {
-    OutlinedTextField(value = value, onValueChange = { if (it.length <= 9 && it.all(Char::isDigit)) change(it) }, label = { Text("$label ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(
+        value = value,
+        onValueChange = { change(AmountPolicy.sanitizeDigits(it)) },
+        label = { Text("$label ($currency)") },
+        visualTransformation = ThousandsGroupingVisualTransformation(currency),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 @Composable
 private fun CategoryPicker(categories: List<Category>, selected: Long?, choose: (Long) -> Unit) {

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -54,31 +55,41 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.ui.components.FinoraCard
+import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
@@ -97,6 +108,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /**
  * 4-mode expense composer modal bottom sheet (Feature 20):
@@ -110,9 +122,57 @@ fun AddGroupExpenseSheet(
     currency: CurrencyOption,
     onIntent: (GroupIntent) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val hasUnsaved by rememberUpdatedState(state.hasUnsavedChanges)
+    val isSaving by rememberUpdatedState(state.isSaving)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && hasUnsaved && !isSaving) {
+                showDiscardDialog = true
+                false
+            } else {
+                true
+            }
+        },
+    )
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Bỏ thay đổi chưa lưu?") },
+            text = { Text("Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.") },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("Tiếp tục sửa")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onIntent(GroupIntent.DismissExpenseComposer)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("Bỏ thay đổi")
+                }
+            },
+        )
+    }
+
     ModalBottomSheet(
-        onDismissRequest = { onIntent(GroupIntent.DismissExpenseComposer) },
+        onDismissRequest = {
+            if (state.hasUnsavedChanges && !state.isSaving) {
+                showDiscardDialog = true
+            } else {
+                onIntent(GroupIntent.DismissExpenseComposer)
+            }
+        },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -192,59 +252,75 @@ internal fun ExpenseComposerContent(
         }
     }
 
+    val isSplitBalanced = validResult != null && state.submitError == null
+    val isReadyToSave = isSplitBalanced && state.title.isNotBlank()
+    val needsTitleToSave = isSplitBalanced && state.title.isBlank()
+    val neutralPrompt = if (state.splitMode == SplitMode.BY_ITEM) {
+        stringResource(R.string.group_composer_by_item_neutral_prompt)
+    } else {
+        stringResource(R.string.group_composer_neutral_prompt)
+    }
+    val validationAnnouncement = when {
+        state.submitError != null -> state.submitError
+        isUntouchedBlank -> null
+        invalidResult != null -> buildString {
+            append(invalidResult.reason)
+            if (invalidResult.discrepancyAmount != 0L) {
+                append(". Đang lệch: ")
+                append(formatNonBreakingMoney(invalidResult.discrepancyAmount, currency))
+            } else if (invalidResult.remainingBps != 0) {
+                append(". Phần trăm còn lệch: ")
+                append(String.format("%.2f%%", invalidResult.remainingBps / 100.0))
+            }
+        }
+        isReadyToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
+        needsTitleToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
+        else -> null
+    }
+    var settledValidationAnnouncement by remember { mutableStateOf<String?>(null) }
+    val view = LocalView.current
+    LaunchedEffect(validationAnnouncement) {
+        delay(500)
+        settledValidationAnnouncement = validationAnnouncement
+        validationAnnouncement?.let(view::announceForAccessibility)
+    }
+
+    Box(modifier = modifier) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.group_action_add_expense),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Khớp 0\u00A0đ",
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = stringResource(R.string.group_action_add_expense),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
 
         // Calm 3-state live reconciliation banner
-        val isBannerReady = validResult != null && state.submitError == null
         val bannerContainerColor = when {
-            isBannerReady -> finColors.income.copy(alpha = 0.12f)
-            isUntouchedBlank -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            isReadyToSave -> finColors.income.copy(alpha = 0.12f)
+            isUntouchedBlank || needsTitleToSave -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
             else -> finColors.expense.copy(alpha = 0.12f)
         }
         val bannerBorderColor = when {
-            isBannerReady -> finColors.income.copy(alpha = 0.35f)
-            isUntouchedBlank -> finColors.cardBorder
+            isReadyToSave -> finColors.income.copy(alpha = 0.35f)
+            isUntouchedBlank || needsTitleToSave -> finColors.cardBorder
             else -> finColors.expense.copy(alpha = 0.35f)
         }
         val bannerTint = when {
-            isBannerReady -> finColors.income
-            isUntouchedBlank -> MaterialTheme.colorScheme.onSurfaceVariant
+            isReadyToSave -> finColors.income
+            isUntouchedBlank || needsTitleToSave -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> finColors.expense
         }
         val bannerIcon = when {
-            isBannerReady -> Icons.Rounded.CheckCircle
-            isUntouchedBlank -> Icons.Rounded.Info
+            isReadyToSave -> Icons.Rounded.CheckCircle
+            isUntouchedBlank || needsTitleToSave -> Icons.Rounded.Info
             else -> Icons.Rounded.ErrorOutline
         }
-        val neutralPrompt = if (state.splitMode == SplitMode.BY_ITEM) {
-            stringResource(R.string.group_composer_by_item_neutral_prompt)
-        } else {
-            stringResource(R.string.group_composer_neutral_prompt)
-        }
-
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -264,15 +340,25 @@ internal fun ExpenseComposerContent(
                     tint = bannerTint,
                     modifier = Modifier.size(18.dp),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            contentDescription = settledValidationAnnouncement ?: neutralPrompt
+                            if (settledValidationAnnouncement != null) {
+                                liveRegion = LiveRegionMode.Polite
+                            }
+                        },
+                ) {
                     Text(
                         text = when {
-                            isBannerReady -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
+                            isReadyToSave -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
+                            needsTitleToSave -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
                             isUntouchedBlank -> neutralPrompt
                             else -> state.submitError ?: invalidResult?.reason ?: neutralPrompt
                         },
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isUntouchedBlank) FontWeight.Medium else FontWeight.Bold,
+                            fontWeight = if (isUntouchedBlank || needsTitleToSave) FontWeight.Medium else FontWeight.Bold,
                         ),
                         color = bannerTint,
                     )
@@ -319,6 +405,7 @@ internal fun ExpenseComposerContent(
                             onValueChange = { onIntent(GroupIntent.UpdateExpenseAmount(it)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            visualTransformation = ThousandsGroupingVisualTransformation(currency),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             textStyle = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
@@ -326,7 +413,10 @@ internal fun ExpenseComposerContent(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             ),
-                            modifier = Modifier.width(IntrinsicSize.Min),
+                            modifier = Modifier
+                                .widthIn(min = 48.dp)
+                                .weight(1f, fill = false)
+                                .semantics { contentDescription = "Tổng số tiền khoản chi" },
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.Center) {
                                     if (state.amountInput.isEmpty()) {
@@ -645,10 +735,11 @@ internal fun ExpenseComposerContent(
             ),
         ) {
             Text(
-                text = if (state.isSaving) "Đang lưu..." else "Lưu khoản chi",
+                text = if (state.isSaving) "Đang lưu…" else "Lưu khoản chi",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             )
         }
+    }
     }
 }
 
@@ -756,7 +847,11 @@ private fun PercentageSplitSection(
                         suffix = { Text("%") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.width(108.dp),
+                        modifier = Modifier
+                            .width(108.dp)
+                            .semantics {
+                                contentDescription = "Phần trăm phải trả của ${member.displayName}"
+                            },
                         shape = RoundedCornerShape(14.dp),
                     )
                 }
@@ -796,7 +891,11 @@ private fun FixedSplitSection(
                         suffix = { Text(currency.symbol) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(140.dp),
+                        modifier = Modifier
+                            .width(140.dp)
+                            .semantics {
+                                contentDescription = "Số tiền phải trả của ${member.displayName}"
+                            },
                         shape = RoundedCornerShape(14.dp),
                     )
                 }

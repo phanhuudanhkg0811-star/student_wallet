@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.export.ReportExporter
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.DebtSettlement
 import com.example.student_wallet.core.domain.model.DebtSettlementDraft
 import com.example.student_wallet.core.domain.model.ExpenseGroup
@@ -24,6 +25,7 @@ import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.ExpenseSplitCalculator
 import com.example.student_wallet.feature.group.domain.GroupSettlementReportBuilder
+import com.example.student_wallet.feature.group.domain.GroupBalanceSummaryCalculator
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.MinCashFlowOptimizer
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
@@ -167,27 +169,11 @@ class GroupViewModel(
             )
         }
 
-        val allGroupMembers = snapshot.group.members.map { it.member }
-        val balances = MinCashFlowOptimizer.computeBalances(
-            members = allGroupMembers,
-            expenses = snapshot.expenses,
-            settlements = snapshot.settlements,
-        )
+        val summary = GroupBalanceSummaryCalculator.calculate(snapshot)
+        val balances = summary.memberBalances
         val transfers = MinCashFlowOptimizer.optimizeTransfers(balances)
         val activeExpenses = snapshot.expenses.filter { !it.isReverted }
-        val rawDebtPairCount = MinCashFlowOptimizer.countUniqueRawDebtPairs(activeExpenses)
         val revertedSettlementIds = snapshot.settlements.filter { it.isReverted }.map { it.id }.toSet()
-        val totalSpend = activeExpenses.sumOf { it.totalAmount }
-        val totalSettled = snapshot.settlements.filter { !it.isReverted }.sumOf { it.amount }
-        val remainingUnsettled = balances.filter { it.netBalance > 0L }.sumOf { it.netBalance }
-        val totalOwedVolume = balances.sumOf { summary ->
-            if (summary.totalOwed > summary.totalPaid) summary.totalOwed - summary.totalPaid else 0L
-        }
-        val completionRatio = if (totalOwedVolume <= 0L) {
-            1f
-        } else {
-            (1f - (remainingUnsettled.toFloat() / totalOwedVolume.toFloat())).coerceIn(0f, 1f)
-        }
 
         val timelineTypeCounts = computeTimelineTypeCounts(
             events = snapshot.activityEvents,
@@ -216,11 +202,11 @@ class GroupViewModel(
             revertedSettlementIds = revertedSettlementIds,
             memberBalances = balances,
             optimizedTransfers = transfers,
-            rawDebtPairCount = rawDebtPairCount,
-            totalGroupSpend = totalSpend,
-            totalSettledAmount = totalSettled,
-            remainingUnsettledDebt = remainingUnsettled,
-            settlementCompletionRatio = completionRatio,
+            rawDebtPairCount = summary.rawDebtPairCount,
+            totalGroupSpend = summary.activeSpend,
+            totalSettledAmount = summary.totalSettledAmount,
+            remainingUnsettledDebt = summary.remainingUnsettledDebt,
+            settlementCompletionRatio = summary.completionRatio,
             timelineTypeCounts = timelineTypeCounts,
             filteredTimelineEvents = filteredTimeline,
         )
@@ -295,7 +281,7 @@ class GroupViewModel(
             GroupIntent.OpenExpenseComposer -> openExpenseComposer()
             GroupIntent.DismissExpenseComposer -> _uiState.update { it.copy(expenseComposer = null) }
             is GroupIntent.UpdateExpenseTitle -> updateComposer { copy(title = intent.value, submitError = null) }
-            is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(intent.value.filter(Char::isDigit))
+            is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(AmountPolicy.sanitizeDigits(intent.value))
             is GroupIntent.ApplyExpenseAmountPreset -> setExpenseAmount(intent.amount.toString())
             is GroupIntent.UpdateExpenseDate -> updateComposer { copy(expenseAtMillis = intent.epochMillis, submitError = null) }
             is GroupIntent.UpdateExpenseNote -> updateComposer {
@@ -331,7 +317,7 @@ class GroupViewModel(
                 )
             }
             is GroupIntent.UpdateFixedAmountInput -> updateComposerAndValidate {
-                val digits = intent.value.filter(Char::isDigit)
+                val digits = AmountPolicy.sanitizeDigits(intent.value)
                 copy(
                     fixedInputs = fixedInputs + (intent.memberId to digits),
                     hasInteracted = true,
@@ -340,7 +326,7 @@ class GroupViewModel(
             }
             is GroupIntent.UpdateNewLineItemName -> updateComposer { copy(newItemName = intent.value, submitError = null) }
             is GroupIntent.UpdateNewLineItemAmount -> updateComposer {
-                copy(newItemAmountInput = intent.value.filter(Char::isDigit), submitError = null)
+                copy(newItemAmountInput = AmountPolicy.sanitizeDigits(intent.value), submitError = null)
             }
             is GroupIntent.ToggleNewLineItemAssignee -> updateComposer {
                 val updated = if (intent.memberId in newItemAssigneeIds) {
@@ -361,7 +347,7 @@ class GroupViewModel(
             is GroupIntent.UpdateSettlementAmount -> _uiState.update {
                 it.copy(
                     settlementConfirm = it.settlementConfirm?.copy(
-                        amountInput = intent.value.filter(Char::isDigit),
+                        amountInput = AmountPolicy.sanitizeDigits(intent.value),
                         errorMessage = null,
                     ),
                 )
@@ -841,13 +827,13 @@ class GroupViewModel(
     private fun addLineItemToComposer() {
         val composer = _uiState.value.expenseComposer ?: return
         val itemName = composer.newItemName.trim()
-        val itemAmount = composer.newItemAmountInput.toLongOrNull() ?: 0L
+        val itemAmount = AmountPolicy.parsePositive(composer.newItemAmountInput)
         if (itemName.isEmpty()) {
             updateComposer { copy(submitError = "Nhập tên món", errorTrigger = errorTrigger + 1) }
             return
         }
-        if (itemAmount <= 0L) {
-            updateComposer { copy(submitError = "Giá món phải lớn hơn 0", errorTrigger = errorTrigger + 1) }
+        if (itemAmount == null) {
+            updateComposer { copy(submitError = "Giá món phải lớn hơn 0 và không quá 999.000.000 đ", errorTrigger = errorTrigger + 1) }
             return
         }
         if (composer.newItemAssigneeIds.isEmpty()) {
@@ -870,6 +856,7 @@ class GroupViewModel(
 
     private fun submitExpense() {
         val composer = _uiState.value.expenseComposer ?: return
+        if (composer.isSaving) return
         val title = composer.title.trim()
         if (title.isEmpty() || title.length > 80) {
             updateComposer { copy(hasInteracted = true, submitError = "Tiêu đề khoản chi từ 1 đến 80 ký tự", errorTrigger = errorTrigger + 1) }
@@ -974,8 +961,9 @@ class GroupViewModel(
 
     private fun submitSettlement() {
         val confirm = _uiState.value.settlementConfirm ?: return
-        val amount = confirm.amountInput.toLongOrNull() ?: 0L
-        if (amount !in ExpenseSplitCalculator.MIN_AMOUNT..ExpenseSplitCalculator.MAX_AMOUNT) {
+        if (confirm.isSaving) return
+        val amount = AmountPolicy.parsePositive(confirm.amountInput)
+        if (amount == null) {
             _uiState.update {
                 it.copy(
                     settlementConfirm = confirm.copy(
@@ -1087,13 +1075,28 @@ class GroupViewModel(
 
     private fun confirmSafeRevert() {
         val confirm = _uiState.value.safeRevertConfirm ?: return
-        _uiState.update { it.copy(safeRevertConfirm = confirm.copy(isReverting = true)) }
+        if (confirm.isReverting) return
+        _uiState.update { it.copy(safeRevertConfirm = confirm.copy(isReverting = true, errorMessage = null)) }
         viewModelScope.launch {
-            val result = when (confirm.event.eventType) {
-                GroupActivityType.EXPENSE -> groupRepository.safeRevertExpense(confirm.event.referenceId)
-                GroupActivityType.SETTLEMENT -> groupRepository.safeRevertSettlement(confirm.event.referenceId)
-                GroupActivityType.REVERT_EXPENSE, GroupActivityType.REVERT_SETTLEMENT ->
-                    SafeRevertResult.AlreadyReverted
+            val result = try {
+                when (confirm.event.eventType) {
+                    GroupActivityType.EXPENSE -> groupRepository.safeRevertExpense(confirm.event.referenceId)
+                    GroupActivityType.SETTLEMENT -> groupRepository.safeRevertSettlement(confirm.event.referenceId)
+                    GroupActivityType.REVERT_EXPENSE, GroupActivityType.REVERT_SETTLEMENT ->
+                        SafeRevertResult.AlreadyReverted
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        safeRevertConfirm = confirm.copy(
+                            isReverting = false,
+                            errorMessage = error.message ?: "Không thể hoàn tác khoản này. Vui lòng thử lại.",
+                        ),
+                    )
+                }
+                return@launch
             }
             _uiState.update { it.copy(safeRevertConfirm = null, timelineDetail = null) }
             when (result) {
@@ -1166,29 +1169,14 @@ class GroupViewModel(
                 settledRatio = 1f,
             )
         }
-        val activeExpenses = snapshot.expenses.filter { !it.isReverted }
-        val balances = MinCashFlowOptimizer.computeBalances(
-            members = snapshot.group.members.map { it.member },
-            expenses = snapshot.expenses,
-            settlements = snapshot.settlements,
-        )
-        val remaining = balances.filter { it.netBalance > 0L }.sumOf { it.netBalance }
-        val totalOwedVolume = balances.sumOf { summary ->
-            if (summary.totalOwed > summary.totalPaid) summary.totalOwed - summary.totalPaid else 0L
-        }
-        val ratio = if (totalOwedVolume <= 0L) {
-            1f
-        } else {
-            (1f - (remaining.toFloat() / totalOwedVolume.toFloat())).coerceIn(0f, 1f)
-        }
-        val currentUserNet = balances.firstOrNull { it.member.isCurrentUser }?.netBalance ?: 0L
+        val summary = GroupBalanceSummaryCalculator.calculate(snapshot)
         return GroupHubSummary(
             group = snapshot.group,
-            activeExpenseCount = activeExpenses.size,
-            totalSpend = activeExpenses.sumOf { it.totalAmount },
-            remainingUnsettledDebt = remaining,
-            settledRatio = ratio,
-            currentUserNetBalance = currentUserNet,
+            activeExpenseCount = summary.activeExpenseCount,
+            totalSpend = summary.activeSpend,
+            remainingUnsettledDebt = summary.remainingUnsettledDebt,
+            settledRatio = summary.completionRatio,
+            currentUserNetBalance = summary.currentUserNetBalance,
         )
     }
 

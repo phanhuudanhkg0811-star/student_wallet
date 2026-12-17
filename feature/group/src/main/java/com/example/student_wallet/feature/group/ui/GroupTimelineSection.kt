@@ -545,9 +545,18 @@ fun SafeRevertConfirmDialog(
         onDismissRequest = { onIntent(GroupIntent.DismissSafeRevert) },
         title = { Text("Xác nhận hoàn tác an toàn?") },
         text = {
-            Text(
-                "Hành động này sẽ đánh dấu bản ghi \"${state.event.title}\" (${formatNonBreakingMoney(state.event.amount, currency)}) đã hoàn tác, tạo một mục nhật ký đối ứng bất biến và tự động tính lại số dư tối ưu.",
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Hành động này sẽ đánh dấu bản ghi \"${state.event.title}\" (${formatNonBreakingMoney(state.event.amount, currency)}) đã hoàn tác, tạo một mục nhật ký đối ứng bất biến và tự động tính lại số dư tối ưu.",
+                )
+                state.errorMessage?.let { error ->
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
         },
         confirmButton = {
             Button(
@@ -559,7 +568,7 @@ fun SafeRevertConfirmDialog(
                 ),
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(if (state.isReverting) "Đang hoàn tác..." else "Hoàn tác ngay")
+                Text(if (state.isReverting) "Đang hoàn tác…" else "Hoàn tác ngay")
             }
         },
         dismissButton = {

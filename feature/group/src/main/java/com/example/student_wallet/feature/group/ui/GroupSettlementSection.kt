@@ -508,7 +508,7 @@ fun SettlementConfirmSheet(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text(if (state.isSaving) "Đang lưu..." else "Xác nhận đã trả")
+                    Text(if (state.isSaving) "Đang lưu…" else "Xác nhận đã trả")
                 }
             }
         }
