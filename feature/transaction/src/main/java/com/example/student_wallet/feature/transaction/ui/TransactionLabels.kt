@@ -13,6 +13,13 @@ internal fun TransactionType.label(): String = stringResource(
     if (this == TransactionType.INCOME) R.string.transaction_income else R.string.transaction_expense,
 )
 
+internal fun PaymentMethod.emoji(): String = when (this) {
+    PaymentMethod.CASH -> "💵"
+    PaymentMethod.BANK_TRANSFER -> "🏦"
+    PaymentMethod.MOMO -> "📱"
+    PaymentMethod.OTHER -> "💳"
+}
+
 @Composable
 internal fun PaymentMethod.label(): String = stringResource(when (this) {
     PaymentMethod.CASH -> R.string.transaction_cash

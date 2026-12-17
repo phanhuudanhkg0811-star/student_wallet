@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -91,12 +91,12 @@ internal fun ImportContent(
                             else "${i + 1} · ${file.headers[i].take(50)}"
                         val detected = remember(file) { file.mapping(emptyList()) }
                         val columnIcon: @Composable (Int) -> Unit = { column ->
-                            LedgerBadge(when (column) {
-                                -1 -> Icons.Outlined.Block
-                                detected.date -> Icons.Outlined.CalendarToday
-                                detected.amount -> Icons.Outlined.Payments
-                                detected.note -> Icons.Outlined.Description
-                                else -> Icons.Outlined.ViewColumn
+                            OptionEmoji(when (column) {
+                                -1 -> "⏭️"
+                                detected.date -> "📅"
+                                detected.amount -> "💰"
+                                detected.note -> "📝"
+                                else -> "📊"
                             })
                         }
                         LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
@@ -125,7 +125,7 @@ internal fun ImportContent(
                             LedgerPicker(type.label(), category?.name
                                 ?: stringResource(R.string.transaction_confirm), options, { it.name },
                                 selected = category, selectedColorHex = category?.colorHex,
-                                optionIcon = { CategoryBadge(it.emoji, colorHex = it.colorHex) },
+                                optionIcon = { CategoryOptionIcon(it) },
                                 enabled = !state.busy) {
                                 change(if (expense) map.copy(expenseId = it.id) else map.copy(incomeId = it.id))
                             }

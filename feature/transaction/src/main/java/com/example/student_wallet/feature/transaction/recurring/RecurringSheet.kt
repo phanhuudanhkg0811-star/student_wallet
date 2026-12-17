@@ -200,9 +200,9 @@ private fun ScheduleForm(
         LedgerPicker(stringResource(R.string.transaction_category),
             category?.name ?: stringResource(R.string.transaction_confirm), categories,
             { it.name }, selected = category, selectedColorHex = category?.colorHex,
-            optionIcon = { CategoryBadge(it.emoji, colorHex = it.colorHex) }, enabled = !busy) { categoryId = it.id }
+            optionIcon = { CategoryOptionIcon(it) }, enabled = !busy) { categoryId = it.id }
         LedgerPicker(stringResource(R.string.transaction_payment), payment.label(), PaymentMethod.entries,
-            { it.label() }, selected = payment, optionIcon = { PaymentBadge(it) }, enabled = !busy) { payment = it }
+            { it.label() }, selected = payment, optionIcon = { OptionEmoji(it.emoji()) }, enabled = !busy) { payment = it }
         LedgerPicker(stringResource(R.string.transaction_recurring_day), day.toString(), (1..31).toList(),
             { it.toString() }, selected = day, dayGrid = true, enabled = !busy) { day = it }
         AnimatedVisibility(day >= 29) {

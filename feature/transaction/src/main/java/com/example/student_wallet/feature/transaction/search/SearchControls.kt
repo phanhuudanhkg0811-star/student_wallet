@@ -11,7 +11,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,11 +28,11 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.feature.transaction.R
-import com.example.student_wallet.feature.transaction.ui.CategoryBadge
-import com.example.student_wallet.feature.transaction.ui.LedgerBadge
+import com.example.student_wallet.feature.transaction.ui.CategoryOptionIcon
 import com.example.student_wallet.feature.transaction.ui.LedgerPicker
+import com.example.student_wallet.feature.transaction.ui.OptionEmoji
 import com.example.student_wallet.feature.transaction.ui.SheetHeading
-import com.example.student_wallet.feature.transaction.ui.icon
+import com.example.student_wallet.feature.transaction.ui.emoji
 import com.example.student_wallet.feature.transaction.ui.label
 import java.time.Instant
 import java.time.LocalDate
@@ -154,10 +153,7 @@ internal fun SearchFilterSheet(
                     selected = categories.find { it.id == categoryId },
                     optionText = { it?.name ?: all },
                     selectedColorHex = categories.find { it.id == categoryId }?.colorHex,
-                    optionIcon = {
-                        if (it == null) LedgerBadge(Icons.Outlined.GridView)
-                        else CategoryBadge(it.emoji, colorHex = it.colorHex)
-                    },
+                    optionIcon = { CategoryOptionIcon(it) },
                 ) { categoryId = it?.id }
                 Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
                 val today = LocalDate.now()
@@ -230,7 +226,7 @@ internal fun SearchFilterSheet(
                                 FilterChip(
                                     selected = method in payments,
                                     onClick = { payments = if (method in payments) payments - method else payments + method },
-                                    leadingIcon = { Icon(method.icon(), null, Modifier.size(18.dp)) },
+                                    leadingIcon = { OptionEmoji(method.emoji()) },
                                     label = { Text(method.label()) },
                                 )
                             }
