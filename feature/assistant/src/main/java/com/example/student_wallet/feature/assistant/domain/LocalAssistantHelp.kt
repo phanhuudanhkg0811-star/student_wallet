@@ -1,7 +1,6 @@
 package com.example.student_wallet.feature.assistant.domain
 
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
-import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 
 object LocalAssistantHelp {
     fun answer(text: String): String? {
@@ -13,6 +12,7 @@ object LocalAssistantHelp {
 
         val request = question.replaceFirst(greetingPrefix, "")
         return when {
+            localAnalysis.containsMatchIn(request) -> null
             savings.containsMatchIn(request) ->
                 "Bạn mở Ngân sách → Tiết kiệm để xem số tiền đã góp và tiến độ từng mục tiêu nhé."
             budgetBalance.containsMatchIn(request) ->
@@ -36,9 +36,7 @@ object LocalAssistantHelp {
             examples.matches(request) ->
                 "Bạn thử “Bún bò 35k”, “Tháng này ăn uống hết bao nhiêu?” hoặc “5 giao dịch gần đây” nhé."
             help.matches(request) ->
-                "Mình giúp bạn ghi thu chi, xem tổng theo kỳ hoặc danh mục, so sánh hai kỳ và xem giao dịch gần đây trong sổ."
-            VietnameseAmountParser.findExplicit(FoldedText(text)).size > 1 ->
-                "Mỗi lần mình ghi được một khoản. Bạn gửi từng khoản với số tiền riêng nhé."
+                "Mình giúp bạn ghi thu chi nhiều khoản, xem giao dịch gần đây, tính tổng theo kỳ hoặc danh mục, so sánh hai kỳ, dự báo cuối tháng và lập ngân sách tháng tới."
             else -> null
         }
     }
@@ -48,6 +46,7 @@ object LocalAssistantHelp {
     private val farewell = Regex("""(?:tam biet|hen gap lai|bye|bye bye|goodbye)(?: (?:ban|nha|nhe|a|tro ly))*""")
     private val greetingPrefix = Regex("""^(?:xin chao|chao|hello|hi|hey|alo)(?: (?:ban|tro ly|a|oi))*\s*[,!.:]+\s*""")
 
+    private val localAnalysis = Regex("""\b(?:thu tru chi|thu chi chenh lech|du bao|du song|den cuoi thang|lap ke hoach|lap ngan sach|phan bo)\b""")
     private val savings = Regex(
         """\b(?:muc tieu tiet kiem|quy tiet kiem|tiet kiem cua (?:toi|minh|em)|tiet kiem(?: duoc| them)? bao nhieu|de danh(?: duoc)? bao nhieu)\b""",
     )

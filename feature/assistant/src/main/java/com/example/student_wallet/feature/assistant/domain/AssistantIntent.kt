@@ -42,6 +42,10 @@ sealed interface AssistantIntent {
         val limit: Int = 5,
     ) : AssistantIntent
 
+    /** A classification only. The device supplies the date, amounts and ledger data. */
+    data class Report(val kind: AnalysisKind, val period: Period = Period.ThisMonth) : AssistantIntent
+    data object PlanBudget : AssistantIntent
+
     /** "giúp", "bạn làm được gì". */
     data object Help : AssistantIntent
 

@@ -22,8 +22,8 @@ class LocalAssistantHelpTest {
             "Cách hỏi ngân sách" to "khoản còn lại",
             "Tháng 9 năm 2020 tôi đã chi bao nhiêu?" to "tab Giao dịch",
             "Chi tiêu năm nay theo tháng" to "tab Giao dịch",
-            "Hôm qua ăn 35k và 40k" to "một khoản",
         )
+        assertNull(LocalAssistantHelp.answer("Hôm qua ăn 35k và 40k"))
         for ((sample, expected) in samples) {
             assertTrue(sample, LocalAssistantHelp.answer(sample)?.contains(expected) == true)
         }

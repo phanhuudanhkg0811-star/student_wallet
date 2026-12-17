@@ -63,6 +63,9 @@ object VietnameseAmountParser {
         )?.first
     }
 
+    fun findAllAmounts(text: String): List<AmountMatch> =
+        findCandidates(FoldedText(text)).map { it.first }
+
     /** Amounts written with an explicit money unit ("30k", "3k", "1tr"); more than one hints at a multi-item entry. */
     internal fun findExplicit(text: FoldedText): List<AmountMatch> =
         findCandidates(text).filter { it.second == Strength.MONEY }.map { it.first }
@@ -77,6 +80,7 @@ object VietnameseAmountParser {
             val (value, endExclusive, strength) = parsed
             if (value <= 0L || value > MAX_AMOUNT) continue
             val range = text.originalRange(start, endExclusive)
+            if (range.first < (result.lastOrNull()?.first?.endExclusive ?: 0)) continue
             result += AmountMatch(value, range.first, range.last + 1) to strength
         }
         return result

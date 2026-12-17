@@ -44,6 +44,9 @@ private val shortcutsBySection = QuickStatsShortcut.entries.groupBy(QuickStatsSh
 @Composable
 internal fun QuickStatsSheet(
     cloudCallsToday: Int?,
+    tokens: Long?,
+    consent: Boolean?,
+    setConsent: (Boolean) -> Unit,
     dailyCloudLimit: Int,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -82,6 +85,14 @@ internal fun QuickStatsSheet(
                     QuickStatsRow(shortcut, onClick = { onSelect(shortcut.question) })
                 }
             }
+            item {
+                Text("Phân tích & kế hoạch", style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 14.dp))
+            }
+            items(listOf("Dòng tiền ròng tháng này", "Phân tích chi tiêu cùng kỳ", "Khoản chi bất thường",
+                "Dự báo cuối tháng", "Lập kế hoạch tháng tới")) { question ->
+                Text(question, modifier = Modifier.fillMaxWidth().clickable { onSelect(question) }.padding(vertical = 15.dp))
+            }
             if (cloudCallsToday != null) {
                 item {
                     HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
@@ -91,6 +102,18 @@ internal fun QuickStatsSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    Text("Còn ${(dailyCloudLimit - cloudCallsToday).coerceAtLeast(0)} lượt trên máy · Gồm cả lượt lỗi",
+                        style = MaterialTheme.typography.bodySmall)
+                    Text(tokens?.let { "Đã ghi nhận $it token hôm nay" } ?: "Chưa có số liệu token hôm nay",
+                        style = MaterialTheme.typography.bodySmall)
+                    if (consent != null) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Dùng Gemini cho câu khó", modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked = consent, onCheckedChange = setConsent)
+                        }
+                        Text("Khi bật, câu hỏi khó được gửi đến Gemini để phân loại. Hãy bỏ thông tin riêng tư trước khi gửi.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

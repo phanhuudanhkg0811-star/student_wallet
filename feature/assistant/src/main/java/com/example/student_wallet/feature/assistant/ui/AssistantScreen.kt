@@ -41,6 +41,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -104,6 +107,11 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val inForeground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val motionEnabled = rememberAssistantMotionEnabled(inForeground)
     val onIntent = viewModel::onIntent
+    // Keep keystrokes synchronous. The combined ViewModel flow can lag behind IME edits.
+    val composer = remember { TextFieldState(state.input) }
+    LaunchedEffect(composer) {
+        snapshotFlow { composer.text.toString() }.collect { onIntent(AssistantUiIntent.UpdateInput(it)) }
+    }
     var showQuickStats by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(context) {
@@ -148,7 +156,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     val welcomeMessage = state.messages.firstOrNull()?.takeIf { conversation.isEmpty() }
     val itemCount = conversation.size + (if (welcomeMessage != null) 1 else 0) + (if (state.isThinking) 1 else 0)
     val latestMessage = conversation.lastOrNull()
-    val pendingDraft = latestMessage?.cards?.any { it is AnswerCard.DraftTransaction && it.draft.id == 0L } == true
+    val pendingDraft = latestMessage?.cards?.any { it is AnswerCard.Batch || it is AnswerCard.DraftTransaction && it.draft.id == 0L } == true
 
     // The host Scaffold already pads this screen above its bottom bar, so only the part of the
     // keyboard that overlaps this screen is added as padding.
@@ -186,7 +194,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                             keyboard?.hide()
                             showQuickStats = true
                         },
-                        enabled = !state.isThinking,
+                        enabled = !state.isThinking && state.busyMessage == null,
                     ) {
                         Text("Thống kê nhanh")
                     }
@@ -239,6 +247,9 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     items(conversation, key = { it.id }) { message ->
                         ChatBubble(
                             message = message,
+                            send = onIntent,
+                            busy = state.busyMessage != null || state.isThinking,
+                            motion = motionEnabled,
                             currency = state.currency,
                             onOpenDraft = { draft -> onIntent(AssistantUiIntent.OpenDraft(message.id, draft)) },
                             onStartExpense = { onIntent(AssistantUiIntent.StartExpense(categoryName = it)) },
@@ -249,7 +260,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         )
                     }
                     if (state.isThinking) {
-                        item(key = "thinking") { ThinkingBubble(motionEnabled = motionEnabled) }
+                        item(key = "thinking") { ThinkingBubble(motionEnabled = motionEnabled, cloud = state.isUsingCloud) }
                     }
                 }
 
@@ -276,7 +287,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         if (conversation.isNotEmpty()) {
                             SuggestionChipsRow(
                                 suggestions = listOf("Gợi ý món") + state.suggestions,
-                                enabled = !state.isThinking,
+                                enabled = !state.isThinking && state.busyMessage == null,
                                 onClick = { suggestion ->
                                     if (suggestion == "Gợi ý món") {
                                         keyboard?.hide()
@@ -292,13 +303,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                             color = MaterialTheme.colorScheme.surfaceVariant,
                         )
                         AssistantInputBar(
-                            text = state.input,
-                            enabled = !state.isThinking,
+                            composer = composer,
+                            enabled = !state.isThinking && state.busyMessage == null,
                             voiceAvailable = state.voiceAvailable,
-                            onTextChange = { onIntent(AssistantUiIntent.UpdateInput(it)) },
                             onSend = {
                                 keyboard?.hide()
-                                onIntent(AssistantUiIntent.SendMessage(state.input))
+                                onIntent(AssistantUiIntent.SendMessage(composer.text.toString()))
+                                composer.clearText()
                             },
                             onMic = launchSpeech,
                         )
@@ -330,6 +341,9 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     if (showQuickStats) {
         QuickStatsSheet(
             cloudCallsToday = state.cloudCallsToday,
+            tokens = state.tokensToday,
+            consent = state.cloudConsent,
+            setConsent = { onIntent(AssistantUiIntent.SetConsent(it)) },
             dailyCloudLimit = state.dailyCloudLimit,
             onSelect = { question ->
                 showQuickStats = false
@@ -342,6 +356,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
     state.mealBudget?.let { budget ->
         MealSuggestionsSheet(
             initialBudget = budget,
+            recentMeals = state.recentMeals,
             motionEnabled = motionEnabled,
             onRecord = { name -> onIntent(AssistantUiIntent.StartExpense(categoryName = "Ăn uống", note = name)) },
             onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) },

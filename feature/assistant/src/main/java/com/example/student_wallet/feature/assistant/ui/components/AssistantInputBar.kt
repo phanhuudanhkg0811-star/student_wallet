@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -51,15 +52,14 @@ fun SuggestionChipsRow(
 
 @Composable
 fun AssistantInputBar(
-    text: String,
+    composer: TextFieldState,
     enabled: Boolean,
     voiceAvailable: Boolean,
-    onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onMic: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val canSend = enabled && text.isNotBlank()
+    val canSend = enabled && composer.text.isNotBlank()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -68,14 +68,14 @@ fun AssistantInputBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         OutlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
+            state = composer,
+            enabled = enabled,
             modifier = Modifier.weight(1f),
             placeholder = { Text("Hỏi hoặc ghi: \"ăn trưa 35k\"") },
             shape = RoundedCornerShape(24.dp),
-            maxLines = 4,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+            onKeyboardAction = { if (canSend) onSend() },
         )
         if (voiceAvailable) {
             IconButton(onClick = onMic, enabled = enabled) {
