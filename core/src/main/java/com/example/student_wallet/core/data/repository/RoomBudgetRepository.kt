@@ -84,9 +84,22 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
     }
     override fun observeTotalSavedAmount() = dao.observeTotalSaved()
 
+    private fun validateGoalInput(name: String, target: Long, daily: Long) {
+        require(name.isNotBlank() && name.length <= 100 && target in 1..MAX_AMOUNT && daily in 0..MAX_AMOUNT) {
+            "Kiểm tra tên và số tiền mục tiêu"
+        }
+    }
+
     override suspend fun createGoal(name: String, target: Long, daily: Long) {
-        require(name.isNotBlank() && name.length <= 100 && target in 1..MAX_AMOUNT && daily in 0..MAX_AMOUNT) { "Kiểm tra tên và số tiền mục tiêu" }
+        validateGoalInput(name, target, daily)
         dao.save(SavingGoalEntity(name = name.trim(), target = target, saved = 0, daily = daily))
+    }
+
+    override suspend fun updateGoal(id: Long, name: String, target: Long, daily: Long) = db.withTransaction {
+        validateGoalInput(name, target, daily)
+        val goal = requireNotNull(dao.goal(id)) { "Không tìm thấy mục tiêu" }
+        require(target >= goal.saved) { "Số tiền mục tiêu không được nhỏ hơn số đã tiết kiệm" }
+        dao.save(goal.copy(name = name.trim(), target = target, daily = daily))
     }
 
     override suspend fun contribute(id: Long, amount: Long, note: String) = db.withTransaction {
