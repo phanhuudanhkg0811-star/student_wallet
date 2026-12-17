@@ -31,7 +31,9 @@ import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionDateKeys
 import com.example.student_wallet.feature.transaction.trends.ExpenseBar
 import com.example.student_wallet.feature.transaction.trends.ExpenseChart
+import com.example.student_wallet.feature.transaction.trends.MonthlyBreakdown
 import com.example.student_wallet.feature.transaction.trends.MonthlyComparison
+import com.example.student_wallet.feature.transaction.trends.MonthlySummary
 import com.example.student_wallet.feature.transaction.trends.MonthlyTotals
 import java.time.LocalDate
 import java.time.YearMonth
@@ -45,6 +47,44 @@ class TransactionUiTest {
     @get:Rule val compose = createComposeRule()
 
     private val food = Category(1, "Ăn uống", "🍜", TransactionType.EXPENSE, 0xFF006C51L)
+
+    @Test fun summaryHighlightsNetAndOnlyDefinedSavingsRates() {
+        val month = YearMonth.of(2026, 12)
+        var totals by mutableStateOf(MonthlyTotals(5_100_000, 2_200_000, 15))
+        compose.setContent {
+            Student_walletTheme {
+                MonthlySummary(MonthlyComparison(month, totals, MonthlyTotals()), CurrencyOption.VND)
+            }
+        }
+        compose.onNodeWithText("Thu vượt chi").assertIsDisplayed()
+        compose.onNodeWithText("2.900.000 đ").assertIsDisplayed()
+        compose.onNodeWithText("56,9%").assertIsDisplayed()
+        compose.onNodeWithText("15 giao dịch").assertIsDisplayed()
+        compose.runOnIdle { totals = MonthlyTotals(100, 150, 2) }
+        compose.onNodeWithText("Chi vượt thu").assertExists()
+        compose.onNodeWithText("-50,0%").assertExists()
+        compose.runOnIdle { totals = MonthlyTotals(0, 150, 1) }
+        compose.onNodeWithText("Chưa có thu nhập").assertExists()
+        compose.onNodeWithText("%", substring = true).assertDoesNotExist()
+        compose.runOnIdle { totals = MonthlyTotals() }
+        compose.onNodeWithText("Tháng này chưa có giao dịch.").assertExists()
+    }
+
+    @Test fun changesOnlyShowPercentagesWithANonzeroBaseline() {
+        val month = YearMonth.of(2026, 12)
+        var previous by mutableStateOf(MonthlyTotals())
+        compose.setContent {
+            Student_walletTheme {
+                MonthlyBreakdown(MonthlyComparison(month, MonthlyTotals(150, 50, 2), previous),
+                    CurrencyOption.VND, month)
+            }
+        }
+        compose.onNodeWithText("%", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Tháng trước · 0 đ").assertCountEquals(2)
+        compose.runOnIdle { previous = MonthlyTotals(100, 100, 2) }
+        compose.onNodeWithText("Tăng 50 đ · 50,0%").assertExists()
+        compose.onNodeWithText("Giảm 50 đ · 50,0%").assertExists()
+    }
 
     @Test fun pendingUndoBlocksImportUntilResolved() {
         val row = Transaction(1, 5000, TransactionType.EXPENSE, 1, food.name, food.emoji,
