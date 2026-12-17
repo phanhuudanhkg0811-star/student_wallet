@@ -62,6 +62,7 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 5. Nếu có mã thử không kèm số tiền, kiểm tra biểu mẫu yêu cầu nhập số trước khi lưu.
 6. Chọn ảnh **06**, kiểm tra có hai lựa chọn. Chọn đúng tên nhận 68.000 đ. Tài khoản mặc định chỉ thấy đuôi 0000. Chạm biểu tượng mắt, kiểm tra số tự ẩn sau 10 giây hoặc khi chuyển ứng dụng. Sao chép và kiểm tra giá trị đầy đủ bằng dữ liệu mẫu.
 7. Với mã EMVCo có ngoại tệ, thiếu loại tiền hoặc số tiền lẻ, kiểm tra có cảnh báo và ô số tiền trống. Không tự quy đổi.
+8. Nếu có thêm ảnh VietQR ghi `30,000` ở trường số tiền (mã tiền tệ VND), kiểm tra bản nháp tự điền 30.000 đ và không báo lỗi. Với `30,50` hoặc `3,00,000`, ô số tiền phải để trống và có cảnh báo.
 
 ### F22 · Thu nợ bằng QR
 
