@@ -59,4 +59,21 @@ class RecurringUiTest {
         compose.onNode(hasText("Xóa lịch") and hasClickAction()).performClick()
         compose.runOnIdle { assertEquals(plan.id, removed) }
     }
+
+    @Test fun missingCategoryIsExplainedAndScheduleCanBeRemoved() {
+        val plan = MonthlyExpense("Tiền phòng", 3500000, 31, 1, PaymentMethod.CASH)
+            .start(ZonedDateTime.parse("2028-02-01T12:00:00+07:00"))
+        var removed: String? = null
+        compose.setContent {
+            Student_walletTheme {
+                RecurringContent(listOf(plan), emptyList(), CurrencyOption.VND, ScheduleAction(), {}, {}, { removed = it })
+            }
+        }
+
+        compose.onNodeWithText("Thiếu danh mục chi. Hãy xóa lịch và tạo lại.").assertExists()
+        compose.onNodeWithText("Kỳ tiếp theo", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Xóa lịch Tiền phòng").performClick()
+        compose.onNode(hasText("Xóa lịch") and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(plan.id, removed) }
+    }
 }

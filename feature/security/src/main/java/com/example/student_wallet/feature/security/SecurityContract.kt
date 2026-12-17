@@ -39,6 +39,8 @@ data class SecurityUiState(
     val activeBackupDialog: BackupDialogState? = null,
     val backupDialogError: String? = null,
     val isBackupBusy: Boolean = false,
+    val recoveryPending: Boolean = false,
+    val recoveryError: String? = null,
 )
 
 sealed interface SecurityIntent {
@@ -74,10 +76,12 @@ sealed interface SecurityIntent {
 
     data class InspectRestoreWithPassphrase(val passphrase: String) : SecurityIntent
     data object ConfirmRestoreBackup : SecurityIntent
+    data object RetryWalletRecovery : SecurityIntent
     data object DismissBackupDialog : SecurityIntent
 }
 
 sealed interface SecurityEffect {
+    data class SettingWriteFailed(val setting: SecuritySetting) : SecurityEffect
     data class LaunchCreateDocument(
         val suggestedFileName: String,
         val mimeType: String,
@@ -98,4 +102,12 @@ sealed interface SecurityEffect {
     data object RefreshWidgets : SecurityEffect
 
     data class ShowMessage(val message: String) : SecurityEffect
+}
+
+enum class SecuritySetting {
+    THEME,
+    CURRENCY,
+    DYNAMIC_COLOR,
+    BIOMETRIC_LOCK,
+    AUTO_LOCK_DELAY,
 }

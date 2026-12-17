@@ -1,16 +1,17 @@
 package com.example.student_wallet.feature.transaction.statement
 
-import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.withTransaction
-import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.domain.model.Category
-import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.time.ZoneId
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.charset.CharacterCodingException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import org.xml.sax.SAXException
 
 internal data class ImportState(
     val statement: Statement? = null,
@@ -22,34 +23,55 @@ internal data class ImportState(
     val keys: LedgerKeys? = null,
     val overrides: Set<Int> = emptySet(),
     val busy: Boolean = false,
-    val failed: Boolean = false,
+    val failure: StatementImportFailure? = null,
     val saved: Int? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
 )
 
+internal enum class StatementImportFailureKind { FILE_ACCESS, INVALID_FILE, SAVE, UNEXPECTED }
+internal enum class StatementImportRecoveryAction { RESELECT_FILE, RETRY_SAVE }
+internal data class StatementImportFailure(
+    val failureKind: StatementImportFailureKind,
+    val retainedState: Boolean,
+    val recoveryAction: StatementImportRecoveryAction,
+)
+
 internal class ImportViewModel(
-    private val resolver: ContentResolver,
-    private val db: AppDatabase,
-    private val repository: TransactionRepository,
+    private val documentReader: StatementDocumentReader,
+    private val store: StatementImportStore,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(ImportState())
     val state = mutable.asStateFlow()
 
     fun reset() { if (!state.value.busy) mutable.value = ImportState() }
 
-    // Room hides soft deletes from observeTransactions. Ignore abandoned tombstones that
-    // already existed when the user opened the file, but wait for new undo windows to close.
-    private fun deletedIds(): Set<Long> = buildSet {
-        db.openHelper.readableDatabase.query("SELECT id FROM transactions WHERE isDeleted = 1").use { cursor ->
-            while (cursor.moveToNext()) add(cursor.getLong(0))
-        }
-    }
+    fun open(uri: Uri) = openFrom { documentReader.open(uri) }
 
-    fun open(uri: Uri) = run(ImportState()) { initial ->
-        val file = requireNotNull(resolver.openInputStream(uri)).use(::readStatement)
-        val deleted = deletedIds()
-        val categories = repository.observeCategories().first()
-        val keys = LedgerKeys(repository.observeTransactions().first(), initial.zone, file.reportCurrency != null)
+    internal fun openFrom(openInputStream: () -> InputStream?) = run(ImportState()) { initial ->
+        val stream = try {
+            openInputStream() ?: throw DocumentAccessException()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            throw DocumentAccessException(error)
+        }
+        val file = try {
+            stream.use { readStatement(AccessAwareInputStream(it)) }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            when (error) {
+                is StreamAccessException -> throw DocumentAccessException(error)
+                is IllegalArgumentException,
+                is CharacterCodingException,
+                is SAXException,
+                is IOException,
+                -> throw InvalidStatementException(error)
+                else -> throw error
+            }
+        }
+        val deleted = store.deletedTransactionIds()
+        val categories = store.categories()
+        val keys = LedgerKeys(store.transactions(), initial.zone, file.reportCurrency != null)
         initial.copy(statement = file, categories = categories, deletedAtOpen = deleted, keys = keys).mapped(file.mapping(categories))
     }
 
@@ -67,36 +89,74 @@ internal class ImportViewModel(
         }
     }
 
-    fun save() = run(state.value) { current ->
+    fun save() = run(state.value, StatementImportFailureKind.SAVE) { current ->
         val file = requireNotNull(current.statement)
         val map = requireNotNull(current.mapping)
         val approved = current.rows.filter { it.issue == null || it.number in current.overrides }
             .associateBy { it.number }
-        val count = db.withTransaction {
-            if (!current.deletedAtOpen.containsAll(deletedIds())) return@withTransaction null
-            val rows = file.preview(map, repository.observeCategories().first(), repository.observeTransactions().first(), current.zone)
+        val count = store.atomic {
+            if (!current.deletedAtOpen.containsAll(deletedTransactionIds())) return@atomic null
+            val rows = file.preview(map, categories(), transactions(), current.zone)
                 .filter { row ->
                     val original = approved[row.number]
                     original != null && row.transaction == original.transaction &&
                         (row.issue == null || (row.issue == Issue.DUPLICATE && row.number in current.overrides))
                 }
-            rows.forEach { repository.addTransaction(requireNotNull(it.transaction)) }
+            rows.forEach { addTransaction(requireNotNull(it.transaction)) }
             rows.size
         }
         if (count == null) current.copy(waitingForUndo = true) else ImportState(saved = count)
     }
 
-    private fun run(before: ImportState, block: suspend (ImportState) -> ImportState) {
+    private fun run(
+        before: ImportState,
+        operationFailure: StatementImportFailureKind = StatementImportFailureKind.UNEXPECTED,
+        block: suspend (ImportState) -> ImportState,
+    ) {
         if (state.value.busy) return
-        mutable.value = before.copy(busy = true, failed = false)
+        mutable.value = before.copy(busy = true, failure = null)
         viewModelScope.launch {
             mutable.value = try {
-                withContext(Dispatchers.IO) { block(before.copy(failed = false, waitingForUndo = false)) }
+                withContext(ioDispatcher) {
+                    block(before.copy(failure = null, waitingForUndo = false))
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                before.copy(failed = true)
+            } catch (error: Exception) {
+                val kind = when (error) {
+                    is DocumentAccessException -> StatementImportFailureKind.FILE_ACCESS
+                    is InvalidStatementException -> StatementImportFailureKind.INVALID_FILE
+                    else -> operationFailure
+                }
+                before.copy(
+                    failure = StatementImportFailure(
+                        failureKind = kind,
+                        retainedState = before.statement != null &&
+                            kind != StatementImportFailureKind.INVALID_FILE &&
+                            kind != StatementImportFailureKind.FILE_ACCESS,
+                        recoveryAction = if (kind == StatementImportFailureKind.SAVE) {
+                            StatementImportRecoveryAction.RETRY_SAVE
+                        } else StatementImportRecoveryAction.RESELECT_FILE,
+                    ),
+                )
             }
+        }
+    }
+
+    private class DocumentAccessException(cause: Throwable? = null) : Exception(cause)
+    private class InvalidStatementException(cause: Throwable? = null) : Exception(cause)
+    private class StreamAccessException(cause: IOException) : IOException(cause)
+
+    private class AccessAwareInputStream(input: InputStream) : FilterInputStream(input) {
+        override fun read(): Int = accessAware { super.read() }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            accessAware { super.read(buffer, offset, length) }
+        override fun close() = accessAware { super.close() }
+
+        private inline fun <T> accessAware(block: () -> T): T = try {
+            block()
+        } catch (error: IOException) {
+            throw StreamAccessException(error)
         }
     }
 }

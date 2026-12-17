@@ -267,6 +267,33 @@ class SecurityViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `pending recovery remains visible after retry failure and clears after success`() = runTest(testDispatcher) {
+        val coordinator = FakeWalletBackupCoordinator().apply { pendingRecovery = true }
+        val viewModel = SecurityViewModel(
+            FakeSettingsRepository(),
+            FakeTransactionRepository(),
+            FakeReportExporter(),
+            createAppLockManager(),
+            coordinator,
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.recoveryPending)
+
+        coordinator.retryError = true
+        viewModel.onIntent(SecurityIntent.RetryWalletRecovery)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.recoveryPending)
+        assertNotNull(viewModel.uiState.value.recoveryError)
+
+        coordinator.retryError = false
+        viewModel.onIntent(SecurityIntent.RetryWalletRecovery)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.recoveryPending)
+        collectJob.cancel()
+    }
+
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow
@@ -310,6 +337,8 @@ class SecurityViewModelTest {
         private val expectedPassphrase: String = "Secret#2026",
     ) : WalletBackupCoordinator {
         var confirmedRestore = false
+        var pendingRecovery = false
+        var retryError = false
         private var hasStaged = false
 
         override suspend fun getCurrentBackupStats(): BackupStats = BackupStats(18, 7, 2)
@@ -350,6 +379,16 @@ class SecurityViewModelTest {
             confirmedRestore = true
             hasStaged = false
             return RestoreSummary(18, 7, 2)
+        }
+
+        override suspend fun hasPendingRecovery(): Boolean = pendingRecovery
+
+        override suspend fun retryPendingRecovery() {
+            if (retryError) throw WalletBackupException(
+                WalletBackupErrorReason.RECOVERY_NEEDED,
+                "Thử lại sau.",
+            )
+            pendingRecovery = false
         }
 
         override fun discardStagedRestore() {

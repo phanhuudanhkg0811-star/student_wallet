@@ -8,6 +8,15 @@
     <string name="security_backup_section">Sao lưu &amp; Khôi phục (.wallet)</string>
     <string name="security_backup_create">Sao lưu (.wallet)</string>
     <string name="security_backup_restore">Khôi phục</string>
+    <string name="security_recovery_required_title">Ví cần được khôi phục</string>
+    <string name="security_recovery_required_message">Lần khôi phục trước chưa hoàn tất. Dữ liệu ví cũ vẫn được giữ an toàn trên thiết bị.</string>
+    <string name="security_recovery_retry">Khôi phục ví cũ</string>
+    <string name="security_setting_theme">giao diện</string>
+    <string name="security_setting_currency">tiền tệ</string>
+    <string name="security_setting_dynamic_color">màu động</string>
+    <string name="security_setting_biometric">khóa sinh trắc học</string>
+    <string name="security_setting_auto_lock">thời gian tự khóa</string>
+    <string name="security_setting_save_failed">Không thể lưu %1$s. Giá trị đã lưu vẫn được giữ; hãy thử lại.</string>
     <string name="security_widget_section">Tiện ích màn hình chính (Widget)</string>
     <string name="security_widget_label">StudentWallet · Số dư &amp; Chi nhanh</string>
     <string name="security_widget_description">Xem số dư, chi tiêu hôm nay, cảnh báo ngân sách (2x2, 4x1, 4x2) và ghi nhanh giao dịch</string>
