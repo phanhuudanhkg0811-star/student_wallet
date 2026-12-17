@@ -2,7 +2,6 @@ package com.example.student_wallet.feature.transaction.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,7 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -30,6 +29,7 @@ import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
+import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.TransactionUiState
 import com.example.student_wallet.feature.transaction.entry.CategorySuggester
@@ -149,7 +149,7 @@ internal fun TransactionEntrySheet(
                 }
                 Button(onClick = onSave, enabled = editable && !state.isLoading && !state.loadFailed,
                     shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                    if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp))
+                    if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                     else Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(when {
@@ -208,9 +208,9 @@ internal fun TransactionDateKeys(date: String, enabled: Boolean, onDate: () -> U
 
 @Composable
 private fun AmountDisplay(expression: String, currency: CurrencyOption, type: TransactionType, compact: Boolean) {
-    val colors = MaterialTheme.colorScheme
+    val finance = MaterialTheme.financeColors
     val tint by animateColorAsState(
-        if (type == TransactionType.INCOME) colors.primaryContainer else colors.tertiaryContainer, label = "amountTint",
+        if (type == TransactionType.INCOME) LedgerColors.Mint else LedgerColors.Apricot, label = "amountTint",
     )
     val scroll = rememberScrollState()
     val pulse = remember { Animatable(1f) }
@@ -221,15 +221,17 @@ private fun AmountDisplay(expression: String, currency: CurrencyOption, type: Tr
             pulse.animateTo(1f, WalletMotion.SnappySpring)
         }
     }
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = colors.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = finance.balanceGradientStart, contentColor = Color.White,
+    ) {
         Column(
-            Modifier.background(Brush.linearGradient(listOf(tint.copy(alpha = .72f), colors.surface, tint.copy(alpha = .45f))))
+            Modifier.ledgerBackdrop(finance.balanceGradientStart, finance.heroGlow)
                 .padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.transaction_amount_currency, currency.name),
-                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text(FinancialCalculator.display(expression).ifEmpty { "0" },
                 modifier = Modifier.horizontalScroll(scroll).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value },
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -237,11 +239,11 @@ private fun AmountDisplay(expression: String, currency: CurrencyOption, type: Tr
                 if (expression.any { it in "+-×÷" }) runCatching { FinancialCalculator.amount(expression) }.getOrNull() else null
             }
             if (result != null) {
-                Text("= " + MoneyFormatter.format(result, currency), color = colors.primary,
+                Text("= " + MoneyFormatter.format(result, currency), color = tint,
                     style = MaterialTheme.typography.titleSmall)
             } else if (expression.isEmpty() && !compact) {
                 Text(stringResource(R.string.transaction_amount_hint), style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
+                    textAlign = TextAlign.Center, color = Color.White.copy(alpha = .90f))
             }
         }
     }
