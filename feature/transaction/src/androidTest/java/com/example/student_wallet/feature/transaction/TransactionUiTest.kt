@@ -94,7 +94,7 @@ class TransactionUiTest {
             }
         }
         compose.onNodeWithText("Tất cả").performClick()
-        compose.onNodeWithText("🍜 Ăn uống").performClick()
+        compose.onNode(hasText("Ăn uống") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Hôm nay").performScrollTo().performClick()
         compose.onNodeWithText("Áp dụng bộ lọc").assertIsDisplayed().performClick()
         compose.runOnIdle {

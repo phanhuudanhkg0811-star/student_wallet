@@ -122,14 +122,15 @@ internal fun TransactionEntrySheet(
                         LedgerPicker(
                             label = stringResource(R.string.transaction_category),
                             value = selected?.name ?: stringResource(R.string.transaction_confirm),
-                            options = categories, selected = selected, optionText = { "${it.emoji} ${it.name}" },
+                            options = categories, selected = selected, optionText = { it.name },
                             modifier = Modifier.weight(1f), enabled = editable,
-                            selectedColorHex = selected?.colorHex, optionColorHex = { it.colorHex },
+                            selectedColorHex = selected?.colorHex, optionIcon = { CategoryBadge(it.emoji, colorHex = it.colorHex) },
                         ) { category -> onChange { it.copy(categoryId = category.id) } }
                         LedgerPicker(
                             label = stringResource(R.string.transaction_payment),
                             value = draft.paymentMethod.label(), options = PaymentMethod.entries,
                             selected = draft.paymentMethod, optionText = { it.label() },
+                            optionIcon = { PaymentBadge(it) },
                             modifier = Modifier.weight(1f), enabled = editable,
                         ) { method -> onChange { it.copy(paymentMethod = method) } }
                     }

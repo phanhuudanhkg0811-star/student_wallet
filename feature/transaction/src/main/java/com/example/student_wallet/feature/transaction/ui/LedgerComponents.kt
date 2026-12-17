@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.ui.components.WalletOrnaments
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
@@ -187,6 +189,36 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Lon
         !dark && categoryColor.luminance() > .18f -> lerp(categoryColor, LedgerColors.Ink, .55f)
         else -> categoryColor
     }
+    LedgerBadge(icon, tint, emoji, onHero, categoryColor)
+}
+
+internal fun PaymentMethod.icon(): ImageVector = when (this) {
+    PaymentMethod.CASH -> Icons.Outlined.Payments
+    PaymentMethod.BANK_TRANSFER -> Icons.Outlined.AccountBalance
+    PaymentMethod.MOMO -> Icons.Outlined.AccountBalanceWallet
+    PaymentMethod.OTHER -> Icons.Outlined.MoreHoriz
+}
+
+@Composable
+internal fun PaymentBadge(method: PaymentMethod) {
+    val colors = MaterialTheme.colorScheme
+    val tint = when (method) {
+        PaymentMethod.CASH -> colors.primary
+        PaymentMethod.BANK_TRANSFER -> colors.tertiary
+        PaymentMethod.MOMO -> if (colors.surface.luminance() < .5f) Color(0xFFFFACD5) else Color(0xFFA71663)
+        PaymentMethod.OTHER -> colors.onSurfaceVariant
+    }
+    LedgerBadge(method.icon(), tint)
+}
+
+@Composable
+internal fun LedgerBadge(
+    icon: ImageVector?,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    emoji: String = "",
+    onHero: Boolean = false,
+    categoryColor: Color? = null,
+) {
     val motion = if (onHero && !LocalInspectionMode.current) {
         val pop = remember(emoji) { Animatable(.55f) }
         LaunchedEffect(pop) { pop.animateTo(1f, WalletMotion.GentleSpring) }
@@ -204,7 +236,8 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Lon
             .border(1.dp, (if (onHero) Color.White else tint).copy(alpha = .18f), MaterialTheme.shapes.small),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon == null) Text(emoji) else Icon(icon, null, Modifier.size(22.dp), tint = if (onHero) Color.White else tint)
+        if (icon == null && emoji.isNotBlank()) Text(emoji)
+        else Icon(icon ?: Icons.Outlined.Category, null, Modifier.size(22.dp), tint = if (onHero) Color.White else tint)
         if (categoryColor != null && (onHero || icon == null)) {
             Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).background(categoryColor, CircleShape))
         }
@@ -222,7 +255,7 @@ internal fun <T> LedgerPicker(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selectedColorHex: Long? = null,
-    optionColorHex: ((T) -> Long?)? = null,
+    optionIcon: (@Composable (T) -> Unit)? = null,
     onPick: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -262,6 +295,10 @@ internal fun <T> LedgerPicker(
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (dayGrid) {
+                            Icon(Icons.Outlined.CalendarToday, null, tint = colors.primary)
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Text(label, Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         IconButton(onClick = { expanded = false }) {
@@ -299,9 +336,7 @@ internal fun <T> LedgerPicker(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                optionColorHex?.invoke(item)?.let {
-                                    Box(Modifier.size(10.dp).background(Color(it), CircleShape))
-                                }
+                                optionIcon?.invoke(item)
                                 Text(optionText(item), Modifier.weight(1f), color = foreground,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -89,13 +89,26 @@ internal fun ImportContent(
                         val columns = file.headers.indices.toList()
                         @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
                             else "${i + 1} · ${file.headers[i].take(50)}"
+                        val detected = remember(file) { file.mapping(emptyList()) }
+                        val columnIcon: @Composable (Int) -> Unit = { column ->
+                            LedgerBadge(when (column) {
+                                -1 -> Icons.Outlined.Block
+                                detected.date -> Icons.Outlined.CalendarToday
+                                detected.amount -> Icons.Outlined.Payments
+                                detected.note -> Icons.Outlined.Description
+                                else -> Icons.Outlined.ViewColumn
+                            })
+                        }
                         LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
-                            columns, { label(it) }, selected = map.date, enabled = !state.busy) { change(map.copy(date = it)) }
+                            columns, { label(it) }, selected = map.date,
+                            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(date = it)) }
                         LedgerPicker(stringResource(R.string.transaction_amount), label(map.amount),
-                            columns, { label(it) }, selected = map.amount, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
+                            columns, { label(it) }, selected = map.amount,
+                            optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
                         val skip = stringResource(R.string.transaction_import_skip)
                         LedgerPicker(stringResource(R.string.transaction_note), if (map.note < 0) skip else label(map.note),
-                            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note, enabled = !state.busy) {
+                            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note,
+                            optionIcon = columnIcon, enabled = !state.busy) {
                             change(map.copy(note = it))
                         }
                         LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
@@ -111,7 +124,8 @@ internal fun ImportContent(
                             val category = options.find { it.id == id }
                             LedgerPicker(type.label(), category?.name
                                 ?: stringResource(R.string.transaction_confirm), options, { it.name },
-                                selected = category, selectedColorHex = category?.colorHex, optionColorHex = { it.colorHex },
+                                selected = category, selectedColorHex = category?.colorHex,
+                                optionIcon = { CategoryBadge(it.emoji, colorHex = it.colorHex) },
                                 enabled = !state.busy) {
                                 change(if (expense) map.copy(expenseId = it.id) else map.copy(incomeId = it.id))
                             }
