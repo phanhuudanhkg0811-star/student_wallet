@@ -60,10 +60,17 @@ internal fun ImportContent(
         SheetHeading(stringResource(R.string.transaction_import), !state.busy, close)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.waitingForUndo) Text(stringResource(R.string.transaction_wait_undo))
-        if (state.failed) Text(
-            stringResource(if (file == null) R.string.transaction_import_error else R.string.transaction_storage_failure),
-            color = MaterialTheme.colorScheme.error,
-        )
+        state.failure?.let { failure ->
+            Text(
+                stringResource(when (failure.failureKind) {
+                    StatementImportFailureKind.FILE_ACCESS -> R.string.transaction_import_access_failure
+                    StatementImportFailureKind.INVALID_FILE -> R.string.transaction_import_invalid_failure
+                    StatementImportFailureKind.SAVE -> R.string.transaction_storage_failure
+                    StatementImportFailureKind.UNEXPECTED -> R.string.transaction_import_unexpected_failure
+                }),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 12.dp)) {
             item {
@@ -156,7 +163,9 @@ internal fun ImportContent(
                     style = MaterialTheme.typography.labelLarge)
             }
             Button(onClick = save, enabled = valid > 0 && !state.busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.transaction_import_save, valid))
+                Text(if (state.failure?.recoveryAction == StatementImportRecoveryAction.RETRY_SAVE) {
+                    stringResource(R.string.transaction_import_retry_save, valid)
+                } else stringResource(R.string.transaction_import_save, valid))
             }
         }
     }
