@@ -1,7 +1,7 @@
 <resources>
     <string name="transaction_import">Nhập sao kê</string>
-    <string name="transaction_import_title">Sao kê CSV hoặc Excel</string>
-    <string name="transaction_import_hint">Chọn tệp CSV UTF-8 hoặc XLSX có tiêu đề ở dòng đầu. Tối đa 5 MB, 5.000 giao dịch. Dữ liệu được xử lý trên máy.</string>
+    <string name="transaction_import_title">CSV (UTF-8) hoặc XLSX</string>
+    <string name="transaction_import_hint">Dòng đầu chứa tên cột.\nTối đa 5 MB và 5.000 giao dịch.\nDữ liệu được xử lý trên thiết bị.</string>
     <string name="transaction_import_pick">Chọn tệp</string>
     <string name="transaction_import_error">Không đọc được sao kê. Kiểm tra định dạng, tiêu đề và giới hạn tệp.</string>
     <string name="transaction_import_date">Ngày giao dịch</string>
@@ -10,11 +10,11 @@
     <string name="transaction_import_mapping">Chọn các cột khác nhau cho ngày, số tiền và ghi chú.</string>
     <string name="transaction_import_signed">Theo dấu</string>
     <string name="transaction_import_sign">Âm là chi, dương là thu. Với cột ghi nợ hoặc ghi có, chọn loại tương ứng.</string>
-    <string name="transaction_import_rules">Ghi nhận là chuyển khoản. So sánh số tiền, loại, ghi chú và thời gian. Nếu tệp chỉ có ngày, kiểm tra các dòng nghi trùng.</string>
+    <string name="transaction_import_rules">Giao dịch được lưu dưới dạng chuyển khoản. Nếu sao kê không ghi giờ, hãy kiểm tra các mục nghi trùng.</string>
     <string name="transaction_import_summary">Hợp lệ %1$d · Trùng %2$d · Lỗi %3$d</string>
     <string name="transaction_import_row">Dòng %1$d</string>
     <string name="transaction_import_bad_date">Ngày không hợp lệ (dd/MM/yyyy hoặc yyyy-MM-dd)</string>
-    <string name="transaction_import_duplicate">Trùng giao dịch</string>
+    <string name="transaction_import_duplicate">Giao dịch nghi trùng</string>
     <string name="transaction_import_save">Xác nhận nhập (%1$d)</string>
     <plurals name="transaction_import_done">
         <item quantity="other">Đã nhập thành công · %1$d giao dịch</item>
