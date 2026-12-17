@@ -236,6 +236,17 @@ class TransactionViewModelTest {
         assertEquals(1, vm.uiState.value.transactions.size)
     }
 
+    @Test fun homeDetailConsumesRestoredQuickAddWithoutOpeningAnEditor() = runTest(dispatcher) {
+        val (vm) = model()
+        vm.handleEntryRequest(1, detailRequested = true)
+        vm.handleEntryRequest(1)
+        runCurrent()
+        assertNull(vm.uiState.value.draft)
+        vm.handleEntryRequest(2)
+        runCurrent()
+        assertNotNull(vm.uiState.value.draft)
+    }
+
     @Test fun repeatedNavigationRequestDoesNotResetOrReopenTheDraft() = runTest(dispatcher) {
         val (vm) = model()
         vm.handleEntryRequest(1)

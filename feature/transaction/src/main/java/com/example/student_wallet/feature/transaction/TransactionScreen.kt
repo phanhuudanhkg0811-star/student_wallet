@@ -25,11 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.search.filterSummary
 import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
+import com.example.student_wallet.feature.transaction.ui.LedgerColors
 import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
 import com.example.student_wallet.feature.transaction.ui.LedgerSnackbar
@@ -73,6 +77,7 @@ fun TransactionScreen(
     pendingTransactionDetailId: Long? = null,
     onConsumeTransactionDetail: () -> Unit = {},
     viewModel: TransactionViewModel = koinViewModel(),
+    assistant: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
@@ -82,10 +87,12 @@ fun TransactionScreen(
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    LaunchedEffect(openEntryRequest) { viewModel.handleEntryRequest(openEntryRequest) }
-    LaunchedEffect(pendingTransactionDetailId, state.isLoading) {
+    LaunchedEffect(openEntryRequest, pendingTransactionDetailId) {
+        viewModel.handleEntryRequest(openEntryRequest, detailRequested = pendingTransactionDetailId != null)
+    }
+    LaunchedEffect(pendingTransactionDetailId, state.isLoading, state.draft != null, isAppLocked) {
         val targetId = pendingTransactionDetailId ?: return@LaunchedEffect
-        if (state.isLoading) return@LaunchedEffect
+        if (state.isLoading || state.draft != null || isAppLocked) return@LaunchedEffect
         if (showTrends) showTrends = false
         if (state.transactions.any { it.id == targetId }) {
             viewModel.showDetails(targetId)
@@ -98,13 +105,24 @@ fun TransactionScreen(
                 message == TransactionMessage.Created || message == TransactionMessage.Updated))
         }
     }
+    val haptic = LocalHapticFeedback.current
     val ledgerList = rememberLazyListState()
     BackHandler(enabled = showTrends && !isAppLocked && state.draft == null) { showTrends = false }
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (!isAppLocked) TransactionActionBar(
+                assistant = assistant,
+                enabled = !state.isMutating,
+                onCreate = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.create()
+                },
+            )
+        },
         snackbarHost = {
-            Column(Modifier.padding(bottom = 80.dp)) {
+            Column(Modifier.padding(bottom = 8.dp)) {
                 state.pendingDeletions.lastOrNull()?.let { pending ->
                     UndoSnackbar(pending, state.currency, state.isMutating) { viewModel.undo(pending.transaction.id) }
                 }
@@ -116,7 +134,8 @@ fun TransactionScreen(
             targetState = showTrends, modifier = Modifier.padding(padding).fillMaxSize(),
             transitionSpec = {
                 val direction = if (targetState) 1 else -1
-                (fadeIn(tween(300)) + slideInHorizontally(tween(320)) { direction * it / 6 })
+                (fadeIn(tween(240)) + scaleIn(tween(300), initialScale = .97f) +
+                    slideInHorizontally(tween(320)) { direction * it / 6 })
                     .togetherWith(fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { -direction * it / 8 })
             }, label = "ledgerPage",
         ) { trends ->
@@ -170,6 +189,47 @@ fun TransactionScreen(
     }
 }
 
+// Measured by Scaffold so the list, trends and undo never sit underneath the two actions.
+@Composable
+internal fun TransactionActionBar(
+    assistant: @Composable () -> Unit,
+    enabled: Boolean,
+    onCreate: () -> Unit,
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val barWidth = maxWidth.coerceAtMost(520.dp)
+        Row(
+            Modifier.width(barWidth),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The assistant may expand to show a budget notice. Keep room for at least the add icon.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val label = stringResource(R.string.transaction_add)
+                val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                val textWidth = rememberTextMeasurer().measure(label, labelStyle, softWrap = false).size.width
+                val showLabel = maxWidth >= with(LocalDensity.current) { textWidth.toDp() } + 48.dp
+                Button(
+                    onClick = onCreate, enabled = enabled, shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    contentPadding = PaddingValues(8.dp),
+                ) {
+                    Icon(Icons.Filled.Add, if (showLabel) null else label)
+                    if (showLabel) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = labelStyle)
+                    }
+                }
+            }
+            Box(Modifier.widthIn(max = (barWidth - 68.dp).coerceAtLeast(0.dp))) { assistant() }
+        }
+    }
+}
+
 @Composable
 internal fun TransactionContent(
     state: TransactionUiState,
@@ -194,20 +254,21 @@ internal fun TransactionContent(
     val summary = state.summary?.takeIf { !pending && it.zone == zone }
         ?: remember(rows, zone) { LedgerSummary(rows, zone) }
     val groups = summary.groups
+    val largeText = LocalDensity.current.fontScale > 1.2f
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = if (largeText) 8.dp else 18.dp),
         state = listState,
     ) {
         item(key = "heading") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = if (largeText) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.transaction_title), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.transaction_heading), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold)
                 }
-                if (LocalDensity.current.fontScale > 1.2f) {
+                if (largeText) {
                     FilledTonalIconButton(onClick = onTrends) {
                         Icon(Icons.AutoMirrored.Outlined.TrendingUp, stringResource(R.string.transaction_trends_tab))
                     }
@@ -223,7 +284,10 @@ internal fun TransactionContent(
                 summary.totals)
         }
         item(key = "search") {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.padding(top = if (largeText) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (largeText) 6.dp else 10.dp),
+            ) {
                 SearchBar(query, onSearch, onFilters, onSearchFocus)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
@@ -247,13 +311,30 @@ internal fun TransactionContent(
                     }
                 }
                 if (!query.active) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = onRecurring) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(
+                            onClick = onRecurring, shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(.9f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        ) {
                             Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_recurring_tab))
                         }
-                        TextButton(onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty()) {
+                        FilledTonalButton(
+                            onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty(),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ),
+                        ) {
                             Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.transaction_import))
@@ -342,14 +423,22 @@ private fun UndoSnackbar(pending: PendingDeletion, currency: CurrencyOption, bus
         }
     }
     val fraction by animateFloatAsState(remaining / 5f, tween(240), label = "undoTime")
+    val accent by animateColorAsState(if (remaining <= 2) LedgerColors.Apricot else LedgerColors.Mint, label = "undoUrgency")
     Snackbar(
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        action = { TextButton(onClick = onUndo, enabled = !busy && remaining > 0) { Text(stringResource(R.string.transaction_undo)) } },
+        containerColor = LedgerColors.Ink, contentColor = Color.White,
+        action = {
+            Button(
+                onClick = onUndo, enabled = !busy && remaining > 0,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = LedgerColors.Ink),
+            ) { Text(stringResource(R.string.transaction_undo), fontWeight = FontWeight.Bold) }
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.inversePrimary, strokeWidth = 3.dp)
+                color = accent, trackColor = Color.White.copy(alpha = .18f), strokeWidth = 3.dp)
             Text(pluralStringResource(R.plurals.transaction_deleted, remaining,
                 MoneyFormatter.format(pending.transaction.amount, currency), remaining))
         }

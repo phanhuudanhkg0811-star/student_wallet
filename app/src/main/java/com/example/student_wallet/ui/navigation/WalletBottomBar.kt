@@ -7,7 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -36,13 +36,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.ui.motion.WalletMotion
 
@@ -62,13 +63,19 @@ internal fun WalletBottomBar(
     )
     val highlight = if (dark) Color(0xFFDFF3E7) else Color(0xFFF0FAF2)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // Leave every unselected tab a 48 dp touch target on a 320 dp phone.
+        val density = LocalDensity.current
+        val tabWidth = (maxWidth.coerceAtMost(520.dp) - 8.dp) / (tabs.size + 1)
+        val available = tabWidth * 2 - 8.dp
+        val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+        val measurer = rememberTextMeasurer()
         Surface(
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
             shape = CircleShape,
@@ -81,14 +88,22 @@ internal fun WalletBottomBar(
             ) {
                 tabs.forEach { tab ->
                     val selected = tab.route == selectedRoute
+                    val labelSize = remember(measurer, tab.label, labelStyle) {
+                        measurer.measure(tab.label, labelStyle, softWrap = false).size
+                    }
+                    val labelWidth = with(density) { labelSize.width.toDp() }
+                    val labelHeight = with(density) { labelSize.height.toDp() }
+                    val labelFits = labelWidth <= available && labelHeight <= 48.dp
                     val widthWeight by animateFloatAsState(
-                        targetValue = if (selected) 2.08f else 1f,
+                        targetValue = if (selected) 2f else 1f,
                         animationSpec = tween(300),
                         label = "walletTabWidth",
                     )
                     WalletTabButton(
                         tab = tab,
                         selected = selected,
+                        showLabel = labelFits,
+                        showIcon = !selected || !labelFits || labelWidth + 25.dp <= available,
                         highlight = highlight,
                         mutedColor = if (dark) Color(0xFFB6DCC9) else Color(0xFFB9E1D2),
                         onClick = { onSelect(tab) },
@@ -104,6 +119,8 @@ internal fun WalletBottomBar(
 private fun WalletTabButton(
     tab: WalletTab,
     selected: Boolean,
+    showLabel: Boolean,
+    showIcon: Boolean,
     highlight: Color,
     mutedColor: Color,
     onClick: () -> Unit,
@@ -148,7 +165,9 @@ private fun WalletTabButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
+            // Keep the icon visible until the selected label has faded in.
+            val drawIcon = showIcon || labelAlpha < 0.5f
+            if (drawIcon) Icon(
                 painter = painterResource(tab.icon),
                 contentDescription = null,
                 tint = content,
@@ -157,17 +176,16 @@ private fun WalletTabButton(
                     scaleY = iconScale
                 },
             )
-            if (selected || labelAlpha > 0f) {
+            if (showLabel && (selected || labelAlpha > 0f)) {
                 Text(
                     text = tab.label,
-                    modifier = Modifier.padding(start = 5.dp)
+                    modifier = Modifier.padding(start = if (drawIcon) 5.dp else 0.dp)
                         .graphicsLayer { alpha = labelAlpha }
                         .clearAndSetSemantics {},
                     color = content,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

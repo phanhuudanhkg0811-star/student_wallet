@@ -2,7 +2,7 @@
     <string name="transaction_recurring_tab">Định kỳ</string>
     <string name="transaction_recurring_title">Giao dịch định kỳ</string>
     <string name="transaction_recurring_total">Chi cố định mỗi tháng</string>
-    <string name="transaction_recurring_empty">Chưa có lịch nào. Thêm tiền trọ, học phí hoặc một khoản chi hằng tháng.</string>
+    <string name="transaction_recurring_empty">Chưa có khoản chi định kỳ.</string>
     <string name="transaction_recurring_day">Ngày hằng tháng</string>
     <string name="transaction_recurring_date">Ngày %1$02d hằng tháng</string>
     <string name="transaction_recurring_next">Kỳ tiếp theo · %1$s</string>

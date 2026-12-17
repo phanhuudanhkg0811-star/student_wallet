@@ -15,10 +15,15 @@ data class TransactionDraft(
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val timestamp: Long,
     val note: String = "",
+    private val initialTimestamp: Long = timestamp,
 ) {
     val hasUnsavedChanges: Boolean
         get() = expression != (original?.amount?.toString().orEmpty()) ||
-            note != (original?.note.orEmpty())
+            note != original?.note.orEmpty() ||
+            type != (original?.type ?: TransactionType.EXPENSE) ||
+            categoryId != original?.categoryId ||
+            paymentMethod != (original?.paymentMethod ?: PaymentMethod.CASH) ||
+            timestamp != (original?.timestampEpochMillis ?: initialTimestamp)
 
     fun transaction(categories: List<Category>): Transaction {
         val amount = FinancialCalculator.amount(expression)

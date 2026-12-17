@@ -198,12 +198,13 @@ private fun ScheduleForm(
             color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
         LedgerPicker(stringResource(R.string.transaction_category),
-            category?.name ?: stringResource(R.string.transaction_category_required), categories,
-            { it.name }, enabled = !busy) { categoryId = it.id }
+            category?.name ?: stringResource(R.string.transaction_confirm), categories,
+            { it.name }, selected = category, selectedColorHex = category?.colorHex,
+            optionIcon = { CategoryOptionIcon(it) }, enabled = !busy) { categoryId = it.id }
         LedgerPicker(stringResource(R.string.transaction_payment), payment.label(), PaymentMethod.entries,
-            { it.label() }, enabled = !busy) { payment = it }
+            { it.label() }, selected = payment, optionIcon = { OptionEmoji(it.emoji()) }, enabled = !busy) { payment = it }
         LedgerPicker(stringResource(R.string.transaction_recurring_day), day.toString(), (1..31).toList(),
-            { it.toString() }, enabled = !busy) { day = it }
+            { it.toString() }, selected = day, dayGrid = true, enabled = !busy) { day = it }
         AnimatedVisibility(day >= 29) {
             Text(stringResource(R.string.transaction_recurring_short_month), style = MaterialTheme.typography.bodySmall)
         }

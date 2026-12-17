@@ -2,7 +2,6 @@ package com.example.student_wallet.feature.transaction.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,13 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -29,8 +28,12 @@ import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
+import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.TransactionMessage
 import com.example.student_wallet.feature.transaction.TransactionUiState
+import com.example.student_wallet.feature.transaction.entry.AmountError
+import com.example.student_wallet.feature.transaction.entry.AmountException
 import com.example.student_wallet.feature.transaction.entry.CategorySuggester
 import com.example.student_wallet.feature.transaction.entry.EntryDates
 import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
@@ -52,6 +55,12 @@ internal fun TransactionEntrySheet(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     val editable = !state.isMutating
+    val preview = remember(draft.expression) {
+        if (draft.expression.isBlank()) null else runCatching { FinancialCalculator.amount(draft.expression) }
+    }
+    val aboveLimit = (preview?.exceptionOrNull() as? AmountException)?.reason == AmountError.ABOVE_LIMIT
+    val result = preview?.getOrNull()?.takeIf { draft.expression.any { it in "+-×÷" } }
+    val error = if (aboveLimit) TransactionMessage.Amount(AmountError.ABOVE_LIMIT) else state.formError
     val hasUnsaved by rememberUpdatedState(draft.hasUnsavedChanges)
     val isMutating by rememberUpdatedState(state.isMutating)
     val attemptDismiss = {
@@ -115,8 +124,9 @@ internal fun TransactionEntrySheet(
             val density = LocalDensity.current
             val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
             val compact = maxHeight < 740.dp || density.fontScale > 1.2f
-            // On very short windows keep everything scrollable, including the keypad.
-            val dock = !keyboardOpen && maxHeight >= (455 + 88 * density.fontScale).dp
+            // Keep the extra row of keys together with the keypad on short, large-type screens.
+            val extraKeyRow = if (density.fontScale > 1.2f) 56.dp else 0.dp
+            val dock = !keyboardOpen && maxHeight >= (455 + 88 * density.fontScale).dp + extraKeyRow
             val gap = if (compact) 4.dp else 10.dp
             val typeSelector: @Composable () -> Unit = {
                 LedgerSegments(TransactionType.entries.map { it.label() }, draft.type.ordinal, editable) { index ->
@@ -132,14 +142,14 @@ internal fun TransactionEntrySheet(
                     editable, attemptDismiss)
                 if (dock) {
                     typeSelector()
-                    AmountDisplay(draft.expression, state.currency, draft.type, compact)
+                    AmountDisplay(draft.expression, result, state.currency, draft.type, compact)
                 }
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     if (!dock) typeSelector()
-                    if (!dock && !keyboardOpen) AmountDisplay(draft.expression, state.currency, draft.type, compact)
+                    if (!dock && !keyboardOpen) AmountDisplay(draft.expression, result, state.currency, draft.type, compact)
                     OutlinedTextField(
                         value = draft.note, onValueChange = { note -> onChange { it.copy(note = note.take(500)) } },
                         enabled = editable, label = { Text(stringResource(R.string.transaction_note)) },
@@ -160,31 +170,24 @@ internal fun TransactionEntrySheet(
                         LedgerPicker(
                             label = stringResource(R.string.transaction_category),
                             value = selected?.name ?: stringResource(R.string.transaction_confirm),
-                            options = categories, optionText = { "${it.emoji} ${it.name}" },
+                            options = categories, selected = selected, optionText = { it.name },
                             modifier = Modifier.weight(1f), enabled = editable,
-                            selectedColorHex = selected?.colorHex, optionColorHex = { it.colorHex },
+                            selectedColorHex = selected?.colorHex, optionIcon = { CategoryOptionIcon(it) },
                         ) { category -> onChange { it.copy(categoryId = category.id) } }
                         LedgerPicker(
                             label = stringResource(R.string.transaction_payment),
-                            value = draft.paymentMethod.label(), options = PaymentMethod.entries, optionText = { it.label() },
+                            value = draft.paymentMethod.label(), options = PaymentMethod.entries,
+                            selected = draft.paymentMethod, optionText = { it.label() },
+                            optionIcon = { OptionEmoji(it.emoji()) },
                             modifier = Modifier.weight(1f), enabled = editable,
                         ) { method -> onChange { it.copy(paymentMethod = method) } }
                     }
                     if (categories.isEmpty()) Text(stringResource(R.string.transaction_no_categories))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { showDatePicker = true }, enabled = editable,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraSmall,
-                            contentPadding = PaddingValues(4.dp),
-                        ) {
-                            val date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault())
-                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                            Icon(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_pick_date), Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(date, style = MaterialTheme.typography.labelLarge)
-                        }
-                        listOf("C", "00", ".").forEach { CalculatorKey(it, editable, Modifier.width(48.dp), pressKey) }
-                    }
+                    TransactionDateKeys(
+                        date = Instant.ofEpochMilli(draft.timestamp).atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                        enabled = editable, onDate = { showDatePicker = true }, onKey = pressKey,
+                    )
                     if (draft.timestamp > System.currentTimeMillis()) {
                         Text(stringResource(R.string.transaction_future), style = MaterialTheme.typography.bodySmall)
                     }
@@ -198,13 +201,13 @@ internal fun TransactionEntrySheet(
                     if (!dock && !keyboardOpen) FinancialKeypad(editable, pressKey)
                 }
                 if (dock) FinancialKeypad(editable, pressKey)
-                state.formError?.let {
+                error?.let {
                     Text(it.text(), Modifier.shakeOnTrigger(1), color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                Button(onClick = onSave, enabled = editable && !state.isLoading && !state.loadFailed,
+                Button(onClick = onSave, enabled = editable && !aboveLimit && !state.isLoading && !state.loadFailed,
                     shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                    if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp))
+                    if (state.isMutating) CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                     else Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(when {
@@ -230,10 +233,42 @@ internal fun TransactionEntrySheet(
 }
 
 @Composable
-private fun AmountDisplay(expression: String, currency: CurrencyOption, type: TransactionType, compact: Boolean) {
-    val colors = MaterialTheme.colorScheme
+internal fun TransactionDateKeys(date: String, enabled: Boolean, onDate: () -> Unit, onKey: (String) -> Unit) {
+    val style = MaterialTheme.typography.labelLarge
+    val dateWidth = rememberTextMeasurer().measure(date, style, softWrap = false).size.width
+    val dateButton: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(
+            onClick = onDate, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.extraSmall, contentPadding = PaddingValues(4.dp),
+        ) {
+            Icon(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_pick_date), Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(date, style = style)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val keyWidth = 48.dp
+        val dateMinWidth = with(LocalDensity.current) { dateWidth.toDp() } + 17.dp + 6.dp + 8.dp
+        val stacked = maxWidth < dateMinWidth + (keyWidth + gap) * 3
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (stacked) dateButton(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!stacked) dateButton(Modifier.weight(1f))
+                listOf("C", "00", ".").forEach { key ->
+                    CalculatorKey(key, enabled, if (stacked) Modifier.weight(1f) else Modifier.width(keyWidth), onKey)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmountDisplay(expression: String, result: Long?, currency: CurrencyOption, type: TransactionType, compact: Boolean) {
+    val finance = MaterialTheme.financeColors
     val tint by animateColorAsState(
-        if (type == TransactionType.INCOME) colors.primaryContainer else colors.tertiaryContainer, label = "amountTint",
+        if (type == TransactionType.INCOME) LedgerColors.Mint else LedgerColors.Apricot, label = "amountTint",
     )
     val scroll = rememberScrollState()
     val pulse = remember { Animatable(1f) }
@@ -244,27 +279,23 @@ private fun AmountDisplay(expression: String, currency: CurrencyOption, type: Tr
             pulse.animateTo(1f, WalletMotion.SnappySpring)
         }
     }
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = colors.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = finance.balanceGradientStart, contentColor = Color.White,
+    ) {
         Column(
-            Modifier.background(Brush.linearGradient(listOf(tint.copy(alpha = .72f), colors.surface, tint.copy(alpha = .45f))))
+            Modifier.ledgerBackdrop(finance.balanceGradientStart, finance.heroGlow)
                 .padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.transaction_amount_currency, currency.name),
-                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text(FinancialCalculator.display(expression).ifEmpty { "0" },
                 modifier = Modifier.horizontalScroll(scroll).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value },
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            val result = remember(expression) {
-                if (expression.any { it in "+-×÷" }) runCatching { FinancialCalculator.amount(expression) }.getOrNull() else null
-            }
             if (result != null) {
-                Text("= " + MoneyFormatter.format(result, currency), color = colors.primary,
+                Text("= " + MoneyFormatter.format(result, currency), color = tint,
                     style = MaterialTheme.typography.titleSmall)
-            } else if (expression.isEmpty() && !compact) {
-                Text(stringResource(R.string.transaction_amount_hint), style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
             }
         }
     }

@@ -1,14 +1,11 @@
 package com.example.student_wallet.feature.transaction.trends
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -37,7 +37,9 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.LedgerAmount
 import com.example.student_wallet.feature.transaction.ui.LedgerPanel
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -52,6 +54,7 @@ internal fun ExpenseChart(
     onSelect: (YearMonth) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val finance = MaterialTheme.financeColors
     val peak = (bars.maxOfOrNull { it.amount } ?: 0L).coerceAtLeast(1L)
     val preview = LocalInspectionMode.current
     var revealed by remember { mutableStateOf(preview) }
@@ -61,16 +64,17 @@ internal fun ExpenseChart(
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.transaction_chart_expenses), Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall)
-            Text(comparison.month.format(monthFormat), color = colors.primary,
+            Text(comparison.month.format(monthFormat),
+                modifier = Modifier.background(colors.primaryContainer, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                color = colors.onPrimaryContainer,
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
-        AnimatedContent(
-            MoneyFormatter.format(comparison.current.expense, currency),
-            transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "selectedExpense",
-        ) {
-            Text(it, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
-                style = MaterialTheme.typography.headlineSmall, color = colors.primary, fontWeight = FontWeight.Bold)
-        }
+        LedgerAmount(
+            comparison.current.expense, currency,
+            MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+            color = colors.primary,
+        )
         comparison.expenseChange.percent?.let { delta ->
             val increased = delta.signum() > 0
             val ink = when {
@@ -87,9 +91,11 @@ internal fun ExpenseChart(
         }
         Row(
             Modifier.fillMaxWidth().selectableGroup().drawBehind {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
                 repeat(4) { line ->
-                    val y = 112.dp.toPx() * line / 3
-                    drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    val y = 16.dp.toPx() + 96.dp.toPx() * line / 3
+                    drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
+                        pathEffect = if (line < 3) dash else null)
                 }
             },
         ) {
@@ -99,35 +105,42 @@ internal fun ExpenseChart(
                     if (revealed) bar.amount.toFloat() / peak else 0f,
                     tween(550, delayMillis = index * 38), label = "expenseHeight",
                 )
+                val focus by animateFloatAsState(
+                    if (active) 1f else 0f, WalletMotion.SmoothSpring, label = "monthFocus",
+                )
                 val tint by animateColorAsState(
-                    if (active) colors.primary else colors.primary.copy(alpha = .33f), label = "expenseTint",
+                    if (active) colors.primary else lerp(colors.surface, colors.primary, .53f),
+                    label = "expenseTint",
                 )
                 val description = stringResource(R.string.transaction_chart_month,
                     bar.month.format(monthFormat), MoneyFormatter.format(bar.amount, currency))
                 Column(
                     Modifier.weight(1f).clip(MaterialTheme.shapes.extraSmall)
+                        .drawBehind { drawRect(colors.primary.copy(alpha = .085f * focus.coerceIn(0f, 1f))) }
                         .selectable(active, enabled = bar.selectable, role = Role.Tab) { onSelect(bar.month) }
                         .semantics { contentDescription = description },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Canvas(Modifier.fillMaxWidth(.55f).height(112.dp)) {
-                        val height = ratio * size.height
+                    Canvas(Modifier.fillMaxWidth().height(112.dp)) {
+                        val height = ratio * (size.height - 16.dp.toPx())
                         val top = size.height - height
+                        val width = size.width * (.50f + .14f * focus)
+                        val highlight = lerp(tint, finance.heroGlow, .40f * focus.coerceIn(0f, 1f))
                         if (height > 0f) drawRoundRect(
-                            brush = Brush.verticalGradient(listOf(tint, tint.copy(alpha = tint.alpha * .68f)), startY = top),
-                            topLeft = Offset(0f, top), size = Size(size.width, height), cornerRadius = CornerRadius(6.dp.toPx()),
+                            brush = Brush.verticalGradient(listOf(highlight, tint), startY = top),
+                            topLeft = Offset(center.x - width / 2, top), size = Size(width, height),
+                            cornerRadius = CornerRadius(8.dp.toPx()),
                         )
                         if (active) {
-                            val inside = top < 10.dp.toPx()
-                            drawCircle(if (inside) colors.onPrimary else colors.primary, 3.dp.toPx(),
-                                Offset(center.x, if (inside) top + 6.dp.toPx() else top - 6.dp.toPx()))
+                            val point = Offset(center.x, top - 8.dp.toPx())
+                            drawCircle(colors.primary, 4.dp.toPx(), point, style = Stroke(2.dp.toPx()))
                         }
                     }
                     Text(bar.month.monthValue.toString().padStart(2, '0'),
-                        Modifier.padding(top = 6.dp).background(if (active) colors.primaryContainer else Color.Transparent, CircleShape)
-                            .padding(horizontal = 5.dp, vertical = 4.dp),
+                        Modifier.padding(top = 6.dp).background(if (active) colors.primary else Color.Transparent, CircleShape)
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) colors.primary else colors.onSurfaceVariant)
+                        color = if (active) colors.onPrimary else colors.onSurfaceVariant, maxLines = 1)
                 }
             }
         }

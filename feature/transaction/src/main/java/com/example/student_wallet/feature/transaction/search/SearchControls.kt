@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.transaction.search
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -7,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -27,8 +28,11 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.CategoryOptionIcon
 import com.example.student_wallet.feature.transaction.ui.LedgerPicker
+import com.example.student_wallet.feature.transaction.ui.OptionEmoji
 import com.example.student_wallet.feature.transaction.ui.SheetHeading
+import com.example.student_wallet.feature.transaction.ui.emoji
 import com.example.student_wallet.feature.transaction.ui.label
 import java.time.Instant
 import java.time.LocalDate
@@ -146,9 +150,10 @@ internal fun SearchFilterSheet(
                     label = stringResource(R.string.transaction_category),
                     value = categories.find { it.id == categoryId }?.name ?: all,
                     options = listOf(null) + categories,
-                    optionText = { category -> category?.let { "${it.emoji} ${it.name}" } ?: all },
+                    selected = categories.find { it.id == categoryId },
+                    optionText = { it?.name ?: all },
                     selectedColorHex = categories.find { it.id == categoryId }?.colorHex,
-                    optionColorHex = { it?.colorHex },
+                    optionIcon = { CategoryOptionIcon(it) },
                 ) { categoryId = it?.id }
                 Text(stringResource(R.string.transaction_period), style = MaterialTheme.typography.titleSmall)
                 val today = LocalDate.now()
@@ -183,14 +188,15 @@ internal fun SearchFilterSheet(
                     )
                 }
                 if (invalidDates) Text(stringResource(R.string.transaction_invalid_dates), color = MaterialTheme.colorScheme.error)
-                OutlinedButton(
-                    onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth(),
+                FilledTonalButton(
+                    onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = MaterialTheme.shapes.small,
                 ) {
                     Icon(Icons.Default.Tune, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.transaction_advanced), modifier = Modifier.weight(1f))
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                    val angle by animateFloatAsState(if (expanded) 180f else 0f, label = "advancedFilters")
+                    Icon(Icons.Default.ExpandMore, null, Modifier.graphicsLayer { rotationZ = angle })
                 }
                 androidx.compose.animation.AnimatedVisibility(visible = expanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -220,6 +226,7 @@ internal fun SearchFilterSheet(
                                 FilterChip(
                                     selected = method in payments,
                                     onClick = { payments = if (method in payments) payments - method else payments + method },
+                                    leadingIcon = { OptionEmoji(method.emoji()) },
                                     label = { Text(method.label()) },
                                 )
                             }

@@ -42,7 +42,7 @@ internal fun LedgerSnackbar(data: SnackbarData) {
     LaunchedEffect(progress) { progress.animateTo(1f, tween(880)) }
     Snackbar(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = MaterialTheme.shapes.small, containerColor = Color(0xFF064B39), contentColor = Color.White,
+        shape = MaterialTheme.shapes.small, containerColor = LedgerColors.Ink, contentColor = Color.White,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
@@ -51,7 +51,7 @@ internal fun LedgerSnackbar(data: SnackbarData) {
                     repeat(8) { i ->
                         val angle = i * Math.PI / 4
                         val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                        val tint = if (i % 2 == 0) Color(0xFFFFD58C) else Color(0xFF85FFDC)
+                        val tint = if (i % 2 == 0) LedgerColors.Apricot else LedgerColors.Mint
                         drawWalletSparkle(center + direction * (12 + 13 * t).dp.toPx(),
                             (3.5f * sin(Math.PI * t)).toFloat().dp.toPx(), tint)
                     }
@@ -61,7 +61,7 @@ internal fun LedgerSnackbar(data: SnackbarData) {
                     scaleX = scale
                     scaleY = scale
                     rotationZ = -35f * (1 - scale)
-                }.background(Color(0xFFAEFAD9), CircleShape).padding(4.dp), tint = Color(0xFF064B39))
+                }.background(LedgerColors.Mint, CircleShape).padding(4.dp), tint = LedgerColors.Ink)
             }
             Text(data.visuals.message, style = MaterialTheme.typography.titleSmall)
         }

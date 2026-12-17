@@ -42,7 +42,7 @@ class ImportFlowTest {
                 }
             }
             compose.runOnIdle { vm.open(Uri.fromFile(file)) }
-            compose.waitUntil(15000) { !vm.state.value.busy }
+            compose.waitUntil(15000) { compose.runOnIdle { !vm.state.value.busy } }
             compose.onNodeWithText("Hợp lệ 2 · Trùng 1 · Lỗi 1").assertExists()
             val id = runBlocking {
                 assertEquals(0, repository.observeTransactions().first().size)
@@ -50,14 +50,14 @@ class ImportFlowTest {
             }
             runBlocking { check(repository.softDelete(id)) }
             compose.onNodeWithText("Xác nhận nhập (2)").performClick()
-            compose.waitUntil(15000) { !vm.state.value.busy }
+            compose.waitUntil(15000) { compose.runOnIdle { !vm.state.value.busy } }
             compose.onNodeWithText("Chờ hết thời gian hoàn tác để nhập sao kê.").assertExists()
             runBlocking {
                 assertEquals(0, repository.observeTransactions().first().size)
                 check(repository.restore(id))
             }
             compose.onNodeWithText("Xác nhận nhập (2)").performClick()
-            compose.waitUntil(15000) { !vm.state.value.busy }
+            compose.waitUntil(15000) { compose.runOnIdle { !vm.state.value.busy } }
             compose.onNodeWithText("Đã nhập thành công · 1 giao dịch").assertExists()
             runBlocking { assertEquals(2, repository.observeTransactions().first().size) }
         } finally {

@@ -236,29 +236,33 @@ fun StudentWalletMainScreen(
         WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
+    val assistant: @Composable () -> Unit = {
+        AssistantLauncher(
+            visible = showAssistantFab,
+            isHome = currentRoute == AppRoutes.HOME,
+            isBudgetOpen = currentRoute == AppRoutes.BUDGET,
+            isFirstWalletVisit = isFirstWalletVisit,
+            onOpenAssistant = {
+                navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
+            },
+            onOpenMealSuggestions = {
+                navController.navigate("${AppRoutes.ASSISTANT}?${AppRoutes.SHOW_MEAL_SUGGESTIONS}=true") {
+                    launchSingleTop = true
+                }
+            },
+            onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            Column(
+            if (currentRoute != AppRoutes.TRANSACTION) Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                AssistantLauncher(
-                    visible = showAssistantFab,
-                    isHome = currentRoute == AppRoutes.HOME,
-                    isBudgetOpen = currentRoute == AppRoutes.BUDGET,
-                    isFirstWalletVisit = isFirstWalletVisit,
-                    onOpenAssistant = {
-                        navController.navigate(AppRoutes.ASSISTANT) { launchSingleTop = true }
-                    },
-                    onOpenMealSuggestions = {
-                        navController.navigate("${AppRoutes.ASSISTANT}?${AppRoutes.SHOW_MEAL_SUGGESTIONS}=true") {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
-                )
+                assistant()
                 AnimatedVisibility(
                     visible = showFab,
                     enter = scaleIn(WalletMotion.SnappySpring) + fadeIn(tween(180)),
@@ -337,6 +341,7 @@ fun StudentWalletMainScreen(
                 TransactionScreen(
                     openEntryRequest = transactionEntryRequest,
                     isAppLocked = isAppLocked,
+                    assistant = assistant,
                     pendingTransactionDetailId = pendingTransactionDetailId,
                     onConsumeTransactionDetail = { pendingTransactionDetailId = null },
                 )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -61,11 +62,24 @@ internal fun TransactionDetails(
         ) {
             SheetHeading(stringResource(R.string.transaction_details), !busy, onDismiss)
             LedgerHero {
-                CategoryBadge(transaction.categoryEmoji, onHero = true, colorHex = categoryColorHex)
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CategoryBadge(transaction.categoryEmoji, onHero = true, colorHex = categoryColorHex)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        transaction.type.label(),
+                        Modifier.background(if (transaction.type == TransactionType.INCOME) LedgerColors.Mint else LedgerColors.Apricot, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = LedgerColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    )
+                }
                 Text(transaction.note.ifBlank { transaction.categoryName }, style = MaterialTheme.typography.titleMedium)
                 Text(MoneyFormatter.formatSigned(transaction.amount, transaction.type == TransactionType.INCOME, currency),
                     modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
-                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold,
+                    color = if (transaction.type == TransactionType.INCOME) LedgerColors.Mint else LedgerColors.Apricot)
             }
             AnimatedEntrance(index = 1) {
                 LedgerPanel {
@@ -83,13 +97,13 @@ internal fun TransactionDetails(
                     }
                 }
             }
-            FilledTonalButton(onClick = onEdit, enabled = !busy, shape = MaterialTheme.shapes.small,
+            Button(onClick = onEdit, enabled = !busy, shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Icon(Icons.Outlined.Edit, null, Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.transaction_edit))
             }
-            OutlinedButton(onClick = onCreateSimilar, enabled = !busy, shape = MaterialTheme.shapes.small,
+            FilledTonalButton(onClick = onCreateSimilar, enabled = !busy, shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Icon(Icons.Outlined.ContentCopy, null, Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
@@ -110,7 +124,8 @@ internal fun TransactionDetails(
 private fun DetailRow(icon: ImageVector, label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(icon, null, Modifier.size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .padding(6.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(value, Modifier.weight(1.5f), textAlign = TextAlign.End, style = MaterialTheme.typography.titleSmall)
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.SouthWest
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,7 +46,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +56,8 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.LedgerAmount
+import com.example.student_wallet.feature.transaction.ui.LedgerColors
 import com.example.student_wallet.feature.transaction.ui.LedgerHero
 import com.example.student_wallet.feature.transaction.ui.LedgerPanel
 import com.example.student_wallet.feature.transaction.ui.SheetHeading
@@ -72,7 +77,7 @@ fun MonthlyTrendsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -105,86 +110,121 @@ fun MonthlyTrendsScreen(
                     }
                 }
                 item { ExpenseChart(state.bars, comparison, state.currency, viewModel::selectBar) }
-                item {
-                    Text(stringResource(R.string.transaction_trends_compare_with, comparison.month.minusMonths(1).label()),
-                        style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(when {
-                        comparison.month == state.currentMonth -> R.string.transaction_trends_partial_month
-                        comparison.month > state.currentMonth!! -> R.string.transaction_trends_future_month
-                        else -> R.string.transaction_trends_recorded_data
-                    }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item { MonthlySummary(comparison, state.currency) }
+                if (comparison.current.count > 0 || comparison.previous.count > 0) {
+                    item { MonthlyBreakdown(comparison, state.currency, state.currentMonth) }
                 }
-                if (comparison.current.count == 0) item {
-                    Text(stringResource(R.string.transaction_trends_empty), style = MaterialTheme.typography.bodyLarge)
-                }
-                item {
-                    ComparisonCard(stringResource(R.string.transaction_income), comparison.incomeChange, state.currency)
-                }
-                item {
-                    ComparisonCard(stringResource(R.string.transaction_expense), comparison.expenseChange, state.currency)
-                }
-                item { SavingsCard(comparison, state.currency) }
-                item { InsightsCard(comparison) }
             }
         }
     }
 }
 
 @Composable
-private fun ComparisonCard(title: String, change: MetricChange, currency: CurrencyOption) {
+internal fun MonthlySummary(comparison: MonthlyComparison, currency: CurrencyOption) {
+    val totals = comparison.current
+    if (totals.count == 0) {
+        Text(stringResource(R.string.transaction_trends_empty), style = MaterialTheme.typography.bodyLarge)
+        return
+    }
+    val rate = totals.savingsRate
+    val previousRate = comparison.previous.savingsRate
+    val accent = if (totals.net < 0) LedgerColors.Apricot else LedgerColors.Mint
+    LedgerHero {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp), tint = accent)
+                Text(stringResource(when {
+                    totals.net < 0 -> R.string.transaction_trends_deficit
+                    totals.net > 0 -> R.string.transaction_trends_surplus
+                    else -> R.string.transaction_trends_balanced
+                }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Text(stringResource(R.string.transaction_trends_record_count, totals.count),
+                Modifier.background(Color.White.copy(alpha = .12f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium)
+        }
+        AnimatedContent(MoneyFormatter.format(totals.net, currency),
+            transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "net") {
+            Text(it, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, color = accent,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color.White.copy(alpha = .22f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.transaction_trends_savings_rate), style = MaterialTheme.typography.labelLarge)
+                if (rate != null) {
+                    Text(stringResource(R.string.transaction_trends_percent, rate.label()),
+                        Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, color = accent,
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                } else {
+                    Text(stringResource(R.string.transaction_trends_no_income), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (previousRate != null) {
+                    Text(stringResource(R.string.transaction_trends_previous_value,
+                        stringResource(R.string.transaction_trends_percent, previousRate.label())),
+                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .84f))
+                }
+            }
+            if (rate != null && rate.signum() >= 0 && LocalDensity.current.fontScale <= 1.2f) SavingsRing(rate)
+        }
+    }
+}
+
+@Composable
+internal fun MonthlyBreakdown(comparison: MonthlyComparison, currency: CurrencyOption, currentMonth: YearMonth?) {
     LedgerPanel {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        MetricRow(stringResource(R.string.transaction_trends_selected_month), MoneyFormatter.format(change.current, currency))
-        MetricRow(stringResource(R.string.transaction_trends_baseline_month), MoneyFormatter.format(change.previous, currency))
-        HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(R.string.transaction_trends_compare_with, comparison.month.label(), comparison.month.minusMonths(1).label()),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            val note = when {
+                comparison.month == currentMonth -> R.string.transaction_trends_partial_month
+                currentMonth != null && comparison.month > currentMonth -> R.string.transaction_trends_future_month
+                else -> null
+            }
+            if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ComparisonMetric(comparison.incomeChange, currency, income = true)
+        HorizontalDivider(color = MaterialTheme.financeColors.cardBorder)
+        ComparisonMetric(comparison.expenseChange, currency, income = false)
+    }
+}
+
+@Composable
+private fun ComparisonMetric(change: MetricChange, currency: CurrencyOption, income: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (income) colors.primary else MaterialTheme.financeColors.expense
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (income) Icons.Outlined.SouthWest else Icons.Outlined.NorthEast, null,
+            Modifier.background(tint.copy(alpha = .10f), CircleShape).padding(6.dp).size(18.dp), tint = tint)
+        Text(stringResource(if (income) R.string.transaction_income else R.string.transaction_expense),
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
+    LedgerAmount(change.current, currency,
+        MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), tint)
+    Text(stringResource(R.string.transaction_trends_previous_value, MoneyFormatter.format(change.previous, currency)),
+        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    change.percent?.let { percent ->
         val difference = MoneyFormatter.format(kotlin.math.abs(change.difference), currency)
-        val percent = change.percent
-        Text(when {
+        val label = when {
             change.difference == 0L -> stringResource(R.string.transaction_trends_unchanged)
-            percent == null -> stringResource(R.string.transaction_trends_new_amount, difference)
             change.difference > 0 -> stringResource(R.string.transaction_trends_increase, difference, percent.abs().label())
             else -> stringResource(R.string.transaction_trends_decrease, difference, percent.abs().label())
-        }, style = MaterialTheme.typography.bodyMedium)
-        if (change.previous == 0L) {
-            Text(stringResource(R.string.transaction_trends_no_baseline), style = MaterialTheme.typography.bodySmall)
         }
+        val ink = when {
+            change.difference == 0L -> colors.onSurfaceVariant
+            (change.difference > 0L) == income -> colors.primary
+            else -> MaterialTheme.financeColors.expense
+        }
+        Text(label, Modifier.background(ink.copy(alpha = .09f), MaterialTheme.shapes.small)
+            .padding(horizontal = 10.dp, vertical = 6.dp), color = ink,
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 
-@Composable
-private fun SavingsCard(comparison: MonthlyComparison, currency: CurrencyOption) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LedgerHero {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.transaction_trends_net), style = MaterialTheme.typography.labelLarge)
-                    AnimatedContent(MoneyFormatter.format(comparison.current.net, currency),
-                        transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "net") {
-                        Text(it, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-                val rate = comparison.current.savingsRate
-                if (rate != null && rate.signum() >= 0 && LocalDensity.current.fontScale <= 1.2f) {
-                    SavingsRing(rate)
-                }
-            }
-        }
-        LedgerPanel {
-            MetricRow(stringResource(R.string.transaction_trends_savings_rate),
-                comparison.current.savingsRate?.let { stringResource(R.string.transaction_trends_percent, it.label()) }
-                    ?: stringResource(R.string.transaction_trends_undefined))
-            MetricRow(stringResource(R.string.transaction_trends_baseline_rate),
-                comparison.previous.savingsRate?.let { stringResource(R.string.transaction_trends_percent, it.label()) }
-                    ?: stringResource(R.string.transaction_trends_undefined))
-            Text(stringResource(R.string.transaction_trends_formula), style = MaterialTheme.typography.bodySmall)
-            if (comparison.current.income == 0L) {
-                Text(stringResource(R.string.transaction_trends_no_income), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
 
 @Composable
 private fun SavingsRing(rate: BigDecimal) {
@@ -201,46 +241,7 @@ private fun SavingsRing(rate: BigDecimal) {
             drawCircle(Color.White.copy(alpha = .18f), style = stroke)
             if (sweep > 0f) drawArc(mint, -90f, sweep, false, style = stroke)
         }
-        Text(stringResource(R.string.transaction_trends_percent, rate.label()),
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun InsightsCard(comparison: MonthlyComparison) {
-    LedgerPanel {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(8.dp))
-            Text(stringResource(R.string.transaction_trends_insights), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold)
-        }
-        if (comparison.current.count == 0) {
-            Text(stringResource(R.string.transaction_trends_no_insight))
-        } else {
-            Text(stringResource(when {
-                comparison.previous.count == 0 -> R.string.transaction_trends_first_period
-                comparison.expenseChange.difference > 0 -> R.string.transaction_trends_expense_up
-                comparison.expenseChange.difference < 0 -> R.string.transaction_trends_expense_down
-                else -> R.string.transaction_trends_expense_stable
-            }))
-            Text(stringResource(when {
-                comparison.current.net < 0 -> R.string.transaction_trends_deficit
-                comparison.current.net > 0 -> R.string.transaction_trends_surplus
-                else -> R.string.transaction_trends_balanced
-            }))
-        }
-        Text(pluralStringResource(R.plurals.transaction_trends_record_count, comparison.current.count, comparison.current.count))
-    }
-}
-
-@Composable
-private fun MetricRow(title: String, value: String) {
-    // Stack labels and values to remain readable at large system font sizes.
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Icon(Icons.Outlined.Savings, null, Modifier.size(28.dp), tint = mint)
     }
 }
 

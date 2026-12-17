@@ -41,6 +41,30 @@ class RecurringUiTest {
         compose.runOnIdle { assertEquals(MonthlyExpense("Tiền phòng", 3500000, 1, 1, PaymentMethod.CASH), added) }
     }
 
+    @Test fun pickersShowCurrentSelectionAndKeepItOnDismiss() {
+        compose.setContent {
+            Student_walletTheme {
+                RecurringContent(emptyList(), categories, CurrencyOption.VND, ScheduleAction(), {}, {}, {})
+            }
+        }
+        val payment = compose.onNodeWithText("Thanh toán")
+        payment.performScrollTo().performClick()
+        compose.onNode(hasText("Tiền mặt") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("Chuyển khoản").performClick()
+        payment.performScrollTo().performClick()
+        compose.onNode(hasText("Chuyển khoản") and isSelected()).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Đóng") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Chuyển khoản").assertExists()
+
+        val day = compose.onNodeWithText("Ngày hằng tháng")
+        day.performScrollTo().performClick()
+        compose.onNode(hasText("1") and isSelected()).assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog())).performScrollToIndex(30)
+        compose.onNodeWithText("31").assertIsDisplayed().performClick()
+        day.performScrollTo().performClick()
+        compose.onNode(hasText("31") and isSelected()).assertIsDisplayed()
+    }
+
     @Test fun removalRequiresConfirmation() {
         val plan = MonthlyExpense("Tiền phòng", 3500000, 31, 1, PaymentMethod.CASH)
             .start(ZonedDateTime.parse("2028-02-01T12:00:00+07:00"))

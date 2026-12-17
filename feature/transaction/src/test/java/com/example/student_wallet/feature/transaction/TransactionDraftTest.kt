@@ -51,12 +51,20 @@ class TransactionDraftTest {
     @Test fun hasUnsavedChangesTracksNewEditAndRevert() {
         val emptyNew = TransactionDraft(timestamp = 100L)
         assertFalse(emptyNew.hasUnsavedChanges)
+        assertTrue(emptyNew.copy(categoryId = 41).hasUnsavedChanges)
+        assertTrue(emptyNew.copy(type = TransactionType.INCOME).hasUnsavedChanges)
+        assertTrue(emptyNew.copy(paymentMethod = PaymentMethod.MOMO).hasUnsavedChanges)
+        assertTrue(emptyNew.copy(timestamp = 200L).hasUnsavedChanges)
+        assertFalse(emptyNew.copy(timestamp = 200L).copy(timestamp = 100L).hasUnsavedChanges)
         assertTrue(emptyNew.copy(expression = "50000").hasUnsavedChanges)
         assertTrue(emptyNew.copy(note = "Cà phê").hasUnsavedChanges)
 
         val original = Transaction(19, 50_000, TransactionType.EXPENSE, 41, "Ăn uống", "🍜", "Cũ", PaymentMethod.MOMO, 123, null)
         val editDraft = TransactionDraft.from(original)
         assertFalse(editDraft.hasUnsavedChanges)
+        assertTrue(editDraft.copy(categoryId = 72).hasUnsavedChanges)
+        assertTrue(editDraft.copy(timestamp = 456).hasUnsavedChanges)
+        assertTrue(editDraft.copy(paymentMethod = PaymentMethod.CASH).hasUnsavedChanges)
 
         val modified = editDraft.copy(expression = "60000")
         assertTrue(modified.hasUnsavedChanges)
