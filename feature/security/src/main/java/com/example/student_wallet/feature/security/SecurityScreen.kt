@@ -97,6 +97,7 @@ import com.example.student_wallet.feature.security.ui.AppLockSettingsCard
 import com.example.student_wallet.feature.security.ui.BackupCreateSheet
 import com.example.student_wallet.feature.security.ui.BackupRestoreCard
 import com.example.student_wallet.feature.security.ui.BackupRestoreSheet
+import com.example.student_wallet.feature.security.ui.WalletRecoveryNotice
 import com.example.student_wallet.feature.security.ui.CategoryColorsPage
 import com.example.student_wallet.feature.security.ui.HomeWidgetCard
 import com.example.student_wallet.feature.security.ui.PinSetupSheet
@@ -180,6 +181,16 @@ fun SecurityScreen(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
+                is SecurityEffect.SettingWriteFailed -> {
+                    val settingLabel = when (effect.setting) {
+                        SecuritySetting.THEME -> context.getString(R.string.security_setting_theme)
+                        SecuritySetting.CURRENCY -> context.getString(R.string.security_setting_currency)
+                        SecuritySetting.DYNAMIC_COLOR -> context.getString(R.string.security_setting_dynamic_color)
+                        SecuritySetting.BIOMETRIC_LOCK -> context.getString(R.string.security_setting_biometric)
+                        SecuritySetting.AUTO_LOCK_DELAY -> context.getString(R.string.security_setting_auto_lock)
+                    }
+                    snackbarHostState.showSnackbar(context.getString(R.string.security_setting_save_failed, settingLabel))
+                }
                 is SecurityEffect.LaunchCreateDocument -> {
                     createDocumentLauncher.launch(effect)
                 }
@@ -342,12 +353,22 @@ internal fun SecurityContent(
                             )
                         }
                         WalletSettingsPage.BACKUP -> item {
-                            BackupRestoreCard(
-                                transactionCount = uiState.totalTransactionCount,
-                                isBusy = uiState.isBackupBusy,
-                                onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
-                                onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
+                                BackupRestoreCard(
+                                    transactionCount = uiState.totalTransactionCount,
+                                    isBusy = uiState.isBackupBusy,
+                                    recoveryPending = uiState.recoveryPending,
+                                    onCreateBackupClick = { onIntent(SecurityIntent.OpenCreateBackupSheet) },
+                                    onRestoreBackupClick = { onIntent(SecurityIntent.RequestOpenBackupPicker) },
+                                )
+                                if (uiState.recoveryPending) {
+                                    WalletRecoveryNotice(
+                                        isBusy = uiState.isBackupBusy,
+                                        error = uiState.recoveryError,
+                                        onRetry = { onIntent(SecurityIntent.RetryWalletRecovery) },
+                                    )
+                                }
+                            }
                         }
                         WalletSettingsPage.WIDGET -> item {
                             HomeWidgetCard(

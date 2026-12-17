@@ -1,3 +1,13 @@
 <resources>
+    <string name="budget_accessible_all_categories">Tất cả danh mục</string>
+    <string name="budget_accessible_summary">Phân tích chi tiêu. Kỳ %1$s đến %2$s. Danh mục %3$s. Tổng chi %4$s.</string>
+    <string name="budget_accessible_summary_empty">Phân tích chi tiêu. Kỳ %1$s đến %2$s. Danh mục %3$s. Chưa có chi tiêu trong kỳ.</string>
+    <string name="budget_accessible_summary_title">Tóm tắt dễ đọc</string>
+    <string name="budget_accessible_expand">Xem giá trị theo ngày</string>
+    <string name="budget_accessible_collapse">Thu gọn giá trị theo ngày</string>
+    <string name="budget_accessible_expanded">Đang mở rộng</string>
+    <string name="budget_accessible_collapsed">Đang thu gọn</string>
+    <string name="budget_accessible_empty_period">Chưa có giao dịch chi tiêu trong kỳ.</string>
+    <string name="budget_accessible_empty_daily">Không có giá trị theo ngày cho kỳ này.</string>
     <string name="budget_bank_listener">StudentWallet · Nhận diện giao dịch ngân hàng</string>
 </resources>

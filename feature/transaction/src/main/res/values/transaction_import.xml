@@ -4,6 +4,9 @@
     <string name="transaction_import_hint">Chọn tệp CSV UTF-8 hoặc XLSX có tiêu đề ở dòng đầu. Tối đa 5 MB, 5.000 giao dịch. Dữ liệu được xử lý trên máy.</string>
     <string name="transaction_import_pick">Chọn tệp</string>
     <string name="transaction_import_error">Không đọc được sao kê. Kiểm tra định dạng, tiêu đề và giới hạn tệp.</string>
+    <string name="transaction_import_access_failure">Không thể mở tệp sao kê. Hãy chọn lại tệp và cấp quyền truy cập.</string>
+    <string name="transaction_import_invalid_failure">Tệp sao kê không hợp lệ hoặc không được hỗ trợ. Kiểm tra nội dung rồi chọn lại.</string>
+    <string name="transaction_import_unexpected_failure">Đã xảy ra lỗi khi xử lý sao kê. Hãy chọn lại tệp để thử lại.</string>
     <string name="transaction_import_date">Ngày giao dịch</string>
     <string name="transaction_import_skip">Bỏ qua</string>
     <string name="transaction_import_choose">Chọn cột</string>
@@ -16,6 +19,7 @@
     <string name="transaction_import_bad_date">Ngày không hợp lệ (dd/MM/yyyy hoặc yyyy-MM-dd)</string>
     <string name="transaction_import_duplicate">Trùng giao dịch</string>
     <string name="transaction_import_save">Xác nhận nhập (%1$d)</string>
+    <string name="transaction_import_retry_save">Thử lưu lại (%1$d)</string>
     <plurals name="transaction_import_done">
         <item quantity="other">Đã nhập thành công · %1$d giao dịch</item>
     </plurals>

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 internal fun BackupRestoreCard(
     transactionCount: Int,
     isBusy: Boolean,
+    recoveryPending: Boolean = false,
     onCreateBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
 ) {
@@ -64,7 +65,7 @@ internal fun BackupRestoreCard(
         }
         OutlinedButton(
             onClick = onRestoreBackupClick,
-            enabled = !isBusy,
+            enabled = !isBusy && !recoveryPending,
             shape = WalletSettingsControlShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
