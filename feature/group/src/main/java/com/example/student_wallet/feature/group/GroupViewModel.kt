@@ -116,7 +116,13 @@ class GroupViewModel(
                     bundle.hubSummaries.forEach { groupSummaryCache[it.group.id] = it }
 
                     _uiState.update { current ->
-                        applyDataBundle(current, bundle)
+                        runCatching { applyDataBundle(current, bundle) }
+                            .getOrElse { error ->
+                                current.copy(
+                                    isLoading = false,
+                                    loadError = error.message ?: "Không thể tải dữ liệu nhóm",
+                                )
+                            }
                     }
                 }
         }

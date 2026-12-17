@@ -8,6 +8,7 @@ import com.example.student_wallet.core.data.local.entity.GroupEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseItemEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseSplitEntity
+import com.example.student_wallet.core.data.local.entity.GroupExpenseWithDetails
 import com.example.student_wallet.core.data.local.entity.GroupMemberCrossRef
 import com.example.student_wallet.core.data.local.entity.GroupSettlementEntity
 import com.example.student_wallet.core.data.local.entity.MemberEntity
@@ -71,9 +72,7 @@ class OfflineGroupRepository(
                 groupDao.observeGroup(groupId),
                 groupDao.observeGroupMemberships(groupId),
                 groupDao.observeAllMembers(),
-                groupDao.observeGroupExpenses(groupId),
-                groupDao.observeGroupSplits(groupId),
-                groupDao.observeGroupItems(groupId),
+                groupDao.observeGroupExpensesWithDetails(groupId),
                 groupDao.observeGroupSettlements(groupId),
                 groupDao.observeGroupActivityEvents(groupId),
             ),
@@ -82,11 +81,9 @@ class OfflineGroupRepository(
                 ?: return@combine null
             val membershipEntities = values[1] as List<GroupMemberCrossRef>
             val memberEntities = values[2] as List<MemberEntity>
-            val expenseEntities = values[3] as List<GroupExpenseEntity>
-            val splitEntities = values[4] as List<GroupExpenseSplitEntity>
-            val itemEntities = values[5] as List<GroupExpenseItemEntity>
-            val settlementEntities = values[6] as List<GroupSettlementEntity>
-            val eventEntities = values[7] as List<GroupActivityEventEntity>
+            val expensesWithDetails = values[3] as List<GroupExpenseWithDetails>
+            val settlementEntities = values[4] as List<GroupSettlementEntity>
+            val eventEntities = values[5] as List<GroupActivityEventEntity>
 
             val memberById = memberEntities.associateBy { it.id }
             val resolvedMembers = membershipEntities.mapNotNull { crossRef ->
@@ -102,15 +99,12 @@ class OfflineGroupRepository(
                 )
             }
 
-            val splitsByExpense = splitEntities.groupBy { it.expenseId }
-            val itemsByExpense = itemEntities.groupBy { it.expenseId }
-
             GroupDetailSnapshot(
                 group = groupEntity.toDomain(resolvedMembers),
-                expenses = expenseEntities.map { expense ->
-                    expense.toDomain(
-                        shares = splitsByExpense[expense.id].orEmpty().map { it.toDomain() },
-                        items = itemsByExpense[expense.id].orEmpty().map { it.toDomain() },
+                expenses = expensesWithDetails.map { row ->
+                    row.expense.toDomain(
+                        shares = row.splits.sortedBy { it.id }.map { it.toDomain() },
+                        items = row.items.sortedBy { it.id }.map { it.toDomain() },
                     )
                 },
                 settlements = settlementEntities.map { it.toDomain() },

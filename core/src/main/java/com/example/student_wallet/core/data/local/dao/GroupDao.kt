@@ -4,11 +4,13 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.example.student_wallet.core.data.local.entity.GroupActivityEventEntity
 import com.example.student_wallet.core.data.local.entity.GroupEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseItemEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseSplitEntity
+import com.example.student_wallet.core.data.local.entity.GroupExpenseWithDetails
 import com.example.student_wallet.core.data.local.entity.GroupMemberCrossRef
 import com.example.student_wallet.core.data.local.entity.GroupSettlementEntity
 import com.example.student_wallet.core.data.local.entity.MemberEntity
@@ -33,6 +35,10 @@ interface GroupDao {
 
     @Query("SELECT * FROM group_expenses WHERE groupId = :groupId ORDER BY expenseAtMillis DESC, id DESC")
     fun observeGroupExpenses(groupId: Long): Flow<List<GroupExpenseEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM group_expenses WHERE groupId = :groupId ORDER BY expenseAtMillis DESC, id DESC")
+    fun observeGroupExpensesWithDetails(groupId: Long): Flow<List<GroupExpenseWithDetails>>
 
     @Query(
         """
