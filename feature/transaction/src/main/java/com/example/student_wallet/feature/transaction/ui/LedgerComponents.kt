@@ -6,11 +6,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -18,10 +20,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -38,6 +44,12 @@ import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
 
+internal object LedgerColors {
+    val Ink = Color(0xFF073C38)
+    val Mint = Color(0xFFA5F8D9)
+    val Apricot = Color(0xFFFFD2A4)
+}
+
 @Composable
 internal fun LedgerSegments(labels: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -47,7 +59,8 @@ internal fun LedgerSegments(labels: List<String>, selected: Int, enabled: Boolea
             Surface(
                 Modifier.fillMaxHeight().fillMaxWidth(1f / labels.size)
                     .graphicsLayer { translationX = position * size.width },
-                color = colors.surface, shape = MaterialTheme.shapes.extraSmall, shadowElevation = 1.dp,
+                color = colors.surface, shape = MaterialTheme.shapes.extraSmall, shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, colors.primary.copy(alpha = .28f)),
             ) {}
         }
         Row(Modifier.selectableGroup()) {
@@ -72,7 +85,7 @@ internal fun LedgerSegments(labels: List<String>, selected: Int, enabled: Boolea
 @Composable
 internal fun SheetHeading(title: String, enabled: Boolean = true, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = onBack, enabled = enabled) {
+        FilledTonalIconButton(onClick = onBack, enabled = enabled) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.transaction_close))
         }
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
@@ -83,8 +96,8 @@ internal fun SheetHeading(title: String, enabled: Boolean = true, onBack: () -> 
 @Composable
 internal fun LedgerPanel(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
@@ -96,29 +109,53 @@ internal fun LedgerHero(content: @Composable ColumnScope.() -> Unit) {
     val sweep = remember { Animatable(0f) }
     LaunchedEffect(Unit) { sweep.animateTo(1f, tween(880)) }
     Box(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .background(Brush.linearGradient(listOf(palette.balanceGradientMid, palette.balanceGradientStart)))
-            .drawBehind {
-                val x = (sweep.value * 1.8f - .4f) * size.width
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(palette.heroGlow.copy(alpha = .26f), Color.Transparent),
-                        center = Offset(size.width, 0f), radius = size.width * .68f,
-                    ),
-                    radius = size.width, center = Offset(size.width, 0f),
-                )
-                drawRect(Brush.linearGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = .09f), Color.Transparent),
-                    start = Offset(x - size.width * .24f, 0f), end = Offset(x + size.width * .24f, size.height * .25f),
-                ))
-            },
+        Modifier.fillMaxWidth()
+            .shadow(6.dp, MaterialTheme.shapes.medium, ambientColor = LedgerColors.Ink, spotColor = LedgerColors.Ink)
+            .border(1.dp, palette.heroGlow.copy(alpha = .28f), MaterialTheme.shapes.medium)
+            .ledgerBackdrop(palette.balanceGradientStart, palette.heroGlow, sweep.asState()),
     ) {
-        WalletOrnaments(Color.White.copy(alpha = .15f), Modifier.matchParentSize(), palette.heroGlow, animate = true)
+        WalletOrnaments(Color.White.copy(alpha = .11f), Modifier.matchParentSize(), palette.heroGlow, animate = true)
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
         }
     }
 }
+
+// Cache the curved paths and brushes. Only the highlight position changes during the entrance.
+internal fun Modifier.ledgerBackdrop(base: Color, glow: Color, sweep: State<Float>? = null) =
+    drawWithCache {
+        val w = size.width
+        val h = size.height
+        val background = Brush.linearGradient(
+            listOf(lerp(base, glow, .10f), LedgerColors.Ink, lerp(LedgerColors.Ink, glow, .16f)),
+            end = Offset(w, h * .7f),
+        )
+        val waves = List(5) { index ->
+            val y = h * (.74f + .075f * index)
+            Path().apply {
+                moveTo(0f, y)
+                cubicTo(w * .38f, y - h * .52f, w * .61f, y + h * .55f, w, y - h * .46f)
+                lineTo(w, h * 1.2f)
+                lineTo(0f, h * 1.2f)
+                close()
+            }
+        }
+        val edge = Stroke(width = 1.dp.toPx())
+        val shine = Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.White.copy(alpha = .085f), Color.Transparent),
+            startX = 0f, endX = w * .38f,
+        )
+        onDrawBehind {
+            drawRect(background)
+            waves.forEachIndexed { index, path ->
+                drawPath(path, glow.copy(alpha = .032f))
+                if (index == 0) drawPath(path, glow.copy(alpha = .16f), style = edge)
+            }
+            if (sweep != null && sweep.value < 1f) {
+                translate(left = (1.4f * sweep.value - .4f) * w) { drawRect(shine) }
+            }
+        }
+    }
 
 @Composable
 internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Long? = null) {
@@ -129,7 +166,7 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Lon
         "🍜", "🍴" -> Icons.Outlined.Restaurant to colors.primary
         "☕" -> Icons.Outlined.LocalCafe to amber
         "🚌" -> Icons.Outlined.DirectionsBus to amber
-        "📚" -> Icons.Outlined.MenuBook to colors.tertiary
+        "📚" -> Icons.AutoMirrored.Outlined.MenuBook to colors.tertiary
         "🏠" -> Icons.Outlined.Home to colors.tertiary
         "🛒" -> Icons.Outlined.ShoppingBag to (if (dark) Color(0xFFE1A693) else Color(0xFFA35E48))
         "🎮" -> Icons.Outlined.SportsEsports to (if (dark) Color(0xFFCDB8F5) else Color(0xFF7355A3))
@@ -137,7 +174,12 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Lon
         else -> null to colors.primary
     }
     val categoryColor = colorHex?.let { Color(it) }
-    val tint = categoryColor?.let { if (dark) lerp(it, Color.White, .36f) else it } ?: defaultTint
+    val tint = when {
+        categoryColor == null -> defaultTint
+        dark && categoryColor.luminance() < .35f -> lerp(categoryColor, Color.White, .56f)
+        !dark && categoryColor.luminance() > .18f -> lerp(categoryColor, LedgerColors.Ink, .55f)
+        else -> categoryColor
+    }
     val motion = if (onHero && !LocalInspectionMode.current) {
         val pop = remember(emoji) { Animatable(.55f) }
         LaunchedEffect(pop) { pop.animateTo(1f, WalletMotion.GentleSpring) }
@@ -149,7 +191,10 @@ internal fun CategoryBadge(emoji: String, onHero: Boolean = false, colorHex: Lon
     } else Modifier
     Box(
         Modifier.size(if (onHero) 50.dp else 38.dp).then(motion)
-            .background(if (onHero) Color.White.copy(alpha = .17f) else tint.copy(alpha = .12f), MaterialTheme.shapes.extraSmall),
+            .background(Brush.linearGradient(if (onHero) {
+                listOf(Color.White.copy(alpha = .25f), Color.White.copy(alpha = .10f))
+            } else listOf(tint.copy(alpha = .18f), tint.copy(alpha = .07f))), MaterialTheme.shapes.small)
+            .border(1.dp, (if (onHero) Color.White else tint).copy(alpha = .18f), MaterialTheme.shapes.small),
         contentAlignment = Alignment.Center,
     ) {
         if (icon == null) Text(emoji) else Icon(icon, null, Modifier.size(22.dp), tint = if (onHero) Color.White else tint)
