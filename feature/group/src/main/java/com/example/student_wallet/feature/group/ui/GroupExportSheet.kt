@@ -1,0 +1,222 @@
+package com.example.student_wallet.feature.group.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.ui.components.FinoraCard
+import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.ExportSheetState
+import com.example.student_wallet.feature.group.GroupIntent
+import com.example.student_wallet.feature.group.R
+
+/**
+ * Offline settlement report export sheet (Feature 23):
+ * lets the user choose PDF, Excel (.xlsx), or CSV generated via `:core`'s shared `ReportExporter`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GroupExportSheet(
+    state: ExportSheetState,
+    onIntent: (GroupIntent) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { onIntent(GroupIntent.DismissExportSheet) },
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        GroupExportSheetContent(state = state, onIntent = onIntent)
+    }
+}
+
+@Composable
+internal fun GroupExportSheetContent(
+    state: ExportSheetState,
+    onIntent: (GroupIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.group_action_export),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Tạo tệp ngoại tuyến ngay trên thiết bị, bao gồm số dư từng thành viên và đề xuất trả nợ tối ưu.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        ExportFormat.entries.forEach { format ->
+            val selected = format == state.selectedFormat
+            val icon: ImageVector
+            val subtitle: String
+            when (format) {
+                ExportFormat.PDF -> {
+                    icon = Icons.Rounded.PictureAsPdf
+                    subtitle = "Trình bày đẹp, sẵn sàng in hoặc gửi Zalo / Messenger"
+                }
+                ExportFormat.XLSX -> {
+                    icon = Icons.Rounded.TableChart
+                    subtitle = "Bảng tính Excel chuẩn để đối soát chi tiết từng khoản"
+                }
+                ExportFormat.CSV -> {
+                    icon = Icons.Rounded.Description
+                    subtitle = "Tệp văn bản UTF-8 nhẹ, tương thích mọi ứng dụng"
+                }
+            }
+            FinoraCard(
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(14.dp),
+                borderColor = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.financeColors.cardBorder
+                },
+                onClick = { onIntent(GroupIntent.SelectExportFormat(format)) },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = format.displayLabel,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = state.errorMessage != null) {
+            state.errorMessage?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        Button(
+            onClick = { onIntent(GroupIntent.TriggerExportReport) },
+            enabled = !state.isExporting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(22.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            if (state.isExporting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Đang xuất báo cáo…")
+            } else {
+                Icon(Icons.Rounded.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Xuất & Chia sẻ ${state.selectedFormat.displayLabel}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GroupExportSheetLightPreview() {
+    Student_walletTheme(darkTheme = false) {
+        Surface {
+            GroupExportSheetContent(
+                state = ExportSheetState(groupId = 1L, selectedFormat = ExportFormat.PDF),
+                onIntent = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GroupExportSheetDarkPreview() {
+    Student_walletTheme(darkTheme = true) {
+        Surface {
+            GroupExportSheetContent(
+                state = ExportSheetState(groupId = 1L, selectedFormat = ExportFormat.XLSX),
+                onIntent = {},
+            )
+        }
+    }
+}

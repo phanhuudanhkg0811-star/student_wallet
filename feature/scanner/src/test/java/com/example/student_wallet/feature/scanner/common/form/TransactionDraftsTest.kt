@@ -20,6 +20,21 @@ class TransactionDraftsTest {
     fun `amount keeps digits only`() {
         assertEquals("1250000", TransactionDrafts.sanitizeAmountText("1.250.000 đ"))
         assertEquals("", TransactionDrafts.sanitizeAmountText("000"))
+        assertEquals("100", TransactionDrafts.sanitizeAmountText("000100"))
+    }
+
+    @Test
+    fun `parses only whole VND amounts without truncating digits`() {
+        for (input in listOf("68000", "68.000 đ", "68 000", "68,000", "68\u00A0000 ₫", "68.000 VND")) {
+            assertEquals(68_000L, TransactionDrafts.parseAmount(input))
+        }
+        for (input in listOf("68.000,00", "68000.00", "68,00", "6.800.00", "-68000", "+68000")) {
+            assertEquals(input, TransactionDrafts.sanitizeAmountText(input))
+            assertNull(TransactionDrafts.parseAmount(input))
+        }
+        val overLimit = "12345678901234567890"
+        assertEquals(overLimit, TransactionDrafts.sanitizeAmountText(overLimit))
+        assertNull(TransactionDrafts.parseAmount(overLimit))
     }
 
     @Test
@@ -28,6 +43,7 @@ class TransactionDraftsTest {
         assertNull(TransactionDrafts.parseAmount("999000001"))
         assertNull(TransactionDrafts.parseAmount(""))
         assertNull(TransactionDrafts.parseAmount("0"))
+        assertEquals(100L, TransactionDrafts.parseAmount("000100"))
     }
 
     @Test

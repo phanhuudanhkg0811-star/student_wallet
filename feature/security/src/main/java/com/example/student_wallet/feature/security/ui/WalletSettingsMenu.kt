@@ -54,7 +54,7 @@ import com.example.student_wallet.core.ui.components.WalletLogo
 
 internal enum class WalletSettingsPage(val title: String) {
     OVERVIEW("Cài đặt"),
-    CATEGORY_COLORS("Màu danh mục"),
+    CATEGORY_COLORS("Danh mục"),
     LOCK("Khóa ứng dụng"),
     BACKUP("Sao lưu & khôi phục"),
     WIDGET("Widget & nhập nhanh"),
@@ -119,7 +119,7 @@ internal fun WalletSettingsMenu(
             SettingsDivider()
             SettingsRow(
                 WalletSettingsPage.CATEGORY_COLORS.title,
-                "Chọn từ bốn màu có sẵn",
+                "Thêm danh mục và chỉnh màu",
                 Icons.Outlined.FilterList,
             ) { onOpen(WalletSettingsPage.CATEGORY_COLORS) }
         }

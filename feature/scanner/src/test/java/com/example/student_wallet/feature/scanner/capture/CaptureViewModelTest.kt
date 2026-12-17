@@ -61,7 +61,7 @@ class CaptureViewModelTest {
     }
 
     private fun TestScope.sendFrames(count: Int, sharpness: Double = 500.0) {
-        repeat(count) { send(CaptureIntent.FrameAnalyzed(sharpness)) }
+        repeat(count) { send(CaptureIntent.FrameAnalyzed(sharpness, receiptVisible = true)) }
     }
 
     private val state get() = viewModel.uiState.value

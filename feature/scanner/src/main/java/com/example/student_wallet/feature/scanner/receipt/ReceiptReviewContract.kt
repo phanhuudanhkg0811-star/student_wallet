@@ -10,6 +10,7 @@ data class ReceiptReviewUiState(
     val categories: List<Category> = emptyList(),
     val scanStatus: ReceiptScanStatus = ReceiptScanStatus.Scanning,
     val detection: ReceiptDetection = ReceiptDetection(),
+    val hasEdits: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
 )
@@ -26,6 +27,8 @@ data class ReceiptDetection(
     val date: LocalDate? = null,
     val totalAmount: Long? = null,
     val categoryName: String? = null,
+    val totalRegion: ReceiptRegion? = null,
+    val estimated: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = storeName == null && date == null && totalAmount == null && categoryName == null
@@ -41,6 +44,6 @@ sealed interface ReceiptReviewIntent {
 }
 
 sealed interface ReceiptReviewEffect {
-    data object Saved : ReceiptReviewEffect
+    data class Saved(val path: String) : ReceiptReviewEffect
     data object Close : ReceiptReviewEffect
 }

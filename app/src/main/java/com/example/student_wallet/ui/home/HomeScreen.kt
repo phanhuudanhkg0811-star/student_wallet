@@ -63,6 +63,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     currency: CurrencyOption = CurrencyOption.VND,
     onOpenSecurity: () -> Unit = {},
+    onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
 ) {
     val transactionRepository: TransactionRepository = koinInject()
     val budgetRepository: BudgetRepository = koinInject()
@@ -71,9 +72,9 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null))
     val goals by remember(savingRepository) { savingRepository.observeGoals() }
         .collectAsStateWithLifecycle(emptyList())
-    val transactions by transactionRepository.observeTransactions()
+    val transactions by remember(transactionRepository) { transactionRepository.observeTransactions() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val categories by transactionRepository.observeCategories()
+    val categories by remember(transactionRepository) { transactionRepository.observeCategories() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryColors = remember(categories) { categories.associate { it.id to it.colorHex } }
 
@@ -88,6 +89,7 @@ fun HomeScreen(
         onOpenGroup = onOpenGroup,
         onOpenBudget = onOpenBudget,
         onOpenTransaction = onOpenTransaction,
+        onOpenTransactionDetail = onOpenTransactionDetail,
         onOpenSecurity = onOpenSecurity,
         modifier = modifier,
     )
@@ -104,6 +106,7 @@ private fun HomeScreenContent(
     onOpenTransaction: () -> Unit,
     onOpenSecurity: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
     categoryColors: Map<Long, Long> = emptyMap(),
     monthlyBudget: MonthlyBudget = MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null),
     goals: List<WalletSavingGoal> = emptyList(),
@@ -122,7 +125,7 @@ private fun HomeScreenContent(
         )
     }
     val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
-    val recentItems = remember(transactions, today, zone) {
+    val recentItems = remember(transactions, categoryColors, today, zone) {
         transactions.asSequence()
             .filterNot { it.isDeleted }
             .sortedByDescending { it.timestampEpochMillis }
@@ -135,11 +138,13 @@ private fun HomeScreenContent(
                     shortDateFormat.format(dateTime)
                 }
                 HomeTxItem(
+                    id = transaction.id,
                     category = transaction.categoryName,
                     title = transaction.note.ifBlank { transaction.categoryName },
                     timeLabel = timeLabel,
                     amount = transaction.amount,
                     isIncome = transaction.type == TransactionType.INCOME,
+                    categoryColorHex = categoryColors[transaction.categoryId],
                 )
             }
             .toList()
@@ -167,7 +172,7 @@ private fun HomeScreenContent(
         item {
             Column {
                 HomeSectionLabel("Giao dịch gần đây", "Xem tất cả", colors, onOpenTransaction)
-                HomeRecentTransactions(recentItems, currency, colors, onOpenTransaction)
+                HomeRecentTransactions(recentItems, currency, colors, onOpenTransaction, onOpenTransactionDetail)
             }
         }
         item {

@@ -6,6 +6,33 @@ import org.junit.Test
 import java.time.LocalDate
 
 class ReceiptParserTest {
+    @Test
+    fun `locates labelled total even if another row has the same value`() {
+        val receipt = ReceiptParser.parse(
+            listOf(
+                RecognizedLine("Ca phe 68.000", 5, 5, 95, 15, 100, 200),
+                RecognizedLine("TONG TIEN", 5, 80, 45, 90, 100, 200),
+                RecognizedLine("68.000", 60, 80, 95, 90, 100, 200),
+                RecognizedLine("Tien khach dua 100.000", 5, 110, 95, 120, 100, 200),
+            ),
+            java.time.LocalDate.of(2026, 12, 15),
+        )
+        assertEquals(false, receipt.estimated)
+        assertEquals(68_000L, receipt.totalAmount)
+        assertEquals(ReceiptRegion(.05f, .4f, .95f, .45f), receipt.totalRegion)
+    }
+
+    @Test
+    fun `keeps the amount row following a label and ignores missing dimensions`() {
+        val lines = listOf(
+            RecognizedLine("TOTAL", 5, 5, 65, 15, 100, 200),
+            RecognizedLine("68.000", 40, 60, 90, 70, 100, 200),
+        )
+        val day = java.time.LocalDate.of(2026, 12, 15)
+        assertEquals(ReceiptRegion(.4f, .3f, .9f, .35f), ReceiptParser.parse(lines, day).totalRegion)
+        assertEquals(null, ReceiptParser.parse(lines.map { it.copy(imageWidth = 0) }, day).totalRegion)
+    }
+
 
     private val today = LocalDate.of(2026, 11, 28)
 
@@ -155,6 +182,9 @@ class ReceiptParserTest {
 
     @Test
     fun `fallback takes the largest amount that is not excluded`() {
+        assertEquals(true, ReceiptParser.parse(
+            listOf(RecognizedLine("Gao 55.000", 5, 5, 95, 15, 100, 200)), LocalDate.of(2026, 12, 15),
+        ).estimated)
         assertEquals(
             55_000L,
             total(

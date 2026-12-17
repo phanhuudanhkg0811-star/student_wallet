@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.common.form
 
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
@@ -16,21 +17,32 @@ data class TransactionDraft(
 )
 
 enum class DraftError(val message: String) {
-    INVALID_AMOUNT("Số tiền phải lớn hơn 0 và không quá 999.000.000 đ."),
+    INVALID_AMOUNT("Nhập số tiền nguyên từ 1 đến 999.000.000 đ. Có thể dùng dấu phân cách hàng nghìn."),
     MISSING_CATEGORY("Hãy chọn danh mục."),
 }
 
 object TransactionDrafts {
 
-    const val MAX_AMOUNT = 999_000_000L
-    private const val MAX_AMOUNT_DIGITS = 12
+    const val MAX_AMOUNT = AmountPolicy.MAX_AMOUNT
+    private val groupedAmount = Regex("""0*[0-9]{1,3}([., ])[0-9]{3}(?:\1[0-9]{3})*""")
+    private val currencySuffixes = listOf("đ", "₫", "VND")
 
-    /** Keeps only the digits the amount field may hold, without leading zeros. */
-    fun sanitizeAmountText(input: String): String =
-        input.filter { it in '0'..'9' }.trimStart('0').take(MAX_AMOUNT_DIGITS)
+    /** Normalizes whole VND amounts and preserves unrecognized input for correction. */
+    fun sanitizeAmountText(input: String): String {
+        val trimmed = input.trim()
+        val suffix = currencySuffixes.firstOrNull { trimmed.endsWith(it, ignoreCase = true) }
+        val number = trimmed.dropLast(suffix?.length ?: 0).trimEnd()
+            .replace('\u00A0', ' ').replace('\u202F', ' ')
+        return when {
+            number.all { it in '0'..'9' } -> number.trimStart('0')
+            groupedAmount.matches(number) -> number.filter { it in '0'..'9' }.trimStart('0')
+            else -> input
+        }
+    }
 
     fun parseAmount(amountText: String): Long? =
-        amountText.toLongOrNull()?.takeIf { it in 1..MAX_AMOUNT }
+        sanitizeAmountText(amountText).takeIf { text -> text.all { it in '0'..'9' } }
+            ?.let(AmountPolicy::parsePositive)
 
     fun selectedCategory(draft: TransactionDraft, categories: List<Category>): Category? =
         categories.firstOrNull { it.id == draft.categoryId && it.type == draft.type }

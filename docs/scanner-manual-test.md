@@ -1,0 +1,95 @@
+# Kiểm thử Scanner 2.1 trên Android
+
+Thử theo thứ tự bên dưới trên ví mẫu. Mục 2 tạo hóa đơn, mục 4 tạo biên lai và dùng cả hai để thử thư viện. QR chỉ phục vụ ghi sổ và minh họa yêu cầu thu nợ.
+
+## 1. Mở bản thử
+
+1. Mở thư mục gốc `student_wallet` trong Android Studio và chờ Gradle đồng bộ xong.
+2. Chọn cấu hình **app** và thiết bị **Medium_Phone** đang hiển thị trong Device Manager. Nhấn **Run ▶** hoặc **Shift + F10** để cài bản mới.
+3. Qua màn chào nếu có. Giữ kết nối mạng lần đầu để Google Play tải bộ nhận diện chữ và mã vạch. Nếu máy thông báo đang tải, chờ rồi bấm **Thử lại**.
+4. Mở **Ví**. Ghi lại số giao dịch hiện tại để đối chiếu sau khi lưu. Chỉ tạo và xóa dữ liệu trên máy thử.
+5. Giải nén bộ ảnh demo, kéo các PNG vào máy ảo. Tìm trong **Downloads** hoặc ảnh gần đây. Nếu máy đã có album **StudentWalletDemo**, dùng các tệp tương ứng trong album.
+
+| Tệp mẫu | Mục đích |
+|---|---|
+| 01-Ca-phe-Moc.png | Hóa đơn Cà phê Mộc, tổng 68.000 đ |
+| 02-Bien-lai.png | Ảnh biên lai minh họa 120.000 đ |
+| 03-VietQR.png | Đọc thông tin VietQR mẫu 68.000 đ |
+| 04-MoMo.png | Đọc thông tin MoMo mẫu 45.000 đ |
+| 05-QR-khong-hop-le.png | Mã chứa văn bản, không phải mã thanh toán |
+| 06-Hai-ma-QR.png | Hai người nhận để thử bước chọn mã |
+
+Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng dụng ngân hàng để chuyển tiền. Khi trình chiếu, dùng dữ liệu mẫu vì bản thân QR chứa thông tin tài khoản.
+
+## 2. Thử nhanh luồng chính trong hai phút
+
+1. Từ **Ví**, bấm **Quét hóa đơn**. Quan sát minh họa chạy một lần và kiểm tra số ảnh đã lưu trên hàng **Thư viện hóa đơn**.
+2. Bấm **Chụp hóa đơn**. Cho phép dùng camera khi ứng dụng đang mở. Giữ **Tự chụp** bật trong 5 giây khi chưa đưa giấy vào. Kiểm tra máy không chụp phòng. Thanh Ví chỉ hiện ở trung tâm Scanner.
+3. Bấm **Thư viện** bên trái nút chụp, chọn ảnh **01**. Camera ảo có thể hiện căn phòng hoặc nền tối. Ảnh chọn từ thư viện vẫn được nhận diện thật.
+4. Chờ dòng **Đã đọc từ ảnh**. Kiểm tra cửa hàng CA PHE MOC, tổng **68.000 đ** và danh mục **Ăn uống**. Nếu danh mục này chưa có trong ví, chọn thủ công một danh mục chi.
+5. Bấm **68.000 đ** hoặc **Soi dòng tổng**. Khung xanh phải bám dòng TONG TIEN 68.000, không bám giá cà phê 39.000 hay bánh mì 29.000. Chạm hai lần để thay đổi độ phóng, kéo ảnh rồi bấm **×** để đóng.
+6. Bấm **Sửa** cạnh số tiền. Xóa số cũ, nhập `70000`, nhấn **Xong** trên bàn phím. Số ghi sổ phải là **70.000 đ**. Dòng **Soi dòng tổng · 68.000 đ** vẫn mở đúng tổng in trên ảnh.
+7. Mở **Kết quả đọc từ ảnh** và đối chiếu với bản gốc. Đổi ghi chú thành **Cà phê Mộc** để dùng cho bài tìm kiếm.
+8. Bấm **Lưu giao dịch**. Kiểm tra đã quay về màn mở camera, có dấu tích và **Đã ghi vào sổ** kèm số **70.000 đ**. Bấm ngay **Xem ảnh** trước khi thông báo thu lại. Ảnh phải còn nguyên tổng 68.000 đ.
+9. Đóng ảnh. Vào **Thư viện hóa đơn** và kiểm tra số ảnh tăng đúng một. Về **Giao dịch**, tìm ngày trên bản nháp và kiểm tra chỉ có một khoản chi 70.000 đ với ghi chú vừa sửa.
+
+## 3. Camera và các tình huống dễ sai
+
+| Thử lần lượt | Kết quả cần thấy |
+|---|---|
+| Mở lại camera, tắt tự chụp, chạm để lấy nét và bấm nút chụp | Chỉ một bản nháp được mở |
+| Trên điện thoại thật, bật tự chụp, đưa giấy từ mờ đến rõ và giữ yên | Khung đổi trạng thái, vòng tiến trình chạy theo độ nét và chỉ chụp một lần |
+| Di chuyển giấy trước khi vòng hoàn tất | Tiến trình dừng hoặc đặt lại khi ảnh mất nét |
+| Quay lại từ màn đối chiếu khi giấy vẫn còn trong khung | Máy không chụp lặp ngay. Dùng nút bật lại tự động chụp khi sẵn sàng |
+| Thử đèn pin và flash trên máy có đèn | Điều khiển hoạt động khi camera sẵn sàng và đèn tắt sau khi thoát |
+| Trong cài đặt Android, tắt quyền camera của Student Wallet, mở lại phần chụp | Có hướng cấp quyền và vẫn chọn được ảnh từ bộ nhớ. Khôi phục quyền sau khi thử |
+| Chọn ảnh mờ hoặc ảnh không có số, thử nhập tay rồi bấm quay lại | Có thể sửa tay. Chọn **Tiếp tục sửa** giữ dữ liệu, **Bỏ bản nháp** thoát và không thêm giao dịch |
+| Chọn hóa đơn xoay 90°, ảnh lật gương, hóa đơn có VAT, giảm giá hoặc tiền thừa | Kiểm tra cả giá trị lẫn vị trí khung. Nếu thiếu tọa độ, ứng dụng chỉ mở ảnh |
+| Dùng ảnh chỉ có giá món và thiếu dòng tổng | Có cảnh báo số tiền gợi ý. Chọn **Soi số gợi ý**, kiểm tra và sửa số trước khi lưu |
+| Chuyển ứng dụng khi vòng đang chạy rồi quay lại | Máy đo lại từ đầu, không chụp theo tiến trình cũ |
+| Sửa ghi chú và số tiền ngay khi đang đọc | Kết quả nhận diện đến sau không ghi đè trường đã sửa |
+| Xóa số tiền, nhập 0 hoặc vượt 999.000.000 đ rồi thử lưu | Có lỗi tại số tiền, không ghi giao dịch |
+| Bấm lưu nhanh hai lần với dữ liệu hợp lệ | Chỉ thêm một giao dịch và một ảnh |
+
+## 4. Kiểm tra QR, thư viện và thu nợ
+
+### F16 · VietQR và MoMo
+
+1. Từ **Ví → Quét QR**, bấm **Chọn ảnh mã QR từ thư viện** và chọn ảnh **03**. Kiểm tra số tiền 68.000 đ và nguồn VietQR.
+2. Chọn **Ăn uống**, sửa ghi chú và lưu. Kiểm tra chỉ ghi sổ trong ứng dụng. Kiểm tra **Xong** trở về màn đã mở QR. Mở lại QR, lưu một khoản mẫu khác rồi bấm **Quét tiếp** để về camera.
+3. Chọn ảnh **04**. Kiểm tra nguồn MoMo và số 45.000 đ. Thử sửa số tiền rồi quay lại, chọn giữ bản nháp.
+4. Chọn **Quét mã khác**, bỏ bản nháp thử nghiệm và chọn ảnh **05**. Máy phải báo mã không hỗ trợ, không thêm giao dịch.
+5. Nếu có mã thử không kèm số tiền, kiểm tra biểu mẫu yêu cầu nhập số trước khi lưu.
+6. Chọn ảnh **06**, kiểm tra có hai lựa chọn. Chọn đúng tên nhận 68.000 đ. Tài khoản mặc định chỉ thấy đuôi 0000. Chạm biểu tượng mắt, kiểm tra số tự ẩn sau 10 giây hoặc khi chuyển ứng dụng. Sao chép và kiểm tra giá trị đầy đủ bằng dữ liệu mẫu.
+7. Với mã EMVCo có ngoại tệ, thiếu loại tiền hoặc số tiền lẻ, kiểm tra có cảnh báo và ô số tiền trống. Không tự quy đổi.
+8. Nếu có thêm ảnh VietQR ghi `30,000` ở trường số tiền (mã tiền tệ VND), kiểm tra bản nháp tự điền 30.000 đ và không báo lỗi. Với `30,50` hoặc `3,00,000`, ô số tiền phải để trống và có cảnh báo.
+
+### F22 · Thu nợ bằng QR
+
+1. Từ trung tâm Scanner, chọn **Thu nợ bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
+2. Bấm **Tạo yêu cầu trả nợ**, nhập Minh Anh, `120000`, nội dung **Chia tiền ăn tối**. Bấm **Tạo mã VietQR**.
+3. Mở yêu cầu trong **Chờ nhận**, bấm QR để phóng to rồi chạm để đóng. Tổng chờ nhận phải tăng 120.000 đ so với trước khi tạo.
+4. Chọn **Đánh dấu đã nhận tiền** rồi **Hủy**. Kiểm tra yêu cầu vẫn chờ nhận và số dư Ví chưa đổi. Mở lại, giữ **Ghi vào Ví** và bấm **Xác nhận** liên tiếp. Đính kèm ảnh **02**.
+5. Kiểm tra tổng chờ nhận giảm 120.000 đ. Ví và tổng thu tăng đúng 120.000 đ với một khoản **Thu hồi nợ** bằng chuyển khoản. Mở lại ứng dụng, vào **Đã nhận → Xem giao dịch** để kiểm tra số tiền và ghi chú.
+6. Chọn **Hoàn tác xác nhận → Hủy** rồi thử lại với **Hoàn tác**. Chỉ giao dịch liên kết được xóa. Số dư và tổng thu về như cũ, yêu cầu trở lại **Chờ nhận** và vẫn còn biên lai.
+7. Xác nhận lại, bỏ chọn **Ghi vào Ví**. Kiểm tra yêu cầu đã nhận, Ví không đổi và không có nút xem giao dịch. Mở menu **⋮**, đổi ảnh, gỡ ảnh rồi đính kèm lại ảnh **02**. Thử xóa yêu cầu và bấm **Hủy**.
+8. Với yêu cầu mẫu khác đã ghi vào Ví, sửa giao dịch trong Ví. Kiểm tra F22 hiển thị dữ liệu mới và chặn hoàn tác để tránh xóa nhầm. Xóa yêu cầu mẫu này và kiểm tra giao dịch vẫn còn trong Ví.
+9. Tạo yêu cầu 1.000.000.000 đ. Kiểm tra **Ghi vào Ví** bị vô hiệu hóa kèm lý do vượt giới hạn, vẫn có thể xác nhận đã nhận.
+10. Thử nhập 13 chữ số ở ô tiền và 20 ký tự ở ô tài khoản. Bấm nút tạo hoặc lưu, kiểm tra có báo lỗi và đầu vào không bị cắt. Bấm quay lại rồi **Tiếp tục sửa**, kiểm tra dữ liệu còn nguyên. Sau đó chọn **Bỏ bản nháp**.
+
+### F18 · Ảnh và biên lai
+
+1. Mở **Thư viện hóa đơn**. Kiểm tra khoản chi −70.000 đ và biên lai đã nhận +120.000 đ nằm cùng hàng thông tin.
+2. Thử lần lượt **Tất cả**, **Hóa đơn**, **Biên lai**. Nhập `ca phe` trong tìm kiếm và so với ghi chú ở mục 2. Nhập chuỗi không có kết quả và chọn **Xem tất cả ảnh**.
+3. Mở ảnh, chụm hai ngón hoặc dùng Ctrl và chuột trên máy ảo để phóng to. Xoay ảnh, thu nhỏ rồi vuốt sang ảnh khác. Quay về và kiểm tra vị trí cuộn.
+4. Nhấn giữ một ảnh, chọn thêm ảnh khác và kiểm tra số lượng. Mở chia sẻ rồi quay lại trước khi chọn người nhận.
+5. Chọn xóa, đọc số giao dịch và yêu cầu trả nợ bị ảnh hưởng, bấm **Hủy**. Cả hai ảnh phải còn nguyên.
+6. Chuyển lưới sang danh sách rồi trở lại. Kiểm tra đầu mỗi tháng có số ảnh. Thêm một ảnh có ngày ở tháng trước để thử nhóm tháng. Gõ nhanh, xóa liên tiếp từ khóa và đổi bộ lọc khi bàn phím đang mở.
+7. Chỉ trên ví thử, chọn hai ảnh vừa tạo và xác nhận xóa. Trở về **Giao dịch** và **Thu nợ bằng QR**, kiểm tra giao dịch lẫn yêu cầu còn nguyên và đã gỡ ảnh. Đóng hẳn ứng dụng rồi mở lại để xác minh lần nữa.
+
+## 5. Màn hình nhỏ và kiểm tra cuối
+
+1. Vào cài đặt hiển thị Android, bật giao diện tối, tăng chữ khoảng 130% rồi thử lại mục 2. Kiểm tra nút lưu, số tiền, nhãn và bàn phím không che nhau.
+2. Bật giảm chuyển động trong cài đặt trợ năng. Các thao tác vẫn phải hoàn tất khi tắt animation.
+3. Mở một bản nháp, chuyển ra màn hình chính Android rồi vào lại. Kiểm tra nội dung đã nhập. Sau khi bộ nhận diện tải xong, thử lại một ảnh khi tắt mạng.
+4. Trả cỡ chữ, giao diện và mạng về thiết lập ban đầu. Khi báo lỗi, ghi rõ thiết bị, tên tệp mẫu, bước vừa làm, kết quả thực tế và ảnh màn hình đã che dữ liệu cá nhân.

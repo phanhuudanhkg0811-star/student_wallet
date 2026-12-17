@@ -25,5 +25,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.lottie.compose)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -23,6 +23,7 @@ data class RepaymentRequest(
     val createdAtEpochMillis: Long,
     val paidAtEpochMillis: Long? = null,
     val receiptPath: String? = null,
+    val walletTransactionId: Long? = null,
 ) {
     val isPaid: Boolean get() = paidAtEpochMillis != null
 }

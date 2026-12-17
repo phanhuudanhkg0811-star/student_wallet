@@ -5,8 +5,10 @@ import androidx.camera.core.ImageProxy
 
 /** Measures every analysis frame. [onSharpness] is called on the analyzer executor. */
 class SharpnessAnalyzer(
-    private val onSharpness: (Double) -> Unit,
+    private val onSharpness: (Double, Boolean) -> Unit,
 ) : ImageAnalysis.Analyzer {
+
+    private val detector = ReceiptFrameDetector()
 
     override fun analyze(image: ImageProxy) {
         // An unclosed frame stalls the whole analysis stream.
@@ -19,6 +21,10 @@ class SharpnessAnalyzer(
                     height = image.height,
                     rowStride = luma.rowStride,
                     pixelStride = luma.pixelStride,
+                ),
+                detector.accepts(
+                    luma.buffer, image.width, image.height, luma.rowStride, luma.pixelStride,
+                    image.imageInfo.rotationDegrees,
                 ),
             )
         } finally {

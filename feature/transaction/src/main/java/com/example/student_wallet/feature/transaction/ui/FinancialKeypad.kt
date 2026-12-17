@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,10 +65,15 @@ internal fun CalculatorKey(key: String, enabled: Boolean, modifier: Modifier = M
         else -> colors.onSurface
     }
     Box(
-        modifier.heightIn(min = 48.dp).clip(shape)
+        modifier.heightIn(min = 48.dp).shadow(if (key == "=") 3.dp else 1.dp, shape).clip(shape)
             .semantics { contentDescription = description; role = Role.Button }
-            .pressScaleClickable(enabled = enabled, pressedScale = .91f) { onKey(key) }
-            .background(background, shape).border(1.dp, colors.outlineVariant, shape),
+            .pressScaleClickable(enabled = enabled, pressedScale = .92f) { onKey(key) }
+            .background(Brush.verticalGradient(listOf(background, when {
+                key == "=" -> colors.primary
+                operator -> colors.secondaryContainer
+                else -> colors.surfaceVariant.copy(alpha = .36f)
+            })), shape)
+            .border(1.dp, if (operator) colors.primary.copy(alpha = .18f) else colors.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (key == "⌫") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = ink)

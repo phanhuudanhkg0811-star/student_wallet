@@ -15,13 +15,22 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +44,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.data.local.dao.CategoryDao
+import com.example.student_wallet.core.data.local.entity.CategoryEntity
+import com.example.student_wallet.core.domain.model.TransactionType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -44,6 +55,38 @@ internal class CategoryColorsViewModel(private val categoryDao: CategoryDao) : V
     val categories = categoryDao.observeAll()
     private val _hasSaveError = MutableStateFlow(false)
     val hasSaveError = _hasSaveError.asStateFlow()
+    var isCreating by mutableStateOf(false)
+        private set
+    var hasCreateError by mutableStateOf(false)
+        private set
+
+    fun createCategory(name: String, type: TransactionType, colorHex: Long, onCreated: () -> Unit) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || isCreating) return
+        isCreating = true
+        hasCreateError = false
+        viewModelScope.launch {
+            try {
+                categoryDao.insert(
+                    CategoryEntity(
+                        name = trimmedName,
+                        emoji = if (type == TransactionType.INCOME) "💸" else "🏷️",
+                        type = type.name,
+                        colorHex = colorHex,
+                    ),
+                )
+                onCreated()
+            } catch (_: SQLException) {
+                hasCreateError = true
+            } finally {
+                isCreating = false
+            }
+        }
+    }
+
+    fun resetCreateError() {
+        hasCreateError = false
+    }
 
     fun selectColor(categoryId: Long, colorHex: Long) {
         viewModelScope.launch {
@@ -68,13 +111,19 @@ internal fun CategoryColorsPage(viewModel: CategoryColorsViewModel = koinViewMod
     val categories by viewModel.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val hasSaveError by viewModel.hasSaveError.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    var showCreateForm by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
-        Text(
-            "Chọn một màu cho mỗi danh mục.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
+        if (showCreateForm) {
+            CategoryCreateForm(viewModel, onClose = { showCreateForm = false })
+        } else {
+            OutlinedButton(onClick = {
+                viewModel.resetCreateError()
+                showCreateForm = true
+            }) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                Text("Thêm danh mục")
+            }
+        }
         if (hasSaveError) {
             Text("Không lưu được màu danh mục. Hãy thử lại.", color = colors.error)
         }
@@ -108,40 +157,84 @@ internal fun CategoryColorsPage(viewModel: CategoryColorsViewModel = koinViewMod
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .selectableGroup()
-                                    .semantics { contentDescription = "Màu cho ${category.name}" },
-                            ) {
-                                CategorySwatch.entries.forEach { swatch ->
-                                    val selected = category.colorHex == swatch.colorHex
-                                    Box(
-                                        modifier = Modifier.size(48.dp).clip(CircleShape)
-                                            .semantics { contentDescription = swatch.label }
-                                            .selectable(selected, role = Role.RadioButton) {
-                                                viewModel.selectColor(category.id, swatch.colorHex)
-                                            },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.size(23.dp)
-                                                .background(Color(swatch.colorHex), CircleShape),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (selected) {
-                                                Icon(
-                                                    Icons.Filled.Check,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                            CategorySwatches(
+                                colorHex = category.colorHex,
+                                label = "Màu cho ${category.name}",
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            ) { colorHex ->
+                                viewModel.selectColor(category.id, colorHex)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryCreateForm(viewModel: CategoryColorsViewModel, onClose: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
+    var colorHex by rememberSaveable { mutableStateOf(CategorySwatch.JADE.colorHex) }
+    val enabled = !viewModel.isCreating
+    WalletSettingsPanel {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Tên danh mục") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = enabled,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE },
+                    label = { Text("Khoản chi") }, enabled = enabled)
+                FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
+                    label = { Text("Khoản thu") }, enabled = enabled)
+            }
+            CategorySwatches(colorHex, "Màu danh mục mới", enabled = enabled) { colorHex = it }
+            if (viewModel.hasCreateError) {
+                Text("Không tạo được danh mục. Hãy thử lại.", color = MaterialTheme.colorScheme.error)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { viewModel.createCategory(name, type, colorHex, onClose) },
+                    enabled = enabled && name.isNotBlank(),
+                ) { Text("Lưu danh mục") }
+                TextButton(onClick = onClose, enabled = enabled) { Text("Hủy") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategorySwatches(
+    colorHex: Long,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onSelect: (Long) -> Unit,
+) {
+    Row(modifier.selectableGroup().semantics { contentDescription = label }) {
+        CategorySwatch.entries.forEach { swatch ->
+            val selected = colorHex == swatch.colorHex
+            Box(
+                modifier = Modifier.size(48.dp).clip(CircleShape)
+                    .semantics { contentDescription = swatch.label }
+                    .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(swatch.colorHex) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier.size(23.dp).background(Color(swatch.colorHex), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }

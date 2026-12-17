@@ -37,3 +37,7 @@ interface SavingGoalRepository {
     /** Positive amount deposits, negative amount withdraws. */
     suspend fun contribute(id: Long, amount: Long, note: String = "")
 }
+
+fun interface NewBudgetWriter {
+    suspend fun create(plan: BudgetPlan, limits: List<BudgetLimit>)
+}

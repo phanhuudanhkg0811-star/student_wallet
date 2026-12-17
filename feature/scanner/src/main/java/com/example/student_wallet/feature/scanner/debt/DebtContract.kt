@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import java.io.File
 
@@ -16,6 +17,7 @@ enum class DebtPage {
 }
 
 data class DebtUiState(
+    val loadFailed: Boolean = false,
     val isLoading: Boolean = true,
     val account: ReceivingAccount? = null,
     val unpaid: List<RepaymentRequest> = emptyList(),
@@ -27,10 +29,14 @@ data class DebtUiState(
     val requestError: RequestError? = null,
     val isSaving: Boolean = false,
     val selected: RepaymentRequest? = null,
+    val linkedTransaction: Transaction? = null,
     val isAttaching: Boolean = false,
     val pendingDelete: RepaymentRequest? = null,
     val pendingReceiptRemoval: RepaymentRequest? = null,
 ) {
+    val edited: Boolean
+        get() = accountForm?.let { it != (account?.let(DebtForms::toForm) ?: AccountForm()) }
+            ?: (requestForm != null && requestForm != RequestForm())
     val unpaidTotal: Long get() = unpaid.sumOf { it.amount }
     val paidTotal: Long get() = paid.sumOf { it.amount }
 
@@ -44,6 +50,7 @@ data class DebtUiState(
 }
 
 sealed interface DebtIntent {
+    data object Retry : DebtIntent
     data class SelectTab(val tab: DebtTab) : DebtIntent
 
     data object EditAccount : DebtIntent
@@ -59,7 +66,12 @@ sealed interface DebtIntent {
     /** Leaves the current form or detail page. */
     data object Close : DebtIntent
 
-    data class SetPaid(val id: String, val paid: Boolean) : DebtIntent
+    data class SetPaid(
+        val id: String,
+        val paid: Boolean,
+        val recordInWallet: Boolean = false,
+        val expectedTransactionId: Long? = null,
+    ) : DebtIntent
 
     /** [importCopy] makes a temporary copy of the chosen picture, or returns null on failure. */
     data class AttachReceipt(

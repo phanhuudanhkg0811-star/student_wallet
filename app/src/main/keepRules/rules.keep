@@ -1,12 +1,22 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# Student Wallet R8 keep rules
+# AGP automatically combines all keep rule files in src/main/keepRules for R8.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve readable stack traces for Play Console crash reports
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Keep Android entrypoints, Glance AppWidget & NotificationListenerService
+-keep class com.example.student_wallet.StudentWalletApplication { *; }
+-keep class com.example.student_wallet.MainActivity { *; }
+-keep class com.example.student_wallet.feature.security.widget.WalletWidgetReceiver { *; }
+-keep class com.example.student_wallet.feature.security.widget.WalletGlanceWidget { *; }
+-keep class com.example.student_wallet.feature.security.widget.QuickAddWidgetActivity { *; }
+-keep class com.example.student_wallet.feature.budget.banklistener.BankNotificationListener { *; }
+
+# Keep Room database & entities referenced via reflection
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+
+# Keep AndroidX Glance worker/session reflection targets
+-keep class androidx.glance.** { *; }

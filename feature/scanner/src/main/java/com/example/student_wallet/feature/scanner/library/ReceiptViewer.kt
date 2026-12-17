@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.scanner.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,15 +46,15 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
-import com.example.student_wallet.core.domain.format.MoneyFormatter
-import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
 import java.io.File
+import kotlin.math.abs
 
 @Composable
 internal fun ReceiptViewer(
     item: ReceiptItem,
+    modifier: Modifier,
     position: Int,
     count: Int,
     isDeleting: Boolean,
@@ -62,7 +65,7 @@ internal fun ReceiptViewer(
     var rotation by rememberSaveable(item.path) { mutableIntStateOf(0) }
 
     ScannerScaffold(
-        title = "Ảnh ${position + 1}/$count",
+        title = if (count == 1) item.imageLabel else "Ảnh ${position + 1}/$count",
         onBack = { onIntent(ReceiptLibraryIntent.CloseViewer) },
         snackbarHostState = snackbarHostState,
     ) { padding ->
@@ -75,14 +78,17 @@ internal fun ReceiptViewer(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .then(modifier)
                     .background(Color.Black),
             ) {
                 key(item.path) {
                     ZoomableReceiptImage(
                         path = item.path,
                         rotationDegrees = rotation,
-                        contentDescription = "Ảnh hóa đơn ngày " +
-                            DraftDates.format(item.lastModifiedMillis),
+                        contentDescription = "${item.imageLabel} ngày ${DraftDates.format(item.displayDate)}",
+                        onSwipe = { next ->
+                            onIntent(if (next) ReceiptLibraryIntent.ShowNext else ReceiptLibraryIntent.ShowPrevious)
+                        },
                     )
                 }
             }
@@ -91,9 +97,9 @@ internal fun ReceiptViewer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = if (count == 1) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
             ) {
-                IconButton(
+                if (count > 1) IconButton(
                     onClick = { onIntent(ReceiptLibraryIntent.ShowPrevious) },
                     enabled = position > 0,
                 ) {
@@ -114,7 +120,7 @@ internal fun ReceiptViewer(
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }
-                IconButton(
+                if (count > 1) IconButton(
                     onClick = { onIntent(ReceiptLibraryIntent.ShowNext) },
                     enabled = position < count - 1,
                 ) {
@@ -134,25 +140,21 @@ private fun ReceiptDetails(item: ReceiptItem) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "${DraftDates.format(item.lastModifiedMillis)} • " +
-                StorageSizeFormatter.format(item.sizeBytes),
-            style = MaterialTheme.typography.titleSmall,
+            text = if (item.transactions.isNotEmpty()) "Đã ghi sổ · ${item.amountLabel}" else item.amountLabel,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
         )
-        val transaction = item.transactions.firstOrNull()
-        val others = item.transactions.size - 1
+        val title = item.repayments.singleOrNull()?.takeIf { item.transactions.isEmpty() }
+            ?.let { "${item.description} · ${it.name}" } ?: item.description
         Text(
-            text = if (transaction == null) {
-                "Chưa gắn giao dịch"
-            } else {
-                val amount = MoneyFormatter.formatSigned(
-                    transaction.amount,
-                    transaction.type == TransactionType.INCOME,
-                )
-                "$amount • ${transaction.categoryEmoji} ${transaction.categoryName}" +
-                    if (others > 0) " (+$others giao dịch)" else ""
-            },
+            text = "${DraftDates.format(item.displayDate)} · $title",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
+        )
+        Text(
+            text = StorageSizeFormatter.format(item.sizeBytes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -166,6 +168,7 @@ private fun ZoomableReceiptImage(
     path: String,
     rotationDegrees: Int,
     contentDescription: String,
+    onSwipe: (Boolean) -> Unit,
 ) {
     var imageSize by remember { mutableStateOf<Dimensions?>(null) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
@@ -191,6 +194,26 @@ private fun ZoomableReceiptImage(
             .fillMaxSize()
             .clipToBounds()
             .onSizeChanged { viewportSize = it }
+            .pointerInput(rotationDegrees, fitted.content, viewport) {
+                // Observe without consuming so pinch, double tap and zoomed pan keep priority.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var eligible = zoom.scale <= ZoomMath.MIN_SCALE
+                    var dx = 0f
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull()
+                        if (change == null || change.id != down.id || zoom.scale > ZoomMath.MIN_SCALE) {
+                            eligible = false
+                        } else {
+                            val delta = change.position - down.position
+                            dx = delta.x
+                            if (abs(delta.y) > 48.dp.toPx()) eligible = false
+                        }
+                    } while (event.changes.any { it.pressed })
+                    if (eligible && abs(dx) > 64.dp.toPx()) onSwipe(dx < 0f)
+                }
+            }
             .pointerInput(rotationDegrees, fitted.content, viewport) {
                 detectTapGestures(
                     onDoubleTap = { tap ->

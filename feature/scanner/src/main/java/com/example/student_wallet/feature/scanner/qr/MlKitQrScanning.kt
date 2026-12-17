@@ -1,7 +1,7 @@
 package com.example.student_wallet.feature.scanner.qr
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.BarcodeScanner
@@ -42,7 +42,7 @@ class MlKitQrImageDecoder(
     override suspend fun decode(imageUri: String): List<String> {
         val image = withContext(ioDispatcher) {
             try {
-                InputImage.fromFilePath(context, Uri.parse(imageUri))
+                InputImage.fromFilePath(context, imageUri.toUri())
             } catch (e: Exception) {
                 // Besides IOException, broken or revoked pictures surface as runtime errors.
                 throw QrDecodeException(QrDecodeFailure.UNREADABLE_IMAGE, e)

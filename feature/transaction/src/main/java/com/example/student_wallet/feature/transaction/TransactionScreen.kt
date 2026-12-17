@@ -2,6 +2,7 @@ package com.example.student_wallet.feature.transaction
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,21 +11,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,20 +39,24 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
-import com.example.student_wallet.core.ui.components.WalletOrnaments
-import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.transaction.recurring.RecurringSheet
 import com.example.student_wallet.feature.transaction.search.LedgerRow
 import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchBar
 import com.example.student_wallet.feature.transaction.search.SearchFilterSheet
 import com.example.student_wallet.feature.transaction.search.filterSummary
+import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
+import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
+import com.example.student_wallet.feature.transaction.ui.LedgerSnackbar
+import com.example.student_wallet.feature.transaction.ui.LedgerTotals
+import com.example.student_wallet.feature.transaction.ui.LoadingRows
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
 import com.example.student_wallet.feature.transaction.ui.resourceId
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -60,17 +70,33 @@ fun TransactionScreen(
     modifier: Modifier = Modifier,
     openEntryRequest: Int = 0,
     isAppLocked: Boolean = false,
+    pendingTransactionDetailId: Long? = null,
+    onConsumeTransactionDetail: () -> Unit = {},
     viewModel: TransactionViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
+    var recurring by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(openEntryRequest) { viewModel.handleEntryRequest(openEntryRequest) }
+    LaunchedEffect(pendingTransactionDetailId, state.isLoading) {
+        val targetId = pendingTransactionDetailId ?: return@LaunchedEffect
+        if (state.isLoading) return@LaunchedEffect
+        if (showTrends) showTrends = false
+        if (state.transactions.any { it.id == targetId }) {
+            viewModel.showDetails(targetId)
+        }
+        onConsumeTransactionDetail()
+    }
     LaunchedEffect(viewModel, resources) {
-        viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.resourceId())) }
+        viewModel.messages.collect { message ->
+            snackbar.showSnackbar(LedgerNotice(resources.getString(message.resourceId()),
+                message == TransactionMessage.Created || message == TransactionMessage.Updated))
+        }
     }
     val ledgerList = rememberLazyListState()
     BackHandler(enabled = showTrends && !isAppLocked && state.draft == null) { showTrends = false }
@@ -82,7 +108,7 @@ fun TransactionScreen(
                 state.pendingDeletions.lastOrNull()?.let { pending ->
                     UndoSnackbar(pending, state.currency, state.isMutating) { viewModel.undo(pending.transaction.id) }
                 }
-                SnackbarHost(snackbar)
+                SnackbarHost(snackbar) { LedgerSnackbar(it) }
             }
         },
     ) { padding ->
@@ -100,13 +126,20 @@ fun TransactionScreen(
                 TransactionContent(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
-                    onTrends = { showTrends = true }, listState = ledgerList,
+                    onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
+                    onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
                 )
             }
         }
     }
     // Sheets/dialogs own separate windows; dismiss their windows while the app lock is visible.
     // The draft stays in the ViewModel and can be resumed after unlocking.
+    if (importing && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        ImportSheet(state.currency, onDismiss = { importing = false })
+    }
+    if (recurring && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false })
+    }
     if (filtering && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
         SearchFilterSheet(
             query, state.currency, state.transactions.maxOfOrNull { it.amount } ?: 0L, state.categories,
@@ -121,10 +154,18 @@ fun TransactionScreen(
         TransactionEntrySheet(state, viewModel::changeDraft, viewModel::key, viewModel::save, viewModel::dismissEditor)
     }
     state.selected?.takeUnless { isAppLocked }?.let { transaction ->
+        val originY = remember(transaction.id) {
+            val info = ledgerList.layoutInfo
+            val row = info.visibleItemsInfo.firstOrNull { it.key == transaction.id }
+            if (row == null || info.viewportSize.height == 0) .5f
+            else ((row.offset - info.viewportStartOffset + row.size / 2f) / info.viewportSize.height).coerceIn(0f, 1f)
+        }
         TransactionDetails(
             transaction, state.currency, state.isMutating,
+            categoryColorHex = state.categories.firstOrNull { it.id == transaction.categoryId }?.colorHex,
             onEdit = { viewModel.edit(transaction) }, onDelete = { viewModel.delete(transaction) },
-            onDismiss = viewModel::closeDetails,
+            onCreateSimilar = { viewModel.createSimilar(transaction) },
+            onDismiss = viewModel::closeDetails, originY = originY,
         )
     }
 }
@@ -141,14 +182,18 @@ internal fun TransactionContent(
     onTrends: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onRecurring: () -> Unit = {},
+    onImport: () -> Unit = {},
+    onSearchFocus: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
+    val categoryColors = remember(state.categories) { state.categories.associate { it.id to it.colorHex } }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val groups = remember(rows, zone) {
-        rows.groupBy { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }
-    }
+    val summary = state.summary?.takeIf { !pending && it.zone == zone }
+        ?: remember(rows, zone) { LedgerSummary(rows, zone) }
+    val groups = summary.groups
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 104.dp),
@@ -162,7 +207,11 @@ internal fun TransactionContent(
                     Text(stringResource(R.string.transaction_heading), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold)
                 }
-                FilledTonalButton(onClick = onTrends, shape = MaterialTheme.shapes.small) {
+                if (LocalDensity.current.fontScale > 1.2f) {
+                    FilledTonalIconButton(onClick = onTrends) {
+                        Icon(Icons.AutoMirrored.Outlined.TrendingUp, stringResource(R.string.transaction_trends_tab))
+                    }
+                } else FilledTonalButton(onClick = onTrends, shape = MaterialTheme.shapes.small) {
                     Icon(Icons.AutoMirrored.Outlined.TrendingUp, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.transaction_trends_tab))
@@ -170,11 +219,12 @@ internal fun TransactionContent(
             }
         }
         item(key = "summary") {
-            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed)
+            LedgerTotals(rows, state.currency, query.active, pending || state.isLoading || state.searchFailed || state.loadFailed,
+                summary.totals)
         }
         item(key = "search") {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchBar(query, onSearch, onFilters)
+                SearchBar(query, onSearch, onFilters, onSearchFocus)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
                         stringResource(R.string.transaction_income)),
@@ -196,15 +246,28 @@ internal fun TransactionContent(
                         }
                     }
                 }
+                if (!query.active) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton(onClick = onRecurring) {
+                            Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.transaction_recurring_tab))
+                        }
+                        TextButton(onClick = onImport, enabled = !state.isMutating && state.pendingDeletions.isEmpty()) {
+                            Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.transaction_import))
+                        }
+                    }
+                    if (state.pendingDeletions.isNotEmpty()) {
+                        Text(stringResource(R.string.transaction_wait_undo), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         when {
             state.isLoading || pending -> item(key = "loading") {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text(stringResource(R.string.transaction_loading))
-                }
+                LoadingRows()
             }
             state.loadFailed || state.searchFailed -> item(key = "error") {
                 Card(Modifier.fillMaxWidth()) {
@@ -217,7 +280,7 @@ internal fun TransactionContent(
             rows.isEmpty() -> item(key = "empty") {
                 if (query.active) {
                     Text(stringResource(R.string.transaction_no_results), modifier = Modifier.padding(vertical = 20.dp))
-                } else EmptyTransactions(onCreate)
+                } else AnimatedEntrance { EmptyTransactions(onCreate) }
             }
             else -> {
                 groups.forEach { (date, transactions) ->
@@ -232,7 +295,11 @@ internal fun TransactionContent(
                     itemsIndexed(transactions, key = { _, row -> row.id }) { index, transaction ->
                         LedgerRow(
                             transaction, state.currency, state.highlights, first = index == 0, last = index == transactions.lastIndex,
-                            modifier = Modifier.animateItem(fadeInSpec = tween(260, delayMillis = index.coerceAtMost(4) * 35)),
+                            categoryColorHex = categoryColors[transaction.categoryId],
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(260, delayMillis = index.coerceAtMost(4) * 35),
+                                placementSpec = tween(300), fadeOutSpec = tween(180),
+                            ),
                         ) { onSelect(transaction.id) }
                     }
                 }
@@ -242,50 +309,21 @@ internal fun TransactionContent(
 }
 
 @Composable
-private fun LedgerTotals(rows: List<Transaction>, currency: CurrencyOption, filtered: Boolean, unavailable: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val totals = remember(rows) {
-        rows.sumOf { if (it.type == TransactionType.INCOME) it.amount else 0L } to
-            rows.sumOf { if (it.type == TransactionType.EXPENSE) it.amount else 0L }
-    }
-    Box(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-            .background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.secondaryContainer))),
-    ) {
-        WalletOrnaments(colors.primary.copy(alpha = .09f), Modifier.matchParentSize(),
-            colors.primary.copy(alpha = .26f), animate = true)
-        VerticalDivider(Modifier.matchParentSize().padding(vertical = 14.dp).wrapContentWidth(),
-            color = colors.primary.copy(alpha = .18f))
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-            for (income in listOf(true, false)) {
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(stringResource(when {
-                        income && filtered -> R.string.transaction_matched_income
-                        income -> R.string.transaction_total_income
-                        filtered -> R.string.transaction_matched_expense
-                        else -> R.string.transaction_total_expense
-                    }), style = MaterialTheme.typography.labelMedium, color = colors.onSecondaryContainer)
-                    val amount = if (income) totals.first else totals.second
-                    val value = if (unavailable) "—" else MoneyFormatter.formatSigned(amount, income, currency)
-                    AnimatedContent(value, transitionSpec = { WalletMotion.rollingNumberTransition() }, label = "total") {
-                        Text(it, style = if (it.length > 12) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                            color = if (income) colors.primary else colors.onSurface, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun EmptyTransactions(onCreate: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(colors.surface, MaterialTheme.shapes.medium)
+        .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(72.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, Modifier.size(38.dp).rotate(-10f), tint = colors.primary)
+            Icon(Icons.Filled.Add, null, Modifier.align(Alignment.BottomEnd).size(26.dp)
+                .background(Color(0xFFFFD2A4), CircleShape).padding(4.dp), tint = Color(0xFF643009))
+        }
         Text(stringResource(R.string.transaction_empty_title),
-            style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.transaction_empty_body), style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = onCreate) {
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.transaction_empty_body), style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        Button(onClick = onCreate, shape = MaterialTheme.shapes.small) {
             Icon(Icons.Filled.Add, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.transaction_add))
@@ -303,11 +341,18 @@ private fun UndoSnackbar(pending: PendingDeletion, currency: CurrencyOption, bus
             delay(100)
         }
     }
+    val fraction by animateFloatAsState(remaining / 5f, tween(240), label = "undoTime")
     Snackbar(
+        shape = MaterialTheme.shapes.small,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         action = { TextButton(onClick = onUndo, enabled = !busy && remaining > 0) { Text(stringResource(R.string.transaction_undo)) } },
     ) {
-        Text(pluralStringResource(R.plurals.transaction_deleted, remaining, MoneyFormatter.format(pending.transaction.amount, currency), remaining))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(24.dp),
+                color = MaterialTheme.colorScheme.inversePrimary, strokeWidth = 3.dp)
+            Text(pluralStringResource(R.plurals.transaction_deleted, remaining,
+                MoneyFormatter.format(pending.transaction.amount, currency), remaining))
+        }
     }
 }
 

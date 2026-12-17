@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -306,6 +307,7 @@ private fun QuickAddDialogContent(
                                 label = "${category.emoji} ${category.name}",
                                 selected = uiState.selectedCategoryId == category.id,
                                 onClick = { onCategorySelect(category.id) },
+                                categoryColorHex = category.colorHex,
                             )
                         }
                     }
@@ -370,6 +372,7 @@ private fun QuickChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    categoryColorHex: Long? = null,
 ) {
     val shape = WalletSettingsControlShape
     val bg by animateColorAsState(
@@ -408,10 +411,12 @@ private fun QuickChip(
             .clip(shape)
             .pressScaleClickable(pressedScale = 0.93f, onClick = onClick),
     ) {
-        Box(
+        Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            categoryColorHex?.let { Box(Modifier.size(8.dp).background(Color(it), CircleShape)) }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,

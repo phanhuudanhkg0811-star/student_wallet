@@ -6,13 +6,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
@@ -44,14 +47,25 @@ fun CameraPermissionGate(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var granted by remember { mutableStateOf(context.hasCameraPermission()) }
+    fun showsRationale() = activity?.let {
+        ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+    } == true
     var asked by rememberSaveable { mutableStateOf(false) }
+    var canAskAgain by remember { mutableStateOf(showsRationale()) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { result -> granted = result }
+    ) { result ->
+        granted = result
+        canAskAgain = showsRationale()
+    }
 
     // The user may grant the permission from the system settings screen.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = context.hasCameraPermission() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = context.hasCameraPermission()
+        canAskAgain = showsRationale()
+    }
 
     LaunchedEffect(Unit) {
         if (!granted && !asked) {
@@ -66,6 +80,7 @@ fun CameraPermissionGate(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -75,13 +90,15 @@ fun CameraPermissionGate(
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                Text("Cấp quyền camera")
-            }
-            TextButton(onClick = { context.openAppSettings() }) {
-                Text("Mở cài đặt ứng dụng")
-            }
             fallback()
+            if (!asked || canAskAgain) {
+                TextButton(onClick = {
+                    asked = true
+                    launcher.launch(Manifest.permission.CAMERA)
+                }) { Text("Cấp quyền camera") }
+            } else {
+                TextButton(onClick = { context.openAppSettings() }) { Text("Mở cài đặt ứng dụng") }
+            }
         }
     }
 }

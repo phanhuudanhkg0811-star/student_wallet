@@ -31,4 +31,5 @@ include(
     ":feature:budget",
     ":feature:group",
     ":feature:security",
+    ":feature:assistant",
 )

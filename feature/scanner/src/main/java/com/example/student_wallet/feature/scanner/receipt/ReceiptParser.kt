@@ -10,6 +10,8 @@ data class ParsedReceipt(
     val totalAmount: Long? = null,
     /** Top rows of the receipt that may describe the merchant. */
     val headerLines: List<String> = emptyList(),
+    val totalRegion: ReceiptRegion? = null,
+    val estimated: Boolean = false,
 )
 
 object ReceiptParser {
@@ -40,10 +42,13 @@ object ReceiptParser {
             // Items start with the first price.
             .takeWhile { ReceiptTotalFinder.moneyValues(it.text).isEmpty() }
             .filterNot { isContact(it.text) }
+        val total = ReceiptTotalFinder.find(rows)
         return ParsedReceipt(
             storeName = storeName(header),
             date = ReceiptDateParser.find(rows, today),
-            totalAmount = ReceiptTotalFinder.find(rows),
+            totalAmount = total?.amount,
+            estimated = total?.estimated == true,
+            totalRegion = total?.let { rows[it.row].region() },
             headerLines = header.map { tidy(it.text) },
         )
     }

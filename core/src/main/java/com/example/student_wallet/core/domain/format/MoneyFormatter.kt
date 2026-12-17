@@ -37,4 +37,23 @@ object MoneyFormatter {
         val prefix = if (isIncome) "+" else "−"
         return "$prefix${format(abs(amount), currency)}"
     }
+
+    /**
+     * Formats [amount] using a non-breaking space (`\u00A0`) before the currency unit so the
+     * symbol never wraps onto an orphan line.
+     */
+    fun formatNonBreaking(amount: Long, currency: CurrencyOption = CurrencyOption.VND): String =
+        format(amount, currency).replace(' ', '\u00A0')
+
+    /**
+     * Signed variant of [formatNonBreaking] using `+` / `−` and `\u00A0`.
+     */
+    fun formatSignedNonBreaking(
+        amount: Long,
+        isIncome: Boolean,
+        currency: CurrencyOption = CurrencyOption.VND,
+    ): String {
+        val prefix = if (isIncome) "+" else "−"
+        return "$prefix${formatNonBreaking(abs(amount), currency)}"
+    }
 }

@@ -29,6 +29,7 @@ data class CaptureUiState(
     val autoCaptureEnabled: Boolean = true,
     /** Latest measured value, null until the first frame arrives. */
     val sharpness: Double? = null,
+    val receiptVisible: Boolean = false,
     val isSharp: Boolean = false,
     val autoPhase: AutoCapturePhase = AutoCapturePhase.WARMING_UP,
     val autoProgress: Float = 0f,
@@ -45,7 +46,8 @@ sealed interface CaptureIntent {
     data object ScreenHidden : CaptureIntent
     data class CameraInitialized(val available: Boolean) : CaptureIntent
     data class FlashUnitDetected(val available: Boolean) : CaptureIntent
-    data class FrameAnalyzed(val sharpness: Double) : CaptureIntent
+    data object ScreenPaused : CaptureIntent
+    data class FrameAnalyzed(val sharpness: Double, val receiptVisible: Boolean) : CaptureIntent
     data object ShutterClicked : CaptureIntent
     data class AutoCaptureToggled(val enabled: Boolean) : CaptureIntent
     data object RearmClicked : CaptureIntent

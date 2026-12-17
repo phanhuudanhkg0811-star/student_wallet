@@ -55,11 +55,11 @@ class PaymentQrDraftMapperTest {
     }
 
     @Test
-    fun `missing amount leaves the field empty without a notice`() {
+    fun `missing amount asks for the amount actually paid`() {
         val noAmount = payment.copy(amount = null)
 
         assertEquals("", PaymentQrDraftMapper.toDraft(noAmount, 0L).amountText)
-        assertNull(PaymentQrDraftMapper.amountNotice(noAmount))
+        assertEquals("Mã này chưa có số tiền. Nhập số thực trả.", PaymentQrDraftMapper.amountNotice(noAmount))
     }
 
     @Test

@@ -35,6 +35,7 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReceiptLibraryViewModelTest {
 
+    private val repayment = RepaymentReceipt("Minh Anh", "Chia tiền ăn tối", 120_000L, null)
     private val dispatcher = StandardTestDispatcher()
     private val store = LibraryFakeImageStore(
         listOf(
@@ -64,7 +65,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `state is loading until the pictures are listed`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
 
         assertTrue(viewModel.uiState.value.isLoading)
         observe(viewModel)
@@ -74,7 +75,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `pictures are joined with the transactions that use them`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         val state = viewModel.uiState.value
@@ -87,7 +88,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `join follows later transaction changes`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         repository.transactions.value = listOf(transaction(id = 9L, path = THIRD))
@@ -100,7 +101,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `refresh picks up changes and forgets missing pictures`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
         viewModel.onIntent(ReceiptLibraryIntent.ToggleSelection(FIRST))
         viewModel.onIntent(ReceiptLibraryIntent.OpenReceipt(FIRST))
@@ -118,7 +119,7 @@ class ReceiptLibraryViewModelTest {
     @Test
     fun `listing failure ends loading and is reported`() = runTest(dispatcher) {
         store.failListing = true
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         val state = viewModel.uiState.value
@@ -133,7 +134,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `viewer moves between pictures and stops at both ends`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.OpenReceipt(FIRST))
@@ -152,7 +153,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `delete request describes freed space and linked transactions`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.RequestDelete(FIRST))
@@ -170,7 +171,8 @@ class ReceiptLibraryViewModelTest {
         val viewModel = ReceiptLibraryViewModel(
             store,
             repository,
-            debtReceiptUsage = flowOf(mapOf(THIRD to 1)),
+            deleteReceipt = store::delete,
+            debtReceiptUsage = flowOf(mapOf(THIRD to listOf(repayment))),
         )
         observe(viewModel)
         advanceUntilIdle()
@@ -193,7 +195,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `dismissing the dialog deletes nothing`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.RequestDelete(FIRST))
@@ -208,7 +210,7 @@ class ReceiptLibraryViewModelTest {
 
     @Test
     fun `successful delete updates the list and closes the viewer`() = runTest(dispatcher) {
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
         viewModel.onIntent(ReceiptLibraryIntent.OpenReceipt(FIRST))
 
@@ -232,7 +234,7 @@ class ReceiptLibraryViewModelTest {
     @Test
     fun `refused delete keeps the picture and reports it`() = runTest(dispatcher) {
         store.refusedPaths += FIRST
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.RequestDelete(FIRST))
@@ -251,7 +253,7 @@ class ReceiptLibraryViewModelTest {
     @Test
     fun `delete that throws is reported as a failure`() = runTest(dispatcher) {
         store.throwingPaths += SECOND
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.RequestDelete(SECOND))
@@ -268,7 +270,7 @@ class ReceiptLibraryViewModelTest {
     @Test
     fun `partly failed multi delete keeps the failed picture selected`() = runTest(dispatcher) {
         store.refusedPaths += SECOND
-        val viewModel = ReceiptLibraryViewModel(store, repository)
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete)
         observe(viewModel)
 
         viewModel.onIntent(ReceiptLibraryIntent.SelectAll)
@@ -290,6 +292,77 @@ class ReceiptLibraryViewModelTest {
             ReceiptLibraryEffect.ShowMessage("Đã xóa 1 ảnh (2 KB), còn 1 ảnh không xóa được."),
             viewModel.effects.first(),
         )
+    }
+
+    @Test
+    fun `filtered viewer and select all skip repayment receipts`() = runTest(dispatcher) {
+        val usage = flowOf(mapOf(SECOND to listOf(repayment)))
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete, usage)
+        observe(viewModel)
+        viewModel.onIntent(ReceiptLibraryIntent.Filter(ReceiptFilter.PURCHASES))
+        runCurrent()
+        assertEquals(listOf(FIRST, THIRD), viewModel.uiState.value.receipts.map { it.path })
+        assertEquals(20L, viewModel.uiState.value.receipts.first().displayDate)
+
+        viewModel.onIntent(ReceiptLibraryIntent.OpenReceipt(FIRST))
+        viewModel.onIntent(ReceiptLibraryIntent.ShowNext)
+        runCurrent()
+        assertEquals(THIRD, viewModel.uiState.value.viewerPath)
+        viewModel.onIntent(ReceiptLibraryIntent.CloseViewer)
+        viewModel.onIntent(ReceiptLibraryIntent.SelectAll)
+        viewModel.onIntent(ReceiptLibraryIntent.RequestDeleteSelected)
+        runCurrent()
+        assertEquals(2, viewModel.uiState.value.deleteConfirmation?.receiptCount)
+        viewModel.onIntent(ReceiptLibraryIntent.ConfirmDelete)
+        advanceUntilIdle()
+        viewModel.onIntent(ReceiptLibraryIntent.Filter(ReceiptFilter.REPAYMENTS))
+        runCurrent()
+        val remaining = viewModel.uiState.value.receipts.single()
+        assertEquals(SECOND, remaining.path)
+        assertEquals("Biên lai trả nợ", remaining.imageLabel)
+        assertEquals(2_000L, remaining.displayDate)
+    }
+
+    @Test
+    fun `only a confirmed repayment has a signed income and payment date`() {
+        val pending = ReceiptItem(SECOND, 100L, 2_000L, repayments = listOf(repayment))
+        assertEquals("120.000 đ", pending.amountLabel)
+        assertNull(pending.direction)
+        assertEquals("Chờ nhận tiền", pending.description)
+        assertEquals(2_000L, pending.displayDate)
+        val paid = pending.copy(repayments = listOf(repayment.copy(paidAt = 9_000L)))
+        assertEquals("+120.000 đ", paid.amountLabel)
+        assertEquals(TransactionType.INCOME, paid.direction)
+        assertEquals(9_000L, paid.displayDate)
+        assertEquals("Biên lai trả nợ", paid.description)
+        assertEquals("2 khoản", paid.copy(repayments = listOf(repayment, repayment)).amountLabel)
+    }
+
+    @Test
+    fun `text search respects filters and limits selection to matched pictures`() = runTest(dispatcher) {
+        val viewModel = ReceiptLibraryViewModel(store, repository, store::delete, flowOf(mapOf(THIRD to listOf(repayment))))
+        observe(viewModel)
+        assertEquals("−25.000 đ", viewModel.uiState.value.receipts.first().amountLabel)
+        assertEquals("Chưa có số tiền", viewModel.uiState.value.receipts[1].amountLabel)
+        fun search(query: String): List<String> {
+            viewModel.onIntent(ReceiptLibraryIntent.Search(query))
+            runCurrent()
+            return viewModel.uiState.value.receipts.map { it.path }
+        }
+
+        assertEquals(listOf(THIRD), search(" MINH ANH "))
+        assertEquals("Minh Anh", viewModel.uiState.value.receipts.single().matchingText("minh anh"))
+        assertEquals(listOf(THIRD), search("tien an toi"))
+        assertEquals("Chia tiền ăn tối", viewModel.uiState.value.receipts.single().matchingText("tien an toi"))
+        viewModel.onIntent(ReceiptLibraryIntent.SelectAll)
+        runCurrent()
+        assertEquals(setOf(THIRD), viewModel.uiState.value.selectedPaths)
+        assertEquals(listOf(FIRST), search("an uong"))
+        assertFalse(viewModel.uiState.value.isSelecting)
+        viewModel.onIntent(ReceiptLibraryIntent.Filter(ReceiptFilter.REPAYMENTS))
+        runCurrent()
+        assertTrue(viewModel.uiState.value.receipts.isEmpty())
+        assertEquals(listOf(THIRD), search(""))
     }
 
     private fun TestScope.observe(viewModel: ReceiptLibraryViewModel) {

@@ -1,7 +1,5 @@
 package com.example.student_wallet.core.domain.payment
 
-import java.math.BigDecimal
-
 enum class PaymentQrSource {
     VIETQR,
     MOMO,
@@ -19,6 +17,8 @@ data class PaymentQr(
     val amount: Long? = null,
     val content: String? = null,
     val recipientName: String? = null,
+    val currency: String? = VietQrSpec.CURRENCY_VND,
+    val invalidAmount: Boolean = false,
 )
 
 sealed interface PaymentQrResult {
@@ -52,12 +52,15 @@ object PaymentQrParser {
         val parts = payload.split('|').map { it.trim() }
         val phone = parts.getOrNull(2).orEmpty()
         if (phone.isEmpty() || !phone.all { it.isDigit() }) return PaymentQrResult.Unsupported
+        val rawAmount = parts.getOrNull(7).orEmpty()
+        val amount = parseAmount(rawAmount)
         return PaymentQrResult.Success(
             PaymentQr(
                 source = PaymentQrSource.MOMO,
                 accountNumber = phone,
                 recipientName = parts.getOrNull(3)?.takeIf { it.isNotEmpty() },
-                amount = parts.getOrNull(7)?.let(::parseAmount),
+                amount = amount,
+                invalidAmount = rawAmount.isNotBlank() && rawAmount != "0" && amount == null,
                 content = parts.getOrNull(8)?.takeIf { it.isNotEmpty() },
             ),
         )
@@ -86,6 +89,14 @@ object PaymentQrParser {
                 PaymentQrSource.MOMO
             else -> PaymentQrSource.VIETQR
         }
+        if (fields.count { it.tag == "53" } > 1 || fields.count { it.tag == "54" } > 1) {
+            return PaymentQrResult.Unsupported
+        }
+        val currency = fields.valueOf("53")
+        val rawAmount = fields.valueOf("54")
+        val amount = rawAmount?.let {
+            parseAmount(it, allowGrouping = source == PaymentQrSource.VIETQR && currency == VietQrSpec.CURRENCY_VND)
+        }
         val additionalData = fields.valueOf("62")?.let(EmvcoTlv::decode)
 
         return PaymentQrResult.Success(
@@ -93,7 +104,9 @@ object PaymentQrParser {
                 source = source,
                 bankBin = bankBin,
                 accountNumber = accountNumber,
-                amount = fields.valueOf("54")?.let(::parseAmount),
+                amount = amount.takeIf { currency == VietQrSpec.CURRENCY_VND },
+                currency = currency,
+                invalidAmount = rawAmount != null && amount == null,
                 content = additionalData?.valueOf("08")?.takeIf { it.isNotBlank() },
                 recipientName = fields.valueOf("59")?.takeIf { it.isNotBlank() },
             ),
@@ -101,9 +114,18 @@ object PaymentQrParser {
     }
 
     /** Whole VND; "50000" and "50000.00" are accepted, zero, negative and junk values are not. */
-    private fun parseAmount(text: String): Long? =
-        text.trim().toBigDecimalOrNull()
-            ?.takeIf { it > BigDecimal.ZERO && it <= BigDecimal.valueOf(VietQrBuilder.MAX_AMOUNT) }
-            ?.toLong()
-            ?.takeIf { it > 0L }
+    private val wholeAmount = Regex("""[0-9]+(?:\.0{1,2})?""")
+
+    // Some bank apps put grouped whole dong (e.g. "30,000") in VietQR tag 54.
+    private val groupedVnd = Regex("""[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3}""")
+
+    private fun parseAmount(text: String, allowGrouping: Boolean = false): Long? {
+        val value = text.trim()
+        val digits = when {
+            wholeAmount.matches(value) -> value.substringBefore('.')
+            allowGrouping && groupedVnd.matches(value) -> value.replace(",", "")
+            else -> return null
+        }
+        return digits.toLongOrNull()?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
+    }
 }

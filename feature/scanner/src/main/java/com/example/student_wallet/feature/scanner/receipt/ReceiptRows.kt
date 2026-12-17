@@ -11,7 +11,26 @@ data class RecognizedLine(
     val top: Int,
     val right: Int,
     val bottom: Int,
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0,
 )
+
+/** Fractions of the upright image, independent of decoding resolution. */
+data class ReceiptRegion(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+internal fun ReceiptRow.region(): ReceiptRegion? {
+    val image = lines.firstOrNull() ?: return null
+    val w = image.imageWidth.toFloat()
+    val h = image.imageHeight.toFloat()
+    if (w <= 0 || h <= 0 || lines.any {
+            it.left < 0 || it.top < 0 || it.right > w || it.bottom > h ||
+                it.left >= it.right || it.top >= it.bottom
+        }) return null
+    return ReceiptRegion(
+        lines.minOf { it.left } / w, lines.minOf { it.top } / h,
+        lines.maxOf { it.right } / w, lines.maxOf { it.bottom } / h,
+    )
+}
 
 /** Everything printed at the same height on the receipt, ordered left to right. */
 data class ReceiptRow(val lines: List<RecognizedLine>) {

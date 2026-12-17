@@ -1,0 +1,22 @@
+<resources>
+    <string name="transaction_recurring_tab">Định kỳ</string>
+    <string name="transaction_recurring_title">Giao dịch định kỳ</string>
+    <string name="transaction_recurring_total">Chi cố định mỗi tháng</string>
+    <string name="transaction_recurring_empty">Chưa có lịch nào. Thêm tiền trọ, học phí hoặc một khoản chi hằng tháng.</string>
+    <string name="transaction_recurring_day">Ngày hằng tháng</string>
+    <string name="transaction_recurring_date">Ngày %1$02d hằng tháng</string>
+    <string name="transaction_recurring_next">Kỳ tiếp theo · %1$s</string>
+    <string name="transaction_recurring_timing">Ghi sổ lúc 00:01. Nếu máy chạy trễ, ứng dụng sẽ ghi bù đúng ngày.</string>
+    <string name="transaction_recurring_short_month">Tháng thiếu ngày này sẽ dùng ngày cuối tháng.</string>
+    <string name="transaction_recurring_new">Thêm lịch mới</string>
+    <string name="transaction_recurring_name">Tên khoản chi</string>
+    <string name="transaction_recurring_add">Thêm lịch định kỳ</string>
+    <string name="transaction_recurring_remove">Xóa lịch</string>
+    <string name="transaction_recurring_remove_name">Xóa lịch %1$s</string>
+    <string name="transaction_recurring_question">Dừng ghi tự động cho “%1$s”? Các giao dịch đã ghi vẫn được giữ lại.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="other">Đã ghi %1$d khoản chi định kỳ.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Bật thông báo khi ghi sổ</string>
+    <string name="transaction_recurring_missing">Thiếu danh mục chi. Hãy xóa lịch và tạo lại.</string>
+</resources>

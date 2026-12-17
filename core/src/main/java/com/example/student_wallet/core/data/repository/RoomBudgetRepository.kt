@@ -11,7 +11,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
-class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, SavingGoalRepository {
+class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, SavingGoalRepository, NewBudgetWriter {
     private val dao = db.budgetDao()
 
     override fun observePlans() = dao.observePlans().map { rows ->
@@ -29,6 +29,16 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
             val plan = plans.firstOrNull { it.start == yearMonth.atDay(1) && it.end == yearMonth.atEndOfMonth() }
             plan?.let { selected -> limits.filter { it.periodKey == selected.key }.sumOf { it.amount }.takeIf { it > 0 } }
         }
+
+    override suspend fun create(plan: BudgetPlan, limits: List<BudgetLimit>) = db.withTransaction {
+        require(dao.plan(plan.key) == null && dao.limits(plan.key).isEmpty()) {
+            "Kỳ này đã có ngân sách. Bạn có thể điều chỉnh trong tab Ngân sách."
+        }
+        require(limits.map { it.categoryId }.distinct().size == limits.size)
+        require(limits.all { it.periodKey == plan.key && it.categoryId > 0 })
+        savePlan(plan)
+        limits.forEach { setLimit(it) }
+    }
 
     override suspend fun savePlan(plan: BudgetPlan) = db.withTransaction {
         require(!plan.end.isBefore(plan.start) && ChronoUnit.DAYS.between(plan.start, plan.end) < 366) { "Kỳ ngân sách tối đa 366 ngày" }

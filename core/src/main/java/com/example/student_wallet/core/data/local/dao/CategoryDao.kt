@@ -12,6 +12,12 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY id ASC")
     fun observeAll(): Flow<List<CategoryEntity>>
 
+    @Query("SELECT * FROM categories WHERE type = :type AND name = :name ORDER BY id LIMIT 1")
+    suspend fun findByName(type: String, name: String): CategoryEntity?
+
+    @Insert
+    suspend fun insert(category: CategoryEntity): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(categories: List<CategoryEntity>)
 
