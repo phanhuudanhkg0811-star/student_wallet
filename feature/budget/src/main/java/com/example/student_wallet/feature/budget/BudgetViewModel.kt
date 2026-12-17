@@ -94,6 +94,9 @@ class BudgetViewModel(
     fun goal(name: String, target: Long, daily: Long) = change("Đã tạo hũ tiết kiệm") {
         savings.createGoal(name, target, daily)
     }
+    fun updateGoal(id: Long, name: String, target: Long, daily: Long) = change("Đã cập nhật mục tiêu") {
+        savings.updateGoal(id, name, target, daily)
+    }
     fun contribute(id: Long, amount: Long) = change(if (amount < 0) "Đã rút về ví" else "Đã nạp vào hũ") {
         savings.contribute(id, amount)
     }

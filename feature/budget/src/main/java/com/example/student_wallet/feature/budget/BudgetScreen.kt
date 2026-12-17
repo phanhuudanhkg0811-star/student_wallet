@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.budget
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,7 +66,12 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
     val summary = BudgetEngine.summary(workspace.period, totalLimit, expenses, today)
     val tabs = listOf("Ngân sách", "Tiết kiệm", "Cảnh báo", "Điều chuyển", "Biểu đồ", "Nhận diện")
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); model.message(null) } }
+    LaunchedEffect(state.message) {
+        state.message?.let { message ->
+            snackbar.showSnackbar(message)
+            model.message(null)
+        }
+    }
     Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             val heading = when (tab) {
@@ -110,9 +116,10 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                             label = "Hạn mức trong kỳ",
                             value = money(totalLimit),
                             progress = if (totalLimit > 0) summary.spent.toFloat() / totalLimit else 0f,
-                            leftCaption = "Đã chi ${money(summary.spent)}",
-                            rightCaption = "Còn ${money(summary.remaining.coerceAtLeast(0))}",
+                            leftCaption = if (workspace.income > 0) "Thu nhập ${money(workspace.income)}" else "Chưa đặt thu nhập",
+                            rightCaption = "Đã phân bổ ${money(totalLimit)}",
                         )
+                        Text("Đã chi ${money(summary.spent)} · Còn ${money(summary.remaining.coerceAtLeast(0))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Chi tiêu theo danh mục", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton(onClick = { tab = 4 }) { Text("Phân tích") }
@@ -142,14 +149,15 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                             OutlinedButton(onClick = { tab = 3 }, modifier = Modifier.weight(1f)) { Text("Phân bổ") }
                         }
                     } else {
-                        BudgetHero("Giới hạn chi tiêu", money(totalLimit))
                         var income by rememberSaveable { mutableStateOf(workspace.income.takeIf { it > 0 }?.toString() ?: "") }
                         var start by rememberSaveable { mutableStateOf(workspace.period.start.toString()) }
                         var end by rememberSaveable { mutableStateOf(workspace.period.end.toString()) }
+                        BudgetHero("Thu nhập kế hoạch", money(income.toLongOrNull() ?: workspace.income))
                         AmountField("Thu nhập kế hoạch (VND)", income) { income = it }
                         Field("Từ ngày (yyyy-MM-dd)", start) { start = it }
                         Field("Đến ngày (yyyy-MM-dd)", end) { end = it }
-                        Button(onClick = { safely { model.plan(amount(income), LocalDate.parse(start), LocalDate.parse(end)) } }, enabled = !state.busy) { Text("Lưu / chuyển kỳ ngân sách") }
+                        Button(onClick = { safely { model.plan(amount(income), LocalDate.parse(start), LocalDate.parse(end)) } }, enabled = !state.busy) { Text("Lưu kỳ và thu nhập") }
+                        Text("Bước này chỉ lưu kỳ và thu nhập. Hạn mức từng danh mục được lưu riêng bên dưới.", style = MaterialTheme.typography.bodySmall)
                         Text("Đổi ngày để tạo kỳ khác. Hạn mức và lịch sử kỳ cũ được giữ lại.", style = MaterialTheme.typography.bodySmall)
                         workspace.otherPlans.forEach { saved ->
                             TextButton(onClick = {
@@ -157,18 +165,19 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                                 model.plan(saved.income, saved.period.start, saved.period.end)
                             }, enabled = !state.busy) { Text("Mở kỳ ${saved.period.start} → ${saved.period.end}") }
                         }
-                        Text("Hạn mức theo danh mục", style = MaterialTheme.typography.titleMedium)
+                        Text("Tạo hạn mức theo danh mục", style = MaterialTheme.typography.titleMedium)
+                        Text("Chọn danh mục, nhập số tiền, rồi bấm Lưu hạn mức.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val available = categories.filter { it.type == TransactionType.EXPENSE }
                         var selected by rememberSaveable { mutableStateOf<Long?>(null) }
                         CategoryPicker(available.map { it.id to "${it.emoji} ${it.name}" }, selected) { selected = it }
                         var limit by rememberSaveable { mutableStateOf("") }
-                        AmountField("Hạn mức (VND)", limit) { limit = it }
+                        AmountField("Hạn mức danh mục (VND)", limit) { limit = it }
                         val sliderMax = workspace.income.coerceAtLeast(1).toFloat()
                         Slider(value = (limit.toLongOrNull() ?: 0L).toFloat().coerceIn(0f, sliderMax), onValueChange = { limit = it.toLong().toString() }, valueRange = 0f..sliderMax)
                         Button(onClick = { safely {
                             val category = available.find { it.id == selected } ?: error("Chọn danh mục")
                             model.allocate(category.id, category.name, amount(limit))
-                        } }, enabled = !state.busy) { Text("Lưu hạn mức") }
+                        } }, enabled = !state.busy) { Text("Lưu hạn mức danh mục") }
                         if (available.isEmpty()) Text("Chưa có danh mục")
                         workspace.allocations.forEach { allocation ->
                             val spent = periodSpending.filter { it.categoryId == allocation.categoryId }.sumOf { it.amount }
@@ -186,23 +195,99 @@ fun BudgetScreen(modifier: Modifier = Modifier, model: BudgetViewModel = koinVie
                         var daily by rememberSaveable { mutableStateOf("") }
                         Field("Tên mục tiêu", name) { name = it }
                         AmountField("Số tiền mục tiêu", target) { target = it }
-                        AmountField("Dự kiến tiết kiệm mỗi ngày", daily) { daily = it }
+                        AmountField("Mức nạp dự kiến mỗi ngày (VND)", daily) { daily = it }
                         Button(onClick = { safely { model.goal(name, amount(target), amount(daily)) } }, enabled = !state.busy) { Text("Thêm mục tiêu kế hoạch") }
                         workspace.goals.forEach { goal -> key(goal.id) {
                             var deposit by rememberSaveable { mutableStateOf("") }
-                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            var editing by rememberSaveable { mutableStateOf(false) }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 BudgetProgressBar(goal.name, "${money(goal.saved)} / ${money(goal.target)}", goal.saved, goal.target)
-                                Text("Dự kiến đạt: ${goal.forecast(today)?.toString() ?: "Chưa có mức tiết kiệm mỗi ngày"}")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Dự kiến đạt: ${goal.forecast(today)?.toString() ?: "Chưa có mức tiết kiệm mỗi ngày"}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = { editing = true }, enabled = !state.busy) {
+                                        Text("Chỉnh sửa")
+                                    }
+                                }
                                 if (goal.saved == goal.target) {
                                     GoalCelebration()
                                     Text("🎉 Đã đạt mục tiêu!", style = MaterialTheme.typography.titleLarge)
                                 }
                                 run {
+                                    val plannedDeposit = minOf(goal.dailyDeposit, goal.target - goal.saved)
+                                    if (plannedDeposit > 0L) {
+                                        Button(
+                                            onClick = { safely { model.contribute(goal.id, plannedDeposit) } },
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("Nạp theo dự kiến · ${money(plannedDeposit)}")
+                                        }
+                                    } else if (goal.dailyDeposit == 0L && goal.saved < goal.target) {
+                                        Text(
+                                            "Mục tiêu chưa có mức nạp dự kiến mỗi ngày.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                     AmountField("Số tiền nạp hoặc rút", deposit) { deposit = it }
-                                    OutlinedButton(onClick = { safely { model.contribute(goal.id, amount(deposit)) } }, enabled = !state.busy) { Text("Nạp vào hũ") }
-                                    OutlinedButton(onClick = { safely { model.contribute(goal.id, -amount(deposit)) } }, enabled = !state.busy && goal.saved > 0) { Text("Rút về ví") }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = { safely { model.contribute(goal.id, amount(deposit)) } },
+                                            enabled = !state.busy,
+                                            modifier = Modifier.weight(1f),
+                                        ) { Text("Nạp số khác", maxLines = 1) }
+                                        OutlinedButton(
+                                            onClick = { safely { model.contribute(goal.id, -amount(deposit)) } },
+                                            enabled = !state.busy && goal.saved > 0,
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                        ) { Text("Rút về ví", maxLines = 1) }
+                                    }
                                 }
                             } }
+                            if (editing) {
+                                var editName by rememberSaveable(goal.id, editing) { mutableStateOf(goal.name) }
+                                var editTarget by rememberSaveable(goal.id, editing) { mutableStateOf(goal.target.toString()) }
+                                var editDaily by rememberSaveable(goal.id, editing) { mutableStateOf(goal.dailyDeposit.toString()) }
+                                AlertDialog(
+                                    onDismissRequest = { editing = false },
+                                    title = { Text("Chỉnh sửa mục tiêu") },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Field("Tên mục tiêu", editName) { editName = it }
+                                            AmountField("Số tiền mục tiêu", editTarget) { editTarget = it }
+                                            AmountField("Mức nạp dự kiến mỗi ngày (VND)", editDaily) { editDaily = it }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(
+                                            enabled = !state.busy,
+                                            onClick = {
+                                                safely {
+                                                    model.updateGoal(goal.id, editName, amount(editTarget), amount(editDaily))
+                                                    editing = false
+                                                }
+                                            },
+                                        ) { Text("Lưu") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { editing = false }) { Text("Hủy") }
+                                    },
+                                )
+                            }
                         } }
                     }
                     2 -> {

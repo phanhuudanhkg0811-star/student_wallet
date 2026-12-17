@@ -33,6 +33,7 @@ interface SavingGoalRepository {
     fun observeGoals(): Flow<List<WalletSavingGoal>>
     fun observeTotalSavedAmount(): Flow<Long>
     suspend fun createGoal(name: String, target: Long, daily: Long)
+    suspend fun updateGoal(id: Long, name: String, target: Long, daily: Long)
     /** Positive amount deposits, negative amount withdraws. */
     suspend fun contribute(id: Long, amount: Long, note: String = "")
 }
