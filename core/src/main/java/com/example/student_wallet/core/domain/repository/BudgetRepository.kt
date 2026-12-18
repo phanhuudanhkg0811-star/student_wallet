@@ -24,6 +24,7 @@ interface BudgetRepository {
     fun observeMonthlyTotalLimit(yearMonth: YearMonth): Flow<Long?>
     suspend fun savePlan(plan: BudgetPlan)
     suspend fun setLimit(limit: BudgetLimit)
+    suspend fun removeLimit(periodKey: String, categoryId: Long): BudgetLimit?
     suspend fun toggleAlerts(periodKey: String, categoryId: Long)
     suspend fun transfer(periodKey: String, from: Long, to: Long, amount: Long)
     suspend fun markNotified(periodKey: String, categoryId: Long, tier: Int)

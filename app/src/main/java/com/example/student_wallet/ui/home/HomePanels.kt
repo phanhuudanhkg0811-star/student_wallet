@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
@@ -47,9 +48,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,33 +80,19 @@ internal data class HomeColors(
     val coffee: Color,
 )
 
-private val lightHomeColors = HomeColors(
-    background = Color(0xFFF5FAF6),
-    surface = Color.White,
-    soft = Color(0xFFEDF4EE),
-    edge = Color(0xFFDBE7DF),
-    ink = Color(0xFF142820),
-    muted = Color(0xFF50655A),
-    primary = Color(0xFF00654C),
-    income = Color(0xFF14674E),
-    coffee = Color(0xFF9B731F),
-)
-
-private val darkHomeColors = HomeColors(
-    background = Color(0xFF172A20),
-    surface = Color(0xFF21372B),
-    soft = Color(0xFF2A4134),
-    edge = Color(0xFF32483C),
-    ink = Color(0xFFEDF6EE),
-    muted = Color(0xFFAABDAF),
-    primary = Color(0xFFA6EAC5),
-    income = Color(0xFFA3E2BC),
-    coffee = Color(0xFFE3C581),
-)
-
 @Composable
 internal fun homeColors(): HomeColors =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) darkHomeColors else lightHomeColors
+    HomeColors(
+        background = MaterialTheme.colorScheme.background,
+        surface = MaterialTheme.colorScheme.surface,
+        soft = MaterialTheme.financeColors.surfaceSubtle,
+        edge = MaterialTheme.colorScheme.outlineVariant,
+        ink = MaterialTheme.colorScheme.onSurface,
+        muted = MaterialTheme.colorScheme.onSurfaceVariant,
+        primary = MaterialTheme.colorScheme.primary,
+        income = MaterialTheme.financeColors.income,
+        coffee = MaterialTheme.financeColors.budgetWarn,
+    )
 
 internal data class HomeTxItem(
     val id: Long,
@@ -127,10 +116,10 @@ internal fun HomeShortcuts(
     onOpenSavings: () -> Unit,
 ) {
     val shortcuts = listOf(
-        HomeShortcut("Quét hóa đơn", R.drawable.ic_home_scan, onOpenScanner),
-        HomeShortcut("Quét QR", R.drawable.ic_home_qr, onOpenQrScanner),
-        HomeShortcut("Chia nhóm", R.drawable.ic_nav_group, onOpenGroup),
-        HomeShortcut("Hũ tiết kiệm", R.drawable.ic_home_savings, onOpenSavings),
+        HomeShortcut(stringResource(R.string.home_shortcut_scan_receipt), R.drawable.ic_home_scan, onOpenScanner),
+        HomeShortcut(stringResource(R.string.home_shortcut_scan_qr), R.drawable.ic_home_qr, onOpenQrScanner),
+        HomeShortcut(stringResource(R.string.home_shortcut_groups), R.drawable.ic_nav_group, onOpenGroup),
+        HomeShortcut(stringResource(R.string.home_shortcut_savings), R.drawable.ic_home_savings, onOpenSavings),
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth < 285.dp || LocalDensity.current.fontScale >= 1.45f) 2 else 4
@@ -144,8 +133,14 @@ internal fun HomeShortcuts(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .pressScaleClickable(pressedScale = 0.95f, onClick = shortcut.onClick)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = shortcut.label
+                        }
                         .padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -157,4 +157,5 @@ private fun animateFinanceColors(target: FinanceColors): FinanceColors = Finance
     heroBannerEnd = animateThemeColor(target.heroBannerEnd, "finHeroEnd"),
     heroGlow = animateThemeColor(target.heroGlow, "finHeroGlow"),
     heroPillBackground = animateThemeColor(target.heroPillBackground, "finHeroPill"),
+    onHeroBanner = animateThemeColor(target.onHeroBanner, "finOnHeroBanner"),
 )

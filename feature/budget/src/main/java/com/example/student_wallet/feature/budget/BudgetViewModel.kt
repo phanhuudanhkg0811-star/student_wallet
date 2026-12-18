@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.budget
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.repository.BudgetLimit
@@ -10,6 +11,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -21,12 +23,16 @@ data class BudgetUiState(
     val ready: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
+    val pendingRemoval: BudgetLimit? = null,
+    val undoDeadline: Long? = null,
 )
 
 class BudgetViewModel(
     private val budgets: BudgetRepository,
     private val savings: SavingGoalRepository,
 ) : ViewModel() {
+    internal var monotonicTime: () -> Long = { SystemClock.elapsedRealtime() }
+
     private val selection = MutableStateFlow<String?>(null)
     private val action = MutableStateFlow(BudgetUiState())
     private val workspace = combine(
@@ -61,16 +67,16 @@ class BudgetViewModel(
     fun message(value: String?) { action.value = action.value.copy(message = value) }
 
     private fun change(success: String, operation: suspend () -> Unit) {
-        if (action.value.busy || !state.value.ready) return
-        action.value = BudgetUiState(busy = true)
+        if (action.value.busy || action.value.pendingRemoval != null || !state.value.ready) return
+        action.value = action.value.copy(busy = true, message = null)
         viewModelScope.launch {
             try {
                 operation()
-                action.value = BudgetUiState(message = success)
+                action.value = action.value.copy(busy = false, message = success)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                action.value = BudgetUiState(message = error.message ?: "Không lưu được thay đổi")
+                action.value = action.value.copy(busy = false, message = error.message ?: "Không lưu được thay đổi")
             }
         }
     }
@@ -82,8 +88,60 @@ class BudgetViewModel(
         budgets.savePlan(plan)
         selection.value = plan.key
     }
-    fun allocate(id: Long, name: String, limit: Long) = change("Đã lưu hạn mức") {
-        budgets.setLimit(BudgetLimit(activeKey(), id, name, limit))
+    fun allocate(id: Long, name: String, limit: Long, expectedPeriodKey: String? = null) = change("Đã lưu hạn mức") {
+        val periodKey = activeKey()
+        check(expectedPeriodKey == null || expectedPeriodKey == periodKey) { "Kỳ ngân sách đã thay đổi" }
+        budgets.setLimit(BudgetLimit(periodKey, id, name, limit))
+    }
+    fun removeLimit(categoryId: Long) {
+        if (action.value.busy || action.value.pendingRemoval != null || !state.value.ready) return
+        action.value = action.value.copy(busy = true, message = null)
+        viewModelScope.launch {
+            try {
+                val removed = budgets.removeLimit(activeKey(), categoryId)
+                if (removed == null) {
+                    action.value = action.value.copy(busy = false, message = "Không tìm thấy hạn mức")
+                    return@launch
+                }
+                val deadline = monotonicTime() + UNDO_WINDOW_MILLIS
+                action.value = action.value.copy(
+                    busy = false,
+                    message = null,
+                    pendingRemoval = removed,
+                    undoDeadline = deadline,
+                )
+                delay(UNDO_WINDOW_MILLIS)
+                if (action.value.pendingRemoval == removed && action.value.undoDeadline == deadline) {
+                    action.value = action.value.copy(pendingRemoval = null, undoDeadline = null)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                action.value = action.value.copy(busy = false, message = error.message ?: "Không xóa được hạn mức")
+            }
+        }
+    }
+
+    fun undoRemoval() {
+        val snapshot = action.value.pendingRemoval ?: return
+        val deadline = action.value.undoDeadline ?: return
+        if (action.value.busy || monotonicTime() >= deadline) return
+        action.value = action.value.copy(busy = true, message = null)
+        viewModelScope.launch {
+            try {
+                budgets.setLimit(snapshot)
+                action.value = action.value.copy(
+                    busy = false,
+                    message = "Đã khôi phục hạn mức ${snapshot.name}",
+                    pendingRemoval = null,
+                    undoDeadline = null,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                action.value = action.value.copy(busy = false, message = error.message ?: "Không khôi phục được hạn mức")
+            }
+        }
     }
     fun toggleAlert(id: Long) = change("Đã cập nhật cảnh báo") {
         budgets.toggleAlerts(activeKey(), id)
@@ -99,5 +157,9 @@ class BudgetViewModel(
     }
     fun contribute(id: Long, amount: Long) = change(if (amount < 0) "Đã rút về ví" else "Đã nạp vào hũ") {
         savings.contribute(id, amount)
+    }
+
+    private companion object {
+        const val UNDO_WINDOW_MILLIS = 5_000L
     }
 }

@@ -115,10 +115,12 @@ internal class LedgerKeys(existing: List<Transaction>, zone: ZoneId, private val
 
 internal fun Statement.preview(
     map: Mapping, categories: List<Category>, existing: List<Transaction>, zone: ZoneId,
-) = preview(map, categories, LedgerKeys(existing, zone, reportCurrency != null), zone)
+    categoryOverrides: Map<Int, Long> = emptyMap(),
+) = preview(map, categories, LedgerKeys(existing, zone, reportCurrency != null), zone, categoryOverrides)
 
 internal fun Statement.preview(
     map: Mapping, categories: List<Category>, keys: LedgerKeys, zone: ZoneId,
+    categoryOverrides: Map<Int, Long> = emptyMap(),
 ): List<PreviewRow> {
     if (!map.valid) return emptyList()
     val duplicate = keys.checker()
@@ -160,10 +162,18 @@ internal fun Statement.preview(
             "MoMo" -> PaymentMethod.MOMO
             else -> PaymentMethod.OTHER
         }
-        val tx = Transaction(
+        val mappedTransaction = Transaction(
             type = type, categoryId = category.id, categoryName = category.name, categoryEmoji = category.emoji,
             note = note, amount = kotlin.math.abs(signed), paymentMethod = payment,
             timestampEpochMillis = date.atZone(zone).toInstant().toEpochMilli(),
+        )
+        val overrideId = categoryOverrides[number]
+        val effectiveCategory = if (overrideId == null) category else categories.find { it.id == overrideId && it.type == type }
+            ?: return@mapIndexed PreviewRow(number, mappedTransaction, Issue.CATEGORY)
+        val tx = if (effectiveCategory == category) mappedTransaction else mappedTransaction.copy(
+            categoryId = effectiveCategory.id,
+            categoryName = effectiveCategory.name,
+            categoryEmoji = effectiveCategory.emoji,
         )
         val timed = ':' in rawDate || (excel && date.toLocalTime() != LocalTime.MIDNIGHT)
         PreviewRow(number, tx, if (duplicate(date, tx, timed)) Issue.DUPLICATE else null)

@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
@@ -130,7 +133,14 @@ private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 @Composable
 internal fun StatementRow(
-    row: PreviewRow, currency: CurrencyOption, zone: ZoneId, kept: Boolean, enabled: Boolean, toggle: (Int) -> Unit,
+    row: PreviewRow,
+    currency: CurrencyOption,
+    zone: ZoneId,
+    kept: Boolean,
+    enabled: Boolean,
+    categories: List<Category>,
+    toggle: (Int) -> Unit,
+    chooseCategory: (Int, Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val tx = row.transaction
@@ -141,7 +151,7 @@ internal fun StatementRow(
         kept -> colors.primary
         !duplicate -> colors.error
         colors.surface.luminance() < .5f -> LedgerColors.Apricot
-        else -> Color(0xFF8C4F08)
+        else -> MaterialTheme.financeColors.budgetWarn
     }
     var expanded by remember(row) { mutableStateOf(false) }
     Surface(
@@ -173,12 +183,32 @@ internal fun StatementRow(
                     }
                     Text(amount, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = tone)
-                    if (tx.note.isNotBlank()) {
-                        Text("${tx.categoryEmoji} ${tx.categoryName}",
-                            maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                if (tx.note.isNotBlank()) {
+                    Text("${tx.categoryEmoji} ${tx.categoryName}",
+                        maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                var categoryMenu by remember(row.number) { mutableStateOf(false) }
+                val categoryLabel = stringResource(R.string.transaction_import_category_selector, tx.categoryName)
+                Box {
+                    TextButton(
+                        onClick = { categoryMenu = true },
+                        enabled = enabled,
+                        modifier = Modifier.semantics { contentDescription = categoryLabel },
+                    ) { Text(stringResource(R.string.transaction_import_category, tx.categoryEmoji, tx.categoryName)) }
+                    DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                        categories.filter { it.type == tx.type }.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text("${category.emoji} ${category.name}") },
+                                onClick = {
+                                    categoryMenu = false
+                                    chooseCategory(row.number, category.id)
+                                },
+                            )
+                        }
                     }
-                    if (expanded) {
+                }
+                if (expanded) {
                         val time = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).format(timeFormat)
                         Text("$time · ${tx.paymentMethod.label()}", style = MaterialTheme.typography.bodyMedium)
                     }

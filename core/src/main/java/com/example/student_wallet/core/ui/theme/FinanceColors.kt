@@ -25,6 +25,7 @@ data class FinanceColors(
     val heroBannerEnd: Color = Color(0xFF0E7C56),
     val heroGlow: Color = Color(0xFF4ADEA8),
     val heroPillBackground: Color = Color(0x2BFFFFFF),
+    val onHeroBanner: Color = Color.White,
 )
 
 val LightFinanceColors = FinanceColors(
@@ -44,6 +45,7 @@ val LightFinanceColors = FinanceColors(
     heroBannerEnd = Color(0xFF0E7C56),
     heroGlow = Color(0xFF5EEAD4),
     heroPillBackground = Color(0x2BFFFFFF),
+    onHeroBanner = Color.White,
 )
 
 val DarkFinanceColors = FinanceColors(
@@ -63,6 +65,7 @@ val DarkFinanceColors = FinanceColors(
     heroBannerEnd = Color(0xFF0F6046),
     heroGlow = Color(0xFF34D399),
     heroPillBackground = Color(0x26FFFFFF),
+    onHeroBanner = Color(0xFFE8F2ED),
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }

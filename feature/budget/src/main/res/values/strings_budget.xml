@@ -10,4 +10,11 @@
     <string name="budget_accessible_empty_period">Chưa có giao dịch chi tiêu trong kỳ.</string>
     <string name="budget_accessible_empty_daily">Không có giá trị theo ngày cho kỳ này.</string>
     <string name="budget_bank_listener">StudentWallet · Nhận diện giao dịch ngân hàng</string>
+    <string name="budget_edit_limit">Sửa hạn mức</string>
+    <string name="budget_remove_limit">Xóa hạn mức</string>
+    <string name="budget_remove_confirm_title">Xóa hạn mức?</string>
+    <string name="budget_remove_confirm_message">Bạn có chắc muốn xóa hạn mức của %1$s trong kỳ này không?</string>
+    <string name="budget_cancel">Hủy</string>
+    <string name="budget_removal_undo_message">Đã xóa hạn mức %1$s</string>
+    <string name="budget_undo">Hoàn tác</string>
 </resources>

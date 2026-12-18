@@ -53,7 +53,13 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
             "Tổng hạn mức không được vượt thu nhập dự kiến"
         }
         val before = existing.find { it.categoryId == limit.categoryId }
-        dao.save(BudgetEntity(limit.periodKey, limit.categoryId, limit.name, limit.amount, before?.alerts ?: limit.alerts, before?.lastNotifiedTier ?: 0))
+        dao.save(BudgetEntity(limit.periodKey, limit.categoryId, limit.name, limit.amount, before?.alerts ?: limit.alerts, before?.lastNotifiedTier ?: limit.lastNotifiedTier))
+    }
+
+    override suspend fun removeLimit(periodKey: String, categoryId: Long): BudgetLimit? = db.withTransaction {
+        val existing = dao.limits(periodKey).find { it.categoryId == categoryId } ?: return@withTransaction null
+        if (dao.removeLimit(periodKey, categoryId) == 0) return@withTransaction null
+        BudgetLimit(existing.periodKey, existing.categoryId, existing.name, existing.amount, existing.alerts, existing.lastNotifiedTier)
     }
 
     override suspend fun toggleAlerts(periodKey: String, categoryId: Long) = dao.toggleAlerts(periodKey, categoryId)

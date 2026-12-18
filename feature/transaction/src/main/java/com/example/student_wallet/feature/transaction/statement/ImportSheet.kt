@@ -40,7 +40,7 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
         ImportContent(state, currency, close, {
             picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-        }, vm::change, vm::save, vm::toggleDuplicate)
+        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory)
     }
 }
 
@@ -48,10 +48,15 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
 internal fun ImportContent(
     state: ImportState, currency: CurrencyOption, close: () -> Unit, pick: () -> Unit,
     change: (Mapping) -> Unit, save: () -> Unit, toggle: (Int) -> Unit = {},
+    chooseCategory: (Int, Long) -> Unit = { _, _ -> },
 ) {
     val rows = state.rows
-    val valid = remember(rows) { rows.count { it.issue == null } } + state.overrides.size
-    val duplicates = remember(rows) { rows.count { it.issue == Issue.DUPLICATE } } - state.overrides.size
+    val valid = remember(rows, state.overrides) {
+        rows.count { it.issue == null || (it.issue == Issue.DUPLICATE && it.number in state.overrides) }
+    }
+    val duplicates = remember(rows, state.overrides) {
+        rows.count { it.issue == Issue.DUPLICATE && it.number !in state.overrides }
+    }
     val map = state.mapping
     val file = state.statement
     val mismatch = file?.reportCurrency?.let { it != currency.name } == true
@@ -130,7 +135,10 @@ internal fun ImportContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(visibleRows, key = { it.number }) { row ->
-                        StatementRow(row, currency, state.zone, row.number in state.overrides, !state.busy, toggle)
+                        StatementRow(
+                            row, currency, state.zone, row.number in state.overrides, !state.busy,
+                            state.categories, toggle, chooseCategory,
+                        )
                     }
                 }
             }
