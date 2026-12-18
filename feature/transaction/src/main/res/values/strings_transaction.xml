@@ -76,6 +76,8 @@
     <string name="transaction_storage_failure">Không lưu được thay đổi. Vui lòng thử lại.</string>
     <string name="transaction_row_missing">Giao dịch không còn tồn tại hoặc đã bị xóa.</string>
     <string name="transaction_category_required">Hãy chọn danh mục phù hợp.</string>
+    <string name="transaction_import_category">%1$s %2$s</string>
+    <string name="transaction_import_category_selector">Chọn danh mục cho dòng này. Danh mục hiện tại: %1$s.</string>
     <string name="transaction_amount_empty">Hãy nhập số tiền.</string>
     <string name="transaction_amount_incomplete">Phép tính chưa hợp lệ. Hãy kiểm tra lại.</string>
     <string name="transaction_division_by_zero">Không thể chia cho 0.</string>

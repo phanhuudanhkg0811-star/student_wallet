@@ -69,6 +69,8 @@ class ImportViewModelTest {
         val vm = viewModel(store = store)
         vm.openFrom { statementStream() }
         advanceUntilIdle()
+        vm.overrideCategory(2, 3)
+        advanceUntilIdle()
         val mapping = vm.state.value.mapping
         val approvedRows = vm.state.value.rows
         assertNotNull(mapping)
@@ -81,6 +83,7 @@ class ImportViewModelTest {
         assertEquals(StatementImportRecoveryAction.RETRY_SAVE, vm.state.value.failure?.recoveryAction)
         assertEquals(mapping, vm.state.value.mapping)
         assertEquals(approvedRows, vm.state.value.rows)
+        assertEquals(mapOf(2 to 3L), vm.state.value.categoryOverrides)
         assertTrue(store.saved.isEmpty())
 
         store.failOnAddNumber = null
@@ -89,6 +92,40 @@ class ImportViewModelTest {
         assertNull(vm.state.value.failure)
         assertEquals(2, vm.state.value.saved)
         assertEquals(2, store.saved.size)
+        assertEquals(3L, store.saved.first().categoryId)
+    }
+
+    @Test fun mappingChangeClearsCategoryAndDuplicateDecisions() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.openFrom { statementStream() }
+        advanceUntilIdle()
+        vm.overrideCategory(2, 3)
+        vm.toggleDuplicate(3)
+
+        vm.change(requireNotNull(vm.state.value.mapping).copy(note = -1))
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.categoryOverrides.isEmpty())
+        assertTrue(vm.state.value.overrides.isEmpty())
+    }
+
+    @Test fun staleOverrideIsRevalidatedAgainstCategoriesInsideAtomicSave() = runTest(dispatcher) {
+        val store = FakeStore()
+        val vm = viewModel(store = store)
+        vm.openFrom { statementStream() }
+        advanceUntilIdle()
+        vm.overrideCategory(2, 3)
+        advanceUntilIdle()
+        store.availableCategories = store.availableCategories.filterNot { it.id == 3L }
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.saved)
+        assertEquals(StatementImportFailureKind.SAVE, vm.state.value.failure?.failureKind)
+        assertEquals(Issue.CATEGORY, vm.state.value.rows.first { it.number == 2 }.issue)
+        assertTrue(store.saved.isEmpty())
+        assertEquals(mapOf(2 to 3L), vm.state.value.categoryOverrides)
     }
 
     @Test fun cancellationDoesNotBecomeImportFailure() = runTest(dispatcher) {
@@ -111,15 +148,16 @@ class ImportViewModelTest {
     )
 
     private class FakeStore : StatementImportStore {
-        private val categories = listOf(
+        var availableCategories = listOf(
             Category(1L, "Food", "F", TransactionType.EXPENSE, 0xFF008000),
             Category(2L, "Income", "I", TransactionType.INCOME, 0xFF008000),
+            Category(3L, "Groceries", "G", TransactionType.EXPENSE, 0xFF008000),
         )
         val saved = mutableListOf<Transaction>()
         var failOnAddNumber: Int? = null
 
         override suspend fun deletedTransactionIds(): Set<Long> = emptySet()
-        override suspend fun categories(): List<Category> = categories
+        override suspend fun categories(): List<Category> = availableCategories
         override suspend fun transactions(): List<Transaction> = saved.toList()
         override suspend fun <T> atomic(block: suspend StatementImportStore.() -> T): T {
             val original = saved.toList()
