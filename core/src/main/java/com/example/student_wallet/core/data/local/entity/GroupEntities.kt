@@ -1,9 +1,11 @@
 package com.example.student_wallet.core.data.local.entity
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.example.student_wallet.core.domain.model.DebtSettlement
 import com.example.student_wallet.core.domain.model.ExpenseGroup
 import com.example.student_wallet.core.domain.model.ExpenseLineItem
@@ -311,3 +313,17 @@ internal fun formatIdCsv(ids: Collection<Long>): String =
 internal fun parseIdCsv(csv: String): List<Long> =
     csv.split(',')
         .mapNotNull { token -> token.trim().takeIf(String::isNotEmpty)?.toLongOrNull() }
+
+data class GroupExpenseWithDetails(
+    @Embedded val expense: GroupExpenseEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "expenseId",
+    )
+    val splits: List<GroupExpenseSplitEntity>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "expenseId",
+    )
+    val items: List<GroupExpenseItemEntity>,
+)
