@@ -25,6 +25,8 @@ interface BudgetDao {
     suspend fun limits(key: String): List<BudgetEntity>
     @Upsert suspend fun save(plan: BudgetPlanEntity)
     @Upsert suspend fun save(limit: BudgetEntity)
+    @Query("DELETE FROM budgets WHERE periodKey = :key AND categoryId = :categoryId")
+    suspend fun removeLimit(key: String, categoryId: Long): Int
     @Insert suspend fun insert(entry: BudgetReallocationEntity)
     @Query("UPDATE budgets SET alerts = NOT alerts WHERE periodKey = :key AND categoryId = :categoryId")
     suspend fun toggleAlerts(key: String, categoryId: Long)
