@@ -18,13 +18,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
@@ -44,7 +47,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -421,15 +426,19 @@ private fun AllSettledCelebrationCard(
     }
 }
 
-/** Manual full/partial settlement confirmation modal sheet (Feature 21 + Q2). */
+/** Manual full/partial settlement confirmation modal sheet (Feature 21 + Q2 + optional Gmail receipt). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettlementConfirmSheet(
     state: SettlementConfirmState,
     currency: CurrencyOption,
     onIntent: (GroupIntent) -> Unit,
+    onNotifyOfflineEmail: (String) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var optionalGmail by remember(state.groupId, state.fromMember.id, state.toMember.id) {
+        mutableStateOf("")
+    }
     ModalBottomSheet(
         onDismissRequest = { onIntent(GroupIntent.DismissSettlementConfirm) },
         sheetState = sheetState,
@@ -439,6 +448,8 @@ fun SettlementConfirmSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -480,6 +491,17 @@ fun SettlementConfirmSheet(
                 shape = RoundedCornerShape(16.dp),
             )
 
+            OutlinedTextField(
+                value = optionalGmail,
+                onValueChange = { optionalGmail = it.take(120) },
+                label = { Text(stringResource(R.string.group_settlement_gmail_label)) },
+                placeholder = { Text(stringResource(R.string.group_settlement_gmail_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
+
             AnimatedVisibility(visible = state.errorMessage != null) {
                 state.errorMessage?.let { err ->
                     Text(
@@ -506,7 +528,14 @@ fun SettlementConfirmSheet(
                     Text(stringResource(R.string.group_settlement_open_vietqr))
                 }
                 Button(
-                    onClick = { onIntent(GroupIntent.SubmitSettlementConfirm) },
+                    onClick = {
+                        val parsedAmount = state.amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
+                        val trimmedEmail = optionalGmail.trim()
+                        if (parsedAmount > 0L && trimmedEmail.isNotBlank()) {
+                            onNotifyOfflineEmail(trimmedEmail)
+                        }
+                        onIntent(GroupIntent.SubmitSettlementConfirm)
+                    },
                     enabled = !state.isSaving,
                     modifier = Modifier
                         .weight(1.2f)

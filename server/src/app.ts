@@ -1,0 +1,104 @@
+import express from "express";
+import cors from "cors";
+import type { ServerConfig } from "./config.js";
+import type { WalletDb } from "./db.js";
+import { EmailService } from "./emailService.js";
+import { GoogleOidcService, type GoogleTokenVerifier } from "./googleOidc.js";
+import { PushService, type PushSender } from "./pushService.js";
+import { createAuthRouter } from "./routes/authRoutes.js";
+import { createGroupRouter } from "./routes/groupRoutes.js";
+
+export interface CreateAppOptions {
+  googleVerifier?: GoogleTokenVerifier;
+  pushSender?: PushSender;
+}
+
+export function createApp(
+  db: WalletDb,
+  config: ServerConfig,
+  options: CreateAppOptions = {},
+): express.Express {
+  const app = express();
+  const emailService = new EmailService(config, db);
+  const googleOidc = new GoogleOidcService(config, options.googleVerifier);
+  const pushService = new PushService(config, db, options.pushSender);
+
+  app.use(cors());
+  app.use(express.json({ limit: "6mb" }));
+
+  app.get("/", (_req, res) => {
+    res.type("html").send(`<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Wallet Sync Server</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 32px auto; padding: 0 16px; color: #142820; background: #f5faf6; }
+    .card { background: #fff; border: 1px solid #dbe7df; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h1 { color: #00654c; margin-top: 0; }
+    code { background: #edf4ee; padding: 2px 6px; border-radius: 6px; font-size: 0.92em; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #d6f5e5; color: #00654c; }
+    ul { line-height: 1.75; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">ONLINE</span>
+    <h1>Student Wallet — Linked Groups &amp; Settlement Server</h1>
+    <p>Server đồng bộ nhóm liên kết, đăng nhập Google OpenID Connect (OIDC), hồ sơ ngân hàng VietQR, xác nhận tất toán 2 chiều (SHA-256 Audit Proof), Remote Push FCM và biên nhận Gmail tùy chọn cho tất toán offline.</p>
+    <p>Google OpenID Connect: <code>${googleOidc.isConfigured ? "Active" : "Set GOOGLE_WEB_CLIENT_ID in .env"}</code></p>
+    <p>FCM Remote Push: <code>${pushService.isFcmConfigured ? "Active" : "Log-only mode (set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON in .env)"}</code></p>
+    <p>Offline Gmail SMTP: <code>${emailService.isSmtpConfigured ? "Active" : "Log-only mode (optional, for unlinked offline settlements)"}</code></p>
+  </div>
+  <div class="card">
+    <h2>API Endpoints</h2>
+    <ul>
+      <li><code>GET /health</code> &amp; <code>GET /api/auth/config</code> — Kiểm tra trạng thái server &amp; cấu hình Google OIDC / FCM</li>
+      <li><code>POST /api/auth/google</code> — Đăng nhập bằng Google OpenID Connect ID Token</li>
+      <li><code>POST /api/auth/register</code> &amp; <code>POST /api/auth/login</code> — Đăng ký / Đăng nhập Email (dự phòng)</li>
+      <li><code>GET /api/auth/me</code> &amp; <code>PUT /api/auth/me/bank-profile</code> — Cập nhật Ngân hàng / STK VietQR</li>
+      <li><code>POST /api/auth/me/push-token</code> &amp; <code>DELETE /api/auth/me/push-token</code> — Đăng ký / gỡ FCM Remote Push token</li>
+      <li><code>GET /api/groups</code> &amp; <code>POST /api/groups</code> — Danh sách &amp; tạo nhóm liên kết (sinh mã mời <code>SW-XXXXXX</code> + QR)</li>
+      <li><code>POST /api/groups/join</code> — Liên kết tài khoản vào nhóm bằng mã mời / QR</li>
+      <li><code>GET /api/groups/:groupId</code> — Chi tiết nhóm, số dư ròng, lệnh tất toán Min-Cash Flow kèm VietQR &amp; lịch sử kiểm chứng</li>
+      <li><code>POST /api/groups/:groupId/expenses</code> — Ghi khoản chi chia chung (+ Remote Push tới thành viên)</li>
+      <li><code>POST /api/groups/:groupId/settlements</code> — Báo đã chuyển tiền + đính kèm ảnh biên lai (+ Remote Push tới người nhận)</li>
+      <li><code>POST /api/groups/:groupId/settlements/:settlementId/confirm</code> — Người nhận xác nhận &amp; niêm phong SHA-256 (+ Remote Push)</li>
+      <li><code>POST /api/groups/:groupId/settlements/:settlementId/reject</code> — Từ chối xác nhận nếu chưa nhận được tiền (+ Remote Push)</li>
+      <li><code>GET /api/groups/:groupId/settlements/:settlementId/proof</code> — Xem ảnh biên lai &amp; mã kiểm chứng</li>
+      <li><code>POST /api/notifications/settlement-email</code> — Gửi biên nhận Gmail tùy chọn riêng cho tất toán tại chỗ (Offline)</li>
+    </ul>
+  </div>
+</body>
+</html>`);
+  });
+
+  app.get("/health", (_req, res) => {
+    res.json({
+      status: "ok",
+      service: "student-wallet-server",
+      googleOidcConfigured: googleOidc.isConfigured,
+      fcmConfigured: pushService.isFcmConfigured,
+      smtpConfigured: emailService.isSmtpConfigured,
+      timestamp: Date.now(),
+    });
+  });
+
+  app.use("/api/auth", createAuthRouter(db, config, googleOidc, pushService));
+  app.use("/api", createGroupRouter(db, config, emailService, pushService));
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      console.error("[server error]", err);
+      res.status(500).json({ error: "Lỗi hệ thống nội bộ trên server." });
+    },
+  );
+
+  return app;
+}

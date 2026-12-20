@@ -1,0 +1,86 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/** Loads optional .env file from server/ directory without requiring external dotenv packages. */
+function loadDotEnv(): void {
+  const envPath = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(envPath)) return;
+  const content = fs.readFileSync(envPath, "utf8");
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIndex = line.indexOf("=");
+    if (eqIndex <= 0) continue;
+    const key = line.slice(0, eqIndex).trim();
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadDotEnv();
+
+export interface ServerConfig {
+  port: number;
+  jwtSecret: string;
+  dbPath: string;
+  /** Primary Google OAuth 2.0 Web Client ID (and optional comma-separated list of accepted audiences). */
+  googleWebClientIds: string[];
+  /** Path to Firebase Admin service account JSON file (for FCM Remote Push). */
+  firebaseServiceAccountPath: string;
+  /** Inline Firebase Admin service account JSON string (for Render/Railway env vars). */
+  firebaseServiceAccountJson: string;
+  /** Optional Gmail SMTP (strictly used for offline/unlinked settlement email notices). */
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
+}
+
+function parseClientIds(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function readConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
+  return {
+    port: overrides.port ?? Number(process.env.PORT || 3000),
+    jwtSecret:
+      overrides.jwtSecret ??
+      (process.env.JWT_SECRET || "student-wallet-dev-secret-change-me"),
+    dbPath:
+      overrides.dbPath ??
+      (process.env.DB_PATH || "./data/student_wallet_sync.db"),
+    googleWebClientIds:
+      overrides.googleWebClientIds ??
+      parseClientIds(process.env.GOOGLE_WEB_CLIENT_ID),
+    firebaseServiceAccountPath:
+      overrides.firebaseServiceAccountPath ??
+      (process.env.FIREBASE_SERVICE_ACCOUNT_PATH || ""),
+    firebaseServiceAccountJson:
+      overrides.firebaseServiceAccountJson ??
+      (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || ""),
+    smtpHost: overrides.smtpHost ?? (process.env.SMTP_HOST || "smtp.gmail.com"),
+    smtpPort: overrides.smtpPort ?? Number(process.env.SMTP_PORT || 465),
+    smtpSecure:
+      overrides.smtpSecure ??
+      (process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : true),
+    smtpUser: overrides.smtpUser ?? (process.env.SMTP_USER || ""),
+    smtpPass: overrides.smtpPass ?? (process.env.SMTP_PASS || ""),
+    smtpFrom:
+      overrides.smtpFrom ??
+      (process.env.SMTP_FROM || "Student Wallet <no-reply@studentwallet.app>"),
+  };
+}
