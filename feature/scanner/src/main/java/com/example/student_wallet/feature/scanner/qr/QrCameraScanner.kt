@@ -29,11 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.camera.CameraPreview
 import com.example.student_wallet.feature.scanner.common.camera.ScanFrame
 import com.google.common.util.concurrent.ListenableFuture
@@ -94,7 +96,7 @@ internal fun QrCameraScanner(
         when (status) {
             CameraStatus.STARTING -> CircularProgressIndicator()
             CameraStatus.UNAVAILABLE -> Text(
-                text = "Không mở được camera. Bạn vẫn có thể chọn ảnh mã QR từ thư viện.",
+                text = stringResource(R.string.scanner_qr_camera_unavailable),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(24.dp),
             )
@@ -130,7 +132,7 @@ internal fun QrCameraScanner(
                             .padding(12.dp),
                     ) {
                         Text(
-                            text = "Camera đang gặp sự cố hoặc được ứng dụng khác sử dụng.",
+                            text = stringResource(R.string.scanner_qr_camera_error),
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -145,7 +147,9 @@ internal fun QrCameraScanner(
                     ) {
                         Icon(
                             imageVector = if (torchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                            contentDescription = if (torchOn) "Tắt đèn pin" else "Bật đèn pin",
+                            contentDescription = stringResource(
+                                if (torchOn) R.string.scanner_qr_cd_torch_off else R.string.scanner_qr_cd_torch_on,
+                            ),
                         )
                     }
                 }

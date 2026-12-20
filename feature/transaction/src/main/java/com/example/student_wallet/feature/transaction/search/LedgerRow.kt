@@ -22,6 +22,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.CategoryBadge
 import java.time.Instant
@@ -70,12 +71,13 @@ internal fun LedgerRow(
     ) {
         CategoryBadge(row.categoryEmoji, colorHex = categoryColorHex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val title = row.note.ifBlank { row.categoryName }
+            val categoryDisplay = localizedCategoryName(row.categoryName)
+            val title = row.note.ifBlank { categoryDisplay }
             Text(remember(title, tokens, marker) { highlighted(title) }, style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold)
-            Text(remember(row.categoryName, time, tokens, marker) {
+            Text(remember(categoryDisplay, time, tokens, marker) {
                 buildAnnotatedString {
-                    append(highlighted(row.categoryName))
+                    append(highlighted(categoryDisplay))
                     append(" · $time")
                 }
             }, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">Recurrentes</string>
+    <string name="transaction_recurring_title">Gastos recurrentes</string>
+    <string name="transaction_recurring_total">Gasto fijo mensual</string>
+    <string name="transaction_recurring_empty">Aún no hay gastos recurrentes.</string>
+    <string name="transaction_recurring_day">Día del mes</string>
+    <string name="transaction_recurring_date">Día %1$02d de cada mes</string>
+    <string name="transaction_recurring_next">Próximo · %1$s</string>
+    <string name="transaction_recurring_timing">Se registra a las 00:01. Si el dispositivo se retrasa, la app completará el registro con la fecha correcta.</string>
+    <string name="transaction_recurring_short_month">En meses más cortos se usará el último día del mes.</string>
+    <string name="transaction_recurring_new">Nueva programación</string>
+    <string name="transaction_recurring_name">Nombre del gasto</string>
+    <string name="transaction_recurring_add">Agregar recurrente</string>
+    <string name="transaction_recurring_remove">Eliminar</string>
+    <string name="transaction_recurring_remove_name">Eliminar %1$s</string>
+    <string name="transaction_recurring_question">¿Detener el registro automático de “%1$s”? Los movimientos ya guardados se conservarán.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">Se registró %1$d gasto recurrente.</item>
+        <item quantity="other">Se registraron %1$d gastos recurrentes.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Notificar al registrar</string>
+    <string name="transaction_recurring_missing">Falta la categoría de gasto. Elimina esta programación y créala de nuevo.</string>
+</resources>

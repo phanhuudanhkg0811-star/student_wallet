@@ -26,6 +26,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.core.ui.theme.financeColors
@@ -73,14 +74,14 @@ internal fun TransactionEntrySheet(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Bỏ thay đổi chưa lưu?") },
-            text = { Text("Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.") },
+            title = { Text(stringResource(R.string.transaction_discard_title)) },
+            text = { Text(stringResource(R.string.transaction_discard_message)) },
             dismissButton = {
                 TextButton(
                     onClick = { showDiscardDialog = false },
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Tiếp tục sửa")
+                    Text(stringResource(R.string.transaction_continue_editing))
                 }
             },
             confirmButton = {
@@ -92,7 +93,7 @@ internal fun TransactionEntrySheet(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Bỏ thay đổi")
+                    Text(stringResource(R.string.transaction_discard_changes))
                 }
             },
         )
@@ -163,14 +164,14 @@ internal fun TransactionEntrySheet(
                     )
                     if (suggestion != null && suggestion.id != draft.categoryId) {
                         AssistChip(enabled = editable, onClick = { onChange { it.copy(categoryId = suggestion.id) } },
-                            label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, suggestion.name)) })
+                            label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, localizedCategoryName(suggestion.name))) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val selected = categories.find { it.id == draft.categoryId }
                         LedgerPicker(
                             label = stringResource(R.string.transaction_category),
-                            value = selected?.name ?: stringResource(R.string.transaction_confirm),
-                            options = categories, selected = selected, optionText = { it.name },
+                            value = selected?.let { localizedCategoryName(it.name) } ?: stringResource(R.string.transaction_confirm),
+                            options = categories, selected = selected, optionText = { localizedCategoryName(it.name) },
                             modifier = Modifier.weight(1f), enabled = editable,
                             selectedColorHex = selected?.colorHex, optionIcon = { CategoryOptionIcon(it) },
                         ) { category -> onChange { it.copy(categoryId = category.id) } }

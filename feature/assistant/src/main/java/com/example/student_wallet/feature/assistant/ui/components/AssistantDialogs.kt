@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -56,7 +57,11 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
+import com.example.student_wallet.feature.assistant.R
+import com.example.student_wallet.feature.assistant.ui.AssistantDefaults
 import com.example.student_wallet.feature.assistant.ui.DRAFT_CATEGORY_REQUIRED
+import com.example.student_wallet.feature.assistant.ui.DraftAmountError
 import com.example.student_wallet.feature.assistant.ui.DraftAmountInput
 import com.example.student_wallet.feature.assistant.ui.DraftEditorState
 
@@ -65,16 +70,18 @@ fun CloudConsentDialog(onAnswer: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         icon = { Icon(Icons.Outlined.CloudQueue, contentDescription = null) },
-        title = { Text("Dùng Gemini cho câu khó?") },
-        text = {
-            Text(
-                "Khi cần Gemini, ứng dụng chỉ gửi nội dung câu hỏi đang xét. Lịch sử chat, danh sách danh mục " +
-                    "và giao dịch của bạn được giữ trên máy. Bộ lọc chỉ nhận biết được một số dạng thông tin " +
-                    "nhạy cảm, nên hãy bỏ số tài khoản, số điện thoại và thông tin riêng tư khỏi câu hỏi.",
-            )
+        title = { Text(stringResource(R.string.assistant_consent_title)) },
+        text = { Text(stringResource(R.string.assistant_consent_message)) },
+        confirmButton = {
+            Button(onClick = { onAnswer(true) }) {
+                Text(stringResource(R.string.assistant_consent_confirm))
+            }
         },
-        confirmButton = { Button(onClick = { onAnswer(true) }) { Text("Đồng ý") } },
-        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("Chỉ dùng trên máy") } },
+        dismissButton = {
+            TextButton(onClick = { onAnswer(false) }) {
+                Text(stringResource(R.string.assistant_consent_decline))
+            }
+        },
     )
 }
 
@@ -129,10 +136,14 @@ fun DraftTransactionSheet(
     ) {
         val categoriesOfType = categories.filter { it.type == draft.type }
         val amountInput = remember(draft.amountText) { DraftAmountInput.parse(draft.amountText) }
-        val amountError = amountInput.error?.takeIf { draft.amountText.isNotBlank() || draft.error == it }
+        val showAmountError = amountInput.errorKind != null && (draft.amountText.isNotBlank() || draft.error == amountInput.error)
+        val amountError = if (showAmountError) localizedAmountError(amountInput.errorKind!!) else null
         val amountHelp = amountError ?: amountInput.amount?.let { MoneyFormatter.format(it, currency) }
-        val categoryError = draft.error?.takeIf { it == DRAFT_CATEGORY_REQUIRED }
-        val saveError = draft.error?.takeUnless { it == amountInput.error || it == categoryError }
+        val isCategoryError = draft.error == DRAFT_CATEGORY_REQUIRED
+        val categoryError = if (isCategoryError) stringResource(R.string.assistant_draft_category_required) else null
+        val saveError = draft.error?.takeUnless { it == amountInput.error || isCategoryError }?.let {
+            localizedSaveError(it)
+        }
         val amountErrorLocation = remember { BringIntoViewRequester() }
         val categoryErrorLocation = remember { BringIntoViewRequester() }
         val saveErrorLocation = remember { BringIntoViewRequester() }
@@ -177,12 +188,19 @@ fun DraftTransactionSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    if (draft.transactionId == null) "Xác nhận giao dịch" else "Sửa giao dịch",
+                    if (draft.transactionId == null) {
+                        stringResource(R.string.assistant_draft_title_confirm)
+                    } else {
+                        stringResource(R.string.assistant_draft_title_edit)
+                    },
                     style = MaterialTheme.typography.titleLarge,
                 )
 
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val types = listOf(TransactionType.EXPENSE to "Chi", TransactionType.INCOME to "Thu")
+                    val types = listOf(
+                        TransactionType.EXPENSE to stringResource(R.string.assistant_type_expense),
+                        TransactionType.INCOME to stringResource(R.string.assistant_type_income),
+                    )
                     types.forEachIndexed { index, (type, label) ->
                         SegmentedButton(
                             selected = draft.type == type,
@@ -196,7 +214,7 @@ fun DraftTransactionSheet(
                 OutlinedTextField(
                     value = draft.amountText,
                     onValueChange = onAmountChange,
-                    label = { Text("Số tiền") },
+                    label = { Text(stringResource(R.string.assistant_draft_amount_label)) },
                     singleLine = true,
                     enabled = !draft.isSaving,
                     isError = amountError != null,
@@ -219,13 +237,16 @@ fun DraftTransactionSheet(
                 OutlinedTextField(
                     value = draft.note,
                     onValueChange = onNoteChange,
-                    label = { Text("Ghi chú") },
+                    label = { Text(stringResource(R.string.assistant_draft_note_label)) },
                     singleLine = true,
                     enabled = !draft.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Text("Phương thức thanh toán", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.assistant_draft_payment_method_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -241,7 +262,7 @@ fun DraftTransactionSheet(
                 }
 
                 Text(
-                    text = "Ngày: ${formatDate(draft.timestampEpochMillis)}",
+                    text = stringResource(R.string.assistant_draft_date_label, formatDate(draft.timestampEpochMillis)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -261,7 +282,7 @@ fun DraftTransactionSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(onClick = requestDismiss, enabled = !draft.isSaving, modifier = Modifier.weight(1f)) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.assistant_action_cancel))
                 }
                 Button(
                     onClick = {
@@ -271,12 +292,14 @@ fun DraftTransactionSheet(
                     enabled = !draft.isSaving,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(when {
-                        draft.isSaving -> "Đang lưu…"
-                        draft.batchIndex != null -> "Cập nhật"
-                        draft.transactionId == null -> "Lưu"
-                        else -> "Lưu thay đổi"
-                    })
+                    Text(
+                        when {
+                            draft.isSaving -> stringResource(R.string.assistant_action_saving)
+                            draft.batchIndex != null -> stringResource(R.string.assistant_action_update)
+                            draft.transactionId == null -> stringResource(R.string.assistant_action_save)
+                            else -> stringResource(R.string.assistant_action_save_changes)
+                        },
+                    )
                 }
             }
         }
@@ -285,16 +308,41 @@ fun DraftTransactionSheet(
     if (showDiscard && !draft.isSaving) {
         AlertDialog(
             onDismissRequest = { showDiscard = false },
-            title = { Text("Bỏ thay đổi?") },
-            text = { Text("Những thay đổi trong giao dịch này chưa được lưu.") },
+            title = { Text(stringResource(R.string.assistant_discard_title)) },
+            text = { Text(stringResource(R.string.assistant_discard_message)) },
             confirmButton = {
-                TextButton(onClick = { if (!latestDraft.isSaving) onDismiss() }) { Text("Bỏ thay đổi") }
+                TextButton(onClick = { if (!latestDraft.isSaving) onDismiss() }) {
+                    Text(stringResource(R.string.assistant_discard_confirm))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscard = false }) { Text("Tiếp tục chỉnh sửa") }
+                TextButton(onClick = { showDiscard = false }) {
+                    Text(stringResource(R.string.assistant_discard_keep_editing))
+                }
             },
         )
     }
+}
+
+@Composable
+private fun localizedAmountError(error: DraftAmountError): String = when (error) {
+    DraftAmountError.EMPTY -> stringResource(R.string.assistant_draft_amount_error_empty)
+    DraftAmountError.INVALID_FORMAT -> stringResource(R.string.assistant_draft_amount_error_format)
+    DraftAmountError.TOO_MANY_DIGITS -> stringResource(
+        R.string.assistant_draft_amount_error_max_digits,
+        DraftAmountInput.maxDigits,
+    )
+    DraftAmountError.OUT_OF_RANGE -> stringResource(
+        R.string.assistant_draft_amount_error_range,
+        MoneyFormatter.format(AssistantDefaults.MAX_AMOUNT),
+    )
+}
+
+@Composable
+private fun localizedSaveError(error: String): String = when (error) {
+    "Giao dịch không còn trong sổ." -> stringResource(R.string.assistant_draft_error_not_found)
+    "Không lưu được giao dịch, vui lòng thử lại." -> stringResource(R.string.assistant_draft_error_save_failed)
+    else -> error
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -311,11 +359,19 @@ private fun CategoryDropdown(
     val selected = categories.firstOrNull { it.id == selectedId }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.let { "${it.emoji} ${it.name}" } ?: "",
+            value = selected?.let { "${it.emoji} ${localizedCategoryName(it.name)}" } ?: "",
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
-            label = { Text(if (selected == null) "Chọn danh mục" else "Danh mục") },
+            label = {
+                Text(
+                    if (selected == null) {
+                        stringResource(R.string.assistant_draft_select_category)
+                    } else {
+                        stringResource(R.string.assistant_draft_category_label)
+                    },
+                )
+            },
             isError = error != null,
             supportingText = error?.let { { Text(it, modifier = modifier) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -325,11 +381,15 @@ private fun CategoryDropdown(
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (categories.isEmpty()) {
-                DropdownMenuItem(text = { Text("Chưa có danh mục") }, onClick = { expanded = false }, enabled = false)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.assistant_draft_no_categories)) },
+                    onClick = { expanded = false },
+                    enabled = false,
+                )
             }
             categories.forEach { category ->
                 DropdownMenuItem(
-                    text = { Text("${category.emoji} ${category.name}") },
+                    text = { Text("${category.emoji} ${localizedCategoryName(category.name)}") },
                     onClick = {
                         onSelect(category.id)
                         expanded = false

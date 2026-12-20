@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">返回</string>
+    <string name="scanner_cd_collapse">收起</string>
+    <string name="scanner_cd_expand">展开</string>
+    <string name="scanner_cd_selected">已选中</string>
+    <string name="scanner_cd_hide_account">隐藏账号</string>
+    <string name="scanner_cd_show_account">显示账号 10 秒</string>
+    <string name="scanner_cd_copy_field">复制%1$s</string>
+    <string name="scanner_action_close">关闭</string>
+    <string name="scanner_action_cancel">取消</string>
+    <string name="scanner_action_select">选择</string>
+    <string name="scanner_action_confirm">确认</string>
+    <string name="scanner_action_done">完成</string>
+    <string name="scanner_action_edit">编辑</string>
+    <string name="scanner_action_delete">删除</string>
+    <string name="scanner_action_retry">重试</string>
+    <string name="scanner_action_undo">撤销</string>
+    <string name="scanner_action_view_image">查看图片</string>
+    <string name="scanner_action_view_original_image">查看原图</string>
+    <string name="scanner_action_pick_image">选择图片</string>
+    <string name="scanner_action_pick_existing_image">选择已有图片</string>
+    <string name="scanner_action_save_transaction">保存交易</string>
+    <string name="scanner_action_saving">正在保存…</string>
+    <string name="scanner_label_value">%1$s：%2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">放弃草稿？</string>
+    <string name="scanner_discard_draft_message">您刚刚输入的更改将会丢失。</string>
+    <string name="scanner_discard_draft_confirm">放弃草稿</string>
+    <string name="scanner_discard_draft_keep">继续编辑</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">已记入账本\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">授予相机权限</string>
+    <string name="scanner_camera_open_settings">打开应用设置</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">扫描票据与 QR 码</string>
+    <string name="scanner_hub_qr_desc">通过 VietQR 或 MoMo 码快速记账。</string>
+    <string name="scanner_hub_library_count">本机已保存 %1$d 张图片</string>
+    <string name="scanner_hub_library_desc">回顾小票与转账回执。</string>
+    <string name="scanner_hub_debt_desc">生成 VietQR 并跟踪收款进度。</string>
+    <string name="scanner_hero_title">从小票\n直达记账</string>
+    <string name="scanner_hero_subtitle">拍摄、核对并快速入账。</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">拍摄票据</string>
+    <string name="scanner_capture_camera_rationale">需要相机权限才能拍摄票据。您也可以直接从相册选择已有图片。</string>
+    <string name="scanner_capture_camera_unavailable">无法在此设备上启动相机。请从相册选择票据图片。</string>
+    <string name="scanner_capture_capturing">正在拍摄…</string>
+    <string name="scanner_capture_importing">正在打开图片…</string>
+    <string name="scanner_capture_cd_gallery">从相册选择图片</string>
+    <string name="scanner_capture_gallery_short">相册</string>
+    <string name="scanner_capture_cd_shutter">拍摄</string>
+    <string name="scanner_capture_cd_auto_capture">清晰时自动拍摄</string>
+    <string name="scanner_capture_auto_short">自动拍摄</string>
+    <string name="scanner_capture_guide_frame">请将票据置于取景框内</string>
+    <string name="scanner_capture_guide_sharp">画面已清晰</string>
+    <string name="scanner_capture_guide_tap_focus">轻点票据以对焦</string>
+    <string name="scanner_capture_guide_paused">自动拍摄已暂停</string>
+    <string name="scanner_capture_guide_show_text">请将文字区域移入框内或手动拍摄</string>
+    <string name="scanner_capture_guide_blurry">请拿稳手机或轻点屏幕对焦</string>
+    <string name="scanner_capture_guide_stabilizing">请保持手机稳定…</string>
+    <string name="scanner_capture_guide_ready">清晰度已达标</string>
+    <string name="scanner_capture_rearm_auto">重新开启自动拍摄</string>
+    <string name="scanner_capture_flash_off">闪光灯：关</string>
+    <string name="scanner_capture_flash_auto">闪光灯：自动</string>
+    <string name="scanner_capture_flash_on">闪光灯：开</string>
+    <string name="scanner_capture_torch">手电筒</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">记账金额</string>
+    <string name="scanner_form_amount_placeholder">输入金额 (VND)</string>
+    <string name="scanner_form_cd_edit_amount">修改金额</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">原图 · %1$s</string>
+    <string name="scanner_form_reading_amount">正在识别金额…</string>
+    <string name="scanner_form_type_expense">支出</string>
+    <string name="scanner_form_type_income">收入</string>
+    <string name="scanner_form_category">分类</string>
+    <string name="scanner_form_category_required">分类（必填）</string>
+    <string name="scanner_form_category_placeholder">选择分类</string>
+    <string name="scanner_form_no_categories">此交易类型暂无分类。</string>
+    <string name="scanner_form_note">备注</string>
+    <string name="scanner_form_date">日期</string>
+    <string name="scanner_form_payment">支付方式</string>
+    <string name="scanner_form_payment_method_title">支付方式</string>
+    <string name="scanner_payment_cash">现金</string>
+    <string name="scanner_payment_bank_transfer">银行转账</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">其他</string>
+    <string name="scanner_error_invalid_amount">请输入 1 至 999,000,000 VND 的整数，支持使用千位分隔符。</string>
+    <string name="scanner_error_missing_category">请选择分类。</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">银行</string>
+    <string name="scanner_field_account_number">账号</string>
+    <string name="scanner_field_account_holder">户名</string>
+    <string name="scanner_field_amount">金额</string>
+    <string name="scanner_field_content">附言</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">QR 码收款</string>
+    <string name="scanner_debt_account_title">收款账户</string>
+    <string name="scanner_debt_new_request_title">新建收款请求</string>
+    <string name="scanner_debt_detail_paid_title">已收款项</string>
+    <string name="scanner_debt_detail_unpaid_title">收款码</string>
+    <string name="scanner_debt_copied">已复制：%1$s</string>
+    <string name="scanner_debt_load_failed">无法读取收款列表。</string>
+    <string name="scanner_debt_unpaid_heading">待收金额</string>
+    <string name="scanner_debt_paid_total">已收 %1$s</string>
+    <string name="scanner_debt_account_unset">未设置</string>
+    <string name="scanner_debt_unknown_bank">%1$s 银行</string>
+    <string name="scanner_debt_action_setup">设置</string>
+    <string name="scanner_debt_action_setup_account">设置收款账户</string>
+    <string name="scanner_debt_action_new_request">创建收款请求</string>
+    <string name="scanner_debt_tab_unpaid">待收 (%1$d)</string>
+    <string name="scanner_debt_tab_paid">已收 (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">暂无待收款项。</string>
+    <string name="scanner_debt_empty_paid">暂无已收款项。</string>
+    <string name="scanner_debt_created_date">创建于 %1$s</string>
+    <string name="scanner_debt_paid_date">收款于 %1$s</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · 含回执</string>
+    <string name="scanner_debt_recovery_category">收回欠款</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">已收款</string>
+    <string name="scanner_debt_status_unpaid">待收款</string>
+    <string name="scanner_debt_cd_options">请求选项</string>
+    <string name="scanner_debt_action_change_receipt">更换图片</string>
+    <string name="scanner_debt_action_remove_receipt">移除图片</string>
+    <string name="scanner_debt_action_delete_request">删除请求</string>
+    <string name="scanner_debt_qr_error">无法根据已保存信息生成 QR 码。</string>
+    <string name="scanner_debt_cd_enlarge_qr">放大 QR 码</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">向 %1$s 收款的 QR 码</string>
+    <string name="scanner_debt_cd_vietqr_receive">VietQR 收款码</string>
+    <string name="scanner_debt_transfer_details">转账信息</string>
+    <string name="scanner_debt_no_qr_content">此 QR 码未附带转账附言。</string>
+    <string name="scanner_debt_receipt_section_title">转账回执</string>
+    <string name="scanner_debt_receipt_load_error">无法打开转账回执图片。</string>
+    <string name="scanner_debt_cd_receipt_image">转账回执图片</string>
+    <string name="scanner_debt_action_view_receipt">查看回执</string>
+    <string name="scanner_debt_action_attach_receipt">添加转账回执</string>
+    <string name="scanner_debt_cd_receipt_enlarged">放大的转账回执图片</string>
+    <string name="scanner_debt_delete_title">删除此请求？</string>
+    <string name="scanner_debt_delete_message_base">将删除 %2$s 的 %1$s 款项，此操作不可撤销。</string>
+    <string name="scanner_debt_delete_message_picture">附带的转账回执图片也会一并删除。</string>
+    <string name="scanner_debt_delete_message_wallet">钱包中的交易记录仍会保留。</string>
+    <string name="scanner_debt_remove_receipt_title">移除回执图片？</string>
+    <string name="scanner_debt_remove_receipt_message">图片将从应用中移除，相册中的原图仍会保留。</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">银行：%1$s</string>
+    <string name="scanner_debt_choose_bank">选择银行</string>
+    <string name="scanner_debt_account_max_length">最多 %1$d 个字符</string>
+    <string name="scanner_debt_holder_name_label">开户人姓名</string>
+    <string name="scanner_debt_in_qr_preview">QR 码中显示：%1$s</string>
+    <string name="scanner_debt_account_edit_note">已创建的请求将保留创建时的账户信息。</string>
+    <string name="scanner_debt_save_account">保存账户</string>
+    <string name="scanner_debt_search_bank">搜索银行</string>
+    <string name="scanner_debt_bank_not_found">未找到银行。</string>
+    <string name="scanner_debt_receiving_into">收款至 %1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">付款人姓名</string>
+    <string name="scanner_debt_amount_label">金额 (VND)</string>
+    <string name="scanner_debt_transfer_content_label">转账附言</string>
+    <string name="scanner_debt_qr_content_empty_hint">QR 码将不附带转账附言。</string>
+    <string name="scanner_debt_qr_content_preview">QR 码中显示：%1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">QR 码中显示：%1$s (%2$d/%3$d，已截断)</string>
+    <string name="scanner_debt_create_qr">生成 VietQR 码</string>
+    <string name="scanner_debt_error_missing_bank">请选择银行。</string>
+    <string name="scanner_debt_error_invalid_account">账号应为 4 至 19 位数字或英文字母。</string>
+    <string name="scanner_debt_error_missing_holder">请输入开户人姓名。</string>
+    <string name="scanner_debt_error_missing_debtor">请输入付款人姓名。</string>
+    <string name="scanner_debt_error_invalid_amount">金额必须大于 0 且不超过 999,999,999,999 VND。</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">仅确认收款，不记入钱包。</string>
+    <string name="scanner_debt_wallet_tx_missing">在钱包中未找到对应交易。请检查账本或撤销确认以恢复为“待收款”。</string>
+    <string name="scanner_debt_wallet_tx_deleting">钱包中正在删除该交易，请等待删除完成。</string>
+    <string name="scanner_debt_wallet_recorded_with_category">已记入钱包 · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">该交易已在钱包中被修改。</string>
+    <string name="scanner_debt_action_view_tx">查看交易</string>
+    <string name="scanner_debt_wallet_tx_title">钱包中的交易</string>
+    <string name="scanner_debt_action_undo_confirm">撤销确认</string>
+    <string name="scanner_debt_action_mark_paid">标记为已收款</string>
+    <string name="scanner_debt_undo_confirm_title">撤销收款确认？</string>
+    <string name="scanner_debt_mark_paid_title">确认已收到款项？</string>
+    <string name="scanner_debt_undo_blocked_changed">交易已被修改或正在等待删除。请先前往钱包核实并处理后再撤销。</string>
+    <string name="scanner_debt_undo_with_wallet">从钱包中删除该笔收入，并将请求恢复为“待收款”。回执图片仍会保留。</string>
+    <string name="scanner_debt_undo_without_wallet">将请求恢复为“待收款”。钱包余额不会变化。</string>
+    <string name="scanner_debt_confirm_check_bank">确认前请先核实资金是否已到账银行账户。</string>
+    <string name="scanner_debt_record_in_wallet">记入钱包</string>
+    <string name="scanner_debt_over_limit_note">超出单笔限额（%1$s），仅确认收款。</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s。该笔款项将计入总收入。</string>
+    <string name="scanner_debt_status_only_note">仅更新状态，钱包余额不变。</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">票据图库</string>
+    <string name="scanner_library_selected_count">已选 %1$d 项</string>
+    <string name="scanner_library_cd_select_all">全选</string>
+    <string name="scanner_library_cd_share">分享图片</string>
+    <string name="scanner_library_share_clip_label">已选图片</string>
+    <string name="scanner_library_share_failed">无法分享所选图片。</string>
+    <string name="scanner_library_cd_delete_selected">删除所选图片</string>
+    <string name="scanner_library_cd_add">添加票据</string>
+    <string name="scanner_library_cd_search">搜索图片</string>
+    <string name="scanner_library_search_placeholder">商户名、付款人、备注…</string>
+    <string name="scanner_library_cd_search_field">在图库中搜索</string>
+    <string name="scanner_library_cd_clear_search">清除关键词</string>
+    <string name="scanner_library_filter_all">全部</string>
+    <string name="scanner_library_filter_purchases">票据</string>
+    <string name="scanner_library_filter_repayments">回执</string>
+    <string name="scanner_library_empty_search">未找到匹配的图片</string>
+    <string name="scanner_library_empty_repayments">暂无还款回执</string>
+    <string name="scanner_library_empty_purchases">暂无票据</string>
+    <string name="scanner_library_view_all">查看全部图片</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d 张\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1 张\u0020\u0020·\u0020\u0020长按以分享或删除</string>
+    <string name="scanner_library_multi_hint">%1$d 张\u0020\u0020·\u0020\u0020长按以多选图片</string>
+    <string name="scanner_library_cd_grid_view">网格视图</string>
+    <string name="scanner_library_cd_list_view">列表视图</string>
+    <string name="scanner_library_month_header">%2$d年%1$d月\u0020\u0020·\u0020\u0020%3$d 张</string>
+    <string name="scanner_library_cd_deselect_image">取消选中图片</string>
+    <string name="scanner_library_cd_image_date">%2$s %1$s</string>
+    <string name="scanner_library_cd_broken_image">无法打开图片</string>
+    <string name="scanner_library_receipt_photo">票据照片</string>
+    <string name="scanner_library_repayment_receipt">还款回执</string>
+    <string name="scanner_library_no_amount">暂无金额</string>
+    <string name="scanner_library_request_count">%1$d 笔</string>
+    <string name="scanner_library_unlinked">未关联交易</string>
+    <string name="scanner_library_awaiting_payment">等待收款</string>
+    <string name="scanner_library_load_failed_title">无法读取图片库</string>
+    <string name="scanner_library_empty_title">暂无票据图片</string>
+    <string name="scanner_library_empty_desc">保存的票据与回执图片将显示在这里。</string>
+    <string name="scanner_library_empty_action">拍摄第一张票据</string>
+    <string name="scanner_library_delete_linked_tx">%1$d 笔交易</string>
+    <string name="scanner_library_delete_linked_debt">%1$d 个收款请求</string>
+    <string name="scanner_library_delete_linked_both">%1$s和%2$s</string>
+    <string name="scanner_library_delete_keep_linked">仍保留%1$s，但附带图片将被删除。\n\n</string>
+    <string name="scanner_library_delete_freed">将释放 %1$s 空间，操作不可撤销。</string>
+    <string name="scanner_library_delete_one_title">删除这张图片？</string>
+    <string name="scanner_library_delete_many_title">删除这 %1$d 张图片？</string>
+    <string name="scanner_library_viewer_title">图片 %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">上一张</string>
+    <string name="scanner_library_cd_rotate">旋转 90 度</string>
+    <string name="scanner_library_cd_delete_image">删除图片</string>
+    <string name="scanner_library_cd_next">下一张</string>
+    <string name="scanner_library_recorded_amount">已入账 · %1$s</string>
+    <string name="scanner_library_image_load_error">无法打开此图片。</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">扫描 QR 码</string>
+    <string name="scanner_qr_record_title">从 QR 码记账</string>
+    <string name="scanner_qr_no_transfer_notice">仅记入账本，不会发起实际转账。</string>
+    <string name="scanner_qr_copied">已复制%1$s</string>
+    <string name="scanner_qr_choose_recipient_title">选择收款方</string>
+    <string name="scanner_qr_multiple_codes_desc">检测到 %1$d 个收款码，请核对金额与账户。</string>
+    <string name="scanner_qr_enter_amount_later">稍后输入金额</string>
+    <string name="scanner_qr_select_code">选择此码</string>
+    <string name="scanner_qr_rescan">重新扫描</string>
+    <string name="scanner_qr_cd_picked_image">已选 QR 码图片</string>
+    <string name="scanner_qr_decoding_image">正在解析码…</string>
+    <string name="scanner_qr_scan_with_camera">使用相机扫描</string>
+    <string name="scanner_qr_camera_rationale">扫描付款 QR 码需要相机权限。您也可以直接选择已有 QR 码图片，无需相机。</string>
+    <string name="scanner_qr_camera_unavailable">无法打开相机。您仍可从相册选择 QR 码图片。</string>
+    <string name="scanner_qr_camera_error">相机出现异常或正被其他应用占用。</string>
+    <string name="scanner_qr_cd_torch_off">关闭手电筒</string>
+    <string name="scanner_qr_cd_torch_on">开启手电筒</string>
+    <string name="scanner_qr_guide_frame">请将 VietQR 或 MoMo 码置于取景框内</string>
+    <string name="scanner_qr_pick_from_gallery">从相册选择 QR 码图片</string>
+    <string name="scanner_qr_scan_more">继续扫描</string>
+    <string name="scanner_qr_raw_details">原始码信息</string>
+    <string name="scanner_qr_raw_amount">金额：%1$s</string>
+    <string name="scanner_qr_raw_no_amount">未包含金额</string>
+    <string name="scanner_qr_raw_content">附言：%1$s</string>
+    <string name="scanner_qr_change_recipient">更换收款方</string>
+    <string name="scanner_qr_scan_another">扫描其他码</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">其他付款 QR 码 (EMVCo)</string>
+    <string name="scanner_qr_other_bank">其他银行 (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">MoMo 手机号</string>
+    <string name="scanner_qr_notice_no_currency">此码未标明货币单位，请以 VND 输入实际金额。</string>
+    <string name="scanner_qr_notice_foreign_currency">此码使用外币，请以 VND 输入实际金额。</string>
+    <string name="scanner_qr_notice_invalid_amount">码中金额无效，请核对后以 VND 输入。</string>
+    <string name="scanner_qr_notice_no_amount">此码未包含金额，请输入实际付款金额。</string>
+    <string name="scanner_qr_notice_over_limit">码中金额（%1$s）超过单笔交易限额（%2$s），未自动填入。</string>
+    <string name="scanner_qr_error_checksum">QR 码校验码错误，无法信任。请向收款方重新索取或扫描其他码。</string>
+    <string name="scanner_qr_error_unsupported">这不是受支持的 VietQR 或 MoMo 付款码，请扫描其他码。</string>
+    <string name="scanner_qr_error_no_code_in_image">所选图片中未找到 QR 码。</string>
+    <string name="scanner_qr_error_save_failed">无法保存交易，请重试。</string>
+    <string name="scanner_qr_error_model_not_ready">正在从 Google Play 下载 QR 码识别组件。请保持联网，稍后再试。</string>
+    <string name="scanner_qr_error_unreadable_image">无法读取所选图片。</string>
+    <string name="scanner_qr_error_scanner">未能识别 QR 码，请重试。</string>
+    <string name="scanner_qr_saved_income">已将收入 %1$s 记入“%2$s”分类。</string>
+    <string name="scanner_qr_saved_expense">已将支出 %1$s 记入“%2$s”分类。</string>
+    <string name="scanner_qr_saved_expense_with_recipient">已将付给 %2$s 的支出 %1$s 记入“%3$s”分类。</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">核对票据</string>
+    <string name="scanner_receipt_status_scanning">正在识别图片…</string>
+    <string name="scanner_receipt_status_failed">图片识别失败</string>
+    <string name="scanner_receipt_status_empty">未识别出内容</string>
+    <string name="scanner_receipt_status_completed">已从图片识别</string>
+    <string name="scanner_receipt_empty_hint">请手动输入或重新识别图片。</string>
+    <string name="scanner_receipt_missing_amount">金额</string>
+    <string name="scanner_receipt_missing_store">商户</string>
+    <string name="scanner_receipt_missing_date">日期</string>
+    <string name="scanner_receipt_missing_category">分类</string>
+    <string name="scanner_receipt_check_more">需进一步确认：%1$s。</string>
+    <string name="scanner_receipt_check_before_save">保存前请核对</string>
+    <string name="scanner_receipt_estimated_warning">未能定位合计行。保存前请对照原图核实建议金额。</string>
+    <string name="scanner_receipt_inspect_suggested">查看建议金额</string>
+    <string name="scanner_receipt_inspect_total">查看合计行</string>
+    <string name="scanner_receipt_note_label">商户 / 备注</string>
+    <string name="scanner_receipt_detection_title">图片识别结果</string>
+    <string name="scanner_receipt_suggested_amount">建议金额</string>
+    <string name="scanner_receipt_total_amount">总金额</string>
+    <string name="scanner_receipt_store">商户</string>
+    <string name="scanner_receipt_suggested_category">建议分类</string>
+    <string name="scanner_receipt_not_detected">未识别</string>
+    <string name="scanner_receipt_cd_enlarged">放大的票据图片</string>
+    <string name="scanner_receipt_error_model_unavailable">正在从 Google Play 下载文字识别（OCR）组件。请检查网络后重试，或手动输入。</string>
+    <string name="scanner_receipt_error_scan_failed">未能识别图片中的文字，请重试或手动输入。</string>
+    <string name="scanner_receipt_error_image_save">无法保存票据图片，请重试。</string>
+    <string name="scanner_receipt_error_save_failed">无法保存交易，请重试。</string>
+</resources>

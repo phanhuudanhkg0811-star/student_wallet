@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -92,10 +93,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
+import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
+import com.example.student_wallet.feature.scanner.common.ui.localizedScannerCategoryName
 import java.io.File
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -179,7 +183,11 @@ fun ReceiptLibraryRoute(
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 ScannerScaffold(
-                    title = if (selecting) "Đã chọn ${uiState.selectedPaths.size}" else "Thư viện hóa đơn",
+                    title = if (selecting) {
+                        stringResource(R.string.scanner_library_selected_count, uiState.selectedPaths.size)
+                    } else {
+                        stringResource(R.string.scanner_library_title)
+                    },
                     onBack = leave,
                     snackbarHostState = snackbarHostState,
                     actions = {
@@ -187,24 +195,38 @@ fun ReceiptLibraryRoute(
                             IconButton(
                                 onClick = { viewModel.onIntent(ReceiptLibraryIntent.SelectAll) },
                                 enabled = !uiState.isDeleting && uiState.selectedPaths.size < uiState.receipts.size,
-                            ) { Icon(Icons.Filled.SelectAll, "Chọn tất cả") }
+                            ) { Icon(Icons.Filled.SelectAll, stringResource(R.string.scanner_library_cd_select_all)) }
                             IconButton(
                                 onClick = {
                                     if (!shareReceipts(context, uiState.selectedPaths)) {
-                                        scope.launch { snackbarHostState.showSnackbar("Không thể chia sẻ ảnh đã chọn.") }
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                context.getString(R.string.scanner_library_share_failed),
+                                            )
+                                        }
                                     }
                                 },
                                 enabled = !uiState.isDeleting,
-                            ) { Icon(Icons.Filled.Share, "Chia sẻ ảnh") }
+                            ) { Icon(Icons.Filled.Share, stringResource(R.string.scanner_library_cd_share)) }
                             IconButton(
                                 onClick = { viewModel.onIntent(ReceiptLibraryIntent.RequestDeleteSelected) },
                                 enabled = !uiState.isDeleting,
-                            ) { Icon(Icons.Outlined.Delete, "Xóa ảnh đã chọn", tint = MaterialTheme.colorScheme.error) }
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    stringResource(R.string.scanner_library_cd_delete_selected),
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         } else if (searching) {
-                            TextButton(onClick = closeSearch) { Text("Đóng") }
+                            TextButton(onClick = closeSearch) { Text(stringResource(R.string.scanner_action_close)) }
                         } else if (uiState.receipts.isNotEmpty() || uiState.filter != ReceiptFilter.ALL) {
-                            IconButton(onClick = { onCapture() }) { Icon(Icons.Filled.Add, "Thêm hóa đơn") }
-                            IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, "Tìm ảnh") }
+                            IconButton(onClick = { onCapture() }) {
+                                Icon(Icons.Filled.Add, stringResource(R.string.scanner_library_cd_add))
+                            }
+                            IconButton(onClick = { searching = true }) {
+                                Icon(Icons.Filled.Search, stringResource(R.string.scanner_library_cd_search))
+                            }
                         }
                     },
                 ) { padding ->
@@ -271,12 +293,12 @@ internal fun ReceiptLibraryContent(
                     onValueChange = { onIntent(ReceiptLibraryIntent.Search(it)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                         .focusRequester(requester),
-                    placeholder = { Text("Tên quán, người trả, ghi chú…", maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Filled.Search, "Tìm trong thư viện") },
+                    placeholder = { Text(stringResource(R.string.scanner_library_search_placeholder), maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Filled.Search, stringResource(R.string.scanner_library_cd_search_field)) },
                     trailingIcon = {
                         if (uiState.query.isNotEmpty()) {
                             IconButton(onClick = { onIntent(ReceiptLibraryIntent.Search("")) }) {
-                                Icon(Icons.Filled.Close, "Xóa từ khóa")
+                                Icon(Icons.Filled.Close, stringResource(R.string.scanner_library_cd_clear_search))
                             }
                         }
                     },
@@ -300,7 +322,7 @@ internal fun ReceiptLibraryContent(
                             focus.clearFocus()
                             onIntent(ReceiptLibraryIntent.Filter(filter))
                         },
-                        label = { Text(filter.label) },
+                        label = { Text(filter.localizedLabel()) },
                         leadingIcon = if (active) {
                             { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) }
                         } else null,
@@ -323,9 +345,9 @@ internal fun ReceiptLibraryContent(
             ) {
                 Text(
                     when {
-                        hasQuery -> "Không tìm thấy ảnh phù hợp"
-                        uiState.filter == ReceiptFilter.REPAYMENTS -> "Chưa có biên lai trả nợ"
-                        else -> "Chưa có hóa đơn"
+                        hasQuery -> stringResource(R.string.scanner_library_empty_search)
+                        uiState.filter == ReceiptFilter.REPAYMENTS -> stringResource(R.string.scanner_library_empty_repayments)
+                        else -> stringResource(R.string.scanner_library_empty_purchases)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
@@ -333,26 +355,35 @@ internal fun ReceiptLibraryContent(
                 Button(onClick = {
                     focus.clearFocus()
                     onReset()
-                }) { Text("Xem tất cả ảnh") }
+                }) { Text(stringResource(R.string.scanner_library_view_all)) }
             }
             return@Column
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (selecting) {
-                    "${uiState.selectedPaths.size}/${uiState.receipts.size} ảnh  ·  ${StorageSizeFormatter.format(uiState.selectedSizeBytes)}"
+                    stringResource(
+                        R.string.scanner_library_selection_summary,
+                        uiState.selectedPaths.size,
+                        uiState.receipts.size,
+                        StorageSizeFormatter.format(uiState.selectedSizeBytes),
+                    )
                 } else if (uiState.receipts.size == 1) {
-                    "1 ảnh  ·  Nhấn giữ để chia sẻ hoặc xóa"
+                    stringResource(R.string.scanner_library_single_hint)
                 } else {
-                    "${uiState.receipts.size} ảnh  ·  Nhấn giữ để chọn nhiều ảnh"
+                    stringResource(R.string.scanner_library_multi_hint, uiState.receipts.size)
                 },
                 modifier = Modifier.weight(1f).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
             IconButton(onClick = onSwitch, modifier = Modifier.padding(end = 8.dp)) {
-                Icon(if (listMode) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
-                    if (listMode) "Xem dạng lưới" else "Xem dạng danh sách")
+                Icon(
+                    if (listMode) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                    stringResource(
+                        if (listMode) R.string.scanner_library_cd_grid_view else R.string.scanner_library_cd_list_view,
+                    ),
+                )
             }
         }
         if (uiState.isDeleting) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -364,10 +395,14 @@ internal fun ReceiptLibraryContent(
                 ((maxWidth - 44.dp) / 2 - 24.dp).roundToPx()
             }
             val amountStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            val spanBoth = remember(uiState.receipts, measurer, twoColumnTextWidth, amountStyle, listMode) {
+            val amountLabels = HashMap<String, String>(uiState.receipts.size)
+            for (item in uiState.receipts) {
+                amountLabels[item.path] = item.localizedAmountLabel()
+            }
+            val spanBoth = remember(uiState.receipts, amountLabels, measurer, twoColumnTextWidth, amountStyle, listMode) {
                 if (listMode) emptySet() else uiState.receipts.filter { item ->
                     measurer.measure(
-                        text = item.amountLabel,
+                        text = amountLabels.getValue(item.path),
                         style = amountStyle,
                         softWrap = false,
                     ).size.width > twoColumnTextWidth
@@ -383,8 +418,16 @@ internal fun ReceiptLibraryContent(
             ) {
                 groups.forEach { (month, photos) ->
                     item(key = month.toString(), span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Tháng ${month.monthValue}/${month.year}  ·  ${photos.size} ảnh",
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(
+                                R.string.scanner_library_month_header,
+                                month.monthValue,
+                                month.year,
+                                photos.size,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     items(photos, key = { it.path }, span = { item ->
                         GridItemSpan(if (item.path in spanBoth) maxLineSpan else 1)
@@ -435,12 +478,14 @@ private fun ReceiptCard(
         val action = Modifier.fillMaxWidth()
                 .semantics { if (isSelecting) selected = isSelected }
                 .combinedClickable(
-                    onClickLabel = when {
-                        !isSelecting -> "Xem ảnh"
-                        isSelected -> "Bỏ chọn ảnh"
-                        else -> "Chọn ảnh"
-                    },
-                    onLongClickLabel = "Chọn ảnh",
+                    onClickLabel = stringResource(
+                        when {
+                            !isSelecting -> R.string.scanner_action_view_image
+                            isSelected -> R.string.scanner_library_cd_deselect_image
+                            else -> R.string.scanner_action_pick_image
+                        },
+                    ),
+                    onLongClickLabel = stringResource(R.string.scanner_action_pick_image),
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
@@ -452,14 +497,22 @@ private fun ReceiptCard(
             ) {
                 AsyncImage(
                     model = File(item.path),
-                    contentDescription = "${item.imageLabel} ngày ${DraftDates.format(item.displayDate)}",
+                    contentDescription = stringResource(
+                        R.string.scanner_library_cd_image_date,
+                        item.localizedImageLabel(),
+                        DraftDates.format(item.displayDate),
+                    ),
                     modifier = Modifier.fillMaxSize().padding(10.dp),
                     contentScale = ContentScale.Fit,
                     onSuccess = { failed = false },
                     onError = { failed = true },
                 )
                 if (failed) {
-                    Icon(Icons.Filled.BrokenImage, "Không mở được ảnh", tint = colors.onSurfaceVariant)
+                    Icon(
+                        Icons.Filled.BrokenImage,
+                        stringResource(R.string.scanner_library_cd_broken_image),
+                        tint = colors.onSurfaceVariant,
+                    )
                 }
                 if (isSelecting) {
                     if (isSelected) Box(Modifier.matchParentSize().background(colors.primary.copy(alpha = 0.14f)))
@@ -484,7 +537,7 @@ private fun ReceiptCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    item.amountLabel,
+                    item.localizedAmountLabel(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = when (item.direction) {
@@ -502,7 +555,7 @@ private fun ReceiptCard(
                         null, Modifier.size(16.dp), tint = colors.onSurfaceVariant,
                     )
                     Text(
-                        matchingText ?: item.description,
+                        matchingText ?: item.localizedDescription(),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = if (matchingText == null) 1 else Int.MAX_VALUE,
                         overflow = if (matchingText == null) TextOverflow.Ellipsis else TextOverflow.Clip,
@@ -546,20 +599,22 @@ private fun EmptyLibrary(onCapture: () -> Unit, loadFailed: Boolean, onRetry: ()
             modifier = Modifier.size(56.dp),
         )
         Text(
-            text = if (loadFailed) "Không đọc được thư viện ảnh" else "Chưa có ảnh hóa đơn",
+            text = stringResource(
+                if (loadFailed) R.string.scanner_library_load_failed_title else R.string.scanner_library_empty_title,
+            ),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
         if (loadFailed) {
-            Button(onClick = onRetry) { Text("Thử lại") }
+            Button(onClick = onRetry) { Text(stringResource(R.string.scanner_action_retry)) }
         } else {
             Text(
-                text = "Ảnh hóa đơn và biên lai đã lưu sẽ xuất hiện ở đây.",
+                text = stringResource(R.string.scanner_library_empty_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onCapture) { Text("Chụp hóa đơn đầu tiên") }
+            Button(onClick = onCapture) { Text(stringResource(R.string.scanner_library_empty_action)) }
         }
     }
 }
@@ -570,30 +625,88 @@ private fun DeleteReceiptsDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val message = buildString {
-        val linked = listOfNotNull(
-            confirmation.linkedTransactionCount.takeIf { it > 0 }?.let { "$it giao dịch" },
-            confirmation.linkedDebtRequestCount.takeIf { it > 0 }?.let { "$it yêu cầu trả nợ" },
-        )
-        if (linked.isNotEmpty()) {
-            append("Vẫn giữ ${linked.joinToString(" và ")}, nhưng ảnh đính kèm sẽ bị xóa.\n\n")
-        }
-        append("Giải phóng ${StorageSizeFormatter.format(confirmation.freedBytes)}. Không thể hoàn tác.")
+    val linkedParts = mutableListOf<String>()
+    if (confirmation.linkedTransactionCount > 0) {
+        linkedParts += stringResource(R.string.scanner_library_delete_linked_tx, confirmation.linkedTransactionCount)
     }
+    if (confirmation.linkedDebtRequestCount > 0) {
+        linkedParts += stringResource(R.string.scanner_library_delete_linked_debt, confirmation.linkedDebtRequestCount)
+    }
+    val linkedText = when (linkedParts.size) {
+        2 -> stringResource(R.string.scanner_library_delete_linked_both, linkedParts[0], linkedParts[1])
+        1 -> linkedParts[0]
+        else -> null
+    }
+    val keepNote = linkedText?.let { stringResource(R.string.scanner_library_delete_keep_linked, it) }.orEmpty()
+    val freedNote = stringResource(
+        R.string.scanner_library_delete_freed,
+        StorageSizeFormatter.format(confirmation.freedBytes),
+    )
+    val message = keepNote + freedNote
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (confirmation.receiptCount == 1) "Xóa ảnh này?" else "Xóa ${confirmation.receiptCount} ảnh?")
+            Text(
+                if (confirmation.receiptCount == 1) {
+                    stringResource(R.string.scanner_library_delete_one_title)
+                } else {
+                    stringResource(R.string.scanner_library_delete_many_title, confirmation.receiptCount)
+                },
+            )
         },
         containerColor = MaterialTheme.colorScheme.surface,
         text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Xóa", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.scanner_action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Hủy") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.scanner_action_cancel)) }
         },
     )
+}
+
+@Composable
+internal fun ReceiptFilter.localizedLabel(): String = when (this) {
+    ReceiptFilter.ALL -> stringResource(R.string.scanner_library_filter_all)
+    ReceiptFilter.PURCHASES -> stringResource(R.string.scanner_library_filter_purchases)
+    ReceiptFilter.REPAYMENTS -> stringResource(R.string.scanner_library_filter_repayments)
+}
+
+@Composable
+internal fun ReceiptItem.localizedImageLabel(): String =
+    stringResource(
+        if (transactions.isEmpty() && repayments.isNotEmpty()) {
+            R.string.scanner_library_repayment_receipt
+        } else {
+            R.string.scanner_library_receipt_photo
+        },
+    )
+
+@Composable
+internal fun ReceiptItem.localizedAmountLabel(): String {
+    val amount = transactions.firstOrNull()?.amount ?: repayments.singleOrNull()?.amount
+        ?: return if (repayments.isEmpty()) {
+            stringResource(R.string.scanner_library_no_amount)
+        } else {
+            stringResource(R.string.scanner_library_request_count, debtRequestCount)
+        }
+    return when (val type = direction) {
+        null -> MoneyFormatter.format(amount)
+        else -> MoneyFormatter.formatSigned(amount, type == TransactionType.INCOME)
+    }
+}
+
+@Composable
+internal fun ReceiptItem.localizedDescription(): String {
+    val transaction = transactions.firstOrNull()
+    return when {
+        transaction != null -> localizedScannerCategoryName(transaction.categoryName) +
+            if (transactions.size > 1) " (+${transactions.size - 1})" else ""
+        repayments.isEmpty() -> stringResource(R.string.scanner_library_unlinked)
+        repayments.size == 1 && repayments.first().paidAt == null ->
+            stringResource(R.string.scanner_library_awaiting_payment)
+        else -> stringResource(R.string.scanner_library_repayment_receipt)
+    }
 }

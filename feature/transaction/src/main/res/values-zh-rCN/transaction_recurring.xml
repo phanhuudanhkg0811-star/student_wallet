@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">定期</string>
+    <string name="transaction_recurring_title">定期交易</string>
+    <string name="transaction_recurring_total">每月固定支出</string>
+    <string name="transaction_recurring_empty">暂无定期支出。</string>
+    <string name="transaction_recurring_day">每月日期</string>
+    <string name="transaction_recurring_date">每月 %1$02d 日</string>
+    <string name="transaction_recurring_next">下一期 · %1$s</string>
+    <string name="transaction_recurring_timing">将于 00:01 自动入账。如设备延迟运行，应用将按原定日期补记。</string>
+    <string name="transaction_recurring_short_month">若当月无此日期，则默认使用当月最后一天。</string>
+    <string name="transaction_recurring_new">添加新计划</string>
+    <string name="transaction_recurring_name">支出名称</string>
+    <string name="transaction_recurring_add">添加定期计划</string>
+    <string name="transaction_recurring_remove">删除计划</string>
+    <string name="transaction_recurring_remove_name">删除计划 %1$s</string>
+    <string name="transaction_recurring_question">确定停止“%1$s”的自动记账吗？已入账的交易仍会保留。</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">已自动记入 %1$d 笔定期支出。</item>
+        <item quantity="other">已自动记入 %1$d 笔定期支出。</item>
+    </plurals>
+    <string name="transaction_recurring_enable">入账时开启通知</string>
+    <string name="transaction_recurring_missing">缺少支出分类，请删除计划后重新创建。</string>
+</resources>

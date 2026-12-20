@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">Dauerauftrag</string>
+    <string name="transaction_recurring_title">Wiederkehrende Buchungen</string>
+    <string name="transaction_recurring_total">Fixkosten pro Monat</string>
+    <string name="transaction_recurring_empty">Noch keine wiederkehrenden Ausgaben.</string>
+    <string name="transaction_recurring_day">Tag im Monat</string>
+    <string name="transaction_recurring_date">Am %1$02d. jeden Monats</string>
+    <string name="transaction_recurring_next">Nächste Fälligkeit · %1$s</string>
+    <string name="transaction_recurring_timing">Wird um 00:01 gebucht. Bei Verzögerung bucht die App zum richtigen Datum nach.</string>
+    <string name="transaction_recurring_short_month">In kürzeren Monaten wird der letzte Tag des Monats genutzt.</string>
+    <string name="transaction_recurring_new">Neuen Zeitplan anlegen</string>
+    <string name="transaction_recurring_name">Name der Ausgabe</string>
+    <string name="transaction_recurring_add">Zeitplan hinzufügen</string>
+    <string name="transaction_recurring_remove">Zeitplan löschen</string>
+    <string name="transaction_recurring_remove_name">Zeitplan %1$s löschen</string>
+    <string name="transaction_recurring_question">Automatisches Buchen für „%1$s“ stoppen? Bereits erfasste Buchungen bleiben erhalten.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">%1$d wiederkehrende Ausgabe erfasst.</item>
+        <item quantity="other">%1$d wiederkehrende Ausgaben erfasst.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Benachrichtigung beim Buchen aktivieren</string>
+    <string name="transaction_recurring_missing">Ausgabenkategorie fehlt. Lösche diesen Zeitplan und erstelle ihn neu.</string>
+</resources>

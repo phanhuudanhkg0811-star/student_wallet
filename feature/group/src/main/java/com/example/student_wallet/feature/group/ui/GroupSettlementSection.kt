@@ -113,7 +113,7 @@ fun GroupSettlementSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Số dư thành viên",
+                    text = stringResource(R.string.group_settlement_balances_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -159,7 +159,7 @@ fun GroupSettlementSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Đề xuất trả nợ tối ưu",
+                    text = stringResource(R.string.group_settlement_plan_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -210,7 +210,7 @@ fun GroupSettlementSection(
                     FinoraCard(cornerRadius = 24.dp, contentPadding = PaddingValues(18.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Nhóm cần ít nhất 2 thành viên",
+                                text = stringResource(R.string.group_single_member_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             )
                             Text(
@@ -224,7 +224,7 @@ fun GroupSettlementSection(
                                     modifier = Modifier.height(48.dp),
                                     shape = RoundedCornerShape(20.dp),
                                 ) {
-                                    Text("Thêm thành viên")
+                                    Text(stringResource(R.string.group_action_add_member))
                                 }
                             }
                         }
@@ -260,7 +260,12 @@ fun GroupSettlementSection(
                                     currency = uiState.currency,
                                 )
                                 Text(
-                                    text = "${transfer.fromMember.displayName} chuyển cho ${transfer.toMember.displayName} số tiền ${formatNonBreakingMoney(transfer.amount, uiState.currency)}",
+                                    text = stringResource(
+                                        R.string.group_settlement_transfer_instruction,
+                                        transfer.fromMember.displayName,
+                                        transfer.toMember.displayName,
+                                        formatNonBreakingMoney(transfer.amount, uiState.currency),
+                                    ),
                                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -439,12 +444,16 @@ fun SettlementConfirmSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "Xác nhận thanh toán",
+                text = stringResource(R.string.group_settlement_confirm_title),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Ghi nhận giao dịch từ ${state.fromMember.displayName} đến ${state.toMember.displayName} (hỗ trợ thanh toán một phần hoặc toàn bộ).",
+                text = stringResource(
+                    R.string.group_settlement_confirm_subtitle,
+                    state.fromMember.displayName,
+                    state.toMember.displayName,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -452,7 +461,7 @@ fun SettlementConfirmSheet(
             OutlinedTextField(
                 value = state.amountInput,
                 onValueChange = { onIntent(GroupIntent.UpdateSettlementAmount(it)) },
-                label = { Text("Số tiền thực trả (${currency.symbol})") },
+                label = { Text(stringResource(R.string.group_settlement_amount_label, currency.symbol)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier
@@ -464,8 +473,8 @@ fun SettlementConfirmSheet(
             OutlinedTextField(
                 value = state.note,
                 onValueChange = { onIntent(GroupIntent.UpdateSettlementNote(it)) },
-                label = { Text("Ghi chú chuyển khoản (tùy chọn)") },
-                placeholder = { Text("Ví dụ: Chuyển Vietcombank") },
+                label = { Text(stringResource(R.string.group_settlement_note_label)) },
+                placeholder = { Text(stringResource(R.string.group_settlement_note_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -494,7 +503,7 @@ fun SettlementConfirmSheet(
                 ) {
                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Mở VietQR")
+                    Text(stringResource(R.string.group_settlement_open_vietqr))
                 }
                 Button(
                     onClick = { onIntent(GroupIntent.SubmitSettlementConfirm) },
@@ -508,7 +517,13 @@ fun SettlementConfirmSheet(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text(if (state.isSaving) "Đang lưu…" else "Xác nhận đã trả")
+                    Text(
+                        if (state.isSaving) {
+                            stringResource(R.string.group_action_saving)
+                        } else {
+                            stringResource(R.string.group_settlement_confirm_button)
+                        },
+                    )
                 }
             }
         }

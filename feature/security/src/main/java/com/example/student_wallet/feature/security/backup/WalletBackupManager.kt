@@ -250,6 +250,7 @@ internal class AndroidWalletBackupManager(
             settingsRepository.setThemeMode(session.extracted.settings.themeMode)
             settingsRepository.setCurrency(session.extracted.settings.currency)
             settingsRepository.setDynamicColor(session.extracted.settings.dynamicColor)
+            settingsRepository.setLanguage(session.extracted.settings.language)
             appDatabase.invalidationTracker.refreshAsync()
             WalletWidgetUpdater.refreshAll(context)
             recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
@@ -413,6 +414,7 @@ internal class AndroidWalletBackupManager(
                 setProperty("themeMode", settings.themeMode.name)
                 setProperty("currency", settings.currency.name)
                 setProperty("dynamicColor", settings.dynamicColor.toString())
+                setProperty("language", settings.language.name)
             }.store(output, null)
         }
     }
@@ -426,6 +428,11 @@ internal class AndroidWalletBackupManager(
             com.example.student_wallet.core.domain.model.CurrencyOption.valueOf(properties.getProperty("currency")),
         )
         settingsRepository.setDynamicColor(properties.getProperty("dynamicColor").toBooleanStrict())
+        settingsRepository.setLanguage(
+            com.example.student_wallet.core.domain.model.AppLanguage.fromStorageName(
+                properties.getProperty("language"),
+            ),
+        )
     }
 
     override fun discardStagedRestore() {

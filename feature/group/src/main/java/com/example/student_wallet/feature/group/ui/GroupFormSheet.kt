@@ -61,6 +61,8 @@ import com.example.student_wallet.feature.group.GroupIntent
 import com.example.student_wallet.feature.group.GroupViewModel
 import com.example.student_wallet.feature.group.R
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 
 /** Create / Edit Group modal bottom sheet with N-N reusable member selection & inline creation. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -87,7 +89,7 @@ fun GroupFormSheet(
                 text = if (formState.editingGroupId == null) {
                     stringResource(R.string.group_action_create)
                 } else {
-                    "Chỉnh sửa thông tin nhóm"
+                    stringResource(R.string.group_form_edit_title)
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -96,15 +98,15 @@ fun GroupFormSheet(
             OutlinedTextField(
                 value = formState.name,
                 onValueChange = { onIntent(GroupIntent.UpdateGroupName(it)) },
-                label = { Text("Tên nhóm") },
-                placeholder = { Text("VD: Trọ Linh Trung, Đà Lạt 2026...") },
+                label = { Text(stringResource(R.string.group_form_name_label)) },
+                placeholder = { Text(stringResource(R.string.group_form_name_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Text(
-                text = "Phân loại nhóm",
+                text = stringResource(R.string.group_form_type_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -117,7 +119,7 @@ fun GroupFormSheet(
                     FilterChip(
                         selected = selected,
                         onClick = { onIntent(GroupIntent.UpdateGroupType(type)) },
-                        label = { Text(type.displayLabel) },
+                        label = { Text(type.localizedLabel()) },
                         modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = FilterChipDefaults.filterChipColors(
@@ -129,7 +131,7 @@ fun GroupFormSheet(
             }
 
             Text(
-                text = "Chế độ chia mặc định",
+                text = stringResource(R.string.group_form_default_split_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -141,7 +143,7 @@ fun GroupFormSheet(
                     FilterChip(
                         selected = formState.defaultSplitMode == mode,
                         onClick = { onIntent(GroupIntent.UpdateDefaultSplitMode(mode)) },
-                        label = { Text(mode.displayLabel) },
+                        label = { Text(mode.localizedLabel()) },
                         modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -151,7 +153,7 @@ fun GroupFormSheet(
             OutlinedTextField(
                 value = formState.description,
                 onValueChange = { onIntent(GroupIntent.UpdateGroupDescription(it)) },
-                label = { Text("Mô tả ngắn (tuỳ chọn)") },
+                label = { Text(stringResource(R.string.group_form_description_label)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -160,7 +162,7 @@ fun GroupFormSheet(
             if (formState.editingGroupId == null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    text = "Thành viên nhóm (hỗ trợ dùng lại N-N)",
+                    text = stringResource(R.string.group_form_members_section_title),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -175,7 +177,7 @@ fun GroupFormSheet(
                                 selected = sel.isSelected,
                                 onClick = { onIntent(GroupIntent.ToggleFormMember(sel.memberId)) },
                                 label = {
-                                    Text(if (sel.isCurrentUser) "${sel.displayName} (Tôi)" else sel.displayName)
+                                    Text(formatMemberDisplayName(sel.displayName, sel.isCurrentUser))
                                 },
                                 leadingIcon = {
                                     Box(
@@ -212,7 +214,7 @@ fun GroupFormSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "Thêm thành viên mới",
+                            text = stringResource(R.string.group_form_new_member_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -224,7 +226,7 @@ fun GroupFormSheet(
                             OutlinedTextField(
                                 value = formState.newMemberName,
                                 onValueChange = { onIntent(GroupIntent.UpdateNewMemberName(it)) },
-                                label = { Text("Tên thành viên") },
+                                label = { Text(stringResource(R.string.group_form_member_name_label)) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f),
@@ -236,7 +238,7 @@ fun GroupFormSheet(
                             ) {
                                 Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Thêm")
+                                Text(stringResource(R.string.group_action_add))
                             }
                         }
 
@@ -260,7 +262,7 @@ fun GroupFormSheet(
                                 onCheckedChange = { onIntent(GroupIntent.ToggleNewMemberCurrentUser(it)) },
                             )
                             Text(
-                                text = "Đánh dấu là tài khoản của tôi (Quản trị nhóm)",
+                                text = stringResource(R.string.group_form_mark_current_user),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -292,7 +294,11 @@ fun GroupFormSheet(
                 ),
             ) {
                 Text(
-                    text = if (formState.editingGroupId == null) "Lưu và mở nhóm" else "Lưu thay đổi",
+                    text = if (formState.editingGroupId == null) {
+                        stringResource(R.string.group_form_submit_create)
+                    } else {
+                        stringResource(R.string.group_form_submit_edit)
+                    },
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -320,14 +326,14 @@ fun AddMemberSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "Thêm thành viên vào nhóm",
+                text = stringResource(R.string.group_add_member_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
             if (sheetStateData.existingUnlinkedMembers.isNotEmpty()) {
                 Text(
-                    text = "Chọn nhanh từ các nhóm khác (N-N)",
+                    text = stringResource(R.string.group_add_member_quick_pick),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -352,8 +358,8 @@ fun AddMemberSheet(
             OutlinedTextField(
                 value = sheetStateData.newMemberName,
                 onValueChange = { onIntent(GroupIntent.UpdateAddMemberName(it)) },
-                label = { Text("Hoặc tạo thành viên mới") },
-                placeholder = { Text("Nhập tên thành viên...") },
+                label = { Text(stringResource(R.string.group_add_member_create_label)) },
+                placeholder = { Text(stringResource(R.string.group_add_member_name_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -381,7 +387,10 @@ fun AddMemberSheet(
                     .fillMaxWidth()
                     .height(50.dp),
             ) {
-                Text("Thêm thành viên", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.group_action_add_member),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }
@@ -392,7 +401,16 @@ private fun ColorSwatchRow(
     selectedColorHex: Long,
     onSelect: (Long) -> Unit,
 ) {
-    val colorNames = listOf("xanh l??", "xanh d????ng", "h??? ph??ch", "n??u", "xanh ng???c", "x??m xanh", "cam", "xanh l??")
+    val colorNames = listOf(
+        stringResource(R.string.group_color_emerald),
+        stringResource(R.string.group_color_blue),
+        stringResource(R.string.group_color_amber),
+        stringResource(R.string.group_color_brown),
+        stringResource(R.string.group_color_teal),
+        stringResource(R.string.group_color_slate),
+        stringResource(R.string.group_color_orange),
+        stringResource(R.string.group_color_forest),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -401,12 +419,14 @@ private fun ColorSwatchRow(
     ) {
         GroupViewModel.AVATAR_PALETTE.forEachIndexed { index, hex ->
             val selected = hex == selectedColorHex
+            val colorLabel = colorNames.getOrElse(index) { colorNames.first() }
+            val swatchCd = stringResource(R.string.group_color_swatch_cd, colorLabel)
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
                     .semantics {
-                        contentDescription = "M??u ${colorNames[index]}"
+                        contentDescription = swatchCd
                         this.selected = selected
                     }
                     .clickable(role = Role.RadioButton) { onSelect(hex) },

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.*
@@ -160,12 +161,13 @@ internal fun StatementRow(
                 }
             }
             if (tx != null) {
+                val categoryDisplay = localizedCategoryName(tx.categoryName)
                 val income = tx.type == TransactionType.INCOME
                 val amount = MoneyFormatter.formatSigned(tx.amount, income, currency)
                 val tone = if (income) colors.primary else MaterialTheme.financeColors.expense
                 Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tx.note.ifBlank { tx.categoryName }, Modifier.weight(1f),
+                        Text(tx.note.ifBlank { categoryDisplay }, Modifier.weight(1f),
                             maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -174,7 +176,7 @@ internal fun StatementRow(
                     Text(amount, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = tone)
                     if (tx.note.isNotBlank()) {
-                        Text("${tx.categoryEmoji} ${tx.categoryName}",
+                        Text("${tx.categoryEmoji} $categoryDisplay",
                             maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }

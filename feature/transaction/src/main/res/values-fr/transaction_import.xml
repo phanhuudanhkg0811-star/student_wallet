@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">Importer un relevé</string>
+    <string name="transaction_import_title">CSV (UTF-8) ou XLSX</string>
+    <string name="transaction_import_hint">La première ligne contient les noms des colonnes.\nMax 5 Mo et 5 000 opérations.\nDonnées traitées sur l\'appareil.</string>
+    <string name="transaction_import_pick">Choisir un fichier</string>
+    <string name="transaction_import_error">Impossible de lire le relevé. Vérifie le format, les en-têtes et les limites du fichier.</string>
+    <string name="transaction_import_access_failure">Impossible d\'ouvrir le fichier. Sélectionne-le à nouveau et autorise l\'accès.</string>
+    <string name="transaction_import_invalid_failure">Fichier de relevé invalide ou non pris en charge. Vérifie son contenu et réessaie.</string>
+    <string name="transaction_import_unexpected_failure">Une erreur s\'est produite lors du traitement du relevé. Sélectionne à nouveau le fichier.</string>
+    <string name="transaction_import_date">Date d\'opération</string>
+    <string name="transaction_import_skip">Ignorer</string>
+    <string name="transaction_import_choose">Choisir la colonne</string>
+    <string name="transaction_import_mapping">Sélectionne des colonnes distinctes pour la date, le montant et la note.</string>
+    <string name="transaction_import_signed">Selon le signe</string>
+    <string name="transaction_import_sign">Les montants négatifs sont des dépenses, les positifs des revenus.</string>
+    <string name="transaction_import_rules">Les opérations sont enregistrées en virement. Si l\'heure manque sur le relevé, vérifie les doublons potentiels.</string>
+    <string name="transaction_import_summary">Valides %1$d · Doublons %2$d · Erreurs %3$d</string>
+    <string name="transaction_import_totals">À importer</string>
+    <string name="transaction_import_file_rows">Fichier complet · %1$d lignes</string>
+    <string name="transaction_import_replace">Changer de fichier</string>
+    <string name="transaction_import_settings">Colonnes et catégories</string>
+    <string name="transaction_import_suspects">Doublons</string>
+    <string name="transaction_import_errors">Erreurs</string>
+    <string name="transaction_import_no_rows">Aucune ligne dans ce groupe.</string>
+    <string name="transaction_import_prev">Page préc.</string>
+    <string name="transaction_import_next">Page suiv.</string>
+    <string name="transaction_import_page">Page %1$d / %2$d</string>
+    <string name="transaction_import_range">Numéro de page (1–%1$d)</string>
+    <string name="transaction_import_details">Détails de l\'opération</string>
+    <string name="transaction_import_row">Ligne %1$d</string>
+    <string name="transaction_import_bad_date">Date invalide (dd/MM/yyyy ou yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">Doublon potentiel</string>
+    <string name="transaction_import_save">Confirmer l\'import (%1$d)</string>
+    <string name="transaction_import_retry_save">Réessayer d\'enregistrer (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">Import réussi · %1$d opération</item>
+        <item quantity="other">Import réussi · %1$d opérations</item>
+    </plurals>
+    <string name="transaction_import_keep">Importer cette ligne quand même</string>
+    <string name="transaction_import_report">Rapport personnel · Conserve les catégories et modes de paiement d\'origine.</string>
+    <string name="transaction_import_currency">La devise du rapport diffère de celle du portefeuille. Vérifie le fichier et tes paramètres.</string>
+    <string name="transaction_import_long_note">La note dépasse 500 caractères. Raccourcis-la dans le fichier avant d\'importer.</string>
+    <string name="transaction_future">Opération future · Non comptée dans les dépenses actuelles</string>
+    <string name="transaction_missing_receipt">Photo de reçu introuvable sur l\'appareil.</string>
+    <string name="transaction_wait_undo">Attends la fin du délai d\'annulation avant d\'importer un relevé.</string>
+</resources>

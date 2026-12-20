@@ -35,6 +35,7 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
 import com.example.student_wallet.feature.transaction.ui.*
@@ -133,7 +134,7 @@ internal fun RecurringContent(
                         if (category == null) {
                             Text(stringResource(R.string.transaction_recurring_missing), color = MaterialTheme.colorScheme.error)
                         } else {
-                            Text("${category.name} · ${plan.expense.payment.label()}", style = MaterialTheme.typography.bodyMedium)
+                            Text("${localizedCategoryName(category.name)} · ${plan.expense.payment.label()}", style = MaterialTheme.typography.bodyMedium)
                             Text(stringResource(R.string.transaction_recurring_next, plan.date.format(dateFormat)),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
@@ -198,8 +199,8 @@ private fun ScheduleForm(
             color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
         LedgerPicker(stringResource(R.string.transaction_category),
-            category?.name ?: stringResource(R.string.transaction_confirm), categories,
-            { it.name }, selected = category, selectedColorHex = category?.colorHex,
+            category?.let { localizedCategoryName(it.name) } ?: stringResource(R.string.transaction_confirm), categories,
+            { localizedCategoryName(it.name) }, selected = category, selectedColorHex = category?.colorHex,
             optionIcon = { CategoryOptionIcon(it) }, enabled = !busy) { categoryId = it.id }
         LedgerPicker(stringResource(R.string.transaction_payment), payment.label(), PaymentMethod.entries,
             { it.label() }, selected = payment, optionIcon = { OptionEmoji(it.emoji()) }, enabled = !busy) { payment = it }

@@ -44,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.ui.ChatMessage
 import com.example.student_wallet.feature.assistant.ui.ChatRole
@@ -117,7 +119,7 @@ fun ChatBubble(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Báo cáo câu trả lời") },
+                        text = { Text(stringResource(R.string.assistant_message_report)) },
                         leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
                         onClick = {
                             menuOpen = false
@@ -130,7 +132,7 @@ fun ChatBubble(
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
-                        contentDescription = "Tùy chọn",
+                        contentDescription = stringResource(R.string.assistant_message_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
@@ -169,9 +171,10 @@ fun ChatBubble(
 fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier, detail: String? = null) {
     var showDetail by remember { mutableStateOf(false) }
     val (label, icon) = when (source) {
-        IntentSource.ON_DEVICE -> "Trên máy" to Icons.Outlined.PhoneAndroid
-        IntentSource.CLOUD -> "Gemini · Tính trên máy" to Icons.Filled.AutoAwesome
+        IntentSource.ON_DEVICE -> stringResource(R.string.assistant_source_on_device) to Icons.Outlined.PhoneAndroid
+        IntentSource.CLOUD -> stringResource(R.string.assistant_source_cloud) to Icons.Filled.AutoAwesome
     }
+    val detailClickLabel = stringResource(R.string.assistant_source_detail_action)
     Surface(
         shape = RoundedCornerShape(50),
         color = if (source == IntentSource.CLOUD) {
@@ -184,7 +187,7 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier, detail: Str
         } else {
             MaterialTheme.colorScheme.onSecondaryContainer
         },
-        modifier = modifier.clickable(onClickLabel = "Xem cách xử lý câu hỏi") { showDetail = true }.padding(vertical = 12.dp),
+        modifier = modifier.clickable(onClickLabel = detailClickLabel) { showDetail = true }.padding(vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -195,9 +198,18 @@ fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier, detail: Str
             Text(text = "$label  ⓘ", style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (showDetail) AlertDialog(onDismissRequest = { showDetail = false }, title = { Text(label) },
-        text = { Text(detail ?: "Câu này được xử lý trên thiết bị.") },
-        confirmButton = { TextButton(onClick = { showDetail = false }) { Text("Đã hiểu") } })
+    if (showDetail) {
+        AlertDialog(
+            onDismissRequest = { showDetail = false },
+            title = { Text(label) },
+            text = { Text(detail ?: stringResource(R.string.assistant_source_on_device_default_detail)) },
+            confirmButton = {
+                TextButton(onClick = { showDetail = false }) {
+                    Text(stringResource(R.string.assistant_action_understood))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -232,7 +244,14 @@ internal fun ThinkingBubble(motionEnabled: Boolean, modifier: Modifier = Modifie
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(if (cloud) "Gemini đang phân tích…" else "Mình đang xem…", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (cloud) {
+                        stringResource(R.string.assistant_thinking_cloud)
+                    } else {
+                        stringResource(R.string.assistant_thinking_local)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Canvas(Modifier.size(width = 20.dp, height = 14.dp)) {
                     repeat(3) { index ->
                         val lift = pulse?.let {

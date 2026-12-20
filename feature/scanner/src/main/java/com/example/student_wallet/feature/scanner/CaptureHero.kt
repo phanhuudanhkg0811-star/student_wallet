@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
@@ -47,14 +48,14 @@ internal fun CaptureHero(onCapture: () -> Unit) {
         Column(Modifier.padding(if (compact) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Từ hóa đơn\nđến giao dịch", style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    Text(stringResource(R.string.scanner_hero_title), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
-                    if (!compact) Text("Chụp, kiểm tra và ghi sổ.", style = MaterialTheme.typography.bodyMedium,
+                    if (!compact) Text(stringResource(R.string.scanner_hero_subtitle), style = MaterialTheme.typography.bodyMedium,
                         color = colors.onPrimaryContainer)
                 }
                 ReceiptIllustration(compact)
             }
-            ScannerAction("Chụp hóa đơn", onClick = onCapture)
+            ScannerAction(stringResource(R.string.scanner_capture_title), onClick = onCapture)
         }
     }
 }

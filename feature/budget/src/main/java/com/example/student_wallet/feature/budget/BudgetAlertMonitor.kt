@@ -8,11 +8,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.student_wallet.core.data.locale.AppLocaleManager
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.ui.locale.CategoryLocalizer
+import com.example.student_wallet.feature.budget.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -91,12 +94,16 @@ class BudgetAlertMonitor(
         ) return false
         val manager = context.getSystemService(NotificationManager::class.java)
         val channel = "budget_threshold_alerts"
-        manager.createNotificationChannel(NotificationChannel(channel, "Cảnh báo ngân sách", NotificationManager.IMPORTANCE_DEFAULT))
+        val localizedContext = AppLocaleManager.wrapContext(context)
+        val title = localizedContext.getString(R.string.budget_alert_notification_title)
+        val categoryName = CategoryLocalizer.localize(localizedContext, budget.name)
+        val body = localizedContext.getString(R.string.budget_alert_notification_body, categoryName, tier)
+        manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
         if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Cảnh báo ngân sách")
-            .setContentText("${budget.name}: đã dùng ít nhất $tier% hạn mức.")
+            .setContentTitle(title)
+            .setContentText(body)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)

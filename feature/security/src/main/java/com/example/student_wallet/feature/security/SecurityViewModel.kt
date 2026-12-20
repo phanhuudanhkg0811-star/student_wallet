@@ -90,6 +90,10 @@ class SecurityViewModel(
                 settingsRepository.setCurrency(intent.currency)
                 _effects.send(SecurityEffect.RefreshWidgets)
             }
+            is SecurityIntent.SelectLanguage -> writeSetting(SecuritySetting.LANGUAGE) {
+                settingsRepository.setLanguage(intent.language)
+                _effects.send(SecurityEffect.RefreshWidgets)
+            }
             SecurityIntent.RequestTogglePinLock -> openTogglePinDialog()
             SecurityIntent.RequestChangePin -> localState.update {
                 it.copy(activePinDialog = PinDialogMode.CHANGE, pinDialogError = null)

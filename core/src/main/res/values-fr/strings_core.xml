@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">Alimentation</string>
+    <string name="core_category_housing">Loyer &amp; charges</string>
+    <string name="core_category_transport">Transport</string>
+    <string name="core_category_shopping">Courses / Shopping</string>
+    <string name="core_category_entertainment">Loisirs</string>
+    <string name="core_category_study">Études</string>
+    <string name="core_category_allowance">Allocation / Salaire</string>
+    <string name="core_category_coffee">Café</string>
+    <string name="core_category_income">Revenus</string>
+    <string name="core_category_uncategorized">Non catégorisé</string>
+    <string name="core_category_other">Autre catégorie</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · %2$d%% épargnés ce mois-ci</string>
+    <string name="core_balance_trend_deficit">Déficit de %1$s ce mois-ci</string>
+    <string name="core_balance_trend_spent">%1$s dépensés ce mois-ci</string>
+    <string name="core_balance_show">Afficher le solde</string>
+    <string name="core_balance_hide">Masquer le solde</string>
+    <string name="core_balance_hidden_trend">Détails des flux masqués</string>
+    <string name="core_balance_income">Revenus</string>
+    <string name="core_balance_expense">Dépenses</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">Dépassé de %1$d%%</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">Sans note</string>
+    <string name="core_payment_cash">Espèces</string>
+    <string name="core_payment_bank_transfer">Virement</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">Autre</string>
+    <string name="core_placeholder_features">Fonctionnalités de ce module :</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">Langue de l\'appareil</string>
+    <string name="core_lang_system_short">Système</string>
+    <string name="core_lang_vi">Vietnamien</string>
+    <string name="core_lang_en">Anglais</string>
+    <string name="core_lang_ja">Japonais</string>
+    <string name="core_lang_ko">Coréen</string>
+    <string name="core_lang_zh_cn">Chinois (simplifié)</string>
+    <string name="core_lang_th">Thaï</string>
+    <string name="core_lang_fr">Français</string>
+    <string name="core_lang_de">Allemand</string>
+    <string name="core_lang_es">Espagnol</string>
+    <string name="core_lang_pt">Portugais</string>
+</resources>

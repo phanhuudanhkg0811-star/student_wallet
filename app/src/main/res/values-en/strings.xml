@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">Student overlooking the city from a rooftop</string>
+    <string name="welcome_title">Take control</string>
+    <string name="welcome_title_accent">of your money.</string>
+    <string name="welcome_description">Track expenses, split bills with friends, and save for what matters most.</string>
+    <string name="welcome_continue">Get started</string>
+    <string name="welcome_privacy">Data is stored on your device</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_budget">Budget</string>
+    <string name="nav_group">Groups</string>
+    <string name="nav_settings">Settings</string>
+    <string name="fab_add_transaction">Add transaction</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">Hi there!</string>
+    <string name="home_open_settings">Open settings</string>
+    <string name="home_balance_period">Available balance · Month %1$d</string>
+    <string name="home_shortcut_scan_receipt">Scan receipt</string>
+    <string name="home_shortcut_scan_qr">Scan QR</string>
+    <string name="home_shortcut_split_group">Split group</string>
+    <string name="home_shortcut_savings">Savings jars</string>
+    <string name="home_recent_transactions">Recent transactions</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_no_transactions">No transactions yet</string>
+    <string name="home_monthly_budget">Monthly budget</string>
+    <string name="home_details">Details</string>
+    <string name="home_budget_remaining">Remaining</string>
+    <string name="home_budget_exceeded">Over limit</string>
+    <string name="home_budget_reference_limit">Reference limit</string>
+    <string name="home_budget_monthly_limit">Monthly limit</string>
+    <string name="home_budget_percent_used">%1$d%% used</string>
+    <string name="home_budget_spent">Spent</string>
+    <string name="home_spending_by_category">Spending by category</string>
+    <string name="home_no_monthly_expenses">No expenses this month yet</string>
+    <string name="home_savings_goal">Savings goal</string>
+    <string name="home_manage">Manage</string>
+    <string name="home_no_savings_goal">No savings jars yet</string>
+    <string name="home_goal_progress">Goal progress</string>
+    <string name="home_goal_reached">Goal reached</string>
+    <string name="home_goal_remaining">%1$s left</string>
+    <string name="home_goal_saved">Saved</string>
+    <string name="home_goal_target">Target</string>
+</resources>

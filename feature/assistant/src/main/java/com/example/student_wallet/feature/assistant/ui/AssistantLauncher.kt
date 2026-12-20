@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.ui.components.FloatingDancingMascot
 import com.example.student_wallet.feature.assistant.ui.components.MascotPose
 import com.example.student_wallet.feature.assistant.ui.components.rememberAssistantMotionEnabled
@@ -68,7 +70,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalTime
 
 private const val BUDGET_ALERT_CHANNEL = "budget_threshold_alerts"
-private data class BudgetNotice(val key: String, val message: String)
+private data class BudgetNotice(val key: String, val message: String?)
 private data class LauncherBubble(
     val key: String,
     val title: String,
@@ -152,7 +154,7 @@ fun AssistantLauncher(
                     ?.let { entry ->
                         val message = entry.notification.extras.getCharSequence(Notification.EXTRA_TEXT)
                             ?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                        BudgetNotice("${entry.key}/${entry.postTime}", message ?: "Có cảnh báo ngân sách")
+                        BudgetNotice("${entry.key}/${entry.postTime}", message)
                     }
             }
             delay(4_000)
@@ -263,16 +265,19 @@ fun AssistantLauncher(
     val bubble = when {
         notice != null -> LauncherBubble(
             key = notice.key,
-            title = notice.message,
-            action = "Xem ngân sách →",
+            title = notice.message ?: stringResource(R.string.assistant_launcher_budget_alert_fallback),
+            action = stringResource(R.string.assistant_launcher_view_budget),
             isAlert = true,
         )
-        shownPrompt != null -> LauncherBubble(
-            key = shownPrompt.key,
-            title = shownPrompt.title,
-            action = shownPrompt.actionLabel,
-            isAlert = false,
-        )
+        shownPrompt != null -> {
+            val (title, action) = localizedMascotPrompt(shownPrompt)
+            LauncherBubble(
+                key = shownPrompt.key,
+                title = title,
+                action = action,
+                isAlert = false,
+            )
+        }
         else -> null
     }
 
@@ -332,11 +337,12 @@ fun AssistantLauncher(
             }
         }
 
+        val assistantContentDescription = stringResource(R.string.assistant_title)
         Box(
             modifier = Modifier
                 .size(width = 74.dp, height = 80.dp)
                 .semantics {
-                    contentDescription = "Trợ lý AI"
+                    contentDescription = assistantContentDescription
                     role = Role.Button
                 }
                 .clickable(
@@ -561,6 +567,50 @@ private suspend fun playWaveHop(
     delay(160)
     setPose(MascotPose.IDLE)
     sparkleJob.join()
+}
+
+@Composable
+private fun localizedMascotPrompt(prompt: MascotPrompt): Pair<String, String> {
+    val baseKey = if (prompt.key.startsWith("checkin_")) {
+        prompt.key.substringBeforeLast('_')
+    } else {
+        prompt.key
+    }
+    return when (baseKey) {
+        "greeting_first_visit" -> stringResource(R.string.assistant_mascot_greeting_first_visit_title) to
+            stringResource(R.string.assistant_mascot_greeting_first_visit_action)
+        "greeting_morning" -> stringResource(R.string.assistant_mascot_greeting_morning_title) to
+            stringResource(R.string.assistant_mascot_greeting_morning_action)
+        "greeting_lunch" -> stringResource(R.string.assistant_mascot_greeting_lunch_title) to
+            stringResource(R.string.assistant_mascot_greeting_lunch_action)
+        "greeting_afternoon" -> stringResource(R.string.assistant_mascot_greeting_afternoon_title) to
+            stringResource(R.string.assistant_mascot_greeting_afternoon_action)
+        "greeting_evening" -> stringResource(R.string.assistant_mascot_greeting_evening_title) to
+            stringResource(R.string.assistant_mascot_greeting_evening_action)
+        "greeting_night" -> stringResource(R.string.assistant_mascot_greeting_night_title) to
+            stringResource(R.string.assistant_mascot_greeting_night_action)
+        "checkin_bought" -> stringResource(R.string.assistant_mascot_checkin_bought_title) to
+            stringResource(R.string.assistant_mascot_checkin_bought_action)
+        "checkin_wallet_ok" -> stringResource(R.string.assistant_mascot_checkin_wallet_ok_title) to
+            stringResource(R.string.assistant_mascot_checkin_wallet_ok_action)
+        "checkin_meal" -> stringResource(R.string.assistant_mascot_checkin_meal_title) to
+            stringResource(R.string.assistant_mascot_checkin_meal_action)
+        "checkin_streak" -> stringResource(R.string.assistant_mascot_checkin_streak_title) to
+            stringResource(R.string.assistant_mascot_checkin_streak_action)
+        "checkin_plan" -> stringResource(R.string.assistant_mascot_checkin_plan_title) to
+            stringResource(R.string.assistant_mascot_checkin_plan_action)
+        "checkin_meal_now" -> stringResource(R.string.assistant_mascot_checkin_meal_now_title) to
+            stringResource(R.string.assistant_mascot_checkin_meal_now_action)
+        "checkin_bought_meal" -> stringResource(R.string.assistant_mascot_checkin_bought_meal_title) to
+            stringResource(R.string.assistant_mascot_checkin_bought_meal_action)
+        "checkin_wallet_meal" -> stringResource(R.string.assistant_mascot_checkin_wallet_meal_title) to
+            stringResource(R.string.assistant_mascot_checkin_wallet_meal_action)
+        "checkin_budget_tip" -> stringResource(R.string.assistant_mascot_checkin_budget_tip_title) to
+            stringResource(R.string.assistant_mascot_checkin_budget_tip_action)
+        "checkin_budget_plan" -> stringResource(R.string.assistant_mascot_checkin_budget_plan_title) to
+            stringResource(R.string.assistant_mascot_checkin_budget_plan_action)
+        else -> prompt.title to prompt.actionLabel
+    }
 }
 
 @Composable

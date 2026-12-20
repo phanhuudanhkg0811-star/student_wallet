@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">นำเข้าสเตทเมนต์</string>
+    <string name="transaction_import_title">CSV (UTF-8) หรือ XLSX</string>
+    <string name="transaction_import_hint">แถวแรกต้องเป็นชื่อคอลัมน์\nสูงสุด 5 MB และ 5,000 รายการ\nข้อมูลทั้งหมดประมวลผลบนเครื่อง</string>
+    <string name="transaction_import_pick">เลือกไฟล์</string>
+    <string name="transaction_import_error">ไม่สามารถอ่านสเตทเมนต์ได้ โปรดตรวจสอบรูปแบบ ส่วนหัว และขนาดไฟล์</string>
+    <string name="transaction_import_access_failure">ไม่สามารถเปิดไฟล์ได้ โปรดเลือกไฟล์ใหม่และอนุญาตการเข้าถึง</string>
+    <string name="transaction_import_invalid_failure">ไฟล์ไม่ถูกต้องหรือไม่รองรับ โปรดตรวจสอบเนื้อหาแล้วเลือกใหม่</string>
+    <string name="transaction_import_unexpected_failure">เกิดข้อผิดพลาดขณะประมวลผล โปรดเลือกไฟล์เพื่อลองอีกครั้ง</string>
+    <string name="transaction_import_date">วันที่ทำรายการ</string>
+    <string name="transaction_import_skip">ข้าม</string>
+    <string name="transaction_import_choose">เลือกคอลัมน์</string>
+    <string name="transaction_import_mapping">เลือกคอลัมน์ที่ต่างกันสำหรับวันที่ จำนวนเงิน และบันทึก</string>
+    <string name="transaction_import_signed">ตามเครื่องหมาย</string>
+    <string name="transaction_import_sign">จำนวนติดลบเป็นรายจ่าย จำนวนบวกเป็นรายรับ</string>
+    <string name="transaction_import_rules">รายการจะถูกบันทึกเป็นการโอนเงิน หากไฟล์ไม่มีเวลา โปรดตรวจรายการที่อาจซ้ำ</string>
+    <string name="transaction_import_summary">ถูกต้อง %1$d · ซ้ำ %2$d · ผิดพลาด %3$d</string>
+    <string name="transaction_import_totals">สรุปที่จะนำเข้า</string>
+    <string name="transaction_import_file_rows">ทั้งไฟล์ · %1$d แถว</string>
+    <string name="transaction_import_replace">เปลี่ยนไฟล์</string>
+    <string name="transaction_import_settings">คอลัมน์ข้อมูลและหมวดหมู่</string>
+    <string name="transaction_import_suspects">อาจซ้ำ</string>
+    <string name="transaction_import_errors">ข้อผิดพลาด</string>
+    <string name="transaction_import_no_rows">ไม่มีแถวในกลุ่มนี้</string>
+    <string name="transaction_import_prev">หน้าก่อน</string>
+    <string name="transaction_import_next">หน้าถัดไป</string>
+    <string name="transaction_import_page">หน้า %1$d / %2$d</string>
+    <string name="transaction_import_range">หมายเลขหน้า (1–%1$d)</string>
+    <string name="transaction_import_details">รายละเอียดรายการ</string>
+    <string name="transaction_import_row">แถว %1$d</string>
+    <string name="transaction_import_bad_date">วันที่ไม่ถูกต้อง (dd/MM/yyyy หรือ yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">รายการที่อาจซ้ำ</string>
+    <string name="transaction_import_save">ยืนยันนำเข้า (%1$d)</string>
+    <string name="transaction_import_retry_save">ลองบันทึกใหม่ (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">นำเข้าสำเร็จ · %1$d รายการ</item>
+        <item quantity="other">นำเข้าสำเร็จ · %1$d รายการ</item>
+    </plurals>
+    <string name="transaction_import_keep">ยังนำเข้าแถวนี้</string>
+    <string name="transaction_import_report">รายงานส่วนตัว · คงหมวดหมู่และวิธีชำระเงินเดิม</string>
+    <string name="transaction_import_currency">สกุลเงินในรายงานต่างจากกระเป๋า โปรดตรวจสอบไฟล์และการตั้งค่าสกุลเงิน</string>
+    <string name="transaction_import_long_note">บันทึกยาวเกิน 500 ตัวอักษร โปรดย่อในไฟล์ก่อนนำเข้า</string>
+    <string name="transaction_future">รายการล่วงหน้า · ยังไม่นับในรายจ่ายจริง</string>
+    <string name="transaction_missing_receipt">ไม่พบรูปใบเสร็จบนอุปกรณ์</string>
+    <string name="transaction_wait_undo">รอให้หมดเวลาเลิกทำก่อนนำเข้าสเตทเมนต์</string>
+</resources>

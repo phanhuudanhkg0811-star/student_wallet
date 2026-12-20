@@ -36,16 +36,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.SecurityIntent
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.lock.AppLockState
 
 private val autoLockTimeoutOptions = listOf(
-    0 to "Ngay lập tức",
-    30 to "30 giây",
-    60 to "1 phút",
+    0 to R.string.security_lock_timeout_immediate,
+    30 to R.string.security_lock_timeout_30s,
+    60 to R.string.security_lock_timeout_1m,
 )
 
 @Composable
@@ -59,13 +61,13 @@ internal fun AppLockSettingsCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
         WalletFeatureHero(
-            label = "Bảo mật thiết bị",
-            title = if (lockState.isPinEnabled) "Đã bật khóa PIN" else "Bảo vệ ví bằng PIN",
-            description = if (lockState.isPinEnabled) {
-                "Quản lý sinh trắc học và thời gian tự động khóa."
-            } else {
-                "Đặt mã PIN 6 số để bảo vệ số dư và lịch sử giao dịch."
-            },
+            label = stringResource(R.string.security_lock_hero_label),
+            title = stringResource(
+                if (lockState.isPinEnabled) R.string.security_lock_hero_title_on else R.string.security_lock_hero_title_off,
+            ),
+            description = stringResource(
+                if (lockState.isPinEnabled) R.string.security_lock_hero_desc_on else R.string.security_lock_hero_desc_off,
+            ),
         ) {
             WalletHeroIcon(Icons.Filled.Lock)
         }
@@ -87,15 +89,13 @@ internal fun AppLockSettingsCard(
                     )
                     Column {
                         Text(
-                            text = "Khóa bằng mã PIN 6 số",
+                            text = stringResource(R.string.security_lock_pin_title),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Text(
-                            text = if (lockState.isPinEnabled) {
-                                "Đã bảo vệ bằng PBKDF2 & Android Keystore"
-                            } else {
-                                "Bật để bảo vệ số dư và lịch sử giao dịch"
-                            },
+                            text = stringResource(
+                                if (lockState.isPinEnabled) R.string.security_lock_pin_desc_on else R.string.security_lock_pin_desc_off,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -133,14 +133,14 @@ internal fun AppLockSettingsCard(
                             )
                             Column {
                                 Text(
-                                    text = "Mở khóa bằng Sinh trắc học",
+                                    text = stringResource(R.string.security_lock_biometric_title),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 )
                                 Text(
                                     text = when (biometricAvailability) {
-                                        BiometricAvailability.AVAILABLE -> "Vân tay hoặc khuôn mặt qua BiometricPrompt"
-                                        BiometricAvailability.NOT_ENROLLED -> "Thiết bị chưa cài đặt vân tay / khuôn mặt"
-                                        BiometricAvailability.UNAVAILABLE -> "Thiết bị không hỗ trợ phần cứng sinh trắc học"
+                                        BiometricAvailability.AVAILABLE -> stringResource(R.string.security_lock_biometric_available)
+                                        BiometricAvailability.NOT_ENROLLED -> stringResource(R.string.security_lock_biometric_not_enrolled)
+                                        BiometricAvailability.UNAVAILABLE -> stringResource(R.string.security_lock_biometric_unavailable)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -162,7 +162,7 @@ internal fun AppLockSettingsCard(
                             horizontalArrangement = Arrangement.End,
                         ) {
                             TextButton(onClick = { openBiometricEnrollmentSettings(context) }) {
-                                Text("Cài đặt vân tay trên thiết bị")
+                                Text(stringResource(R.string.security_lock_biometric_enroll_action))
                             }
                         }
                     }
@@ -180,7 +180,7 @@ internal fun AppLockSettingsCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Tự động khóa khi ẩn ứng dụng",
+                            text = stringResource(R.string.security_lock_auto_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -189,9 +189,9 @@ internal fun AppLockSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        autoLockTimeoutOptions.forEach { (seconds, label) ->
+                        autoLockTimeoutOptions.forEach { (seconds, labelRes) ->
                             selectablePill(
-                                label,
+                                stringResource(labelRes),
                                 lockState.autoLockSeconds == seconds,
                                 { onIntent(SecurityIntent.SelectAutoLockSeconds(seconds)) },
                                 Modifier.weight(1f),
@@ -213,7 +213,7 @@ internal fun AppLockSettingsCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Đổi mã PIN")
+                            Text(stringResource(R.string.security_lock_change_pin))
                         }
                         OutlinedButton(
                             onClick = { onIntent(SecurityIntent.LockNowClick) },
@@ -225,7 +225,7 @@ internal fun AppLockSettingsCard(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Khóa ngay")
+                            Text(stringResource(R.string.security_lock_now))
                         }
                     }
                 }

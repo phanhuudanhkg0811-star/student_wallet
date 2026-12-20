@@ -100,6 +100,7 @@ import com.example.student_wallet.feature.security.ui.BackupRestoreSheet
 import com.example.student_wallet.feature.security.ui.WalletRecoveryNotice
 import com.example.student_wallet.feature.security.ui.CategoryColorsPage
 import com.example.student_wallet.feature.security.ui.HomeWidgetCard
+import com.example.student_wallet.feature.security.ui.LanguageSettingsPage
 import com.example.student_wallet.feature.security.ui.PinSetupSheet
 import com.example.student_wallet.feature.security.ui.WalletFeatureHero
 import com.example.student_wallet.feature.security.ui.WalletHeroIcon
@@ -186,6 +187,7 @@ fun SecurityScreen(
                         SecuritySetting.THEME -> context.getString(R.string.security_setting_theme)
                         SecuritySetting.CURRENCY -> context.getString(R.string.security_setting_currency)
                         SecuritySetting.DYNAMIC_COLOR -> context.getString(R.string.security_setting_dynamic_color)
+                        SecuritySetting.LANGUAGE -> context.getString(R.string.security_setting_language)
                         SecuritySetting.BIOMETRIC_LOCK -> context.getString(R.string.security_setting_biometric)
                         SecuritySetting.AUTO_LOCK_DELAY -> context.getString(R.string.security_setting_auto_lock)
                     }
@@ -222,7 +224,7 @@ fun SecurityScreen(
             if (!requestPinWalletWidget(context)) {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
-                        "Trình khởi chạy không hỗ trợ ghim tự động. Giữ màn hình chính → Widget → StudentWallet.",
+                        context.getString(R.string.security_widget_pin_unsupported),
                     )
                 }
             }
@@ -319,7 +321,7 @@ internal fun SecurityContent(
         ) { currentPage ->
             Column {
                 if (currentPage != WalletSettingsPage.OVERVIEW) {
-                    WalletPageHeader(title = currentPage.title, onBack = onBack)
+                    WalletPageHeader(title = stringResource(currentPage.titleRes), onBack = onBack)
                 }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -331,12 +333,19 @@ internal fun SecurityContent(
                             WalletSettingsMenu(
                                 darkTheme = darkTheme,
                                 currency = uiState.settings.currency,
+                                language = uiState.settings.language,
                                 onToggleDarkTheme = { enabled ->
                                     onIntent(SecurityIntent.SelectTheme(if (enabled) ThemeMode.DARK else ThemeMode.LIGHT))
                                 },
                                 onSelectCurrency = { onIntent(SecurityIntent.SelectCurrency(it)) },
                                 onOpenAuditJournal = onOpenAuditJournal,
                                 onOpen = { page = it },
+                            )
+                        }
+                        WalletSettingsPage.LANGUAGE -> item {
+                            LanguageSettingsPage(
+                                selectedLanguage = uiState.settings.language,
+                                onSelectLanguage = { onIntent(SecurityIntent.SelectLanguage(it)) },
                             )
                         }
                         WalletSettingsPage.CATEGORY_COLORS -> item { CategoryColorsPage() }
@@ -380,9 +389,9 @@ internal fun SecurityContent(
                         WalletSettingsPage.APPEARANCE -> {
                             item {
                                 WalletFeatureHero(
-                                    label = "Cá nhân hóa",
-                                    title = "Ví theo cách của bạn",
-                                    description = "Chọn chế độ sáng, tối hoặc màu theo hệ thống.",
+                                    label = stringResource(R.string.security_appearance_hero_label),
+                                    title = stringResource(R.string.security_appearance_hero_title),
+                                    description = stringResource(R.string.security_appearance_hero_description),
                                 ) { WalletHeroIcon(Icons.Filled.Palette) }
                             }
                             item {
@@ -417,7 +426,7 @@ private fun AppearanceSettingsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemeOptionChip(
-                    label = "Theo máy",
+                    label = stringResource(R.string.security_theme_system),
                     icon = Icons.Filled.PhoneAndroid,
                     mode = ThemeMode.SYSTEM,
                     selected = settings.themeMode == ThemeMode.SYSTEM,
@@ -425,7 +434,7 @@ private fun AppearanceSettingsCard(
                     modifier = Modifier.weight(1f),
                 )
                 ThemeOptionChip(
-                    label = "Sáng",
+                    label = stringResource(R.string.security_theme_light),
                     icon = Icons.Filled.LightMode,
                     mode = ThemeMode.LIGHT,
                     selected = settings.themeMode == ThemeMode.LIGHT,
@@ -433,7 +442,7 @@ private fun AppearanceSettingsCard(
                     modifier = Modifier.weight(1f),
                 )
                 ThemeOptionChip(
-                    label = "Tối",
+                    label = stringResource(R.string.security_theme_dark),
                     icon = Icons.Filled.DarkMode,
                     mode = ThemeMode.DARK,
                     selected = settings.themeMode == ThemeMode.DARK,
@@ -461,12 +470,12 @@ private fun AppearanceSettingsCard(
                     )
                     Column {
                         Text(
-                            text = "Material You (Dynamic Color)",
+                            text = stringResource(R.string.security_dynamic_color_title),
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Dùng bảng màu theo hình nền Android 12+",
+                            text = stringResource(R.string.security_dynamic_color_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -492,15 +501,15 @@ private fun ExportReportCard(
 
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
         WalletFeatureHero(
-            label = "PDF · Excel · CSV",
-            title = "Báo cáo cá nhân",
-            description = "Chọn khoảng thời gian để lưu hoặc chia sẻ giao dịch của bạn.",
+            label = stringResource(R.string.security_export_hero_label),
+            title = stringResource(R.string.security_export_hero_title),
+            description = stringResource(R.string.security_export_hero_description),
         ) {
             WalletHeroIcon(Icons.Outlined.Description)
         }
         WalletSettingsCard {
             Text(
-                text = "Khoảng thời gian",
+                text = stringResource(R.string.security_export_period_label),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -509,8 +518,13 @@ private fun ExportReportCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ReportPeriod.entries.forEach { period ->
+                    val periodLabel = when (period) {
+                        ReportPeriod.THIS_MONTH -> stringResource(R.string.security_export_period_this_month)
+                        ReportPeriod.LAST_MONTH -> stringResource(R.string.security_export_period_last_month)
+                        ReportPeriod.ALL_TIME -> stringResource(R.string.security_export_period_all_time)
+                    }
                     SelectablePill(
-                        label = period.label,
+                        label = periodLabel,
                         selected = uiState.selectedPeriod == period,
                         onClick = { onIntent(SecurityIntent.SelectPeriod(period)) },
                         modifier = Modifier.weight(1f),
@@ -529,19 +543,19 @@ private fun ExportReportCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     StatMiniColumn(
-                        label = "Giao dịch",
+                        label = stringResource(R.string.security_export_stat_transactions),
                         value = "${uiState.periodStats.transactionCount}",
                         valueColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
                     StatMiniColumn(
-                        label = "Tổng thu",
+                        label = stringResource(R.string.security_export_stat_income),
                         value = MoneyFormatter.format(uiState.periodStats.totalIncome, currency),
                         valueColor = finance.income,
                         modifier = Modifier.weight(1f),
                     )
                     StatMiniColumn(
-                        label = "Tổng chi",
+                        label = stringResource(R.string.security_export_stat_expense),
                         value = MoneyFormatter.format(uiState.periodStats.totalExpense, currency),
                         valueColor = finance.expense,
                         modifier = Modifier.weight(1f),
@@ -551,7 +565,7 @@ private fun ExportReportCard(
         }
         WalletSettingsCard {
             Text(
-                text = "Định dạng tệp",
+                text = stringResource(R.string.security_export_format_label),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -571,7 +585,7 @@ private fun ExportReportCard(
 
             if (uiState.periodStats.transactionCount == 0) {
                 Text(
-                    text = "Chưa có giao dịch trong kỳ đã chọn. Bạn vẫn có thể xuất báo cáo trống.",
+                    text = stringResource(R.string.security_export_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

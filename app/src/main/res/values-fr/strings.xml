@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">Étudiant contemplant la ville depuis un toit-terrasse</string>
+    <string name="welcome_title">Prends le contrôle</string>
+    <string name="welcome_title_accent">de ton argent.</string>
+    <string name="welcome_description">Suis tes dépenses, partage tes frais entre amis et épargne pour l\'essentiel.</string>
+    <string name="welcome_continue">Commencer</string>
+    <string name="welcome_privacy">Données stockées sur l\'appareil</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">Portefeuille</string>
+    <string name="nav_transactions">Opérations</string>
+    <string name="nav_budget">Budget</string>
+    <string name="nav_group">Groupes</string>
+    <string name="nav_settings">Paramètres</string>
+    <string name="fab_add_transaction">Ajouter une opération</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">Salut !</string>
+    <string name="home_open_settings">Ouvrir les paramètres</string>
+    <string name="home_balance_period">Solde disponible · Mois %1$d</string>
+    <string name="home_shortcut_scan_receipt">Scanner un reçu</string>
+    <string name="home_shortcut_scan_qr">Scanner un QR</string>
+    <string name="home_shortcut_split_group">Partager</string>
+    <string name="home_shortcut_savings">Épargne</string>
+    <string name="home_recent_transactions">Opérations récentes</string>
+    <string name="home_see_all">Tout voir</string>
+    <string name="home_no_transactions">Aucune opération</string>
+    <string name="home_monthly_budget">Budget mensuel</string>
+    <string name="home_details">Détails</string>
+    <string name="home_budget_remaining">Restant</string>
+    <string name="home_budget_exceeded">Plafond dépassé</string>
+    <string name="home_budget_reference_limit">Plafond de référence</string>
+    <string name="home_budget_monthly_limit">Plafond mensuel</string>
+    <string name="home_budget_percent_used">%1$d%% utilisé</string>
+    <string name="home_budget_spent">Dépensé</string>
+    <string name="home_spending_by_category">Dépenses par catégorie</string>
+    <string name="home_no_monthly_expenses">Aucune dépense ce mois-ci</string>
+    <string name="home_savings_goal">Objectif d\'épargne</string>
+    <string name="home_manage">Gérer</string>
+    <string name="home_no_savings_goal">Aucune tirelire d\'épargne</string>
+    <string name="home_goal_progress">Progression</string>
+    <string name="home_goal_reached">Objectif atteint</string>
+    <string name="home_goal_remaining">Reste %1$s</string>
+    <string name="home_goal_saved">Épargné</string>
+    <string name="home_goal_target">Objectif</string>
+</resources>

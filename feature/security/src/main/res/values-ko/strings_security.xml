@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">설정 &amp; 보안</string>
+    <string name="security_subtitle">화면 테마, 통화 설정 및 개인 리포트 내보내기</string>
+    <string name="security_appearance_section">화면 &amp; 표시</string>
+    <string name="security_currency_section">통화 단위</string>
+    <string name="security_applock_section">앱 잠금 &amp; 생체 인증</string>
+    <string name="security_export_section">개인 리포트 내보내기</string>
+    <string name="security_backup_section">백업 &amp; 복원 (.wallet)</string>
+    <string name="security_backup_create">백업 (.wallet)</string>
+    <string name="security_backup_restore">복원</string>
+    <string name="security_recovery_required_title">지갑 복원이 필요합니다</string>
+    <string name="security_recovery_required_message">이전 복원이 완료되지 않았습니다. 기존 지갑 데이터는 기기에 안전하게 보관되어 있습니다.</string>
+    <string name="security_recovery_retry">이전 지갑 복원</string>
+    <string name="security_setting_theme">테마</string>
+    <string name="security_setting_currency">통화</string>
+    <string name="security_setting_dynamic_color">Dynamic Color</string>
+    <string name="security_setting_language">언어</string>
+    <string name="security_setting_biometric">생체 인증 잠금</string>
+    <string name="security_setting_auto_lock">자동 잠금 시간</string>
+    <string name="security_setting_save_failed">%1$s 설정을 저장하지 못했습니다. 기존 값은 그대로 유지됩니다. 다시 시도해 주세요.</string>
+    <string name="security_widget_section">홈 화면 위젯 (Widget)</string>
+    <string name="security_widget_label">StudentWallet · 잔액 &amp; 빠른 지출</string>
+    <string name="security_widget_description">잔액, 오늘 지출, 예산 알림(2x2, 4x1, 4x2) 확인 및 빠른 거래 기록</string>
+    <string name="security_widget_loading_hint">잔액 불러오는 중…</string>
+    <string name="security_widget_pin_action">Widget 고정</string>
+    <string name="security_widget_quick_add_test">Quick Add 테스트</string>
+    <string name="security_roadmap_section">금융 습관</string>
+    <string name="security_save_file">기기에 저장</string>
+    <string name="security_share_file">공유</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">뒤로</string>
+    <string name="security_cancel">취소</string>
+    <string name="security_close">닫기</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">설정</string>
+    <string name="security_page_category_colors">카테고리</string>
+    <string name="security_page_lock">앱 잠금</string>
+    <string name="security_page_backup">백업 &amp; 복원</string>
+    <string name="security_page_widget">Widget &amp; 빠른 입력</string>
+    <string name="security_page_appearance">화면 설정</string>
+    <string name="security_page_language">언어</string>
+    <string name="security_page_export">리포트 내보내기</string>
+
+    <string name="security_menu_personal_wallet">개인 지갑</string>
+    <string name="security_menu_stored_on_device">기기에 저장됨</string>
+    <string name="security_menu_group_appearance">화면</string>
+    <string name="security_menu_dark_mode">다크 모드</string>
+    <string name="security_menu_dark_mode_subtitle">앱 전체에 적용</string>
+    <string name="security_menu_appearance_subtitle">시스템 테마 및 색상</string>
+    <string name="security_menu_language_subtitle">표시 언어 선택 (10개 언어)</string>
+    <string name="security_menu_category_subtitle">카테고리 추가 및 색상 변경</string>
+    <string name="security_menu_group_finance">재무</string>
+    <string name="security_menu_export_subtitle">거래 리포트 다운로드</string>
+    <string name="security_menu_currency_title">잔액 표시 통화</string>
+    <string name="security_menu_currency_example">예: %1$s</string>
+    <string name="security_menu_audit_title">재무 일지</string>
+    <string name="security_menu_audit_subtitle">습관 점수 및 활동 내역</string>
+    <string name="security_menu_group_security">보안 &amp; 편의 기능</string>
+    <string name="security_menu_lock_subtitle">6자리 PIN 및 생체 인증</string>
+    <string name="security_menu_backup_subtitle">암호화된 지갑 파일</string>
+    <string name="security_menu_widget_subtitle">홈 화면에서 잔액 확인</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">다국어 지원</string>
+    <string name="security_language_hero_title">앱 언어 선택</string>
+    <string name="security_language_hero_description">변경 사항은 전체 화면과 Widget에 즉시 적용됩니다.</string>
+    <string name="security_language_system_current">현재 기기 언어: %1$s</string>
+    <string name="security_language_list_header">지원 언어 (%1$d)</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">개인화</string>
+    <string name="security_appearance_hero_title">나만의 스타일로 꾸미기</string>
+    <string name="security_appearance_hero_description">라이트, 다크 또는 시스템 연동 색상을 선택하세요.</string>
+    <string name="security_theme_system">시스템</string>
+    <string name="security_theme_light">라이트</string>
+    <string name="security_theme_dark">다크</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">Android 12+ 배경화면 기반 색상 팔레트 사용</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">개인 리포트</string>
+    <string name="security_export_hero_description">기간을 선택해 거래 내역을 저장하거나 공유하세요.</string>
+    <string name="security_export_period_label">기간</string>
+    <string name="security_export_period_this_month">이번 달</string>
+    <string name="security_export_period_last_month">지난달</string>
+    <string name="security_export_period_all_time">전체 기간</string>
+    <string name="security_export_stat_transactions">거래</string>
+    <string name="security_export_stat_income">총 수입</string>
+    <string name="security_export_stat_expense">총 지출</string>
+    <string name="security_export_format_label">파일 형식</string>
+    <string name="security_export_empty_hint">선택한 기간에 거래 내역이 없습니다. 빈 리포트로 내보낼 수도 있습니다.</string>
+    <string name="security_widget_pin_unsupported">런처가 자동 고정을 지원하지 않습니다. 홈 화면 길게 누르기 → Widget → StudentWallet을 선택하세요.</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">기기 보안</string>
+    <string name="security_lock_hero_title_on">PIN 잠금 사용 중</string>
+    <string name="security_lock_hero_title_off">PIN으로 지갑 보호</string>
+    <string name="security_lock_hero_desc_on">생체 인증 및 자동 잠금 시간을 관리합니다.</string>
+    <string name="security_lock_hero_desc_off">6자리 PIN을 설정하여 잔액과 거래 내역을 안전하게 보호하세요.</string>
+    <string name="security_lock_pin_title">6자리 PIN 잠금</string>
+    <string name="security_lock_pin_desc_on">PBKDF2 &amp; Android Keystore로 보호됨</string>
+    <string name="security_lock_pin_desc_off">켜면 잔액과 거래 내역을 보호할 수 있습니다</string>
+    <string name="security_lock_biometric_title">생체 인증으로 잠금 해제</string>
+    <string name="security_lock_biometric_available">BiometricPrompt 기반 지문 또는 얼굴 인식</string>
+    <string name="security_lock_biometric_not_enrolled">기기에 등록된 지문 또는 얼굴이 없습니다</string>
+    <string name="security_lock_biometric_unavailable">기기가 생체 인증 하드웨어를 지원하지 않습니다</string>
+    <string name="security_lock_biometric_enroll_action">기기에서 지문 등록하기</string>
+    <string name="security_lock_auto_label">앱 전환 시 자동 잠금</string>
+    <string name="security_lock_timeout_immediate">즉시</string>
+    <string name="security_lock_timeout_30s">30초</string>
+    <string name="security_lock_timeout_1m">1분</string>
+    <string name="security_lock_change_pin">PIN 변경</string>
+    <string name="security_lock_now">지금 잠그기</string>
+
+    <string name="security_biometric_prompt_title">StudentWallet 잠금 해제</string>
+    <string name="security_biometric_prompt_subtitle">계속하려면 생체 인증을 완료하세요</string>
+    <string name="security_biometric_prompt_negative">PIN 사용</string>
+    <string name="security_lock_screen_title">지갑이 잠겨 있습니다</string>
+    <string name="security_lock_screen_desc">계속하려면 6자리 PIN을 입력하세요.</string>
+    <string name="security_lock_pin_incorrect">PIN이 올바르지 않습니다 (남은 시도 %1$d회)</string>
+    <string name="security_lock_keystore_corrupted">기기 보안 키가 변경되었습니다. PIN 잠금을 다시 설정해 주세요.</string>
+    <string name="security_lock_retry_after">%1$d초 후 다시 시도하세요</string>
+    <string name="security_lock_verifying">PIN 확인 중…</string>
+    <string name="security_lock_reset_action">앱 잠금 재설정</string>
+    <string name="security_pin_biometric_cd">지문으로 잠금 해제</string>
+    <string name="security_pin_backspace_cd">숫자 지우기</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">6자리 PIN 잠금 끄기</string>
+    <string name="security_pin_disable_subtitle">잠금을 해제하려면 현재 PIN을 입력하세요</string>
+    <string name="security_pin_change_title">6자리 PIN 변경</string>
+    <string name="security_pin_change_step1">1/3단계 · 현재 PIN 입력</string>
+    <string name="security_pin_enter_new_title">새 PIN 설정</string>
+    <string name="security_pin_enter_new_step_change">2/3단계 · 숫자 6자리 입력</string>
+    <string name="security_pin_enter_new_step_create">1/2단계 · 숫자 6자리 입력</string>
+    <string name="security_pin_confirm_title">PIN 확인</string>
+    <string name="security_pin_confirm_step_change">3/3단계 · 새 PIN을 한 번 더 입력</string>
+    <string name="security_pin_confirm_step_create">2/2단계 · 설정한 PIN을 한 번 더 입력</string>
+    <string name="security_pin_mismatch">PIN이 일치하지 않습니다. 다시 시도해 주세요.</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">지갑 데이터 보호</string>
+    <string name="security_backup_hero_desc">거래 내역, 설정 및 영수증 이미지를 하나의 암호화 파일로 저장합니다.</string>
+    <string name="security_backup_wallet_data_title">지갑 데이터</string>
+    <string name="security_backup_wallet_data_desc">거래 %1$d건을 백업할 수 있습니다. 복원 시 .wallet 파일 비밀번호가 필요합니다.</string>
+    <string name="security_backup_processing">처리 중…</string>
+    <string name="security_backup_create_btn">백업 만들기</string>
+    <string name="security_backup_restore_btn">.wallet 파일에서 복원</string>
+    <string name="security_backup_pass_too_short">백업 비밀번호는 최소 %1$d자 이상이어야 합니다.</string>
+    <string name="security_backup_pass_mismatch">확인 비밀번호가 일치하지 않습니다.</string>
+    <string name="security_backup_create_hero_label">암호화 백업</string>
+    <string name="security_backup_create_hero_title">.wallet 파일 비밀번호 설정</string>
+    <string name="security_backup_create_hero_desc">복원 시 파일을 열 수 있도록 비밀번호를 꼭 기억해 두세요.</string>
+    <string name="security_backup_pass_label">백업 비밀번호 (&gt;= 6자)</string>
+    <string name="security_backup_pass_confirm_label">비밀번호 다시 입력</string>
+    <string name="security_backup_restore_step1_label">1/2단계</string>
+    <string name="security_backup_restore_step1_title">백업 파일 확인</string>
+    <string name="security_backup_restore_step1_desc">비밀번호를 입력해 복호화하고 데이터를 미리 확인하세요.</string>
+    <string name="security_backup_selected_file">선택한 파일: %1$s</string>
+    <string name="security_backup_restore_pass_label">백업 비밀번호</string>
+    <string name="security_backup_restore_pass_too_short">비밀번호를 %1$d자 이상 입력해 주세요.</string>
+    <string name="security_backup_inspect_btn">검증 &amp; 미리보기</string>
+    <string name="security_backup_unknown_time">시간 정보 없음</string>
+    <string name="security_backup_restore_step2_title">2/2단계 · 백업 미리보기</string>
+    <string name="security_backup_verified_title">AES-256 &amp; SHA-256 검증 완료</string>
+    <string name="security_backup_verified_checksum">체크섬: %1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">파일</string>
+    <string name="security_backup_info_created">생성일</string>
+    <string name="security_backup_info_transactions">거래</string>
+    <string name="security_backup_info_transactions_val">%1$d건</string>
+    <string name="security_backup_info_categories">카테고리</string>
+    <string name="security_backup_info_categories_val">%1$d개</string>
+    <string name="security_backup_info_receipts">영수증 사진</string>
+    <string name="security_backup_info_receipts_val">%1$d장</string>
+    <string name="security_backup_info_settings">포함된 설정</string>
+    <string name="security_backup_restore_warning">복원을 진행하면 현재 거래, 카테고리, 영수증 이미지 및 화면/통화 설정이 모두 덮어쓰기됩니다. 기기의 PIN 잠금은 변경되지 않습니다.</string>
+    <string name="security_backup_confirm_restore_btn">복원 확인</string>
+    <string name="security_backup_hide_pass">비밀번호 숨기기</string>
+    <string name="security_backup_show_pass">비밀번호 보기</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">옥색</string>
+    <string name="security_cat_swatch_blue">파랑</string>
+    <string name="security_cat_swatch_amber">호박색</string>
+    <string name="security_cat_swatch_clay">테라코타</string>
+    <string name="security_cat_add_btn">카테고리 추가</string>
+    <string name="security_cat_save_error">카테고리 색상을 저장하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="security_cat_color_for">%1$s 색상</string>
+    <string name="security_cat_name_label">카테고리 이름</string>
+    <string name="security_cat_type_expense">지출</string>
+    <string name="security_cat_type_income">수입</string>
+    <string name="security_cat_new_color_label">새 카테고리 색상</string>
+    <string name="security_cat_create_error">카테고리를 만들지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="security_cat_save_btn">카테고리 저장</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">Android 홈 화면</string>
+    <string name="security_widget_hero_title">Widget으로 바로 확인</string>
+    <string name="security_widget_hero_desc">홈 화면에서 잔액을 보고 거래를 빠르게 기록하세요.</string>
+    <string name="security_widget_preview_title">예시 잔액 미리보기</string>
+    <string name="security_widget_balance_short">지갑 잔액</string>
+    <string name="security_widget_quick_add_cd">빠른 기록</string>
+    <string name="security_widget_spent_today_sample">오늘 지출 · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">월간 예산 · 42%%</string>
+    <string name="security_widget_tap_plus_hint">+ 버튼을 누르면 빠른 기록 창이 열립니다.</string>
+    <string name="security_widget_pin_btn">홈 화면에 Widget 고정</string>
+    <string name="security_widget_today_prefix">오늘: %1$s</string>
+    <string name="security_widget_add_short">+ 추가</string>
+    <string name="security_widget_available_balance">사용 가능 잔액</string>
+    <string name="security_widget_quick_spend">+ 빠른 지출</string>
+    <string name="security_widget_spent_today_label">오늘 지출</string>
+    <string name="security_widget_month_reference">월간 지출 / 참고</string>
+    <string name="security_widget_month_limit">월간 지출 / 한도</string>
+    <string name="security_widget_status_ok">안전</string>
+    <string name="security_widget_status_warn">한도 임박</string>
+    <string name="security_widget_status_bad">예산 초과</string>
+    <string name="security_quickadd_saved_toast">%1$s 저장됨 · Widget 업데이트 완료</string>
+    <string name="security_quickadd_header">지갑에 빠른 기록</string>
+    <string name="security_quickadd_expense">지출</string>
+    <string name="security_quickadd_income">수입</string>
+    <string name="security_quickadd_amount_label">금액 (%1$s)</string>
+    <string name="security_quickadd_amount_placeholder">예: 35000</string>
+    <string name="security_quickadd_category">카테고리</string>
+    <string name="security_quickadd_note_label">짧은 메모 (선택)</string>
+    <string name="security_quickadd_save_btn">거래 저장</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">이전 달</string>
+    <string name="security_audit_next_month">다음 달</string>
+    <string name="security_audit_month_format">%2$d년 %1$s월</string>
+    <string name="security_audit_sample_toggle">예시 데이터 보기</string>
+    <string name="security_audit_score_label">습관 점수</string>
+    <string name="security_audit_breakdown_title">세부 점수</string>
+    <string name="security_audit_score_savings">수지 균형</string>
+    <string name="security_audit_score_consistency">꾸준한 기록</string>
+    <string name="security_audit_score_stability">안정적 지출</string>
+    <string name="security_audit_score_streak">연속 기록 일수</string>
+    <string name="security_audit_points_format">%1$d / %2$d점</string>
+    <string name="security_audit_heatmap_title">지출 활동 · 12주</string>
+    <string name="security_audit_day_detail_header">%1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">지출: %1$s · 수입: %2$s (%3$d건)</string>
+    <string name="security_audit_day_hint">차트의 날짜 칸을 누르면 해당 날짜의 수입/지출 내역을 볼 수 있습니다.</string>
+    <string name="security_audit_metrics_title">이번 달 습관 통계</string>
+    <string name="security_audit_no_spend_days">무지출 데이 (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d일</string>
+    <string name="security_audit_longest_streak">최장 연속 기록</string>
+    <string name="security_audit_savings_rate">저축률</string>
+    <string name="security_audit_avg_active_day">지출일 평균</string>
+    <string name="security_audit_day_mon">월</string>
+    <string name="security_audit_day_tue">화</string>
+    <string name="security_audit_day_wed">수</string>
+    <string name="security_audit_day_thu">목</string>
+    <string name="security_audit_day_fri">금</string>
+    <string name="security_audit_day_sat">토</string>
+    <string name="security_audit_day_sun">일</string>
+    <string name="security_audit_heat_none">무지출</string>
+    <string name="security_audit_heat_low">적음</string>
+    <string name="security_audit_heat_medium">보통</string>
+    <string name="security_audit_heat_high">높음</string>
+    <string name="security_audit_heat_peak">급증</string>
+    <string name="security_audit_grade_no_data">데이터 없음</string>
+    <string name="security_audit_grade_excellent">최우수 습관</string>
+    <string name="security_audit_grade_good">양호한 습관</string>
+    <string name="security_audit_grade_fair">관심 필요</string>
+    <string name="security_audit_grade_needs_improvement">지출 주의</string>
+</resources>

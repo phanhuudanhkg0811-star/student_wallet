@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Shield
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,23 +51,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.components.WalletLogo
+import com.example.student_wallet.feature.security.R
 
-internal enum class WalletSettingsPage(val title: String) {
-    OVERVIEW("Cài đặt"),
-    CATEGORY_COLORS("Danh mục"),
-    LOCK("Khóa ứng dụng"),
-    BACKUP("Sao lưu & khôi phục"),
-    WIDGET("Widget & nhập nhanh"),
-    APPEARANCE("Tùy chọn giao diện"),
-    EXPORT("Xuất báo cáo"),
+internal enum class WalletSettingsPage(val titleRes: Int) {
+    OVERVIEW(R.string.security_page_overview),
+    CATEGORY_COLORS(R.string.security_page_category_colors),
+    LOCK(R.string.security_page_lock),
+    BACKUP(R.string.security_page_backup),
+    WIDGET(R.string.security_page_widget),
+    APPEARANCE(R.string.security_page_appearance),
+    LANGUAGE(R.string.security_page_language),
+    EXPORT(R.string.security_page_export),
 }
 
 @Composable
 internal fun WalletSettingsMenu(
     darkTheme: Boolean,
     currency: CurrencyOption,
+    language: AppLanguage,
     onToggleDarkTheme: (Boolean) -> Unit,
     onSelectCurrency: (CurrencyOption) -> Unit,
     onOpenAuditJournal: () -> Unit,
@@ -73,7 +79,7 @@ internal fun WalletSettingsMenu(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        WalletSettingsTitle(title = WalletSettingsPage.OVERVIEW.title)
+        WalletSettingsTitle(title = stringResource(WalletSettingsPage.OVERVIEW.titleRes))
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -90,13 +96,20 @@ internal fun WalletSettingsMenu(
             ) {
                 WalletLogo(Modifier.size(42.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Ví cá nhân", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Lưu trên thiết bị", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.security_menu_personal_wallet),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.security_menu_stored_on_device),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
 
-        SettingsGroup("Giao diện") {
+        SettingsGroup(stringResource(R.string.security_menu_group_appearance)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -107,58 +120,116 @@ internal fun WalletSettingsMenu(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SettingsIcon(Icons.Outlined.DarkMode)
-                SettingsLabels("Chế độ tối", "Áp dụng cho toàn ứng dụng", modifier = Modifier.weight(1f))
+                SettingsLabels(
+                    stringResource(R.string.security_menu_dark_mode),
+                    stringResource(R.string.security_menu_dark_mode_subtitle),
+                    modifier = Modifier.weight(1f),
+                )
                 WalletSettingsSwitchThumb(checked = darkTheme)
             }
             SettingsDivider()
             SettingsRow(
-                WalletSettingsPage.APPEARANCE.title,
-                "Theo máy và màu hệ thống",
+                stringResource(WalletSettingsPage.APPEARANCE.titleRes),
+                stringResource(R.string.security_menu_appearance_subtitle),
                 Icons.Outlined.Palette,
             ) { onOpen(WalletSettingsPage.APPEARANCE) }
             SettingsDivider()
+            LanguageSettingsRow(
+                language = language,
+                onClick = { onOpen(WalletSettingsPage.LANGUAGE) },
+            )
+            SettingsDivider()
             SettingsRow(
-                WalletSettingsPage.CATEGORY_COLORS.title,
-                "Thêm danh mục và chỉnh màu",
+                stringResource(WalletSettingsPage.CATEGORY_COLORS.titleRes),
+                stringResource(R.string.security_menu_category_subtitle),
                 Icons.Outlined.FilterList,
             ) { onOpen(WalletSettingsPage.CATEGORY_COLORS) }
         }
 
-        SettingsGroup("Tài chính") {
+        SettingsGroup(stringResource(R.string.security_menu_group_finance)) {
             SettingsRow(
-                WalletSettingsPage.EXPORT.title,
-                "Tải xuống báo cáo giao dịch",
+                stringResource(WalletSettingsPage.EXPORT.titleRes),
+                stringResource(R.string.security_menu_export_subtitle),
                 Icons.Outlined.FileDownload,
             ) { onOpen(WalletSettingsPage.EXPORT) }
             SettingsDivider()
             CurrencySettingsRow(currency, onSelectCurrency)
             SettingsDivider()
             SettingsRow(
-                "Nhật ký tài chính",
-                "Điểm kỷ luật và hoạt động",
+                stringResource(R.string.security_menu_audit_title),
+                stringResource(R.string.security_menu_audit_subtitle),
                 Icons.Outlined.CalendarMonth,
                 onClick = onOpenAuditJournal,
             )
         }
 
-        SettingsGroup("Bảo mật & tiện ích") {
+        SettingsGroup(stringResource(R.string.security_menu_group_security)) {
             SettingsRow(
-                WalletSettingsPage.LOCK.title,
-                "PIN 6 số và sinh trắc học",
+                stringResource(WalletSettingsPage.LOCK.titleRes),
+                stringResource(R.string.security_menu_lock_subtitle),
                 Icons.Outlined.Shield,
             ) { onOpen(WalletSettingsPage.LOCK) }
             SettingsDivider()
             SettingsRow(
-                WalletSettingsPage.BACKUP.title,
-                "Tệp ví được mã hóa",
+                stringResource(WalletSettingsPage.BACKUP.titleRes),
+                stringResource(R.string.security_menu_backup_subtitle),
                 Icons.Outlined.FolderOpen,
             ) { onOpen(WalletSettingsPage.BACKUP) }
             SettingsDivider()
             SettingsRow(
-                WalletSettingsPage.WIDGET.title,
-                "Số dư trên màn hình chính",
+                stringResource(WalletSettingsPage.WIDGET.titleRes),
+                stringResource(R.string.security_menu_widget_subtitle),
                 Icons.Outlined.GridView,
             ) { onOpen(WalletSettingsPage.WIDGET) }
+        }
+    }
+}
+
+@Composable
+private fun LanguageSettingsRow(
+    language: AppLanguage,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val badgeLabel = if (language == AppLanguage.SYSTEM) {
+        "${language.flag} ${stringResource(com.example.student_wallet.core.R.string.core_lang_system_short)}"
+    } else {
+        "${language.flag} ${language.nativeName}"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 55.dp)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsIcon(Icons.Outlined.Language)
+        SettingsLabels(
+            stringResource(WalletSettingsPage.LANGUAGE.titleRes),
+            stringResource(R.string.security_menu_language_subtitle),
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            modifier = Modifier
+                .background(colors.surfaceVariant, WalletSettingsControlShape)
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = badgeLabel,
+                color = colors.primary,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = colors.primary,
+            )
         }
     }
 }
@@ -249,10 +320,11 @@ private fun SettingsLabels(
 private fun CurrencySettingsRow(currency: CurrencyOption, onSelectCurrency: (CurrencyOption) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
+    val currencyClickLabel = stringResource(R.string.security_menu_currency_title)
     Box(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = "Chọn đơn vị hiển thị số dư") { expanded = true }
+                .clickable(role = Role.Button, onClickLabel = currencyClickLabel) { expanded = true }
                 .heightIn(min = 55.dp)
                 .padding(horizontal = 11.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -260,8 +332,8 @@ private fun CurrencySettingsRow(currency: CurrencyOption, onSelectCurrency: (Cur
         ) {
             SettingsIcon(Icons.Outlined.Payments)
             SettingsLabels(
-                "Đơn vị hiển thị số dư",
-                "Ví dụ: ${MoneyFormatter.format(45_000L, currency)}",
+                currencyClickLabel,
+                stringResource(R.string.security_menu_currency_example, MoneyFormatter.format(45_000L, currency)),
                 modifier = Modifier.weight(1f),
             )
             Row(

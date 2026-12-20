@@ -41,4 +41,170 @@
     <string name="group_all_settled_subtitle">Số dư ròng của tất cả thành viên đều đang ở mức 0 đ.</string>
     <string name="group_single_member_notice">Cần ít nhất 2 thành viên trong nhóm để tính toán gợi ý chuyển khoản trả nợ.</string>
     <string name="group_no_share_app_error">Không tìm thấy ứng dụng phù hợp trên thiết bị để chia sẻ tệp.</string>
+
+    <!-- Enum & shared UI labels -->
+    <string name="group_type_roommate">Phòng trọ</string>
+    <string name="group_type_travel">Du lịch</string>
+    <string name="group_type_custom">Khác</string>
+    <string name="group_tab_overview">Tổng quan</string>
+    <string name="group_tab_settle">Tất toán</string>
+    <string name="group_tab_timeline">Lịch sử</string>
+    <string name="group_tab_members">Thành viên</string>
+    <string name="group_timeline_filter_all">Tất cả</string>
+    <string name="group_timeline_filter_expense">Chi tiêu</string>
+    <string name="group_timeline_filter_settlement">Tất toán</string>
+    <string name="group_timeline_filter_revert">Hoàn tác</string>
+    <string name="group_member_current_user_format">%1$s (Tôi)</string>
+    <string name="group_member_fallback">Thành viên</string>
+    <string name="group_member_short_id_fallback">TV #%1$d</string>
+    <string name="group_action_cancel">Hủy</string>
+    <string name="group_action_select">Chọn</string>
+    <string name="group_action_add">Thêm</string>
+    <string name="group_action_saving">Đang lưu…</string>
+    <string name="group_action_add_member">Thêm thành viên</string>
+
+    <!-- Group Hub -->
+    <string name="group_action_create_short">Tạo nhóm</string>
+    <string name="group_hero_active_count">%1$d nhóm</string>
+    <string name="group_badge_archived">Lưu trữ</string>
+    <string name="group_hub_card_meta">%1$s · %2$d thành viên · %3$d khoản</string>
+    <string name="group_hub_card_remaining_debt">Còn nợ %1$s</string>
+    <string name="group_hub_card_settled_zero">Đã cân bằng %1$s</string>
+
+    <!-- Group Detail & Overview -->
+    <string name="group_cd_back_to_hub">Quay lại danh sách nhóm</string>
+    <string name="group_detail_header_subtitle">%1$s · Mặc định: %2$s</string>
+    <string name="group_cd_options_menu">Tùy chọn nhóm</string>
+    <string name="group_menu_edit_group">Sửa tên &amp; quy tắc chia</string>
+    <string name="group_menu_unarchive_group">Khôi phục nhóm</string>
+    <string name="group_menu_archive_group">Lưu trữ nhóm (chỉ đọc)</string>
+    <string name="group_menu_delete_group">Xóa vĩnh viễn nhóm</string>
+    <string name="group_overview_total_spend_label">Tổng chi tiêu nhóm</string>
+    <string name="group_overview_unsettled_debt">Chưa tất toán: %1$s</string>
+    <string name="group_overview_settled_summary">Đã cân bằng %1$s · %2$d khoản chi</string>
+    <string name="group_dial_subtitle_settled">Tất toán</string>
+    <string name="group_action_settled_balanced">Đã cân bằng</string>
+    <string name="group_overview_member_balances_title">Vị thế số dư thành viên</string>
+    <string name="group_overview_empty_title">Chưa có khoản chi nhóm nào</string>
+    <string name="group_overview_empty_subtitle">Nhấn \"Thêm khoản chi\" để chia tiền theo 4 chế độ và tự động tính Min-Cash Flow.</string>
+    <string name="group_overview_recent_expenses_title">Khoản chi gần đây</string>
+    <string name="group_action_view_all">Xem tất cả</string>
+    <string name="group_recent_expense_meta">%1$s trả · %2$s · %3$d người</string>
+    <string name="group_balance_status_receivable">Được nhận</string>
+    <string name="group_balance_status_payable">Cần trả</string>
+    <string name="group_balance_status_settled">Cân bằng</string>
+    <string name="group_member_balance_detail">Chi %1$s · Phần %2$s</string>
+    <string name="group_members_add_or_link">Thêm hoặc liên kết thành viên (N-N)</string>
+    <string name="group_member_role_admin">Quản trị</string>
+    <string name="group_member_status_former">Thành viên cũ</string>
+    <string name="group_member_net_balance">Số dư ròng: %1$s</string>
+    <string name="group_cd_remove_member">Gỡ thành viên</string>
+    <string name="group_archive_dialog_title">Lưu trữ nhóm?</string>
+    <string name="group_unarchive_dialog_title">Khôi phục nhóm?</string>
+    <string name="group_archive_dialog_message_with_debt">Nhóm vẫn còn dư nợ chưa tất toán (%1$s). Sau khi lưu trữ, nhóm chuyển sang chế độ chỉ đọc.</string>
+    <string name="group_archive_dialog_message">Nhóm sẽ được chuyển sang danh sách Đã lưu trữ ở chế độ chỉ đọc.</string>
+    <string name="group_unarchive_dialog_message">Nhóm sẽ trở lại trạng thái hoạt động bình thường.</string>
+    <string name="group_action_archive">Lưu trữ</string>
+    <string name="group_delete_dialog_title">Xóa vĩnh viễn nhóm?</string>
+    <string name="group_delete_dialog_message">Nhóm \"%1$s\" đã cân bằng 0 đ. Toàn bộ lịch sử chi tiêu và tất toán trong nhóm sẽ bị xóa khỏi thiết bị (hồ sơ thành viên ở các nhóm khác vẫn giữ nguyên).</string>
+    <string name="group_action_delete_group">Xóa nhóm</string>
+
+    <!-- Add Group Expense Composer -->
+    <string name="group_composer_discard_title">Bỏ thay đổi chưa lưu?</string>
+    <string name="group_composer_discard_message">Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.</string>
+    <string name="group_composer_discard_keep_editing">Tiếp tục sửa</string>
+    <string name="group_composer_discard_confirm">Bỏ thay đổi</string>
+    <string name="group_composer_ready_to_save">Khớp %1$s · Sẵn sàng lưu</string>
+    <string name="group_composer_needs_title">Khớp %1$s · Nhập tiêu đề để lưu</string>
+    <string name="group_composer_discrepancy_amount">Đang lệch: %1$s</string>
+    <string name="group_composer_discrepancy_percent">Phần trăm còn lệch: %1$s</string>
+    <string name="group_composer_cd_total_amount">Tổng số tiền khoản chi</string>
+    <string name="group_composer_by_item_total_label">Tổng từ %1$d món</string>
+    <string name="group_composer_title_label">Tiêu đề khoản chi</string>
+    <string name="group_composer_title_placeholder">Ví dụ: Tiền điện tháng 12, Lẩu tối</string>
+    <string name="group_composer_note_label">Ghi chú (tùy chọn)</string>
+    <string name="group_composer_payer_label">Người trả trước (+%1$s làm tròn)</string>
+    <string name="group_composer_save">Lưu khoản chi</string>
+    <string name="group_composer_remainder_priority">+%1$s làm tròn ưu tiên</string>
+    <string name="group_composer_cd_member_percentage">Phần trăm phải trả của %1$s</string>
+    <string name="group_composer_cd_member_amount">Số tiền phải trả của %1$s</string>
+    <string name="group_composer_by_item_add_title">Thêm món mới</string>
+    <string name="group_composer_by_item_name_label">Tên món</string>
+    <string name="group_composer_by_item_name_placeholder">Lẩu bò</string>
+    <string name="group_composer_by_item_price_label">Giá</string>
+    <string name="group_composer_by_item_assignees_prompt">Ai dùng món này?</string>
+    <string name="group_composer_by_item_add_button">Thêm món vào hóa đơn</string>
+    <string name="group_composer_by_item_list_title">Danh sách món (%1$d)</string>
+    <string name="group_composer_cd_remove_item">Xóa món</string>
+    <string name="group_composer_by_item_summary_title">Tổng hợp phần chia theo món</string>
+
+    <!-- Group Form & Add Member -->
+    <string name="group_form_edit_title">Chỉnh sửa thông tin nhóm</string>
+    <string name="group_form_name_label">Tên nhóm</string>
+    <string name="group_form_name_placeholder">VD: Trọ Linh Trung, Đà Lạt 2026...</string>
+    <string name="group_form_type_label">Phân loại nhóm</string>
+    <string name="group_form_default_split_label">Chế độ chia mặc định</string>
+    <string name="group_form_description_label">Mô tả ngắn (tuỳ chọn)</string>
+    <string name="group_form_members_section_title">Thành viên nhóm (hỗ trợ dùng lại N-N)</string>
+    <string name="group_form_new_member_title">Thêm thành viên mới</string>
+    <string name="group_form_member_name_label">Tên thành viên</string>
+    <string name="group_form_mark_current_user">Đánh dấu là tài khoản của tôi (Quản trị nhóm)</string>
+    <string name="group_form_submit_create">Lưu và mở nhóm</string>
+    <string name="group_form_submit_edit">Lưu thay đổi</string>
+    <string name="group_add_member_title">Thêm thành viên vào nhóm</string>
+    <string name="group_add_member_quick_pick">Chọn nhanh từ các nhóm khác (N-N)</string>
+    <string name="group_add_member_create_label">Hoặc tạo thành viên mới</string>
+    <string name="group_add_member_name_placeholder">Nhập tên thành viên...</string>
+    <string name="group_color_swatch_cd">Màu %1$s</string>
+    <string name="group_color_emerald">xanh lá</string>
+    <string name="group_color_blue">xanh dương</string>
+    <string name="group_color_amber">hổ phách</string>
+    <string name="group_color_brown">nâu</string>
+    <string name="group_color_teal">xanh ngọc</string>
+    <string name="group_color_slate">xám xanh</string>
+    <string name="group_color_orange">cam</string>
+    <string name="group_color_forest">xanh lục</string>
+
+    <!-- Group Export -->
+    <string name="group_export_subtitle">Tạo tệp ngoại tuyến ngay trên thiết bị, bao gồm số dư từng thành viên và đề xuất trả nợ tối ưu.</string>
+    <string name="group_export_pdf_subtitle">Trình bày đẹp, sẵn sàng in hoặc gửi Zalo / Messenger</string>
+    <string name="group_export_xlsx_subtitle">Bảng tính Excel chuẩn để đối soát chi tiết từng khoản</string>
+    <string name="group_export_csv_subtitle">Tệp văn bản UTF-8 nhẹ, tương thích mọi ứng dụng</string>
+    <string name="group_export_in_progress">Đang xuất báo cáo…</string>
+    <string name="group_export_share_action">Xuất &amp; Chia sẻ %1$s</string>
+
+    <!-- Group Settlement -->
+    <string name="group_settlement_balances_title">Số dư thành viên</string>
+    <string name="group_settlement_plan_title">Đề xuất trả nợ tối ưu</string>
+    <string name="group_single_member_title">Nhóm cần ít nhất 2 thành viên</string>
+    <string name="group_settlement_transfer_instruction">%1$s chuyển cho %2$s số tiền %3$s</string>
+    <string name="group_settlement_confirm_title">Xác nhận thanh toán</string>
+    <string name="group_settlement_confirm_subtitle">Ghi nhận giao dịch từ %1$s đến %2$s (hỗ trợ thanh toán một phần hoặc toàn bộ).</string>
+    <string name="group_settlement_amount_label">Số tiền thực trả (%1$s)</string>
+    <string name="group_settlement_note_label">Ghi chú chuyển khoản (tùy chọn)</string>
+    <string name="group_settlement_note_placeholder">Ví dụ: Chuyển Vietcombank</string>
+    <string name="group_settlement_open_vietqr">Mở VietQR</string>
+    <string name="group_settlement_confirm_button">Xác nhận đã trả</string>
+
+    <!-- Group Timeline & Safe Revert -->
+    <string name="group_timeline_filter_all_members">Tất cả thành viên</string>
+    <string name="group_timeline_empty_title">Chưa có hoạt động phù hợp</string>
+    <string name="group_timeline_empty_subtitle">Mọi khoản chi tiêu, thanh toán và hoàn tác trong nhóm sẽ được ghi lại minh bạch tại đây.</string>
+    <string name="group_timeline_badge_expense">Chi tiêu</string>
+    <string name="group_timeline_badge_settlement">Tất toán</string>
+    <string name="group_timeline_badge_revert_expense">Hoàn tác chi</string>
+    <string name="group_timeline_badge_revert_settlement">Hoàn tác trả</string>
+    <string name="group_timeline_badge_reverted">Đã hoàn tác</string>
+    <string name="group_timeline_actor_prefix">Thực hiện bởi %1$s</string>
+    <string name="group_timeline_detail_amount">Số tiền: %1$s</string>
+    <string name="group_timeline_detail_expense_meta">Người chi: %1$s · Chế độ: %2$s</string>
+    <string name="group_timeline_detail_note">Ghi chú: %1$s</string>
+    <string name="group_timeline_detail_shares_title">Chi tiết phần chia</string>
+    <string name="group_timeline_detail_settlement_flow">Giao dịch trả nợ: %1$s → %2$s</string>
+    <string name="group_timeline_detail_reverted_notice">Bản ghi này đã được hoàn tác trước đó và không ảnh hưởng tới công nợ hiện tại.</string>
+    <string name="group_safe_revert_dialog_title">Xác nhận hoàn tác an toàn?</string>
+    <string name="group_safe_revert_dialog_message">Hành động này sẽ đánh dấu bản ghi \"%1$s\" (%2$s) đã hoàn tác, tạo một mục nhật ký đối ứng bất biến và tự động tính lại số dư tối ưu.</string>
+    <string name="group_safe_revert_in_progress">Đang hoàn tác…</string>
+    <string name="group_safe_revert_confirm">Hoàn tác ngay</string>
+    <string name="group_safe_revert_keep">Giữ nguyên</string>
 </resources>

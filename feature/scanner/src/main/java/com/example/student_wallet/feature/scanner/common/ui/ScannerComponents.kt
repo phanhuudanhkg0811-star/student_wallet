@@ -35,8 +35,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
+import com.example.student_wallet.feature.scanner.R
+import com.example.student_wallet.feature.scanner.debt.RECOVERY_CATEGORY
 
 @Composable
 internal fun ScannerCard(
@@ -65,7 +69,7 @@ internal fun DetailToggle(title: String, content: @Composable ColumnScope.() -> 
                 style = MaterialTheme.typography.titleSmall)
             Icon(
                 if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                if (expanded) "Thu gọn" else "Mở rộng",
+                stringResource(if (expanded) R.string.scanner_cd_collapse else R.string.scanner_cd_expand),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -108,16 +112,16 @@ internal fun rememberDraftExit(edited: Boolean, saving: Boolean, onExit: () -> U
     if (confirming && !saving) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Bỏ bản nháp?") },
-            text = { Text("Các thay đổi bạn vừa nhập sẽ bị mất.") },
+            title = { Text(stringResource(R.string.scanner_discard_draft_title)) },
+            text = { Text(stringResource(R.string.scanner_discard_draft_message)) },
             containerColor = MaterialTheme.colorScheme.surface,
             confirmButton = {
                 TextButton(onClick = { confirming = false; onExit() }) {
-                    Text("Bỏ bản nháp", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.scanner_discard_draft_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text("Tiếp tục sửa") }
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.scanner_discard_draft_keep)) }
             },
         )
     }
@@ -127,3 +131,11 @@ internal fun rememberDraftExit(edited: Boolean, saving: Boolean, onExit: () -> U
         }
     }
 }
+
+@Composable
+internal fun localizedScannerCategoryName(rawName: String): String =
+    if (rawName == RECOVERY_CATEGORY) {
+        stringResource(R.string.scanner_debt_recovery_category)
+    } else {
+        localizedCategoryName(rawName)
+    }

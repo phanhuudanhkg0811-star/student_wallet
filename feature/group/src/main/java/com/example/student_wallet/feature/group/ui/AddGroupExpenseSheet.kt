@@ -90,6 +90,7 @@ import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
@@ -102,7 +103,9 @@ import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import java.time.Instant
 import java.time.LocalDate
@@ -140,14 +143,14 @@ fun AddGroupExpenseSheet(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Bỏ thay đổi chưa lưu?") },
-            text = { Text("Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.") },
+            title = { Text(stringResource(R.string.group_composer_discard_title)) },
+            text = { Text(stringResource(R.string.group_composer_discard_message)) },
             dismissButton = {
                 TextButton(
                     onClick = { showDiscardDialog = false },
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Tiếp tục sửa")
+                    Text(stringResource(R.string.group_composer_discard_keep_editing))
                 }
             },
             confirmButton = {
@@ -159,7 +162,7 @@ fun AddGroupExpenseSheet(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Bỏ thay đổi")
+                    Text(stringResource(R.string.group_composer_discard_confirm))
                 }
             },
         )
@@ -198,9 +201,10 @@ internal fun ExpenseComposerContent(
     val finColors = MaterialTheme.financeColors
     val validResult = state.validation as? SplitCalculationResult.Valid
     val invalidResult = state.validation as? SplitCalculationResult.Invalid
+    val appLocale = LocalAppLocale.current
     val reducedMotion = rememberReducedMotionEnabled()
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+    val dateFormatter = remember(appLocale) { DateTimeFormatter.ofPattern("dd/MM/yyyy", appLocale) }
     val selectedLocalDate = remember(state.expenseAtMillis) {
         Instant.ofEpochMilli(state.expenseAtMillis)
             .atZone(ZoneId.systemDefault())
@@ -236,7 +240,7 @@ internal fun ExpenseComposerContent(
                     },
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Chọn")
+                    Text(stringResource(R.string.group_action_select))
                 }
             },
             dismissButton = {
@@ -244,7 +248,7 @@ internal fun ExpenseComposerContent(
                     onClick = { showDatePicker = false },
                     modifier = Modifier.height(48.dp),
                 ) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.group_action_cancel))
                 }
             },
         ) {
@@ -260,21 +264,31 @@ internal fun ExpenseComposerContent(
     } else {
         stringResource(R.string.group_composer_neutral_prompt)
     }
+    val zeroMoney = formatNonBreakingMoney(0L, currency)
+    val readyToSaveText = stringResource(R.string.group_composer_ready_to_save, zeroMoney)
+    val needsTitleText = stringResource(R.string.group_composer_needs_title, zeroMoney)
+    val discrepancyAmountText = invalidResult?.takeIf { it.discrepancyAmount != 0L }?.let {
+        stringResource(
+            R.string.group_composer_discrepancy_amount,
+            formatNonBreakingMoney(it.discrepancyAmount, currency),
+        )
+    }
+    val discrepancyPercentText = invalidResult?.takeIf { it.discrepancyAmount == 0L && it.remainingBps != 0 }?.let {
+        stringResource(
+            R.string.group_composer_discrepancy_percent,
+            String.format(appLocale, "%.2f%%", it.remainingBps / 100.0),
+        )
+    }
     val validationAnnouncement = when {
         state.submitError != null -> state.submitError
         isUntouchedBlank -> null
-        invalidResult != null -> buildString {
-            append(invalidResult.reason)
-            if (invalidResult.discrepancyAmount != 0L) {
-                append(". Đang lệch: ")
-                append(formatNonBreakingMoney(invalidResult.discrepancyAmount, currency))
-            } else if (invalidResult.remainingBps != 0) {
-                append(". Phần trăm còn lệch: ")
-                append(String.format("%.2f%%", invalidResult.remainingBps / 100.0))
-            }
+        invalidResult != null -> when {
+            discrepancyAmountText != null -> "${invalidResult.reason}. $discrepancyAmountText"
+            discrepancyPercentText != null -> "${invalidResult.reason}. $discrepancyPercentText"
+            else -> invalidResult.reason
         }
-        isReadyToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
-        needsTitleToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
+        isReadyToSave && state.hasInteracted -> readyToSaveText
+        needsTitleToSave && state.hasInteracted -> needsTitleText
         else -> null
     }
     var settledValidationAnnouncement by remember { mutableStateOf<String?>(null) }
@@ -352,8 +366,8 @@ internal fun ExpenseComposerContent(
                 ) {
                     Text(
                         text = when {
-                            isReadyToSave -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
-                            needsTitleToSave -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
+                            isReadyToSave -> readyToSaveText
+                            needsTitleToSave -> needsTitleText
                             isUntouchedBlank -> neutralPrompt
                             else -> state.submitError ?: invalidResult?.reason ?: neutralPrompt
                         },
@@ -362,16 +376,15 @@ internal fun ExpenseComposerContent(
                         ),
                         color = bannerTint,
                     )
-                    if (!isUntouchedBlank && invalidResult != null && invalidResult.discrepancyAmount != 0L) {
+                    if (!isUntouchedBlank && discrepancyAmountText != null) {
                         Text(
-                            text = "Đang lệch: ${formatNonBreakingMoney(invalidResult.discrepancyAmount, currency)}",
+                            text = discrepancyAmountText,
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = finColors.expense,
                         )
-                    } else if (!isUntouchedBlank && invalidResult != null && invalidResult.remainingBps != 0) {
-                        val remainingPct = invalidResult.remainingBps / 100.0
+                    } else if (!isUntouchedBlank && discrepancyPercentText != null) {
                         Text(
-                            text = "Phần trăm còn lệch: ${String.format("%.2f%%", remainingPct)}",
+                            text = discrepancyPercentText,
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = finColors.expense,
                         )
@@ -382,6 +395,7 @@ internal fun ExpenseComposerContent(
 
         if (state.splitMode != SplitMode.BY_ITEM) {
             val typedAmount = state.amountInput.toLongOrNull()
+            val totalAmountCd = stringResource(R.string.group_composer_cd_total_amount)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -416,7 +430,7 @@ internal fun ExpenseComposerContent(
                             modifier = Modifier
                                 .widthIn(min = 48.dp)
                                 .weight(1f, fill = false)
-                                .semantics { contentDescription = "Tổng số tiền khoản chi" },
+                                .semantics { contentDescription = totalAmountCd },
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.Center) {
                                     if (state.amountInput.isEmpty()) {
@@ -488,7 +502,7 @@ internal fun ExpenseComposerContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Tổng từ ${state.lineItems.size} món",
+                        text = stringResource(R.string.group_composer_by_item_total_label, state.lineItems.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -507,8 +521,8 @@ internal fun ExpenseComposerContent(
         OutlinedTextField(
             value = state.title,
             onValueChange = { onIntent(GroupIntent.UpdateExpenseTitle(it)) },
-            label = { Text("Tiêu đề khoản chi") },
-            placeholder = { Text("Ví dụ: Tiền điện tháng 12, Lẩu tối") },
+            label = { Text(stringResource(R.string.group_composer_title_label)) },
+            placeholder = { Text(stringResource(R.string.group_composer_title_placeholder)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -598,7 +612,7 @@ internal fun ExpenseComposerContent(
             OutlinedTextField(
                 value = state.note,
                 onValueChange = { onIntent(GroupIntent.UpdateExpenseNote(it)) },
-                label = { Text("Ghi chú (tùy chọn)") },
+                label = { Text(stringResource(R.string.group_composer_note_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -608,7 +622,10 @@ internal fun ExpenseComposerContent(
         // Payer selector
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Người trả trước (+1\u00A0đ làm tròn)",
+                text = stringResource(
+                    R.string.group_composer_payer_label,
+                    formatNonBreakingMoney(1L, currency),
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -639,7 +656,7 @@ internal fun ExpenseComposerContent(
                         ) {
                             MemberAvatar(member = member, size = 26.dp)
                             Text(
-                                text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                                text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (isPayer) FontWeight.Bold else FontWeight.Medium,
                                 ),
@@ -656,14 +673,7 @@ internal fun ExpenseComposerContent(
         SlidingSegmentedPill(
             items = SplitMode.entries,
             selectedItem = state.splitMode,
-            labelProvider = { mode ->
-                when (mode) {
-                    SplitMode.EQUAL -> stringResource(R.string.group_split_equal)
-                    SplitMode.PERCENTAGE -> stringResource(R.string.group_split_percentage)
-                    SplitMode.FIXED -> stringResource(R.string.group_split_fixed_short)
-                    SplitMode.BY_ITEM -> stringResource(R.string.group_split_by_item)
-                }
-            },
+            labelProvider = { mode -> mode.localizedLabel() },
             onSelect = { onIntent(GroupIntent.SelectExpenseSplitMode(it)) },
         )
 
@@ -735,7 +745,11 @@ internal fun ExpenseComposerContent(
             ),
         ) {
             Text(
-                text = if (state.isSaving) "Đang lưu…" else "Lưu khoản chi",
+                text = if (state.isSaving) {
+                    stringResource(R.string.group_action_saving)
+                } else {
+                    stringResource(R.string.group_composer_save)
+                },
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             )
         }
@@ -771,13 +785,16 @@ private fun EqualSplitSection(
                 MemberAvatar(member = member, size = 32.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                        text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (share != null && share.remainderDelta > 0L) {
                         Text(
-                            text = "+${share.remainderDelta}\u00A0đ làm tròn ưu tiên",
+                            text = stringResource(
+                                R.string.group_composer_remainder_priority,
+                                formatNonBreakingMoney(share.remainderDelta, currency),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -830,7 +847,11 @@ private fun PercentageSplitSection(
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         )
                         if (share != null) {
-                            val remainderSuffix = if (share.remainderDelta > 0L) " (+${share.remainderDelta}\u00A0đ)" else ""
+                            val remainderSuffix = if (share.remainderDelta > 0L) {
+                                " (+${formatNonBreakingMoney(share.remainderDelta, currency)})"
+                            } else {
+                                ""
+                            }
                             Text(
                                 text = formatNonBreakingMoney(share.shareAmount, currency) + remainderSuffix,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -840,6 +861,10 @@ private fun PercentageSplitSection(
                             )
                         }
                     }
+                    val pctContentDesc = stringResource(
+                        R.string.group_composer_cd_member_percentage,
+                        member.displayName,
+                    )
                     OutlinedTextField(
                         value = state.percentageInputs[member.id].orEmpty(),
                         onValueChange = { onIntent(GroupIntent.UpdatePercentageInput(member.id, it)) },
@@ -850,7 +875,7 @@ private fun PercentageSplitSection(
                         modifier = Modifier
                             .width(108.dp)
                             .semantics {
-                                contentDescription = "Phần trăm phải trả của ${member.displayName}"
+                                contentDescription = pctContentDesc
                             },
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -880,9 +905,13 @@ private fun FixedSplitSection(
                 ) {
                     MemberAvatar(member = member, size = 32.dp)
                     Text(
-                        text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                        text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.weight(1f),
+                    )
+                    val fixedContentDesc = stringResource(
+                        R.string.group_composer_cd_member_amount,
+                        member.displayName,
                     )
                     OutlinedTextField(
                         value = state.fixedInputs[member.id].orEmpty(),
@@ -894,7 +923,7 @@ private fun FixedSplitSection(
                         modifier = Modifier
                             .width(140.dp)
                             .semantics {
-                                contentDescription = "Số tiền phải trả của ${member.displayName}"
+                                contentDescription = fixedContentDesc
                             },
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -922,7 +951,7 @@ private fun ByItemSplitSection(
         FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Thêm món mới",
+                    text = stringResource(R.string.group_composer_by_item_add_title),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -930,8 +959,8 @@ private fun ByItemSplitSection(
                     OutlinedTextField(
                         value = state.newItemName,
                         onValueChange = { onIntent(GroupIntent.UpdateNewLineItemName(it)) },
-                        label = { Text("Tên món") },
-                        placeholder = { Text("Lẩu bò") },
+                        label = { Text(stringResource(R.string.group_composer_by_item_name_label)) },
+                        placeholder = { Text(stringResource(R.string.group_composer_by_item_name_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.weight(1.2f),
                         shape = RoundedCornerShape(14.dp),
@@ -939,7 +968,7 @@ private fun ByItemSplitSection(
                     OutlinedTextField(
                         value = state.newItemAmountInput,
                         onValueChange = { onIntent(GroupIntent.UpdateNewLineItemAmount(it)) },
-                        label = { Text("Giá") },
+                        label = { Text(stringResource(R.string.group_composer_by_item_price_label)) },
                         placeholder = { Text("240000") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -948,7 +977,7 @@ private fun ByItemSplitSection(
                     )
                 }
                 Text(
-                    text = "Ai dùng món này?",
+                    text = stringResource(R.string.group_composer_by_item_assignees_prompt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -978,7 +1007,7 @@ private fun ByItemSplitSection(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Thêm món vào hóa đơn")
+                    Text(stringResource(R.string.group_composer_by_item_add_button))
                 }
             }
         }
@@ -987,7 +1016,7 @@ private fun ByItemSplitSection(
             FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Danh sách món (${state.lineItems.size})",
+                        text = stringResource(R.string.group_composer_by_item_list_title, state.lineItems.size),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     state.lineItems.forEachIndexed { index, item ->
@@ -1016,7 +1045,7 @@ private fun ByItemSplitSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Xóa món",
+                                    contentDescription = stringResource(R.string.group_composer_cd_remove_item),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -1033,7 +1062,7 @@ private fun ByItemSplitSection(
             FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Tổng hợp phần chia theo món",
+                        text = stringResource(R.string.group_composer_by_item_summary_title),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     validResult.shares.forEach { share ->
@@ -1051,7 +1080,10 @@ private fun ByItemSplitSection(
                                     )
                                     if (share.remainderDelta > 0L) {
                                         Text(
-                                            text = "+${share.remainderDelta}\u00A0đ làm tròn ưu tiên",
+                                            text = stringResource(
+                                                R.string.group_composer_remainder_priority,
+                                                formatNonBreakingMoney(share.remainderDelta, currency),
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                         )

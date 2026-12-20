@@ -65,6 +65,7 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.GroupActivityEvent
 import com.example.student_wallet.core.domain.model.GroupActivityType
 import com.example.student_wallet.core.ui.components.FinoraCard
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.GroupIntent
@@ -76,6 +77,7 @@ import com.example.student_wallet.feature.group.TimelineTypeFilter
 import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTOM_CLEARANCE
 import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -95,7 +97,8 @@ fun GroupTimelineSection(
     val revertedExpenseRefs = remember(uiState.allExpenses) {
         uiState.allExpenses.filter { it.isReverted }.map { it.id }.toSet()
     }
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("dd/MM · HH:mm") }
+    val appLocale = LocalAppLocale.current
+    val timeFormatter = remember(appLocale) { DateTimeFormatter.ofPattern("dd/MM · HH:mm", appLocale) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -120,7 +123,7 @@ fun GroupTimelineSection(
                     FilterChip(
                         selected = selected,
                         onClick = { onIntent(GroupIntent.SelectTimelineTypeFilter(filter)) },
-                        label = { Text("${filter.label} · $count", maxLines = 1) },
+                        label = { Text("${filter.localizedLabel()} · $count", maxLines = 1) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -140,7 +143,7 @@ fun GroupTimelineSection(
                 FilterChip(
                     selected = uiState.timelineMemberFilterId == null,
                     onClick = { onIntent(GroupIntent.SelectTimelineMemberFilter(null)) },
-                    label = { Text("Tất cả thành viên") },
+                    label = { Text(stringResource(R.string.group_timeline_filter_all_members)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -165,8 +168,8 @@ fun GroupTimelineSection(
             item(key = "timeline_empty_state") {
                 GroupEmptyState(
                     icon = Icons.Rounded.History,
-                    title = "Chưa có hoạt động phù hợp",
-                    subtitle = "Mọi khoản chi tiêu, thanh toán và hoàn tác trong nhóm sẽ được ghi lại minh bạch tại đây.",
+                    title = stringResource(R.string.group_timeline_empty_title),
+                    subtitle = stringResource(R.string.group_timeline_empty_subtitle),
                 )
             }
         } else {
@@ -215,22 +218,22 @@ private fun TimelineRailItem(
     when (event.eventType) {
         GroupActivityType.EXPENSE -> {
             dotColor = finColors.expense
-            typeBadge = "Chi tiêu"
+            typeBadge = stringResource(R.string.group_timeline_badge_expense)
             nodeIcon = Icons.AutoMirrored.Rounded.ReceiptLong
         }
         GroupActivityType.SETTLEMENT -> {
             dotColor = finColors.income
-            typeBadge = "Tất toán"
+            typeBadge = stringResource(R.string.group_timeline_badge_settlement)
             nodeIcon = Icons.Rounded.CheckCircle
         }
         GroupActivityType.REVERT_EXPENSE -> {
             dotColor = finColors.budgetWarn
-            typeBadge = "Hoàn tác chi"
+            typeBadge = stringResource(R.string.group_timeline_badge_revert_expense)
             nodeIcon = Icons.AutoMirrored.Rounded.Undo
         }
         GroupActivityType.REVERT_SETTLEMENT -> {
             dotColor = finColors.budgetWarn
-            typeBadge = "Hoàn tác trả"
+            typeBadge = stringResource(R.string.group_timeline_badge_revert_settlement)
             nodeIcon = Icons.AutoMirrored.Rounded.Undo
         }
     }
@@ -333,7 +336,7 @@ private fun TimelineRailItem(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                             ) {
                                 Text(
-                                    text = "Đã hoàn tác",
+                                    text = stringResource(R.string.group_timeline_badge_reverted),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -366,7 +369,7 @@ private fun TimelineRailItem(
                         )
                         if (actorName != null) {
                             Text(
-                                text = "Thực hiện bởi $actorName",
+                                text = stringResource(R.string.group_timeline_actor_prefix, actorName),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -418,7 +421,10 @@ fun TimelineDetailSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Số tiền: ${formatNonBreakingMoney(state.event.amount, currency)}",
+                text = stringResource(
+                    R.string.group_timeline_detail_amount,
+                    formatNonBreakingMoney(state.event.amount, currency),
+                ),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
@@ -429,15 +435,19 @@ fun TimelineDetailSheet(
             )
 
             state.expense?.let { expense ->
-                val payer = memberNames[expense.payerMemberId] ?: "Thành viên"
+                val payer = memberNames[expense.payerMemberId] ?: stringResource(R.string.group_member_fallback)
                 Text(
-                    text = "Người chi: $payer · Chế độ: ${expense.splitMode.displayLabel}",
+                    text = stringResource(
+                        R.string.group_timeline_detail_expense_meta,
+                        payer,
+                        expense.splitMode.localizedLabel(),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (expense.note.isNotBlank()) {
                     Text(
-                        text = "Ghi chú: ${expense.note}",
+                        text = stringResource(R.string.group_timeline_detail_note, expense.note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -445,11 +455,12 @@ fun TimelineDetailSheet(
                 FinoraCard(cornerRadius = 18.dp, contentPadding = PaddingValues(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Chi tiết phần chia",
+                            text = stringResource(R.string.group_timeline_detail_shares_title),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
                         expense.shares.forEachIndexed { idx, share ->
-                            val memberLabel = memberNames[share.memberId] ?: "TV #${share.memberId}"
+                            val memberLabel = memberNames[share.memberId]
+                                ?: stringResource(R.string.group_member_short_id_fallback, share.memberId)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -481,16 +492,17 @@ fun TimelineDetailSheet(
             }
 
             state.settlement?.let { settlement ->
-                val fromName = memberNames[settlement.fromMemberId] ?: "Thành viên"
-                val toName = memberNames[settlement.toMemberId] ?: "Thành viên"
+                val fallbackMember = stringResource(R.string.group_member_fallback)
+                val fromName = memberNames[settlement.fromMemberId] ?: fallbackMember
+                val toName = memberNames[settlement.toMemberId] ?: fallbackMember
                 Text(
-                    text = "Giao dịch trả nợ: $fromName → $toName",
+                    text = stringResource(R.string.group_timeline_detail_settlement_flow, fromName, toName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (settlement.note.isNotBlank()) {
                     Text(
-                        text = "Ghi chú: ${settlement.note}",
+                        text = stringResource(R.string.group_timeline_detail_note, settlement.note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -505,7 +517,7 @@ fun TimelineDetailSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Bản ghi này đã được hoàn tác trước đó và không ảnh hưởng tới công nợ hiện tại.",
+                        text = stringResource(R.string.group_timeline_detail_reverted_notice),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp),
@@ -543,11 +555,15 @@ fun SafeRevertConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = { onIntent(GroupIntent.DismissSafeRevert) },
-        title = { Text("Xác nhận hoàn tác an toàn?") },
+        title = { Text(stringResource(R.string.group_safe_revert_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Hành động này sẽ đánh dấu bản ghi \"${state.event.title}\" (${formatNonBreakingMoney(state.event.amount, currency)}) đã hoàn tác, tạo một mục nhật ký đối ứng bất biến và tự động tính lại số dư tối ưu.",
+                    stringResource(
+                        R.string.group_safe_revert_dialog_message,
+                        state.event.title,
+                        formatNonBreakingMoney(state.event.amount, currency),
+                    ),
                 )
                 state.errorMessage?.let { error ->
                     Text(
@@ -568,7 +584,13 @@ fun SafeRevertConfirmDialog(
                 ),
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(if (state.isReverting) "Đang hoàn tác…" else "Hoàn tác ngay")
+                Text(
+                    if (state.isReverting) {
+                        stringResource(R.string.group_safe_revert_in_progress)
+                    } else {
+                        stringResource(R.string.group_safe_revert_confirm)
+                    },
+                )
             }
         },
         dismissButton = {
@@ -576,7 +598,7 @@ fun SafeRevertConfirmDialog(
                 onClick = { onIntent(GroupIntent.DismissSafeRevert) },
                 modifier = Modifier.height(48.dp),
             ) {
-                Text("Giữ nguyên")
+                Text(stringResource(R.string.group_safe_revert_keep))
             }
         },
     )

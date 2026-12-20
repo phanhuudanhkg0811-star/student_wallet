@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,14 +61,20 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.payment.PaymentQr
+import com.example.student_wallet.core.domain.payment.PaymentQrSource
+import com.example.student_wallet.core.domain.payment.VietnamBanks
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.camera.CameraPermissionGate
 import com.example.student_wallet.feature.scanner.common.form.DraftError
+import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.common.form.TransactionFormFields
 import com.example.student_wallet.feature.scanner.common.ui.DetailToggle
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
@@ -77,14 +84,13 @@ import com.example.student_wallet.feature.scanner.common.ui.SuccessIcon
 import com.example.student_wallet.feature.scanner.common.ui.rememberDraftExit
 import org.koin.compose.viewmodel.koinViewModel
 
-private const val NO_TRANSFER_NOTICE = "Chỉ ghi vào sổ, không chuyển tiền."
-
 @Composable
 fun QrScanRoute(onBack: () -> Unit) {
     val viewModel = koinViewModel<QrScanViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val currentContext by rememberUpdatedState(LocalContext.current)
+    val currentLocale by rememberUpdatedState(LocalAppLocale.current)
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -95,11 +101,23 @@ fun QrScanRoute(onBack: () -> Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is QrScanEffect.CopyToClipboard -> {
-                    context.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText(effect.label, effect.text))
+                    val localizedLabel = when (effect.label) {
+                        PaymentQrDraftMapper.accountLabel(PaymentQr(PaymentQrSource.MOMO)) ->
+                            currentContext.getString(R.string.scanner_qr_momo_phone)
+                        PaymentQrDraftMapper.accountLabel(PaymentQr(PaymentQrSource.VIETQR)) ->
+                            currentContext.getString(R.string.scanner_field_account_number)
+                        else -> effect.label
+                    }
+                    currentContext.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText(localizedLabel, effect.text))
                     // Android 13 and later show a clipboard confirmation automatically.
                     if (android.os.Build.VERSION.SDK_INT < 33) {
-                        snackbarHostState.showSnackbar("Đã sao chép ${effect.label.replaceFirstChar { it.lowercase() }}")
+                        snackbarHostState.showSnackbar(
+                            currentContext.getString(
+                                R.string.scanner_qr_copied,
+                                localizedLabel.replaceFirstChar { it.lowercase(currentLocale) },
+                            ),
+                        )
                     }
                 }
             }
@@ -149,10 +167,9 @@ private fun QrScanContent(
     onScanAgain: () -> Unit,
 ) {
     ScannerScaffold(
-        title = when {
-            state.payment == null -> "Quét mã QR"
-            else -> "Ghi giao dịch từ QR"
-        },
+        title = stringResource(
+            if (state.payment == null) R.string.scanner_qr_title else R.string.scanner_qr_record_title,
+        ),
         onBack = onBack,
         snackbarHostState = snackbarHostState,
     ) { padding ->
@@ -163,20 +180,23 @@ private fun QrScanContent(
         if (payment == null && state.choices.isNotEmpty()) {
             Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Chọn người nhận", style = MaterialTheme.typography.headlineSmall)
-                Text("Có ${state.choices.size} mã thanh toán. Hãy kiểm tra số tiền và tài khoản.")
+                Text(stringResource(R.string.scanner_qr_choose_recipient_title), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.scanner_qr_multiple_codes_desc, state.choices.size))
                 for (choice in state.choices) {
                     ScannerCard {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Text(
-                                choice.amount?.let { MoneyFormatter.format(it) } ?: "Nhập số tiền sau",
+                                choice.amount?.let { MoneyFormatter.format(it) }
+                                    ?: stringResource(R.string.scanner_qr_enter_amount_later),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             choice.recipientName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                             Text(
-                                listOfNotNull(PaymentQrDraftMapper.sourceLabel(choice.source),
-                                    PaymentQrDraftMapper.bankLabel(choice)).joinToString(" · "),
+                                listOfNotNull(
+                                    choice.source.localizedLabel(),
+                                    choice.localizedBankLabel(),
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             choice.accountNumber?.let { PrivateAccount(it) }
@@ -184,11 +204,11 @@ private fun QrScanContent(
                             OutlinedButton(
                                 onClick = { onIntent(QrScanIntent.Choose(choice)) },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Chọn mã này") }
+                            ) { Text(stringResource(R.string.scanner_qr_select_code)) }
                         }
                     }
                 }
-                TextButton(onClick = onBack) { Text("Quét lại") }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.scanner_qr_rescan)) }
             }
         } else if (payment == null) {
             ScanPane(state, onIntent, onPickImage, modifier)
@@ -213,11 +233,15 @@ private fun ScanPane(
             ) {
                 AsyncImage(
                     model = remember(imageUri) { Uri.parse(imageUri) },
-                    contentDescription = "Ảnh mã QR đã chọn",
+                    contentDescription = stringResource(R.string.scanner_qr_cd_picked_image),
                     modifier = Modifier.matchParentSize().padding(12.dp),
                     contentScale = ContentScale.Fit,
                 )
-                val message = if (state.isDecodingImage) "Đang đọc mã…" else state.scanMessage
+                val message = if (state.isDecodingImage) {
+                    stringResource(R.string.scanner_qr_decoding_image)
+                } else {
+                    state.scanMessage?.let { localizedQrMessage(it) }
+                }
                 if (message != null) {
                     Surface(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth(),
@@ -236,14 +260,13 @@ private fun ScanPane(
             TextButton(
                 onClick = { onIntent(QrScanIntent.ScanAnother) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Quét bằng camera") }
+            ) { Text(stringResource(R.string.scanner_qr_scan_with_camera)) }
         }
         return
     }
     Box(modifier = modifier) {
         CameraPermissionGate(
-            rationale = "Cần quyền camera để quét mã QR thanh toán. " +
-                "Bạn cũng có thể chọn ảnh mã QR có sẵn mà không cần camera.",
+            rationale = stringResource(R.string.scanner_qr_camera_rationale),
             fallback = {
                 ScanActions(state, onIntent, onPickImage, showGuide = false)
             },
@@ -282,9 +305,9 @@ private fun ScanActions(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showGuide && state.scannerError == null && !state.isDecodingImage) {
-            Text("Đưa mã VietQR hoặc MoMo vào khung", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.scanner_qr_guide_frame), style = MaterialTheme.typography.titleSmall)
         }
-        state.scannerError?.let { ErrorText(it) }
+        state.scannerError?.let { ErrorText(localizedQrMessage(it)) }
         state.scanMessage?.takeIf { state.imageUri == null }?.let { message ->
             Card(
                 colors = CardDefaults.cardColors(
@@ -293,11 +316,11 @@ private fun ScanActions(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) {
-                    Text(message)
+                    Text(localizedQrMessage(message))
                     TextButton(
                         onClick = { onIntent(QrScanIntent.DismissScanMessage) },
                         modifier = Modifier.align(Alignment.End),
-                    ) { Text("Đóng") }
+                    ) { Text(stringResource(R.string.scanner_action_close)) }
                 }
             }
         }
@@ -307,11 +330,19 @@ private fun ScanActions(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(imageVector = Icons.Filled.PhotoLibrary, contentDescription = null)
-            Text(if (showGuide || state.imageUri != null) "Chọn ảnh mã QR từ thư viện" else "Chọn ảnh có sẵn",
-                modifier = Modifier.padding(start = 8.dp))
+            Text(
+                stringResource(
+                    if (showGuide || state.imageUri != null) {
+                        R.string.scanner_qr_pick_from_gallery
+                    } else {
+                        R.string.scanner_action_pick_existing_image
+                    },
+                ),
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
         Text(
-            text = NO_TRANSFER_NOTICE,
+            text = stringResource(R.string.scanner_qr_no_transfer_notice),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -335,18 +366,21 @@ private fun ResultPane(
         Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             state.savedTransaction?.let { saved ->
-                SavedConfirmation(qrSaveConfirmation(payment, saved))
+                SavedConfirmation(localizedQrSaveConfirmation(payment, saved))
             }
-            Text(NO_TRANSFER_NOTICE, style = MaterialTheme.typography.bodyMedium)
-            ScannerAction("Xong", onClick = onExit)
+            Text(stringResource(R.string.scanner_qr_no_transfer_notice), style = MaterialTheme.typography.bodyMedium)
+            ScannerAction(stringResource(R.string.scanner_action_done), onClick = onExit)
             OutlinedButton(onClick = { onIntent(QrScanIntent.ScanAnother) },
-                modifier = Modifier.fillMaxWidth()) { Text("Quét tiếp") }
+                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scanner_qr_scan_more)) }
         }
         return
     }
     val progress = remember(payment) { Animatable(0f) }
     LaunchedEffect(payment) { progress.animateTo(1f, tween(380)) }
     val accent = MaterialTheme.colorScheme.primary
+    val locale = LocalAppLocale.current
+    val accountLabel = payment.localizedAccountLabel()
+    val amountNotice = state.amountNotice?.let { localizedAmountNotice(payment) ?: it }
     Column(modifier.padding(horizontal = 16.dp)) {
         Column(
             Modifier.weight(1f).padding(bottom = 10.dp).verticalScroll(scroll).padding(vertical = 12.dp),
@@ -379,8 +413,8 @@ private fun ResultPane(
                     Column(Modifier.weight(1f)) {
                         Text(
                             listOfNotNull(
-                                PaymentQrDraftMapper.sourceLabel(payment.source),
-                                PaymentQrDraftMapper.bankLabel(payment),
+                                payment.source.localizedLabel(),
+                                payment.localizedBankLabel(),
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -392,7 +426,10 @@ private fun ResultPane(
                         IconButton(onClick = { onIntent(QrScanIntent.CopyAccountNumber) }) {
                             Icon(
                                 Icons.Filled.ContentCopy,
-                                "Sao chép ${PaymentQrDraftMapper.accountLabel(payment).replaceFirstChar { it.lowercase() }}",
+                                stringResource(
+                                    R.string.scanner_cd_copy_field,
+                                    accountLabel.replaceFirstChar { it.lowercase(locale) },
+                                ),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -402,41 +439,89 @@ private fun ResultPane(
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Filled.Info, null, Modifier.size(20.dp))
-                    Text(NO_TRANSFER_NOTICE, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.scanner_qr_no_transfer_notice), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            state.amountNotice?.let { ErrorText(it) }
+            amountNotice?.let { ErrorText(it) }
             TransactionFormFields(
                 draft = state.draft,
                 categories = state.categories,
                 onDraftChange = { onIntent(QrScanIntent.ChangeDraft(it)) },
                 validationAttempt = attempt,
-                noteLabel = "Ghi chú",
+                noteLabel = stringResource(R.string.scanner_form_note),
                 categoryRequired = payment.amount == null,
             )
-            DetailToggle("Nội dung mã gốc") {
-                payment.accountNumber?.let { Text("${PaymentQrDraftMapper.accountLabel(payment)}: ${maskedAccount(it)}") }
-                Text(payment.amount?.let { "Số tiền: ${MoneyFormatter.format(it)}" } ?: state.amountNotice ?: "Mã không kèm số tiền")
-                payment.content?.let { Text("Nội dung: $it") }
+            DetailToggle(stringResource(R.string.scanner_qr_raw_details)) {
+                payment.accountNumber?.let {
+                    Text(stringResource(R.string.scanner_label_value, accountLabel, maskedAccount(it)))
+                }
+                Text(
+                    payment.amount?.let { stringResource(R.string.scanner_qr_raw_amount, MoneyFormatter.format(it)) }
+                        ?: amountNotice
+                        ?: stringResource(R.string.scanner_qr_raw_no_amount),
+                )
+                payment.content?.let { Text(stringResource(R.string.scanner_qr_raw_content, it)) }
             }
         }
         state.formError?.takeUnless { message -> DraftError.entries.any { it.message == message } }
-            ?.let { ErrorText(it) }
-        ScannerAction(if (state.isSaving) "Đang lưu…" else "Lưu giao dịch", !state.isSaving) {
+            ?.let { ErrorText(localizedQrMessage(it)) }
+        ScannerAction(
+            stringResource(if (state.isSaving) R.string.scanner_action_saving else R.string.scanner_action_save_transaction),
+            !state.isSaving,
+        ) {
             attempt++
             onIntent(QrScanIntent.Save)
         }
         if (!WindowInsets.isImeVisible) {
             if (state.choices.isNotEmpty()) {
                 TextButton(onClick = onExit, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
-                    Text("Đổi người nhận")
+                    Text(stringResource(R.string.scanner_qr_change_recipient))
                 }
             }
             TextButton(onClick = onScanAgain, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
-                Text("Quét mã khác")
+                Text(stringResource(R.string.scanner_qr_scan_another))
             }
         }
     }
+}
+
+@Composable
+private fun PaymentQrSource.localizedLabel(): String = when (this) {
+    PaymentQrSource.VIETQR -> stringResource(R.string.scanner_qr_source_vietqr)
+    PaymentQrSource.MOMO -> stringResource(R.string.scanner_qr_source_momo)
+    PaymentQrSource.EMVCO -> stringResource(R.string.scanner_qr_source_emvco)
+}
+
+@Composable
+private fun PaymentQr.localizedBankLabel(): String? {
+    val bin = bankBin ?: return null
+    return VietnamBanks.findByBin(bin)?.shortName ?: stringResource(R.string.scanner_qr_other_bank, bin)
+}
+
+@Composable
+private fun localizedAmountNotice(payment: PaymentQr): String? {
+    if (payment.currency == null) return stringResource(R.string.scanner_qr_notice_no_currency)
+    if (payment.currency != "704") return stringResource(R.string.scanner_qr_notice_foreign_currency)
+    if (payment.invalidAmount) return stringResource(R.string.scanner_qr_notice_invalid_amount)
+    val amount = payment.amount ?: return stringResource(R.string.scanner_qr_notice_no_amount)
+    if (amount <= TransactionDrafts.MAX_AMOUNT) return null
+    return stringResource(
+        R.string.scanner_qr_notice_over_limit,
+        MoneyFormatter.format(amount),
+        MoneyFormatter.format(TransactionDrafts.MAX_AMOUNT),
+    )
+}
+
+@Composable
+private fun localizedQrMessage(message: String): String = when (message) {
+    QrScanViewModel.CHECKSUM_MESSAGE -> stringResource(R.string.scanner_qr_error_checksum)
+    QrScanViewModel.UNSUPPORTED_MESSAGE -> stringResource(R.string.scanner_qr_error_unsupported)
+    QrScanViewModel.NO_CODE_IN_IMAGE_MESSAGE -> stringResource(R.string.scanner_qr_error_no_code_in_image)
+    QrScanViewModel.SAVE_FAILED_MESSAGE -> stringResource(R.string.scanner_qr_error_save_failed)
+    QrDecodeFailure.MODEL_NOT_READY.message -> stringResource(R.string.scanner_qr_error_model_not_ready)
+    QrDecodeFailure.UNREADABLE_IMAGE.message -> stringResource(R.string.scanner_qr_error_unreadable_image)
+    QrDecodeFailure.SCANNER_ERROR.message -> stringResource(R.string.scanner_qr_error_scanner)
+    else -> message
 }
 
 @Composable

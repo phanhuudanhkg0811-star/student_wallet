@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.ui.components.WalletLogo
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.crypto.PinHasher
@@ -94,6 +96,9 @@ fun AppLockOverlayRoute(
         if (activity != null) {
             BiometricPromptHelper.authenticate(
                 activity = activity,
+                title = context.getString(R.string.security_biometric_prompt_title),
+                subtitle = context.getString(R.string.security_biometric_prompt_subtitle),
+                negativeButtonText = context.getString(R.string.security_biometric_prompt_negative),
                 onSuccess = {
                     errorMessage = null
                     pinInput = ""
@@ -140,7 +145,10 @@ fun AppLockOverlayRoute(
                         PinVerifyResult.Success -> Unit
                         is PinVerifyResult.Incorrect -> {
                             shakeTrigger++
-                            errorMessage = "Mã PIN không đúng (còn ${result.remainingAttempts} lần thử)"
+                            errorMessage = context.getString(
+                                R.string.security_lock_pin_incorrect,
+                                result.remainingAttempts,
+                            )
                         }
                         is PinVerifyResult.LockedOut -> {
                             shakeTrigger++
@@ -149,7 +157,7 @@ fun AppLockOverlayRoute(
                         PinVerifyResult.CorruptedKeystore -> {
                             shakeTrigger++
                             showCorruptedReset = true
-                            errorMessage = "Khóa bảo mật thiết bị đã thay đổi. Vui lòng đặt lại khóa PIN."
+                            errorMessage = context.getString(R.string.security_lock_keystore_corrupted)
                         }
                     }
                 }
@@ -207,8 +215,8 @@ internal fun AppLockScreen(
                 AnimatedEntrance {
                     WalletFeatureHero(
                         label = "Student Wallet",
-                        title = "Ví đang khóa",
-                        description = "Nhập mã PIN 6 số để tiếp tục.",
+                        title = stringResource(R.string.security_lock_screen_title),
+                        description = stringResource(R.string.security_lock_screen_desc),
                     ) {
                         WalletLogo(Modifier.size(54.dp))
                     }
@@ -223,9 +231,9 @@ internal fun AppLockScreen(
                         shakeTrigger = shakeTrigger,
                     )
                     val status = when {
-                        lockoutRemainingSeconds > 0L -> "Thử lại sau ${lockoutRemainingSeconds} giây"
+                        lockoutRemainingSeconds > 0L -> stringResource(R.string.security_lock_retry_after, lockoutRemainingSeconds)
                         errorMessage != null -> errorMessage
-                        isVerifying -> "Đang kiểm tra mã PIN…"
+                        isVerifying -> stringResource(R.string.security_lock_verifying)
                         else -> ""
                     }
                     AnimatedContent(
@@ -247,7 +255,7 @@ internal fun AppLockScreen(
                     }
                     if (showCorruptedReset) {
                         TextButton(onClick = onResetCorruptedClick) {
-                            Text("Đặt lại khóa ứng dụng")
+                            Text(stringResource(R.string.security_lock_reset_action))
                         }
                     }
                 }

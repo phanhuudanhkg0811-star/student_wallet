@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">设置与安全</string>
+    <string name="security_subtitle">自定义外观、货币单位及导出个人报表</string>
+    <string name="security_appearance_section">外观与显示</string>
+    <string name="security_currency_section">货币单位</string>
+    <string name="security_applock_section">应用锁与生物识别</string>
+    <string name="security_export_section">导出个人报表</string>
+    <string name="security_backup_section">备份与恢复 (.wallet)</string>
+    <string name="security_backup_create">备份 (.wallet)</string>
+    <string name="security_backup_restore">恢复</string>
+    <string name="security_recovery_required_title">需要恢复钱包</string>
+    <string name="security_recovery_required_message">上次恢复未完成。原有钱包数据仍安全保留在设备中。</string>
+    <string name="security_recovery_retry">恢复原钱包</string>
+    <string name="security_setting_theme">主题</string>
+    <string name="security_setting_currency">货币</string>
+    <string name="security_setting_dynamic_color">Dynamic Color</string>
+    <string name="security_setting_language">语言</string>
+    <string name="security_setting_biometric">生物识别锁</string>
+    <string name="security_setting_auto_lock">自动锁定时间</string>
+    <string name="security_setting_save_failed">无法保存%1$s。原有设置已保留，请重试。</string>
+    <string name="security_widget_section">桌面小组件 (Widget)</string>
+    <string name="security_widget_label">StudentWallet · 余额与快捷记账</string>
+    <string name="security_widget_description">查看余额、今日支出、预算预警（2x2、4x1、4x2）并快速记账</string>
+    <string name="security_widget_loading_hint">正在加载余额…</string>
+    <string name="security_widget_pin_action">固定 Widget</string>
+    <string name="security_widget_quick_add_test">测试 Quick Add</string>
+    <string name="security_roadmap_section">财务自律</string>
+    <string name="security_save_file">保存到本机</string>
+    <string name="security_share_file">分享</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">返回</string>
+    <string name="security_cancel">取消</string>
+    <string name="security_close">关闭</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">设置</string>
+    <string name="security_page_category_colors">分类</string>
+    <string name="security_page_lock">应用锁</string>
+    <string name="security_page_backup">备份与恢复</string>
+    <string name="security_page_widget">Widget 与快捷记账</string>
+    <string name="security_page_appearance">外观选项</string>
+    <string name="security_page_language">语言</string>
+    <string name="security_page_export">导出报表</string>
+
+    <string name="security_menu_personal_wallet">个人钱包</string>
+    <string name="security_menu_stored_on_device">存储于本机</string>
+    <string name="security_menu_group_appearance">外观</string>
+    <string name="security_menu_dark_mode">深色模式</string>
+    <string name="security_menu_dark_mode_subtitle">应用于整个应用</string>
+    <string name="security_menu_appearance_subtitle">跟随系统与主题色</string>
+    <string name="security_menu_language_subtitle">选择显示语言（10种语言）</string>
+    <string name="security_menu_category_subtitle">添加分类并自定义颜色</string>
+    <string name="security_menu_group_finance">财务</string>
+    <string name="security_menu_export_subtitle">下载交易报表</string>
+    <string name="security_menu_currency_title">余额显示货币</string>
+    <string name="security_menu_currency_example">示例：%1$s</string>
+    <string name="security_menu_audit_title">财务日志</string>
+    <string name="security_menu_audit_subtitle">自律评分与消费活动</string>
+    <string name="security_menu_group_security">安全与实用工具</string>
+    <string name="security_menu_lock_subtitle">6位 PIN 与生物识别</string>
+    <string name="security_menu_backup_subtitle">加密钱包备份文件</string>
+    <string name="security_menu_widget_subtitle">桌面实时查看余额</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">多语言</string>
+    <string name="security_language_hero_title">选择应用语言</string>
+    <string name="security_language_hero_description">更改会立即应用于整个界面及 Widget。</string>
+    <string name="security_language_system_current">当前系统语言：%1$s</string>
+    <string name="security_language_list_header">支持的语言（%1$d）</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">个性化</string>
+    <string name="security_appearance_hero_title">打造专属钱包</string>
+    <string name="security_appearance_hero_description">选择浅色、深色或跟随系统配色。</string>
+    <string name="security_theme_system">跟随系统</string>
+    <string name="security_theme_light">浅色</string>
+    <string name="security_theme_dark">深色</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">根据 Android 12+ 壁纸自动适配配色</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">个人报表</string>
+    <string name="security_export_hero_description">选择时间范围以保存或分享您的交易记录。</string>
+    <string name="security_export_period_label">时间范围</string>
+    <string name="security_export_period_this_month">本月</string>
+    <string name="security_export_period_last_month">上月</string>
+    <string name="security_export_period_all_time">全部</string>
+    <string name="security_export_stat_transactions">交易</string>
+    <string name="security_export_stat_income">总收入</string>
+    <string name="security_export_stat_expense">总支出</string>
+    <string name="security_export_format_label">文件格式</string>
+    <string name="security_export_empty_hint">所选周期内暂无交易记录。您仍可导出空白报表。</string>
+    <string name="security_widget_pin_unsupported">当前桌面不支持自动固定。请长按主屏幕 → Widget → StudentWallet 手动添加。</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">设备安全</string>
+    <string name="security_lock_hero_title_on">已开启 PIN 锁</string>
+    <string name="security_lock_hero_title_off">使用 PIN 保护钱包</string>
+    <string name="security_lock_hero_desc_on">管理生物识别及自动锁定时间。</string>
+    <string name="security_lock_hero_desc_off">设置 6 位 PIN 码以保护余额和交易记录。</string>
+    <string name="security_lock_pin_title">6 位 PIN 码锁定</string>
+    <string name="security_lock_pin_desc_on">已通过 PBKDF2 &amp; Android Keystore 加密保护</string>
+    <string name="security_lock_pin_desc_off">开启后可保护您的余额和交易历史</string>
+    <string name="security_lock_biometric_title">生物识别解锁</string>
+    <string name="security_lock_biometric_available">通过 BiometricPrompt 使用指纹或面容</string>
+    <string name="security_lock_biometric_not_enrolled">设备尚未录入指纹或面容</string>
+    <string name="security_lock_biometric_unavailable">设备不支持生物识别硬件</string>
+    <string name="security_lock_biometric_enroll_action">前往设备设置录入指纹</string>
+    <string name="security_lock_auto_label">切至后台时自动锁定</string>
+    <string name="security_lock_timeout_immediate">立即</string>
+    <string name="security_lock_timeout_30s">30 秒</string>
+    <string name="security_lock_timeout_1m">1 分钟</string>
+    <string name="security_lock_change_pin">修改 PIN 码</string>
+    <string name="security_lock_now">立即锁定</string>
+
+    <string name="security_biometric_prompt_title">解锁 StudentWallet</string>
+    <string name="security_biometric_prompt_subtitle">请验证生物识别以继续</string>
+    <string name="security_biometric_prompt_negative">使用 PIN 码</string>
+    <string name="security_lock_screen_title">钱包已锁定</string>
+    <string name="security_lock_screen_desc">请输入 6 位 PIN 码以继续。</string>
+    <string name="security_lock_pin_incorrect">PIN 码错误（还可尝试 %1$d 次）</string>
+    <string name="security_lock_keystore_corrupted">设备安全密钥已变更，请重新设置 PIN 锁。</string>
+    <string name="security_lock_retry_after">请在 %1$d 秒后重试</string>
+    <string name="security_lock_verifying">正在验证 PIN 码…</string>
+    <string name="security_lock_reset_action">重置应用锁</string>
+    <string name="security_pin_biometric_cd">指纹解锁</string>
+    <string name="security_pin_backspace_cd">删除数字</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">关闭 6 位 PIN 锁</string>
+    <string name="security_pin_disable_subtitle">请输入当前 PIN 码以确认关闭</string>
+    <string name="security_pin_change_title">修改 6 位 PIN 码</string>
+    <string name="security_pin_change_step1">第 1/3 步 · 请输入当前 PIN 码</string>
+    <string name="security_pin_enter_new_title">设置新 PIN 码</string>
+    <string name="security_pin_enter_new_step_change">第 2/3 步 · 请输入 6 位数字 PIN 码</string>
+    <string name="security_pin_enter_new_step_create">第 1/2 步 · 请输入 6 位数字 PIN 码</string>
+    <string name="security_pin_confirm_title">确认 PIN 码</string>
+    <string name="security_pin_confirm_step_change">第 3/3 步 · 请再次输入新 PIN 码</string>
+    <string name="security_pin_confirm_step_create">第 2/2 步 · 请再次输入刚设置的 PIN 码</string>
+    <string name="security_pin_mismatch">两次输入的 PIN 码不一致，请重试。</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">保护钱包数据</string>
+    <string name="security_backup_hero_desc">将交易记录、设置和票据图片打包保存在单个加密文件中。</string>
+    <string name="security_backup_wallet_data_title">钱包内数据</string>
+    <string name="security_backup_wallet_data_desc">可备份 %1$d 笔交易。恢复时需使用该 .wallet 文件的密码。</string>
+    <string name="security_backup_processing">正在处理…</string>
+    <string name="security_backup_create_btn">创建备份</string>
+    <string name="security_backup_restore_btn">从 .wallet 文件恢复</string>
+    <string name="security_backup_pass_too_short">备份密码至少需要 %1$d 个字符。</string>
+    <string name="security_backup_pass_mismatch">两次输入的密码不一致。</string>
+    <string name="security_backup_create_hero_label">加密备份</string>
+    <string name="security_backup_create_hero_title">设置 .wallet 文件密码</string>
+    <string name="security_backup_create_hero_desc">请妥善牢记密码，以便后续恢复时解密文件。</string>
+    <string name="security_backup_pass_label">备份密码（&gt;= 6 个字符）</string>
+    <string name="security_backup_pass_confirm_label">确认密码</string>
+    <string name="security_backup_restore_step1_label">第 1/2 步</string>
+    <string name="security_backup_restore_step1_title">检查备份</string>
+    <string name="security_backup_restore_step1_desc">输入密码以解密并预览备份数据。</string>
+    <string name="security_backup_selected_file">已选文件：%1$s</string>
+    <string name="security_backup_restore_pass_label">备份文件密码</string>
+    <string name="security_backup_restore_pass_too_short">请输入至少 %1$d 个字符的密码。</string>
+    <string name="security_backup_inspect_btn">校验并预览</string>
+    <string name="security_backup_unknown_time">未知时间</string>
+    <string name="security_backup_restore_step2_title">第 2/2 步 · 预览备份</string>
+    <string name="security_backup_verified_title">已通过 AES-256 &amp; SHA-256 校验</string>
+    <string name="security_backup_verified_checksum">校验和：%1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">文件</string>
+    <string name="security_backup_info_created">创建日期</string>
+    <string name="security_backup_info_transactions">交易</string>
+    <string name="security_backup_info_transactions_val">%1$d 笔交易</string>
+    <string name="security_backup_info_categories">分类</string>
+    <string name="security_backup_info_categories_val">%1$d 个分类</string>
+    <string name="security_backup_info_receipts">票据图片</string>
+    <string name="security_backup_info_receipts_val">%1$d 张图片</string>
+    <string name="security_backup_info_settings">附带设置</string>
+    <string name="security_backup_restore_warning">确认恢复将替换当前所有交易、分类、票据图片以及外观和货币设置。本机的 PIN 锁不受影响。</string>
+    <string name="security_backup_confirm_restore_btn">确认恢复</string>
+    <string name="security_backup_hide_pass">隐藏密码</string>
+    <string name="security_backup_show_pass">显示密码</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">翡翠绿</string>
+    <string name="security_cat_swatch_blue">蓝色</string>
+    <string name="security_cat_swatch_amber">琥珀黄</string>
+    <string name="security_cat_swatch_clay">陶土红</string>
+    <string name="security_cat_add_btn">添加分类</string>
+    <string name="security_cat_save_error">无法保存分类颜色，请重试。</string>
+    <string name="security_cat_color_for">%1$s 的颜色</string>
+    <string name="security_cat_name_label">分类名称</string>
+    <string name="security_cat_type_expense">支出</string>
+    <string name="security_cat_type_income">收入</string>
+    <string name="security_cat_new_color_label">新分类颜色</string>
+    <string name="security_cat_create_error">无法创建分类，请重试。</string>
+    <string name="security_cat_save_btn">保存分类</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">Android 主屏幕</string>
+    <string name="security_widget_hero_title">桌面 Widget 快捷掌控</string>
+    <string name="security_widget_hero_desc">直接在主屏幕查看余额并快速记录交易。</string>
+    <string name="security_widget_preview_title">示例余额预览</string>
+    <string name="security_widget_balance_short">钱包余额</string>
+    <string name="security_widget_quick_add_cd">快速记账</string>
+    <string name="security_widget_spent_today_sample">今日支出 · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">本月预算 · 42%%</string>
+    <string name="security_widget_tap_plus_hint">点击 + 按钮即可打开快速记账窗口。</string>
+    <string name="security_widget_pin_btn">将 Widget 固定到主屏幕</string>
+    <string name="security_widget_today_prefix">今日：%1$s</string>
+    <string name="security_widget_add_short">+ 记一笔</string>
+    <string name="security_widget_available_balance">可用余额</string>
+    <string name="security_widget_quick_spend">+ 快速支出</string>
+    <string name="security_widget_spent_today_label">今日支出</string>
+    <string name="security_widget_month_reference">本月支出 / 参考</string>
+    <string name="security_widget_month_limit">本月支出 / 限额</string>
+    <string name="security_widget_status_ok">安全</string>
+    <string name="security_widget_status_warn">接近上限</string>
+    <string name="security_widget_status_bad">已超预算</string>
+    <string name="security_quickadd_saved_toast">已保存 %1$s · 已更新 Widget</string>
+    <string name="security_quickadd_header">快速记入钱包</string>
+    <string name="security_quickadd_expense">支出</string>
+    <string name="security_quickadd_income">收入</string>
+    <string name="security_quickadd_amount_label">金额（%1$s）</string>
+    <string name="security_quickadd_amount_placeholder">例如：35000</string>
+    <string name="security_quickadd_category">分类</string>
+    <string name="security_quickadd_note_label">简短备注（可选）</string>
+    <string name="security_quickadd_save_btn">保存交易</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">上个月</string>
+    <string name="security_audit_next_month">下个月</string>
+    <string name="security_audit_month_format">%2$d年%1$s月</string>
+    <string name="security_audit_sample_toggle">查看示例数据</string>
+    <string name="security_audit_score_label">自律评分</string>
+    <string name="security_audit_breakdown_title">分项得分</string>
+    <string name="security_audit_score_savings">收支平衡</string>
+    <string name="security_audit_score_consistency">记账规律</string>
+    <string name="security_audit_score_stability">消费稳定</string>
+    <string name="security_audit_score_streak">连续记账</string>
+    <string name="security_audit_points_format">%1$d / %2$d 分</string>
+    <string name="security_audit_heatmap_title">消费活动 · 近 12 周</string>
+    <string name="security_audit_day_detail_header">%1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">支出：%1$s · 收入：%2$s（%3$d 笔）</string>
+    <string name="security_audit_day_hint">点击图表中任意日期方格以查看当日收支详情。</string>
+    <string name="security_audit_metrics_title">本月自律统计</string>
+    <string name="security_audit_no_spend_days">零消费日 (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d 天</string>
+    <string name="security_audit_longest_streak">最长连续记账</string>
+    <string name="security_audit_savings_rate">储蓄率</string>
+    <string name="security_audit_avg_active_day">消费日均值</string>
+    <string name="security_audit_day_mon">周一</string>
+    <string name="security_audit_day_tue">周二</string>
+    <string name="security_audit_day_wed">周三</string>
+    <string name="security_audit_day_thu">周四</string>
+    <string name="security_audit_day_fri">周五</string>
+    <string name="security_audit_day_sat">周六</string>
+    <string name="security_audit_day_sun">周日</string>
+    <string name="security_audit_heat_none">无支出</string>
+    <string name="security_audit_heat_low">轻微</string>
+    <string name="security_audit_heat_medium">适中</string>
+    <string name="security_audit_heat_high">较高</string>
+    <string name="security_audit_heat_peak">骤增</string>
+    <string name="security_audit_grade_no_data">暂无数据</string>
+    <string name="security_audit_grade_excellent">自律卓越</string>
+    <string name="security_audit_grade_good">自律良好</string>
+    <string name="security_audit_grade_fair">需留意</string>
+    <string name="security_audit_grade_needs_improvement">消费预警</string>
+</resources>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">学生在天台眺望城市</string>
+    <string name="welcome_title">更主动地</string>
+    <string name="welcome_title_accent">掌控你的财务。</string>
+    <string name="welcome_description">记录日常收支、与好友分摊账单，为重要目标积攒每一笔钱。</string>
+    <string name="welcome_continue">开始探索</string>
+    <string name="welcome_privacy">数据仅保存在本设备</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">钱包</string>
+    <string name="nav_transactions">账单</string>
+    <string name="nav_budget">预算</string>
+    <string name="nav_group">群组</string>
+    <string name="nav_settings">设置</string>
+    <string name="fab_add_transaction">记一笔</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">你好！</string>
+    <string name="home_open_settings">打开设置</string>
+    <string name="home_balance_period">可用余额 · %1$d月</string>
+    <string name="home_shortcut_scan_receipt">扫票据</string>
+    <string name="home_shortcut_scan_qr">扫 QR 码</string>
+    <string name="home_shortcut_split_group">群组分账</string>
+    <string name="home_shortcut_savings">存钱罐</string>
+    <string name="home_recent_transactions">近期交易</string>
+    <string name="home_see_all">查看全部</string>
+    <string name="home_no_transactions">暂无交易记录</string>
+    <string name="home_monthly_budget">本月预算</string>
+    <string name="home_details">详情</string>
+    <string name="home_budget_remaining">剩余</string>
+    <string name="home_budget_exceeded">已超支</string>
+    <string name="home_budget_reference_limit">参考限额</string>
+    <string name="home_budget_monthly_limit">月度限额</string>
+    <string name="home_budget_percent_used">已用 %1$d%%</string>
+    <string name="home_budget_spent">已支出</string>
+    <string name="home_spending_by_category">分类支出</string>
+    <string name="home_no_monthly_expenses">本月暂无支出</string>
+    <string name="home_savings_goal">储蓄目标</string>
+    <string name="home_manage">管理</string>
+    <string name="home_no_savings_goal">暂无存钱罐</string>
+    <string name="home_goal_progress">目标进度</string>
+    <string name="home_goal_reached">已达成目标</string>
+    <string name="home_goal_remaining">还差 %1$s</string>
+    <string name="home_goal_saved">已存</string>
+    <string name="home_goal_target">目标</string>
+</resources>

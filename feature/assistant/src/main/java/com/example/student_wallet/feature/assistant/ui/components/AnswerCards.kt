@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,9 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.components.MoneyText
 import com.example.student_wallet.core.ui.components.TransactionRow
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.CategoryShare
 import java.time.Instant
@@ -80,7 +83,10 @@ fun AnswerCardView(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Ghi khoản đầu tiên", modifier = Modifier.padding(start = 6.dp))
+                Text(
+                    stringResource(R.string.assistant_card_record_first_expense),
+                    modifier = Modifier.padding(start = 6.dp),
+                )
             }
             is AnswerCard.CategoryBreakdown -> CategoryBreakdownCard(card, currency)
             is AnswerCard.TransactionList -> TransactionListCard(card, currency, onOpenDraft)
@@ -119,9 +125,14 @@ private fun SummaryCard(card: AnswerCard.Summary, currency: CurrencyOption) {
         currency = currency,
         style = MaterialTheme.typography.headlineMedium,
     )
-    Text(card.category, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium)
+    val displayCategory = when (card.category) {
+        "Tổng chi" -> stringResource(R.string.assistant_summary_total_expense)
+        "Tổng thu" -> stringResource(R.string.assistant_summary_total_income)
+        else -> localizedCategoryName(card.category)
+    }
+    Text(displayCategory, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium)
     Text(
-        "${card.period} · ${card.transactionCount} giao dịch",
+        stringResource(R.string.assistant_card_summary_period_count, card.period, card.transactionCount),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 3.dp),
@@ -133,7 +144,7 @@ private fun CategoryBreakdownCard(card: AnswerCard.CategoryBreakdown, currency: 
     CardTitle(card.title)
     if (card.items.isEmpty()) {
         Text(
-            text = "Chưa có dữ liệu.",
+            text = stringResource(R.string.assistant_card_no_data),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 6.dp),
         )
@@ -154,7 +165,7 @@ private fun CategoryShareRow(item: CategoryShare, currency: CurrencyOption) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = item.emoji, style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = item.name,
+                text = localizedCategoryName(item.name),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -194,25 +205,36 @@ private fun CategoryShareRow(item: CategoryShare, currency: CurrencyOption) {
 
 @Composable
 private fun TransactionListCard(card: AnswerCard.TransactionList, currency: CurrencyOption, open: (Transaction) -> Unit) {
-    CardTitle(card.title)
+    CardTitle(
+        if (card.title == "Đã ghi vào sổ") {
+            stringResource(R.string.assistant_draft_card_saved)
+        } else {
+            card.title
+        },
+    )
     if (card.items.isEmpty()) {
         Text(
-            text = "Chưa có giao dịch nào.",
+            text = stringResource(R.string.assistant_card_no_transactions),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 6.dp),
         )
         return
     }
     card.items.forEachIndexed { index, tx ->
+        val displayCategory = localizedCategoryName(tx.categoryName)
         TransactionRow(
             emoji = tx.categoryEmoji,
-            title = tx.note.ifBlank { tx.categoryName },
-            subtitle = "${tx.categoryName} · ${formatDate(tx.timestampEpochMillis)}",
+            title = tx.note.ifBlank { displayCategory },
+            subtitle = "$displayCategory · ${formatDate(tx.timestampEpochMillis)}",
             amount = tx.amount,
             isIncome = tx.type == TransactionType.INCOME,
             currency = currency,
         )
-        if (tx.id > 0) TextButton(onClick = { open(tx) }) { Text("Mở giao dịch") }
+        if (tx.id > 0) {
+            TextButton(onClick = { open(tx) }) {
+                Text(stringResource(R.string.assistant_card_open_transaction))
+            }
+        }
         if (index < card.items.lastIndex) {
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         }
@@ -228,10 +250,10 @@ private fun ComparisonCard(card: AnswerCard.Comparison, currency: CurrencyOption
     val delta = card.deltaPercent
     val increased = card.currentAmount > card.previousAmount
     val (label, color) = when {
-        delta == null -> "Chưa có dữ liệu kỳ trước" to MaterialTheme.colorScheme.onSurfaceVariant
-        card.currentAmount == card.previousAmount -> "Không đổi" to MaterialTheme.colorScheme.onSurfaceVariant
-        increased -> "Tăng ${formatPercent(delta)}" to MaterialTheme.financeColors.expense
-        else -> "Giảm ${formatPercent(delta)}" to MaterialTheme.financeColors.income
+        delta == null -> stringResource(R.string.assistant_card_comparison_no_previous) to MaterialTheme.colorScheme.onSurfaceVariant
+        card.currentAmount == card.previousAmount -> stringResource(R.string.assistant_card_comparison_unchanged) to MaterialTheme.colorScheme.onSurfaceVariant
+        increased -> stringResource(R.string.assistant_card_comparison_increased, formatPercent(delta)) to MaterialTheme.financeColors.expense
+        else -> stringResource(R.string.assistant_card_comparison_decreased, formatPercent(delta)) to MaterialTheme.financeColors.income
     }
     Surface(
         shape = RoundedCornerShape(50),
@@ -276,16 +298,21 @@ private fun ComparisonValue(label: String, amount: Long, currency: CurrencyOptio
 @Composable
 private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Modifier, onOpen: () -> Unit) {
     val isSaved = draft.id > 0
-    val kind = if (draft.type == TransactionType.INCOME) "Khoản thu" else "Khoản chi"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (isSaved) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(17.dp))
-                CardTitle("Đã ghi vào sổ")
+                CardTitle(stringResource(R.string.assistant_draft_card_saved))
             }
         } else {
-            CardTitle("$kind chờ xác nhận")
+            CardTitle(
+                if (draft.type == TransactionType.INCOME) {
+                    stringResource(R.string.assistant_draft_card_pending_income)
+                } else {
+                    stringResource(R.string.assistant_draft_card_pending_expense)
+                },
+            )
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -295,7 +322,10 @@ private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Mo
             if (draft.amount > 0) {
                 MoneyText(draft.amount, currency = currency, style = MaterialTheme.typography.headlineSmall)
             } else {
-                Text("Chưa nhập số tiền", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.assistant_draft_card_missing_amount),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
             Surface(
                 shape = RoundedCornerShape(50),
@@ -303,7 +333,11 @@ private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Mo
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
-                    draft.categoryName.ifBlank { "Chưa chọn danh mục" },
+                    if (draft.categoryName.isBlank()) {
+                        stringResource(R.string.assistant_draft_card_missing_category)
+                    } else {
+                        localizedCategoryName(draft.categoryName)
+                    },
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -314,22 +348,26 @@ private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Mo
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isSaved) {
             OutlinedButton(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
-                Text("Mở giao dịch")
+                Text(stringResource(R.string.assistant_card_open_transaction))
             }
         } else {
             Button(onClick = onOpen, modifier = modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Kiểm tra & lưu", modifier = Modifier.padding(start = 6.dp))
+                Text(
+                    stringResource(R.string.assistant_draft_card_review_and_save),
+                    modifier = Modifier.padding(start = 6.dp),
+                )
             }
         }
     }
 }
 
+@Composable
 internal fun paymentLabel(method: PaymentMethod): String = when (method) {
-    PaymentMethod.CASH -> "Tiền mặt"
-    PaymentMethod.BANK_TRANSFER -> "Chuyển khoản"
-    PaymentMethod.MOMO -> "MoMo"
-    PaymentMethod.OTHER -> "Khác"
+    PaymentMethod.CASH -> stringResource(R.string.assistant_payment_cash)
+    PaymentMethod.BANK_TRANSFER -> stringResource(R.string.assistant_payment_bank_transfer)
+    PaymentMethod.MOMO -> stringResource(R.string.assistant_payment_momo)
+    PaymentMethod.OTHER -> stringResource(R.string.assistant_payment_other)
 }
 
 private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
