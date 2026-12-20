@@ -244,29 +244,40 @@ class GroupViewModel(
 
             is GroupIntent.OpenCreateGroupForm -> openGroupForm(intent.groupId)
             GroupIntent.DismissGroupForm -> {
+                if (_uiState.value.groupForm?.isSaving == true) return
                 inlinePendingMembers.clear()
                 _uiState.update { it.copy(groupForm = null) }
             }
-            is GroupIntent.UpdateGroupName -> updateForm { copy(name = intent.value, validationError = null) }
-            is GroupIntent.UpdateGroupType -> updateForm { copy(groupType = intent.value) }
-            is GroupIntent.UpdateGroupDescription -> updateForm { copy(description = intent.value) }
-            is GroupIntent.UpdateDefaultSplitMode -> updateForm { copy(defaultSplitMode = intent.value) }
+            is GroupIntent.UpdateGroupName -> updateForm { copy(name = intent.value, validationError = null, hasInteracted = true) }
+            is GroupIntent.UpdateGroupType -> updateForm { copy(groupType = intent.value, hasInteracted = true) }
+            is GroupIntent.UpdateGroupDescription -> updateForm {
+                copy(
+                    description = intent.value,
+                    validationError = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) "Mô tả nhóm tối đa $MAX_GROUP_TEXT_LENGTH ký tự" else null,
+                    errorTrigger = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) errorTrigger + 1 else errorTrigger,
+                    hasInteracted = true,
+                )
+            }
+            is GroupIntent.UpdateDefaultSplitMode -> updateForm { copy(defaultSplitMode = intent.value, hasInteracted = true) }
             is GroupIntent.ToggleFormMember -> updateForm {
                 copy(
                     memberSelections = memberSelections.map { item ->
                         if (item.memberId == intent.memberId) item.copy(isSelected = !item.isSelected) else item
                     },
                     validationError = null,
+                    hasInteracted = true,
                 )
             }
-            is GroupIntent.UpdateNewMemberName -> updateForm { copy(newMemberName = intent.value, validationError = null) }
-            is GroupIntent.UpdateNewMemberColor -> updateForm { copy(newMemberColorHex = intent.colorHex) }
-            is GroupIntent.ToggleNewMemberCurrentUser -> updateForm { copy(newMemberIsCurrentUser = intent.isCurrentUser) }
+            is GroupIntent.UpdateNewMemberName -> updateForm { copy(newMemberName = intent.value, validationError = null, hasInteracted = true) }
+            is GroupIntent.UpdateNewMemberColor -> updateForm { copy(newMemberColorHex = intent.colorHex, hasInteracted = true) }
+            is GroupIntent.ToggleNewMemberCurrentUser -> updateForm { copy(newMemberIsCurrentUser = intent.isCurrentUser, hasInteracted = true) }
             GroupIntent.AddInlineNewMemberToForm -> addInlineMemberToForm()
             GroupIntent.SubmitGroupForm -> submitGroupForm()
 
             GroupIntent.OpenAddMemberSheet -> openAddMemberSheet()
-            GroupIntent.DismissAddMemberSheet -> _uiState.update { it.copy(addMemberSheet = null) }
+            GroupIntent.DismissAddMemberSheet -> _uiState.update {
+                if (it.addMemberSheet?.isSaving == true) it else it.copy(addMemberSheet = null)
+            }
             is GroupIntent.UpdateAddMemberName -> _uiState.update {
                 it.copy(addMemberSheet = it.addMemberSheet?.copy(newMemberName = intent.value, errorMessage = null))
             }
@@ -275,17 +286,27 @@ class GroupViewModel(
             }
             is GroupIntent.LinkExistingMemberToGroup -> linkExistingMember(intent.memberId)
             GroupIntent.SubmitNewMemberToGroup -> submitNewMemberToGroup()
-            is GroupIntent.RemoveMemberFromGroup -> removeMember(intent.memberId)
+            is GroupIntent.RequestRemoveMember -> requestRemoveMember(intent.memberId)
+            GroupIntent.DismissRemoveMemberConfirm -> _uiState.update {
+                if (it.removeMemberConfirm?.isSubmitting == true) it else it.copy(removeMemberConfirm = null)
+            }
+            GroupIntent.ConfirmRemoveMember -> confirmRemoveMember()
 
             is GroupIntent.RequestArchiveGroup -> requestArchiveGroup(intent.archive)
-            GroupIntent.DismissArchiveConfirm -> _uiState.update { it.copy(archiveConfirm = null) }
+            GroupIntent.DismissArchiveConfirm -> _uiState.update {
+                if (it.archiveConfirm?.isSubmitting == true) it else it.copy(archiveConfirm = null)
+            }
             GroupIntent.ConfirmArchiveGroup -> confirmArchiveGroup()
             GroupIntent.RequestDeleteGroup -> requestDeleteGroup()
-            GroupIntent.DismissDeleteConfirm -> _uiState.update { it.copy(deleteConfirm = null) }
+            GroupIntent.DismissDeleteConfirm -> _uiState.update {
+                if (it.deleteConfirm?.isDeleting == true) it else it.copy(deleteConfirm = null)
+            }
             GroupIntent.ConfirmDeleteGroup -> confirmDeleteGroup()
 
             GroupIntent.OpenExpenseComposer -> openExpenseComposer()
-            GroupIntent.DismissExpenseComposer -> _uiState.update { it.copy(expenseComposer = null) }
+            GroupIntent.DismissExpenseComposer -> _uiState.update {
+                if (it.expenseComposer?.isSaving == true) it else it.copy(expenseComposer = null)
+            }
             is GroupIntent.UpdateExpenseTitle -> updateComposer { copy(title = intent.value, submitError = null) }
             is GroupIntent.UpdateExpenseAmount -> setExpenseAmount(AmountPolicy.sanitizeDigits(intent.value))
             is GroupIntent.ApplyExpenseAmountPreset -> setExpenseAmount(intent.amount.toString())
@@ -293,6 +314,8 @@ class GroupViewModel(
             is GroupIntent.UpdateExpenseNote -> updateComposer {
                 copy(
                     note = intent.value,
+                    submitError = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) "Ghi chú khoản chi tối đa $MAX_GROUP_TEXT_LENGTH ký tự" else null,
+                    errorTrigger = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) errorTrigger + 1 else errorTrigger,
                     isNoteExpanded = isNoteExpanded || intent.value.isNotBlank(),
                 )
             }
@@ -304,7 +327,7 @@ class GroupViewModel(
             }
             is GroupIntent.SelectExpenseSplitMode -> updateComposerAndValidate {
                 if (intent.mode == SplitMode.BY_ITEM) {
-                    withLineItems(lineItems).copy(splitMode = intent.mode)
+                    withLineItems(lineItems).copy(splitMode = SplitMode.BY_ITEM)
                 } else {
                     copy(
                         splitMode = intent.mode,
@@ -315,7 +338,18 @@ class GroupViewModel(
             }
             is GroupIntent.ToggleExpenseParticipant -> toggleExpenseParticipant(intent.memberId)
             is GroupIntent.UpdatePercentageInput -> updateComposerAndValidate {
-                val filtered = intent.value.filter { it.isDigit() || it == '.' || it == ',' }
+                var hasSeparator = false
+                val filtered = buildString {
+                    intent.value.forEach { ch ->
+                        when {
+                            ch.isDigit() -> append(ch)
+                            (ch == '.' || ch == ',') && !hasSeparator -> {
+                                hasSeparator = true
+                                append(ch)
+                            }
+                        }
+                    }
+                }
                 copy(
                     percentageInputs = percentageInputs + (intent.memberId to filtered),
                     hasInteracted = true,
@@ -330,7 +364,13 @@ class GroupViewModel(
                     submitError = null,
                 )
             }
-            is GroupIntent.UpdateNewLineItemName -> updateComposer { copy(newItemName = intent.value, submitError = null) }
+            is GroupIntent.UpdateNewLineItemName -> updateComposer {
+                copy(
+                    newItemName = intent.value,
+                    submitError = if (intent.value.length > MAX_LINE_ITEM_NAME_LENGTH) "Tên món tối đa $MAX_LINE_ITEM_NAME_LENGTH ký tự" else null,
+                    errorTrigger = if (intent.value.length > MAX_LINE_ITEM_NAME_LENGTH) errorTrigger + 1 else errorTrigger,
+                )
+            }
             is GroupIntent.UpdateNewLineItemAmount -> updateComposer {
                 copy(newItemAmountInput = AmountPolicy.sanitizeDigits(intent.value), submitError = null)
             }
@@ -349,7 +389,9 @@ class GroupViewModel(
             GroupIntent.SubmitExpenseComposer -> submitExpense()
 
             is GroupIntent.OpenSettlementConfirm -> openSettlementConfirm(intent)
-            GroupIntent.DismissSettlementConfirm -> _uiState.update { it.copy(settlementConfirm = null) }
+            GroupIntent.DismissSettlementConfirm -> _uiState.update {
+                if (it.settlementConfirm?.isSaving == true) it else it.copy(settlementConfirm = null)
+            }
             is GroupIntent.UpdateSettlementAmount -> _uiState.update {
                 it.copy(
                     settlementConfirm = it.settlementConfirm?.copy(
@@ -359,7 +401,14 @@ class GroupViewModel(
                 )
             }
             is GroupIntent.UpdateSettlementNote -> _uiState.update {
-                it.copy(settlementConfirm = it.settlementConfirm?.copy(note = intent.value))
+                val current = it.settlementConfirm ?: return@update it
+                it.copy(
+                    settlementConfirm = current.copy(
+                        note = intent.value,
+                        errorMessage = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) "Ghi chú tất toán tối đa $MAX_GROUP_TEXT_LENGTH ký tự" else null,
+                        errorTrigger = if (intent.value.length > MAX_GROUP_TEXT_LENGTH) current.errorTrigger + 1 else current.errorTrigger,
+                    ),
+                )
             }
             GroupIntent.SubmitSettlementConfirm -> submitSettlement()
             GroupIntent.TriggerVietQrPayment -> emitEffect(GroupEffect.OpenVietQrPayment)
@@ -383,12 +432,15 @@ class GroupViewModel(
                     )
                 }
             }
+            is GroupIntent.OpenExpenseDetail -> openExpenseDetail(intent.expenseId)
             is GroupIntent.OpenTimelineDetail -> openTimelineDetail(intent.event)
             GroupIntent.DismissTimelineDetail -> _uiState.update { it.copy(timelineDetail = null) }
             is GroupIntent.RequestSafeRevert -> _uiState.update {
                 it.copy(safeRevertConfirm = SafeRevertConfirmState(event = intent.event))
             }
-            GroupIntent.DismissSafeRevert -> _uiState.update { it.copy(safeRevertConfirm = null) }
+            GroupIntent.DismissSafeRevert -> _uiState.update {
+                if (it.safeRevertConfirm?.isReverting == true) it else it.copy(safeRevertConfirm = null)
+            }
             GroupIntent.ConfirmSafeRevert -> confirmSafeRevert()
 
             GroupIntent.OpenExportSheet -> {
@@ -397,7 +449,9 @@ class GroupViewModel(
                     it.copy(exportSheet = ExportSheetState(groupId = group.id))
                 }
             }
-            GroupIntent.DismissExportSheet -> _uiState.update { it.copy(exportSheet = null) }
+            GroupIntent.DismissExportSheet -> _uiState.update {
+                if (it.exportSheet?.isExporting == true) it else it.copy(exportSheet = null)
+            }
             is GroupIntent.SelectExportFormat -> _uiState.update {
                 it.copy(exportSheet = it.exportSheet?.copy(selectedFormat = intent.format, errorMessage = null))
             }
@@ -446,7 +500,7 @@ class GroupViewModel(
         }
         val duplicate = form.memberSelections.any { it.displayName.equals(name, ignoreCase = true) }
         if (duplicate) {
-            updateForm { copy(validationError = "Thành viên '$name' đã có trong danh sách", errorTrigger = errorTrigger + 1) }
+            updateForm { copy(validationError = "Thành viên \"$name\" đã có trong danh sách", errorTrigger = errorTrigger + 1) }
             return
         }
 
@@ -478,9 +532,23 @@ class GroupViewModel(
 
     private fun submitGroupForm() {
         val form = _uiState.value.groupForm ?: return
+        if (form.isSaving) return
         val trimmedName = form.name.trim()
-        if (trimmedName.isEmpty() || trimmedName.length > 60) {
-            updateForm { copy(validationError = "Tên nhóm phải từ 1 đến 60 ký tự", errorTrigger = errorTrigger + 1) }
+        if (trimmedName.isEmpty()) {
+            updateForm { copy(validationError = "Tên nhóm không được để trống", errorTrigger = errorTrigger + 1) }
+            return
+        }
+        if (trimmedName.length > 60) {
+            updateForm { copy(validationError = "Tên nhóm tối đa 60 ký tự", errorTrigger = errorTrigger + 1) }
+            return
+        }
+        if (form.description.length > MAX_GROUP_TEXT_LENGTH) {
+            updateForm {
+                copy(
+                    validationError = "Mô tả nhóm tối đa $MAX_GROUP_TEXT_LENGTH ký tự",
+                    errorTrigger = errorTrigger + 1,
+                )
+            }
             return
         }
         val editingId = form.editingGroupId
@@ -567,7 +635,7 @@ class GroupViewModel(
     private fun openAddMemberSheet() {
         val group = _uiState.value.selectedGroup ?: return
         if (group.isArchived) {
-            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ, hãy khôi phục để thêm thành viên"))
+            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ. Hãy khôi phục để thêm thành viên."))
             return
         }
         val activeMemberIds = group.members
@@ -588,18 +656,28 @@ class GroupViewModel(
 
     private fun linkExistingMember(memberId: Long) {
         val sheet = _uiState.value.addMemberSheet ?: return
+        if (sheet.isSaving) return
+        val linkedName = sheet.existingUnlinkedMembers.firstOrNull { it.id == memberId }?.displayName
+        _uiState.update { it.copy(addMemberSheet = sheet.copy(isSaving = true, errorMessage = null)) }
         viewModelScope.launch {
             groupRepository.addMemberToGroup(sheet.groupId, MemberDraft.Existing(memberId))
                 .onSuccess {
                     _uiState.update { it.copy(addMemberSheet = null) }
-                    emitEffect(GroupEffect.ShowMessage("Đã thêm thành viên vào nhóm"))
+                    val message = if (linkedName != null) {
+                        "Đã thêm \"$linkedName\" vào nhóm"
+                    } else {
+                        "Đã thêm thành viên vào nhóm"
+                    }
+                    emitEffect(GroupEffect.ShowMessage(message))
                 }
                 .onFailure { err ->
                     _uiState.update {
+                        val current = it.addMemberSheet ?: sheet
                         it.copy(
-                            addMemberSheet = sheet.copy(
+                            addMemberSheet = current.copy(
+                                isSaving = false,
                                 errorMessage = err.message ?: "Không thể thêm thành viên",
-                                errorTrigger = sheet.errorTrigger + 1,
+                                errorTrigger = current.errorTrigger + 1,
                             ),
                         )
                     }
@@ -609,12 +687,24 @@ class GroupViewModel(
 
     private fun submitNewMemberToGroup() {
         val sheet = _uiState.value.addMemberSheet ?: return
+        if (sheet.isSaving) return
         val name = sheet.newMemberName.trim()
-        if (name.isEmpty() || name.length > 40) {
+        if (name.isEmpty()) {
             _uiState.update {
                 it.copy(
                     addMemberSheet = sheet.copy(
-                        errorMessage = "Tên thành viên phải từ 1 đến 40 ký tự",
+                        errorMessage = "Nhập tên thành viên trước khi thêm",
+                        errorTrigger = sheet.errorTrigger + 1,
+                    ),
+                )
+            }
+            return
+        }
+        if (name.length > 40) {
+            _uiState.update {
+                it.copy(
+                    addMemberSheet = sheet.copy(
+                        errorMessage = "Tên thành viên tối đa 40 ký tự",
                         errorTrigger = sheet.errorTrigger + 1,
                     ),
                 )
@@ -646,24 +736,123 @@ class GroupViewModel(
         }
     }
 
-    private fun removeMember(memberId: Long) {
+    private fun requestRemoveMember(memberId: Long) {
         val group = _uiState.value.selectedGroup ?: return
+        val member = group.members.firstOrNull { it.member.id == memberId }?.member ?: run {
+            emitEffect(GroupEffect.ShowMessage("Không tìm thấy thành viên trong nhóm"))
+            return
+        }
+        val displayName = member.displayName.trim()
+        if (displayName.isBlank()) {
+            emitEffect(GroupEffect.ShowMessage("Không thể xác định thành viên cần gỡ"))
+            return
+        }
+        val netBalance = _uiState.value.memberBalances
+            .firstOrNull { it.member.id == memberId }
+            ?.netBalance ?: 0L
+        _uiState.update {
+            it.copy(
+                removeMemberConfirm = RemoveMemberConfirmState(
+                    groupId = group.id,
+                    memberId = memberId,
+                    displayName = displayName,
+                    blockedUnsettledBalance = netBalance.takeIf { balance -> balance != 0L },
+                ),
+            )
+        }
+    }
+
+    private fun confirmRemoveMember() {
+        val confirmation = _uiState.value.removeMemberConfirm ?: return
+        if (confirmation.isSubmitting || confirmation.blockedUnsettledBalance != null) return
+        val group = _uiState.value.selectedGroup
+        if (group == null || group.id != confirmation.groupId) {
+            _uiState.update { it.copy(removeMemberConfirm = null) }
+            return
+        }
+        _uiState.update {
+            it.copy(removeMemberConfirm = confirmation.copy(isSubmitting = true, errorMessage = null))
+        }
         viewModelScope.launch {
-            when (val result = groupRepository.removeMemberFromGroup(group.id, memberId)) {
-                MemberRemovalResult.Removed ->
-                    emitEffect(GroupEffect.ShowMessage("Đã xóa thành viên khỏi nhóm"))
-                MemberRemovalResult.MarkedFormer ->
-                    emitEffect(GroupEffect.ShowMessage("Đã chuyển thành thành viên cũ để giữ lịch sử chi tiêu"))
-                is MemberRemovalResult.BlockedUnsettledBalance -> {
-                    val formatted = MoneyFormatter.format(kotlin.math.abs(result.netBalance), _uiState.value.currency)
-                    emitEffect(GroupEffect.ShowMessage("Không thể xóa: thành viên vẫn còn số dư $formatted chưa tất toán"))
+            val result = try {
+                groupRepository.removeMemberFromGroup(group.id, confirmation.memberId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        removeMemberConfirm = confirmation.copy(
+                            isSubmitting = false,
+                            errorMessage = error.message ?: "Không thể xử lý yêu cầu gỡ thành viên",
+                        ),
+                    )
                 }
-                MemberRemovalResult.BlockedLastAdmin ->
-                    emitEffect(GroupEffect.ShowMessage("Nhóm cần giữ lại ít nhất 1 thành viên đang hoạt động"))
-                MemberRemovalResult.GroupArchived ->
-                    emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ ở chế độ chỉ đọc"))
-                MemberRemovalResult.NotFound ->
-                    emitEffect(GroupEffect.ShowMessage("Không tìm thấy thành viên trong nhóm"))
+                return@launch
+            }
+
+            when (result) {
+                MemberRemovalResult.Removed -> {
+                    _uiState.update { it.copy(removeMemberConfirm = null) }
+                    emitEffect(GroupEffect.ShowMessage("Đã gỡ \"${confirmation.displayName}\" khỏi nhóm"))
+                }
+                MemberRemovalResult.MarkedFormer -> {
+                    _uiState.update { it.copy(removeMemberConfirm = null) }
+                    emitEffect(
+                        GroupEffect.ShowMessage(
+                            "Đã chuyển \"${confirmation.displayName}\" sang Thành viên cũ để giữ lịch sử chi tiêu",
+                        ),
+                    )
+                }
+                is MemberRemovalResult.BlockedUnsettledBalance -> {
+                    val formatted = MoneyFormatter.formatNonBreaking(
+                        kotlin.math.abs(result.netBalance),
+                        _uiState.value.currency,
+                    )
+                    val directionMessage = if (result.netBalance > 0L) {
+                        "${confirmation.displayName} vẫn đang được nhận $formatted. Hãy tất toán xong trước khi gỡ."
+                    } else {
+                        "${confirmation.displayName} vẫn đang cần trả $formatted. Hãy tất toán xong trước khi gỡ."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            removeMemberConfirm = confirmation.copy(
+                                blockedUnsettledBalance = result.netBalance,
+                                isSubmitting = false,
+                                errorMessage = directionMessage,
+                            ),
+                        )
+                    }
+                }
+                MemberRemovalResult.BlockedLastAdmin -> {
+                    _uiState.update {
+                        it.copy(
+                            removeMemberConfirm = confirmation.copy(
+                                isSubmitting = false,
+                                errorMessage = "Nhóm cần giữ lại ít nhất 1 thành viên đang hoạt động",
+                            ),
+                        )
+                    }
+                }
+                MemberRemovalResult.GroupArchived -> {
+                    _uiState.update {
+                        it.copy(
+                            removeMemberConfirm = confirmation.copy(
+                                isSubmitting = false,
+                                errorMessage = "Nhóm đang lưu trữ. Hãy khôi phục để gỡ thành viên.",
+                            ),
+                        )
+                    }
+                }
+                MemberRemovalResult.NotFound -> {
+                    _uiState.update {
+                        it.copy(
+                            removeMemberConfirm = confirmation.copy(
+                                isSubmitting = false,
+                                errorMessage = "Không tìm thấy thành viên trong nhóm",
+                            ),
+                        )
+                    }
+                }
             }
         }
     }
@@ -683,7 +872,8 @@ class GroupViewModel(
 
     private fun confirmArchiveGroup() {
         val dialog = _uiState.value.archiveConfirm ?: return
-        _uiState.update { it.copy(archiveConfirm = dialog.copy(isSubmitting = true)) }
+        if (dialog.isSubmitting) return
+        _uiState.update { it.copy(archiveConfirm = dialog.copy(isSubmitting = true, errorMessage = null)) }
         viewModelScope.launch {
             groupRepository.setGroupArchived(dialog.group.id, dialog.targetArchived)
                 .onSuccess {
@@ -695,8 +885,14 @@ class GroupViewModel(
                     )
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(archiveConfirm = null) }
-                    emitEffect(GroupEffect.ShowMessage(err.message ?: "Không thể thay đổi trạng thái lưu trữ"))
+                    _uiState.update {
+                        it.copy(
+                            archiveConfirm = dialog.copy(
+                                isSubmitting = false,
+                                errorMessage = err.message ?: "Không thể thay đổi trạng thái lưu trữ",
+                            ),
+                        )
+                    }
                 }
         }
     }
@@ -705,10 +901,10 @@ class GroupViewModel(
         val group = _uiState.value.selectedGroup ?: return
         val remaining = _uiState.value.remainingUnsettledDebt
         if (remaining > 0L) {
-            val formatted = MoneyFormatter.format(remaining, _uiState.value.currency)
+            val formatted = MoneyFormatter.formatNonBreaking(remaining, _uiState.value.currency)
             emitEffect(
                 GroupEffect.ShowMessage(
-                    "Không thể xóa vĩnh viễn khi còn dư nợ $formatted. Bạn có thể Lưu trữ nhóm thay thế.",
+                    "Nhóm còn $formatted chưa tất toán nên chưa thể xóa. Bạn có thể Lưu trữ nhóm để giữ lại lịch sử.",
                 ),
             )
             return
@@ -725,6 +921,7 @@ class GroupViewModel(
 
     private fun confirmDeleteGroup() {
         val dialog = _uiState.value.deleteConfirm ?: return
+        if (dialog.isDeleting) return
         _uiState.update { it.copy(deleteConfirm = dialog.copy(isDeleting = true)) }
         viewModelScope.launch {
             when (val result = groupRepository.deleteGroupIfSettled(dialog.group.id)) {
@@ -740,9 +937,15 @@ class GroupViewModel(
                     emitEffect(GroupEffect.ShowMessage("Đã xóa nhóm \"${dialog.group.name}\""))
                 }
                 is GroupDeleteResult.BlockedUnsettledDebt -> {
-                    val formatted = MoneyFormatter.format(result.remainingUnsettled, _uiState.value.currency)
-                    _uiState.update { it.copy(deleteConfirm = null) }
-                    emitEffect(GroupEffect.ShowMessage("Nhóm vẫn còn dư nợ $formatted, không thể xóa vĩnh viễn"))
+                    val formatted = MoneyFormatter.formatNonBreaking(result.remainingUnsettled, _uiState.value.currency)
+                    _uiState.update {
+                        it.copy(
+                            deleteConfirm = dialog.copy(
+                                isDeleting = false,
+                                errorMessage = "Nhóm vẫn còn $formatted chưa tất toán. Hãy tất toán hết hoặc Lưu trữ nhóm thay thế.",
+                            ),
+                        )
+                    }
                 }
                 GroupDeleteResult.NotFound -> {
                     _uiState.update { it.copy(deleteConfirm = null) }
@@ -754,14 +957,14 @@ class GroupViewModel(
     private fun openExpenseComposer() {
         val group = _uiState.value.selectedGroup ?: return
         if (group.isArchived) {
-            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ, không thể thêm khoản chi mới"))
+            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ. Hãy khôi phục để thêm khoản chi mới."))
             return
         }
         val activeMembers = group.members
             .filter { it.status == GroupMemberStatus.ACTIVE }
             .map { it.member }
         if (activeMembers.isEmpty()) {
-            emitEffect(GroupEffect.ShowMessage("Nhóm chưa có thành viên đang hoạt động"))
+            emitEffect(GroupEffect.ShowMessage("Nhóm chưa có thành viên. Hãy thêm thành viên trước khi ghi chi tiêu."))
             return
         }
         val defaultPayer = activeMembers.firstOrNull { it.isCurrentUser }?.id ?: activeMembers.first().id
@@ -822,11 +1025,8 @@ class GroupViewModel(
 
     private fun ExpenseComposerState.withLineItems(items: List<LineItemDraftInput>) = copy(
         lineItems = items,
-        amountInput = when {
-            hasExplicitAmount -> amountInput
-            items.isEmpty() -> ""
-            else -> items.sumOf { it.itemAmount }.toString()
-        },
+        hasExplicitAmount = false,
+        amountInput = if (items.isEmpty()) "" else items.sumOf { it.itemAmount }.toString(),
         submitError = null,
     )
 
@@ -838,8 +1038,18 @@ class GroupViewModel(
             updateComposer { copy(submitError = "Nhập tên món", errorTrigger = errorTrigger + 1) }
             return
         }
+        if (itemName.length > MAX_LINE_ITEM_NAME_LENGTH) {
+            updateComposer {
+                copy(
+                    submitError = "Tên món tối đa $MAX_LINE_ITEM_NAME_LENGTH ký tự",
+                    errorTrigger = errorTrigger + 1,
+                )
+            }
+            return
+        }
         if (itemAmount == null) {
-            updateComposer { copy(submitError = "Giá món phải lớn hơn 0 và không quá 999.000.000 đ", errorTrigger = errorTrigger + 1) }
+            val maxLabel = MoneyFormatter.formatNonBreaking(ExpenseSplitCalculator.MAX_AMOUNT, _uiState.value.currency)
+            updateComposer { copy(submitError = "Giá món phải lớn hơn 0 và không quá $maxLabel", errorTrigger = errorTrigger + 1) }
             return
         }
         if (composer.newItemAssigneeIds.isEmpty()) {
@@ -864,13 +1074,40 @@ class GroupViewModel(
         val composer = _uiState.value.expenseComposer ?: return
         if (composer.isSaving) return
         val title = composer.title.trim()
-        if (title.isEmpty() || title.length > 80) {
-            updateComposer { copy(hasInteracted = true, submitError = "Tiêu đề khoản chi từ 1 đến 80 ký tự", errorTrigger = errorTrigger + 1) }
+        if (title.isEmpty()) {
+            updateComposer { copy(hasInteracted = true, submitError = "Nhập tiêu đề khoản chi", errorTrigger = errorTrigger + 1) }
+            return
+        }
+        if (title.length > 80) {
+            updateComposer { copy(hasInteracted = true, submitError = "Tiêu đề khoản chi tối đa 80 ký tự", errorTrigger = errorTrigger + 1) }
+            return
+        }
+        if (composer.note.length > MAX_GROUP_TEXT_LENGTH) {
+            updateComposer {
+                copy(
+                    hasInteracted = true,
+                    submitError = "Ghi chú khoản chi tối đa $MAX_GROUP_TEXT_LENGTH ký tự",
+                    errorTrigger = errorTrigger + 1,
+                )
+            }
+            return
+        }
+        if (composer.lineItems.any { it.itemName.length > MAX_LINE_ITEM_NAME_LENGTH }) {
+            updateComposer {
+                copy(
+                    hasInteracted = true,
+                    submitError = "Tên món tối đa $MAX_LINE_ITEM_NAME_LENGTH ký tự",
+                    errorTrigger = errorTrigger + 1,
+                )
+            }
             return
         }
         val totalAmount = composer.amountInput.toLongOrNull() ?: 0L
         if (totalAmount !in ExpenseSplitCalculator.MIN_AMOUNT..ExpenseSplitCalculator.MAX_AMOUNT) {
-            updateComposer { copy(hasInteracted = true, submitError = "Số tiền phải từ 1 đến 999.000.000 đ", errorTrigger = errorTrigger + 1) }
+            val currency = _uiState.value.currency
+            val minLabel = MoneyFormatter.formatNonBreaking(ExpenseSplitCalculator.MIN_AMOUNT, currency)
+            val maxLabel = MoneyFormatter.formatNonBreaking(ExpenseSplitCalculator.MAX_AMOUNT, currency)
+            updateComposer { copy(hasInteracted = true, submitError = "Số tiền phải từ $minLabel đến $maxLabel", errorTrigger = errorTrigger + 1) }
             return
         }
         val validation = evaluateComposerSplit(composer)
@@ -897,7 +1134,11 @@ class GroupViewModel(
             ).onSuccess {
                 _uiState.update { it.copy(expenseComposer = null) }
                 emitEffect(GroupEffect.HapticConfirm(celebratory = false))
-                emitEffect(GroupEffect.ShowMessage("Đã lưu \"$title\" (chênh lệch 0 đ)"))
+                emitEffect(
+                    GroupEffect.ShowMessage(
+                        "Đã lưu \"$title\" (${MoneyFormatter.formatNonBreaking(totalAmount, _uiState.value.currency)})",
+                    ),
+                )
             }.onFailure { err ->
                 updateComposer {
                     copy(
@@ -910,16 +1151,27 @@ class GroupViewModel(
         }
     }
 
+    private fun activeComposerMemberIds(composer: ExpenseComposerState): List<Long> {
+        val activeIds = _uiState.value.selectedGroup?.members
+            ?.filter { it.status == GroupMemberStatus.ACTIVE }
+            ?.map { it.member.id }
+            .orEmpty()
+        return if (activeIds.isNotEmpty()) activeIds else composer.participantIds
+    }
+
     private fun evaluateComposerSplit(composer: ExpenseComposerState): SplitCalculationResult {
         val total = composer.amountInput.toLongOrNull() ?: 0L
+        val currency = _uiState.value.currency
         return when (composer.splitMode) {
             SplitMode.EQUAL -> ExpenseSplitCalculator.calculateEqual(
                 totalAmount = total,
                 payerMemberId = composer.payerMemberId,
                 participantIds = composer.participantIds,
+                currency = currency,
             )
             SplitMode.PERCENTAGE -> {
-                val bpsEntries = composer.participantIds.map { id ->
+                val memberIds = activeComposerMemberIds(composer)
+                val bpsEntries = memberIds.map { id ->
                     val raw = composer.percentageInputs[id].orEmpty().replace(',', '.').toDoubleOrNull() ?: 0.0
                     id to (raw * 100.0).roundToInt()
                 }
@@ -927,22 +1179,26 @@ class GroupViewModel(
                     totalAmount = total,
                     payerMemberId = composer.payerMemberId,
                     percentageBpsByMember = bpsEntries,
+                    currency = currency,
                 )
             }
             SplitMode.FIXED -> {
-                val fixedEntries = composer.participantIds.map { id ->
+                val memberIds = activeComposerMemberIds(composer)
+                val fixedEntries = memberIds.map { id ->
                     id to (composer.fixedInputs[id]?.toLongOrNull() ?: 0L)
                 }
                 ExpenseSplitCalculator.calculateFixed(
                     totalAmount = total,
                     fixedAmountsByMember = fixedEntries,
+                    currency = currency,
                 )
             }
             SplitMode.BY_ITEM -> ExpenseSplitCalculator.calculateByItem(
                 totalAmount = total,
                 payerMemberId = composer.payerMemberId,
                 items = composer.lineItems,
-                participantOrder = composer.participantIds,
+                participantOrder = activeComposerMemberIds(composer),
+                currency = currency,
             )
         }
     }
@@ -950,7 +1206,7 @@ class GroupViewModel(
     private fun openSettlementConfirm(intent: GroupIntent.OpenSettlementConfirm) {
         val group = _uiState.value.selectedGroup ?: return
         if (group.isArchived) {
-            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ ở chế độ chỉ đọc"))
+            emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ. Hãy khôi phục để tất toán."))
             return
         }
         _uiState.update {
@@ -968,12 +1224,26 @@ class GroupViewModel(
     private fun submitSettlement() {
         val confirm = _uiState.value.settlementConfirm ?: return
         if (confirm.isSaving) return
-        val amount = AmountPolicy.parsePositive(confirm.amountInput)
-        if (amount == null) {
+        if (confirm.note.length > MAX_GROUP_TEXT_LENGTH) {
             _uiState.update {
                 it.copy(
                     settlementConfirm = confirm.copy(
-                        errorMessage = "Số tiền tất toán phải từ 1 đến 999.000.000 đ",
+                        errorMessage = "Ghi chú tất toán tối đa $MAX_GROUP_TEXT_LENGTH ký tự",
+                        errorTrigger = confirm.errorTrigger + 1,
+                    ),
+                )
+            }
+            return
+        }
+        val amount = AmountPolicy.parsePositive(confirm.amountInput)
+        if (amount == null) {
+            val currency = _uiState.value.currency
+            val minLabel = MoneyFormatter.formatNonBreaking(ExpenseSplitCalculator.MIN_AMOUNT, currency)
+            val maxLabel = MoneyFormatter.formatNonBreaking(ExpenseSplitCalculator.MAX_AMOUNT, currency)
+            _uiState.update {
+                it.copy(
+                    settlementConfirm = confirm.copy(
+                        errorMessage = "Số tiền tất toán phải từ $minLabel đến $maxLabel",
                         errorTrigger = confirm.errorTrigger + 1,
                     ),
                 )
@@ -1014,7 +1284,7 @@ class GroupViewModel(
                 emitEffect(GroupEffect.HapticConfirm(celebratory = reachedZeroDebt))
                 emitEffect(
                     GroupEffect.ShowMessage(
-                        "Đã ghi nhận ${confirm.fromMember.displayName} trả ${confirm.toMember.displayName}",
+                        "Đã ghi nhận ${confirm.fromMember.displayName} trả ${confirm.toMember.displayName} (${MoneyFormatter.formatNonBreaking(amount, _uiState.value.currency)})",
                     ),
                 )
             }.onFailure { err ->
@@ -1037,6 +1307,10 @@ class GroupViewModel(
         when (event.eventType) {
             GroupActivityType.EXPENSE -> {
                 val expense = snapshot.expenses.firstOrNull { it.id == event.referenceId }
+                if (expense == null) {
+                    emitEffect(GroupEffect.ShowMessage("Không tìm thấy chi tiết khoản chi này"))
+                    return
+                }
                 val reverted = expense?.isReverted ?: true
                 _uiState.update {
                     it.copy(
@@ -1079,6 +1353,17 @@ class GroupViewModel(
         }
     }
 
+    private fun openExpenseDetail(expenseId: Long) {
+        val event = latestSnapshot?.activityEvents?.firstOrNull {
+            it.eventType == GroupActivityType.EXPENSE && it.referenceId == expenseId
+        }
+        if (event == null) {
+            emitEffect(GroupEffect.ShowMessage("Không tìm thấy chi tiết khoản chi này"))
+            return
+        }
+        openTimelineDetail(event)
+    }
+
     private fun confirmSafeRevert() {
         val confirm = _uiState.value.safeRevertConfirm ?: return
         if (confirm.isReverting) return
@@ -1098,7 +1383,7 @@ class GroupViewModel(
                     it.copy(
                         safeRevertConfirm = confirm.copy(
                             isReverting = false,
-                            errorMessage = error.message ?: "Không thể hoàn tác khoản này. Vui lòng thử lại.",
+                            errorMessage = error.message ?: "Không thể hoàn tác bản ghi này. Hãy thử lại.",
                         ),
                     )
                 }
@@ -1108,12 +1393,16 @@ class GroupViewModel(
             when (result) {
                 is SafeRevertResult.Reverted -> {
                     emitEffect(GroupEffect.HapticConfirm(celebratory = false))
-                    emitEffect(GroupEffect.ShowMessage("Đã hoàn tác an toàn và cập nhật lại số dư nhóm"))
+                    emitEffect(
+                        GroupEffect.ShowMessage(
+                            "Đã hoàn tác \"${confirm.event.title}\" và cập nhật lại số dư nhóm",
+                        ),
+                    )
                 }
                 SafeRevertResult.AlreadyReverted ->
                     emitEffect(GroupEffect.ShowMessage("Bản ghi này đã được hoàn tác trước đó"))
                 SafeRevertResult.GroupArchived ->
-                    emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ ở chế độ chỉ đọc"))
+                    emitEffect(GroupEffect.ShowMessage("Nhóm đang lưu trữ. Hãy khôi phục để hoàn tác."))
                 SafeRevertResult.NotFound ->
                     emitEffect(GroupEffect.ShowMessage("Không tìm thấy bản ghi cần hoàn tác"))
             }
@@ -1122,6 +1411,7 @@ class GroupViewModel(
 
     private fun triggerExportReport() {
         val sheet = _uiState.value.exportSheet ?: return
+        if (sheet.isExporting) return
         val snapshot = latestSnapshot ?: return
         _uiState.update { it.copy(exportSheet = sheet.copy(isExporting = true, errorMessage = null)) }
         viewModelScope.launch {
@@ -1151,10 +1441,12 @@ class GroupViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
+                    val current = it.exportSheet ?: sheet
                     it.copy(
-                        exportSheet = sheet.copy(
+                        exportSheet = current.copy(
                             isExporting = false,
                             errorMessage = e.message ?: "Không thể xuất tệp báo cáo",
+                            errorTrigger = current.errorTrigger + 1,
                         ),
                     )
                 }
@@ -1242,6 +1534,9 @@ class GroupViewModel(
     }
 
     companion object {
+        const val MAX_GROUP_TEXT_LENGTH = 160
+        const val MAX_LINE_ITEM_NAME_LENGTH = 60
+
         val AVATAR_PALETTE = listOf(
             0xFF0A6847L,
             0xFF285F75L,

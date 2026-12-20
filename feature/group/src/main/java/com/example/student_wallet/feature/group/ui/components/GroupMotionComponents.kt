@@ -1,25 +1,28 @@
 package com.example.student_wallet.feature.group.ui.components
 
-import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,20 +48,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.MemberBalanceSummary
 import com.example.student_wallet.core.ui.motion.WalletMotion
+import com.example.student_wallet.core.ui.motion.rememberReducedMotionEnabled as rememberCoreReducedMotionEnabled
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -77,22 +87,17 @@ fun formatNonBreakingMoney(
     currency: CurrencyOption,
 ): String = MoneyFormatter.formatNonBreaking(amount, currency)
 
-/**
- * Returns `true` when Android accessibility animator scale is disabled (`0f`).
- */
-@Composable
-fun rememberReducedMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }.getOrDefault(false)
-    }
+/** Canonical member-balance ordering shared by Overview and Settle: creditors -> debtors -> settled. */
+internal fun List<MemberBalanceSummary>.sortedByBalancePosition(): List<MemberBalanceSummary> {
+    val creditors = filter { it.netBalance > 0L }.sortedByDescending { it.netBalance }
+    val debtors = filter { it.netBalance < 0L }.sortedBy { it.netBalance }
+    val settled = filter { it.netBalance == 0L }.sortedBy { it.member.displayName.lowercase() }
+    return creditors + debtors + settled
 }
+
+/** Reactive shared reduced-motion hook retained for Group component callers. */
+@Composable
+fun rememberReducedMotionEnabled(): Boolean = rememberCoreReducedMotionEnabled()
 
 /**
  * Subtle bottom fade scrim anchored above the floating bottom navigation bar.
@@ -136,78 +141,167 @@ fun <T> SlidingSegmentedPill(
     )
     val density = LocalDensity.current
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-        ) {
-            val slotWidth = maxWidth / items.size
-            val slotWidthPx = with(density) { slotWidth.toPx() }
-
-            Box(
-                modifier = Modifier
-                    .width(slotWidth)
-                    .height(48.dp)
-                    .graphicsLayer { translationX = slotWidthPx * animatedIndex }
-                    .shadow(elevation = 1.dp, shape = RoundedCornerShape(14.dp), clip = false)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface),
-            )
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                items.forEach { item ->
-                    val isSelected = item == selectedItem
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val label = labelProvider(item)
-                    val showDot = badgeDotProvider(item)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val useAdaptiveGrid = items.size >= 4 && (maxWidth <= 360.dp || density.fontScale >= 1.3f)
+        if (useAdaptiveGrid) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        pair.forEach { item ->
+                            val isSelected = item == selectedItem
+                            val label = labelProvider(item)
+                            val showDot = badgeDotProvider(item)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.surface
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else finColors.cardBorder,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
+                                    }
+                                    .clickable { onSelect(item) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (showDot) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(finColors.budgetWarn),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                ) {
+                    val slotWidth = maxWidth / items.size
+                    val slotWidthPx = with(density) { slotWidth.toPx() }
 
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
-                            }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = { onSelect(item) },
-                            )
-                            .padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                ),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (showDot) {
-                                Spacer(Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(slotWidth)
+                                .fillMaxHeight()
+                                .graphicsLayer { translationX = slotWidthPx * animatedIndex }
+                                .shadow(elevation = 1.dp, shape = RoundedCornerShape(14.dp), clip = false)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surface),
+                        )
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            items.forEach { item ->
+                                val isSelected = item == selectedItem
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val isPressed by interactionSource.collectIsPressedAsState()
+                                val pressScale by animateFloatAsState(
+                                    targetValue = if (isPressed && !reducedMotion) 0.97f else 1f,
+                                    animationSpec = if (reducedMotion) snap() else WalletMotion.SnappySpring,
+                                    label = "segmentedPillPress",
+                                )
+                                val label = labelProvider(item)
+                                val showDot = badgeDotProvider(item)
+
                                 Box(
                                     modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(finColors.budgetWarn),
-                                )
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isSelected
+                                        }
+                                        .graphicsLayer {
+                                            scaleX = pressScale
+                                            scaleY = pressScale
+                                        }
+                                        .clickable(
+                                            interactionSource = interactionSource,
+                                            indication = null,
+                                            onClick = { onSelect(item) },
+                                        )
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (showDot) {
+                                            Spacer(Modifier.width(4.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(finColors.budgetWarn),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -271,7 +365,7 @@ fun GroupSettlementDial(
     activeColor: Color = MaterialTheme.financeColors.heroGlow,
     trackColor: Color = Color.White.copy(alpha = 0.18f),
     textColor: Color = Color.White,
-    subtitle: String = "Tất toán",
+    subtitle: String = stringResource(R.string.group_overview_dial_subtitle),
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     var revealed by remember { mutableStateOf(reducedMotion) }
@@ -297,8 +391,13 @@ fun GroupSettlementDial(
         label = "dialPercentCounter",
     )
 
+    val dialCd = stringResource(R.string.group_dial_settled_cd, displayPercent)
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics {
+                contentDescription = dialCd
+            },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -370,22 +469,32 @@ fun GroupSettlementDial(
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "${animatedValue.coerceIn(0, 100)}%",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = textColor,
-                maxLines = 1,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = textColor.copy(alpha = 0.78f),
-                maxLines = 1,
-            )
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(
+                density = density.density,
+                fontScale = density.fontScale.coerceAtMost(1f),
+            ),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "${animatedValue.coerceIn(0, 100)}%",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textColor.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                )
+            }
         }
     }
 }

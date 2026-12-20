@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.domain.model.GroupMemberStatus
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.group.ui.AddGroupExpenseSheet
 import com.example.student_wallet.feature.group.ui.AddMemberSheet
@@ -41,6 +42,7 @@ import com.example.student_wallet.feature.group.ui.SafeRevertConfirmDialog
 import com.example.student_wallet.feature.group.ui.SettlementConfirmSheet
 import com.example.student_wallet.feature.group.ui.TimelineDetailSheet
 import com.example.student_wallet.feature.group.ui.components.GroupBottomFadeScrim
+import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import com.example.student_wallet.feature.group.ui.previewHubUiState
 import java.io.File
 import org.koin.compose.viewmodel.koinViewModel
@@ -53,6 +55,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun GroupScreen(
     modifier: Modifier = Modifier,
     isAppLocked: Boolean = false,
+    returnToRootRequest: Int = 0,
+    onDetailVisibilityChanged: (Boolean) -> Unit = {},
     onOpenVietQrPayment: () -> Unit = {},
     viewModel: GroupViewModel = koinViewModel(),
 ) {
@@ -82,13 +86,24 @@ fun GroupScreen(
         }
     }
 
+    LaunchedEffect(uiState.selectedGroupId, uiState.selectedGroup) {
+        onDetailVisibilityChanged(uiState.selectedGroupId != null && uiState.selectedGroup != null)
+    }
+
+    LaunchedEffect(returnToRootRequest) {
+        if (returnToRootRequest > 0 && uiState.selectedGroupId != null) {
+            viewModel.onIntent(GroupIntent.NavigateBackToHub)
+        }
+    }
+
     BackHandler(enabled = !isAppLocked && uiState.selectedGroupId != null) {
         viewModel.onIntent(GroupIntent.NavigateBackToHub)
     }
 
     GroupScreenContent(
         uiState = uiState,
-        isAppLocked = isAppLocked,
+            isAppLocked = isAppLocked,
+            onDetailVisibilityChanged = onDetailVisibilityChanged,
         snackbarHostState = snackbarHostState,
         onIntent = viewModel::onIntent,
         modifier = modifier,
@@ -101,8 +116,12 @@ internal fun GroupScreenContent(
     isAppLocked: Boolean,
     snackbarHostState: SnackbarHostState,
     onIntent: (GroupIntent) -> Unit,
+    onDetailVisibilityChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val detailVisible = uiState.selectedGroupId != null && uiState.selectedGroup != null
+    val reducedMotion = rememberReducedMotionEnabled()
+    LaunchedEffect(detailVisible) { onDetailVisibilityChanged(detailVisible) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = {
@@ -121,7 +140,9 @@ internal fun GroupScreenContent(
             AnimatedContent(
                 targetState = uiState.selectedGroupId != null && uiState.selectedGroup != null,
                 transitionSpec = {
-                    if (targetState) {
+                    if (reducedMotion) {
+                        fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                    } else if (targetState) {
                         (slideInHorizontally(tween(220)) { it / 6 } + fadeIn(tween(220))) togetherWith
                             (slideOutHorizontally(tween(180)) { -it / 8 } + fadeOut(tween(180)))
                     } else {
@@ -157,7 +178,10 @@ internal fun GroupScreenContent(
             AddMemberSheet(sheetStateData = addMember, onIntent = onIntent)
         }
         uiState.expenseComposer?.let { composer ->
-            val members = uiState.selectedGroup?.members?.map { it.member } ?: uiState.allMembers
+            val members = uiState.selectedGroup?.members
+                ?.filter { it.status == GroupMemberStatus.ACTIVE }
+                ?.map { it.member }
+                ?: uiState.allMembers
             AddGroupExpenseSheet(
                 state = composer,
                 members = members,
@@ -228,6 +252,7 @@ private fun GroupScreenLightPreview() {
             isAppLocked = false,
             snackbarHostState = remember { SnackbarHostState() },
             onIntent = {},
+            onDetailVisibilityChanged = {},
         )
     }
 }
@@ -241,6 +266,7 @@ private fun GroupScreenDarkPreview() {
             isAppLocked = false,
             snackbarHostState = remember { SnackbarHostState() },
             onIntent = {},
+            onDetailVisibilityChanged = {},
         )
     }
 }
