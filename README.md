@@ -47,12 +47,13 @@ The project targets **30 feature slots** across five functional domains (see [do
    - Room `N-N` group/member management (`GroupEntity`, `MemberEntity`, `GroupMemberCrossRef`).
    - 4-mode splitting toolkit: equal, percentage, fixed amount, and by item (validated to `0 VND` difference).
    - Greedy **Min-Cash Flow** debt optimization reducing settlement transfers from $O(N^2)$ to at most $N - 1$.
-   - One-tap personal VietQR debt payment, group cash-flow timeline with safe revert, and settlement report export (`PDF`, `.xlsx`, `CSV`).
+   - One-tap personal VietQR debt payment, group cash-flow timeline with safe revert, and multi-section settlement report export (`PDF` with KPI cards & charts, `.xlsx`, `CSV`).
+   - Optional **Linked Online Groups** mode (`server/`): invite code/QR linking, hybrid Online/Offline members, Google OIDC + Email auth, 2-way VietQR receipt proof verification, FCM remote push, and optional Gmail receipt (offline-first Room mode remains the default).
 6. **Security, Backup & Settings (`:feature:security`)**
    - `BiometricPrompt` + 6-digit PIN hashed with `PBKDF2` and an Android Keystore AES-256-GCM key, with `30s` background auto-lock.
    - Full database and receipt image backup/restore to AES-256 CBC encrypted `.wallet` archives verified with `SHA-256` checksums.
    - Home screen `Glance AppWidget` (`2x2`, `4x1`, `4x2`) with translucent Quick Add dialog, plus the Financial Discipline Audit Journal (`0–100` score and GitHub-style heatmap).
-   - Multi-currency (`VND`, `USD`, `EUR`), Dark/Light theme via `DataStore`, and multi-format personal report exports (`PDF`, `.xlsx`, `CSV`).
+   - 10-language switcher (`VI`, `EN`, `JA`, `KO`, `ZH-CN`, `TH`, `FR`, `DE`, `ES`, `PT`), multi-currency (`VND`, `USD`, `EUR`), Dark/Light theme via `DataStore`, and multi-format personal report exports (`PDF`, `.xlsx`, `CSV`).
 
 ---
 
@@ -73,7 +74,9 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **Background & Widgets** | `WorkManager` (`PeriodicWorkRequest`), `androidx.glance` AppWidget |
 | **Computer Vision** | `CameraX`, Google `ML Kit Text Recognition v2` (On-device OCR), `ML Kit Barcode Scanning` |
 | **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
-| **Charting & Export** | Compose `Canvas` charts, Android `Canvas` PDF Generator, CSV / Excel (`.xlsx`) exporters |
+| **Charting & Export** | Compose `Canvas` charts, Android `Canvas` multi-section PDF Generator, CSV / Excel (`.xlsx`) exporters |
+| **Localization (i18n)** | 10 display languages (`AppLanguage` + `AppLocaleManager` + `values-{de,en,es,fr,ja,ko,pt,th,zh-rCN}/`) |
+| **Optional Group Sync** | Self-hosted Node.js `>=22.5` + Express 5 + `node:sqlite` (`server/`), Google OIDC, FCM remote push |
 | **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256 CBC`, `SHA-256` integrity checks |
 | **CI/CD** | GitHub Actions (`testDebugUnitTest`, `assembleDebug`, APK artifact upload) |
 
@@ -106,8 +109,9 @@ student_wallet/
 │   ├── scanner/                    # Member 3: CameraX OCR, Review Assistant, VietQR, Gallery
 │   ├── assistant/                  # Member 3: AI finance assistant (feature 14)
 │   ├── budget/                     # Member 4: Budgets, Alerts, Piggy Bank, Charts, Bank listener
-│   ├── group/                      # Member 5: Groups N-N, 4-Mode Split, Min-Cash Flow, Export
-│   └── security/                   # Member 1: Biometric/PIN, Backup, Settings, Widget, Audit Journal
+│   ├── group/                      # Member 5: Groups N-N, 4-Mode Split, Min-Cash Flow, Export, Optional Sync
+│   └── security/                   # Member 1: Biometric/PIN, Backup, Settings/i18n, Widget, Audit Journal
+├── server/                         # Optional Linked Group Sync backend (Node.js >= 22.5, Express 5, node:sqlite)
 ├── CONTRIBUTING.md                 # Git branching, Conventional Commits & PR workflow rules
 ├── README.md                       # Project documentation
 ├── build.gradle.kts                # Root Gradle build configuration

@@ -46,8 +46,8 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | **19** | Roommate / Travel Group Management | Room N-N (`GroupEntity`, `MemberEntity`, `GroupMemberCrossRef`), avatar màu, quy tắc chia mặc định, quyền admin local. |
 | **20** | 4-Mode Expense Splitting Toolkit | 4 chế độ chia: Đều, %, Số tiền cố định, Theo món; kiểm tra tổng chia = `100%` hóa đơn (lệch = `0 VND`). |
 | **21** | Debt Path Optimization (Min-Cash Flow) | Thuật toán Greedy Min-Cash Flow tối ưu giao dịch trả nợ từ $O(N^2)$ xuống còn tối đa $N - 1$ giao dịch. |
-| **23** | Group Settlement Export | Xuất bảng tất toán (ai trả, ai nợ ai, số dư cuối) ra PDF, `.xlsx`, CSV và chia sẻ qua Zalo/Messenger. |
-| **24** | Group Cash Flow Timeline | Timeline toàn bộ chi tiêu & trả nợ của nhóm, lọc theo thành viên, Safe Revert không làm lệch đồ thị nợ. |
+| **23** | Group Settlement Export | Xuất bảng tất toán nhiều phần (KPI, biểu đồ, số dư, gợi ý trả nợ, chi tiết khoản chi) ra PDF, `.xlsx`, CSV và chia sẻ qua Zalo/Messenger. |
+| **24** | Group Cash Flow Timeline | Timeline toàn bộ chi tiêu & trả nợ của nhóm, lọc theo thành viên, Safe Revert không làm lệch đồ thị nợ. Kèm chế độ **Nhóm liên kết (Online)** tùy chọn ([`server/README.md`](../server/README.md): Google OIDC, mã mời/QR, thành viên Online/Offline, kiểm chứng biên lai 2 chiều, FCM push, biên nhận Gmail). |
 
 ## 5. Module `:feature:security` (+ Widget & Audit) — Phụ trách: Phan Huu Danh (`6 tính năng`)
 
@@ -58,7 +58,7 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | **27** | Glance AppWidget | `androidx.glance` hỗ trợ `2x2`, `4x1`, `4x2` hiển thị số dư, chi tiêu hôm nay, cảnh báo ngân sách. |
 | **28** | Biometric & PIN App Lock | `BiometricPrompt` + PIN 6 số băm PBKDF2 trong Android Keystore; tự khóa sau `30 giây` ở chế độ nền. |
 | **29** | AES-256 Encrypted Backup & Restore | Xuất DB & ảnh hóa đơn ra file `.wallet` mã hóa AES-256 CBC; xác thực SHA-256 checksum khi restore. |
-| **30** | Currency, Theme & Personal Export | Đổi tiền tệ (`VND/USD/EUR`), Dark/Light Theme (DataStore); xuất báo cáo tài chính cá nhân ra PDF, `.xlsx`, CSV. |
+| **30** | Currency, Theme, Language & Export | Đổi ngôn ngữ (`10` ngôn ngữ + mặc định hệ thống), tiền tệ (`VND/USD/EUR`), Dark/Light Theme (DataStore); xuất báo cáo tài chính cá nhân ra PDF, `.xlsx`, CSV. |
 
 ---
 

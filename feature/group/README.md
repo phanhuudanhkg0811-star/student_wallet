@@ -15,20 +15,24 @@ Chứa giao diện và logic cho **Chia tiền nhóm và tất toán nợ** theo
   - `MinCashFlowOptimizer` rút gọn đề xuất trả nợ xuống tối đa $\le N - 1$ giao dịch trực tiếp (`DebtFlowConnector` Canvas + nút **Đánh dấu đã trả**).
   - Hỗ trợ thanh toán từng phần hoặc toàn phần thủ công, thẻ chúc mừng khi số dư bằng không, và tùy chọn mở màn thanh toán **VietQR** qua callback từ `:app` (`ScannerRoutes.DEBT`).
 - **Feature 23 — Xuất báo cáo tất toán ngoại tuyến (`PDF`, `.xlsx`, `CSV`):**
-  - `GroupSettlementReportBuilder` chuyển dữ liệu nhóm sang `ReportDocument` dùng chung với `ReportExporter` của `:core` và mở chia sẻ hệ thống qua `FileProvider`.
+  - `GroupSettlementReportBuilder` chuyển dữ liệu nhóm sang `ReportDocument` đa mục (thẻ KPI, biểu đồ thanh ngang, bảng số dư, đề xuất chuyển khoản, chi tiết khoản chi) dùng chung với `ReportExporter` của `:core` và mở chia sẻ hệ thống qua `FileProvider`.
 - **Feature 24 — Dòng thời gian bất biến & Hoàn tác an toàn (Safe Revert):**
   - Ghi lại đầy đủ lịch sử `EXPENSE`, `SETTLEMENT`, `REVERT_EXPENSE`, `REVERT_SETTLEMENT` kèm bộ lọc theo loại và thành viên.
   - Hoàn tác an toàn đánh dấu `isReverted` và thêm bản ghi đối ứng trong cùng transaction Room, tự động tính lại số dư tối ưu.
+- **Chế độ Nhóm liên kết (Online) tùy chọn (`sync/` + [`server/`](../../server/README.md)):**
+  - Chuyển đổi trực tiếp giữa **Cục bộ (Offline, mặc định)** và **Liên kết (Online)** ngay trong `GroupScreen`.
+  - Hỗ trợ đăng nhập Google OIDC / Email, mã mời & QR, thành viên Online + Offline hỗn hợp, sinh VietQR theo hồ sơ ngân hàng, kiểm chứng biên lai 2 chiều, FCM remote push và biên nhận Gmail tùy chọn (dùng cả cho tất toán offline).
 - **Feature 06 (`[TBD]`):** Tạm hoãn theo Q1 (`A`), cấu trúc `GroupDetailTab` được tách mô-đun để sẵn sàng mở rộng sau này.
 
 ## Cấu trúc gói (`com.example.student_wallet.feature.group`)
 
 - `GroupContract.kt`: Định nghĩa `GroupUiState`, `GroupIntent`, `GroupEffect`, các sheet/dialog state và bộ lọc.
-- `GroupViewModel.kt`: Điều phối luồng MVI, kết hợp reactive `Flow` từ `GroupRepository`, `PreferencesRepository`, `ExpenseSplitCalculator`, `MinCashFlowOptimizer`, và `ReportExporter`.
-- `GroupScreen.kt`: Entry point nối `koinViewModel()`, thu thập `GroupEffect`, xử lý `BackHandler`, và ẩn toàn bộ modal overlay khi App Lock kích hoạt (`isAppLocked`).
-- `di/GroupModule.kt`: Định nghĩa `groupModule` cho Koin.
+- `GroupViewModel.kt`: Điều phối luồng MVI, kết hợp reactive `Flow` từ `GroupRepository`, `SettingsRepository`, `ExpenseSplitCalculator`, `MinCashFlowOptimizer`, và `ReportExporter`.
+- `GroupScreen.kt`: Entry point nối `GroupViewModel` và `GroupSyncViewModel`, chuyển chế độ Offline/Online, xử lý `BackHandler`, quay về Hub khi nhấn lại tab Nhóm, và ẩn toàn bộ modal overlay khi App Lock kích hoạt (`isAppLocked`).
+- `di/GroupModule.kt`: Định nghĩa `groupModule` cho Koin (bao gồm `GroupViewModel`, `GroupSyncViewModel`, `GroupSyncApiClient`, `GroupSyncSessionStore`).
 - `domain/`: `ExpenseSplitCalculator.kt`, `MinCashFlowOptimizer.kt` (bao gồm `countUniqueRawDebtPairs` tính số cặp nợ duy nhất trước cấn trừ), `GroupSettlementReportBuilder.kt`.
-- `ui/`: `GroupHubScreen.kt`, `GroupFormSheet.kt`, `GroupDetailScreen.kt`, `AddGroupExpenseSheet.kt`, `GroupSettlementSection.kt`, `GroupTimelineSection.kt`, `GroupExportSheet.kt`, và `ui/components/` (`GroupMotionComponents.kt`, `MemberAvatar.kt`, `DebtFlowConnector.kt`).
+- `sync/`: `GroupSyncViewModel.kt`, `GroupSyncApiClient.kt`, `GroupSyncModels.kt`, `GroupSyncSessionStore.kt`, `GoogleOidcSignInHelper.kt`, `GroupPushManager.kt`, `GroupSyncFirebaseMessagingService.kt`, `ProofImageEncoder.kt`, `LinkedGroupWorkspace.kt`, `LinkedGroupSheets.kt`.
+- `ui/`: `GroupHubScreen.kt`, `GroupFormSheet.kt`, `GroupDetailScreen.kt`, `AddGroupExpenseSheet.kt`, `GroupSettlementSection.kt`, `GroupTimelineSection.kt`, `GroupExportSheet.kt`, và `ui/components/` (`GroupMotionComponents.kt`, `GroupErrorBanner.kt`, `MemberAvatar.kt`, `DebtFlowConnector.kt`).
 - Các thành phần UI nâng cao (`002-group-ui-elevation`): đáy cuộn an toàn `GROUP_SCROLL_BOTTOM_CLEARANCE` (`112.dp`) + `GroupBottomFadeScrim`, `formatNonBreakingMoney`, `SlidingSegmentedPill` lò xo trượt mượt, `CleanProgressTrack`, `GroupSettlementDial` với 24 vạch quay, thẻ Hero vị thế `"Tôi"` theo nhóm đang hoạt động, và phản hồi xúc giác `GroupEffect.HapticConfirm`.
 
 ## Kiểm thử đơn vị
