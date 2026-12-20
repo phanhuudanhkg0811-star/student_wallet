@@ -203,6 +203,8 @@ fun StudentWalletMainScreen(
 ) {
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
+    var isGroupDetailVisible by rememberSaveable { mutableStateOf(false) }
+    var groupReturnToRootRequest by rememberSaveable { mutableIntStateOf(0) }
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
     var pendingTransactionDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -231,7 +233,7 @@ fun StudentWalletMainScreen(
 
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
     val showAssistantFab = !isAppLocked &&
-        (showFab || currentRoute == AppRoutes.BUDGET || currentRoute == AppRoutes.GROUP)
+        (showFab || currentRoute == AppRoutes.BUDGET)
     val typingInAssistant = currentRoute == AppRoutes.ASSISTANT_DESTINATION &&
         WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
@@ -294,6 +296,9 @@ fun StudentWalletMainScreen(
                             val returnedToRoot = tab.route == selectedTab &&
                                 navController.popBackStack(tab.route, inclusive = false)
                             if (!returnedToRoot) navigateToTab(tab.route)
+                        } else if (tab.route == AppRoutes.GROUP && isGroupDetailVisible) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            groupReturnToRootRequest++
                         }
                     },
                 )
@@ -350,6 +355,8 @@ fun StudentWalletMainScreen(
             composable(AppRoutes.GROUP) {
                 GroupScreen(
                     isAppLocked = isAppLocked,
+                    returnToRootRequest = groupReturnToRootRequest,
+                    onDetailVisibilityChanged = { isGroupDetailVisible = it },
                     onOpenVietQrPayment = {
                         navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }
                     },
