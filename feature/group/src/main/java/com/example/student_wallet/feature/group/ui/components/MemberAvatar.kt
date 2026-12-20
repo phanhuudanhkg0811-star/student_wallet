@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.R
 
 @Composable
 fun MemberAvatar(
@@ -321,7 +323,10 @@ fun GroupErrorState(
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
             ) {
-                Text(text = "Thử lại", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = stringResource(R.string.group_error_retry),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }

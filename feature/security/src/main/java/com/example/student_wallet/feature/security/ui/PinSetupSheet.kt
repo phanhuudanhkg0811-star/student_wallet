@@ -33,10 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.feature.security.PinDialogMode
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.crypto.PinHasher
 
 private enum class PinFlowStep {
@@ -57,6 +60,7 @@ internal fun PinSetupSheet(
     onSubmitDisable: (currentPin: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var step by remember(mode) {
         mutableStateOf(
             when (mode) {
@@ -104,19 +108,35 @@ internal fun PinSetupSheet(
             ) { currentStep ->
                 val (title, subtitle) = when (currentStep) {
                     PinFlowStep.VERIFY_CURRENT -> when (mode) {
-                        PinDialogMode.DISABLE -> "Tắt khóa PIN 6 số" to "Nhập mã PIN hiện tại để xác nhận tắt khóa"
-                        else -> "Đổi mã PIN 6 số" to "Bước 1/3 · Nhập mã PIN hiện tại"
+                        PinDialogMode.DISABLE -> stringResource(R.string.security_pin_disable_title) to
+                            stringResource(R.string.security_pin_disable_subtitle)
+                        else -> stringResource(R.string.security_pin_change_title) to
+                            stringResource(R.string.security_pin_change_step1)
                     }
                     PinFlowStep.ENTER_NEW -> {
-                        val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 2/3 · " else "Bước 1/2 · "
-                        "Thiết lập mã PIN mới" to "${stepPrefix}Nhập mã PIN gồm 6 chữ số"
+                        stringResource(R.string.security_pin_enter_new_title) to stringResource(
+                            if (mode == PinDialogMode.CHANGE) {
+                                R.string.security_pin_enter_new_step_change
+                            } else {
+                                R.string.security_pin_enter_new_step_create
+                            },
+                        )
                     }
                     PinFlowStep.CONFIRM_NEW -> {
-                        val stepPrefix = if (mode == PinDialogMode.CHANGE) "Bước 3/3 · " else "Bước 2/2 · "
-                        "Xác nhận mã PIN" to "${stepPrefix}Nhập lại đúng mã PIN vừa đặt"
+                        stringResource(R.string.security_pin_confirm_title) to stringResource(
+                            if (mode == PinDialogMode.CHANGE) {
+                                R.string.security_pin_confirm_step_change
+                            } else {
+                                R.string.security_pin_confirm_step_create
+                            },
+                        )
                     }
                 }
-                WalletFeatureHero(label = "Khóa ứng dụng", title = title, description = subtitle) {
+                WalletFeatureHero(
+                    label = stringResource(R.string.security_page_lock),
+                    title = title,
+                    description = subtitle,
+                ) {
                     WalletHeroIcon(Icons.Outlined.Lock)
                 }
             }
@@ -165,7 +185,7 @@ internal fun PinSetupSheet(
                             }
                             PinFlowStep.CONFIRM_NEW -> {
                                 if (next != newPinBuffer) {
-                                    localError = "Mã PIN nhập lại chưa khớp. Vui lòng thử lại."
+                                    localError = context.getString(R.string.security_pin_mismatch)
                                     shakeTrigger++
                                     activeInput = ""
                                 } else {
@@ -188,7 +208,7 @@ internal fun PinSetupSheet(
             )
 
             TextButton(onClick = onDismiss) {
-                Text("Hủy")
+                Text(stringResource(R.string.security_cancel))
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

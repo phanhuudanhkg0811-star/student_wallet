@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
@@ -65,7 +66,6 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -246,7 +246,13 @@ private fun SavingsRing(rate: BigDecimal) {
 }
 
 private fun YearMonth.label(): String = format(DateTimeFormatter.ofPattern("MM/yyyy"))
-internal fun BigDecimal.label(): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).apply {
-    minimumFractionDigits = 1
-    maximumFractionDigits = 1
-}.format(this)
+@Composable
+internal fun BigDecimal.label(): String {
+    val locale = LocalAppLocale.current
+    return remember(this, locale) {
+        NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 1
+            maximumFractionDigits = 1
+        }.format(this)
+    }
+}

@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="security_title">Cài đặt &amp; Bảo mật</string>
     <string name="security_subtitle">Tùy biến giao diện, tiền tệ và xuất báo cáo cá nhân</string>
@@ -14,6 +15,7 @@
     <string name="security_setting_theme">giao diện</string>
     <string name="security_setting_currency">tiền tệ</string>
     <string name="security_setting_dynamic_color">màu động</string>
+    <string name="security_setting_language">ngôn ngữ</string>
     <string name="security_setting_biometric">khóa sinh trắc học</string>
     <string name="security_setting_auto_lock">thời gian tự khóa</string>
     <string name="security_setting_save_failed">Không thể lưu %1$s. Giá trị đã lưu vẫn được giữ; hãy thử lại.</string>
@@ -26,4 +28,244 @@
     <string name="security_roadmap_section">Kỷ luật tài chính</string>
     <string name="security_save_file">Lưu về máy</string>
     <string name="security_share_file">Chia sẻ</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">Quay lại</string>
+    <string name="security_cancel">Hủy</string>
+    <string name="security_close">Đóng</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">Cài đặt</string>
+    <string name="security_page_category_colors">Danh mục</string>
+    <string name="security_page_lock">Khóa ứng dụng</string>
+    <string name="security_page_backup">Sao lưu &amp; khôi phục</string>
+    <string name="security_page_widget">Widget &amp; nhập nhanh</string>
+    <string name="security_page_appearance">Tùy chọn giao diện</string>
+    <string name="security_page_language">Ngôn ngữ</string>
+    <string name="security_page_export">Xuất báo cáo</string>
+
+    <string name="security_menu_personal_wallet">Ví cá nhân</string>
+    <string name="security_menu_stored_on_device">Lưu trên thiết bị</string>
+    <string name="security_menu_group_appearance">Giao diện</string>
+    <string name="security_menu_dark_mode">Chế độ tối</string>
+    <string name="security_menu_dark_mode_subtitle">Áp dụng cho toàn ứng dụng</string>
+    <string name="security_menu_appearance_subtitle">Theo máy và màu hệ thống</string>
+    <string name="security_menu_language_subtitle">Chọn ngôn ngữ hiển thị (10 ngôn ngữ)</string>
+    <string name="security_menu_category_subtitle">Thêm danh mục và chỉnh màu</string>
+    <string name="security_menu_group_finance">Tài chính</string>
+    <string name="security_menu_export_subtitle">Tải xuống báo cáo giao dịch</string>
+    <string name="security_menu_currency_title">Đơn vị hiển thị số dư</string>
+    <string name="security_menu_currency_example">Ví dụ: %1$s</string>
+    <string name="security_menu_audit_title">Nhật ký tài chính</string>
+    <string name="security_menu_audit_subtitle">Điểm kỷ luật và hoạt động</string>
+    <string name="security_menu_group_security">Bảo mật &amp; tiện ích</string>
+    <string name="security_menu_lock_subtitle">PIN 6 số và sinh trắc học</string>
+    <string name="security_menu_backup_subtitle">Tệp ví được mã hóa</string>
+    <string name="security_menu_widget_subtitle">Số dư trên màn hình chính</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">Đa ngôn ngữ</string>
+    <string name="security_language_hero_title">Chọn ngôn ngữ ứng dụng</string>
+    <string name="security_language_hero_description">Thay đổi áp dụng ngay lập tức cho toàn bộ giao diện và widget.</string>
+    <string name="security_language_system_current">Hiện tại theo máy: %1$s</string>
+    <string name="security_language_list_header">Ngôn ngữ hỗ trợ (%1$d)</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">Cá nhân hóa</string>
+    <string name="security_appearance_hero_title">Ví theo cách của bạn</string>
+    <string name="security_appearance_hero_description">Chọn chế độ sáng, tối hoặc màu theo hệ thống.</string>
+    <string name="security_theme_system">Theo máy</string>
+    <string name="security_theme_light">Sáng</string>
+    <string name="security_theme_dark">Tối</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">Dùng bảng màu theo hình nền Android 12+</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">Báo cáo cá nhân</string>
+    <string name="security_export_hero_description">Chọn khoảng thời gian để lưu hoặc chia sẻ giao dịch của bạn.</string>
+    <string name="security_export_period_label">Khoảng thời gian</string>
+    <string name="security_export_period_this_month">Tháng này</string>
+    <string name="security_export_period_last_month">Tháng trước</string>
+    <string name="security_export_period_all_time">Tất cả</string>
+    <string name="security_export_stat_transactions">Giao dịch</string>
+    <string name="security_export_stat_income">Tổng thu</string>
+    <string name="security_export_stat_expense">Tổng chi</string>
+    <string name="security_export_format_label">Định dạng tệp</string>
+    <string name="security_export_empty_hint">Chưa có giao dịch trong kỳ đã chọn. Bạn vẫn có thể xuất báo cáo trống.</string>
+    <string name="security_widget_pin_unsupported">Trình khởi chạy không hỗ trợ ghim tự động. Giữ màn hình chính → Widget → StudentWallet.</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">Bảo mật thiết bị</string>
+    <string name="security_lock_hero_title_on">Đã bật khóa PIN</string>
+    <string name="security_lock_hero_title_off">Bảo vệ ví bằng PIN</string>
+    <string name="security_lock_hero_desc_on">Quản lý sinh trắc học và thời gian tự động khóa.</string>
+    <string name="security_lock_hero_desc_off">Đặt mã PIN 6 số để bảo vệ số dư và lịch sử giao dịch.</string>
+    <string name="security_lock_pin_title">Khóa bằng mã PIN 6 số</string>
+    <string name="security_lock_pin_desc_on">Đã bảo vệ bằng PBKDF2 &amp; Android Keystore</string>
+    <string name="security_lock_pin_desc_off">Bật để bảo vệ số dư và lịch sử giao dịch</string>
+    <string name="security_lock_biometric_title">Mở khóa bằng Sinh trắc học</string>
+    <string name="security_lock_biometric_available">Vân tay hoặc khuôn mặt qua BiometricPrompt</string>
+    <string name="security_lock_biometric_not_enrolled">Thiết bị chưa cài đặt vân tay / khuôn mặt</string>
+    <string name="security_lock_biometric_unavailable">Thiết bị không hỗ trợ phần cứng sinh trắc học</string>
+    <string name="security_lock_biometric_enroll_action">Cài đặt vân tay trên thiết bị</string>
+    <string name="security_lock_auto_label">Tự động khóa khi ẩn ứng dụng</string>
+    <string name="security_lock_timeout_immediate">Ngay lập tức</string>
+    <string name="security_lock_timeout_30s">30 giây</string>
+    <string name="security_lock_timeout_1m">1 phút</string>
+    <string name="security_lock_change_pin">Đổi mã PIN</string>
+    <string name="security_lock_now">Khóa ngay</string>
+
+    <string name="security_biometric_prompt_title">Mở khóa StudentWallet</string>
+    <string name="security_biometric_prompt_subtitle">Xác thực sinh trắc học để tiếp tục</string>
+    <string name="security_biometric_prompt_negative">Dùng mã PIN</string>
+    <string name="security_lock_screen_title">Ví đang khóa</string>
+    <string name="security_lock_screen_desc">Nhập mã PIN 6 số để tiếp tục.</string>
+    <string name="security_lock_pin_incorrect">Mã PIN không đúng (còn %1$d lần thử)</string>
+    <string name="security_lock_keystore_corrupted">Khóa bảo mật thiết bị đã thay đổi. Vui lòng đặt lại khóa PIN.</string>
+    <string name="security_lock_retry_after">Thử lại sau %1$d giây</string>
+    <string name="security_lock_verifying">Đang kiểm tra mã PIN…</string>
+    <string name="security_lock_reset_action">Đặt lại khóa ứng dụng</string>
+    <string name="security_pin_biometric_cd">Mở khóa vân tay</string>
+    <string name="security_pin_backspace_cd">Xóa số</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">Tắt khóa PIN 6 số</string>
+    <string name="security_pin_disable_subtitle">Nhập mã PIN hiện tại để xác nhận tắt khóa</string>
+    <string name="security_pin_change_title">Đổi mã PIN 6 số</string>
+    <string name="security_pin_change_step1">Bước 1/3 · Nhập mã PIN hiện tại</string>
+    <string name="security_pin_enter_new_title">Thiết lập mã PIN mới</string>
+    <string name="security_pin_enter_new_step_change">Bước 2/3 · Nhập mã PIN gồm 6 chữ số</string>
+    <string name="security_pin_enter_new_step_create">Bước 1/2 · Nhập mã PIN gồm 6 chữ số</string>
+    <string name="security_pin_confirm_title">Xác nhận mã PIN</string>
+    <string name="security_pin_confirm_step_change">Bước 3/3 · Nhập lại đúng mã PIN vừa đặt</string>
+    <string name="security_pin_confirm_step_create">Bước 2/2 · Nhập lại đúng mã PIN vừa đặt</string>
+    <string name="security_pin_mismatch">Mã PIN nhập lại chưa khớp. Vui lòng thử lại.</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">Bảo vệ dữ liệu ví</string>
+    <string name="security_backup_hero_desc">Lưu giao dịch, cài đặt và ảnh hóa đơn trong một tệp được mã hóa.</string>
+    <string name="security_backup_wallet_data_title">Dữ liệu trong ví</string>
+    <string name="security_backup_wallet_data_desc">%1$d giao dịch có thể sao lưu. Hãy dùng mật khẩu của tệp .wallet khi khôi phục.</string>
+    <string name="security_backup_processing">Đang xử lý…</string>
+    <string name="security_backup_create_btn">Tạo bản sao lưu</string>
+    <string name="security_backup_restore_btn">Khôi phục từ tệp .wallet</string>
+    <string name="security_backup_pass_too_short">Mật khẩu sao lưu cần tối thiểu %1$d ký tự.</string>
+    <string name="security_backup_pass_mismatch">Mật khẩu xác nhận chưa trùng khớp.</string>
+    <string name="security_backup_create_hero_label">Bản sao mã hóa</string>
+    <string name="security_backup_create_hero_title">Đặt mật khẩu tệp .wallet</string>
+    <string name="security_backup_create_hero_desc">Hãy ghi nhớ mật khẩu để có thể mở tệp khi khôi phục.</string>
+    <string name="security_backup_pass_label">Mật khẩu sao lưu (&gt;= 6 ký tự)</string>
+    <string name="security_backup_pass_confirm_label">Nhập lại mật khẩu</string>
+    <string name="security_backup_restore_step1_label">Bước 1/2</string>
+    <string name="security_backup_restore_step1_title">Kiểm tra bản sao</string>
+    <string name="security_backup_restore_step1_desc">Nhập mật khẩu để giải mã và xem trước dữ liệu.</string>
+    <string name="security_backup_selected_file">Tệp đã chọn: %1$s</string>
+    <string name="security_backup_restore_pass_label">Mật khẩu bản sao lưu</string>
+    <string name="security_backup_restore_pass_too_short">Vui lòng nhập mật khẩu tối thiểu %1$d ký tự.</string>
+    <string name="security_backup_inspect_btn">Kiểm tra &amp; Xem trước</string>
+    <string name="security_backup_unknown_time">Không rõ thời gian</string>
+    <string name="security_backup_restore_step2_title">Bước 2/2 · Xem trước bản sao lưu</string>
+    <string name="security_backup_verified_title">Đã xác thực AES-256 &amp; SHA-256</string>
+    <string name="security_backup_verified_checksum">Checksum: %1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">Tệp</string>
+    <string name="security_backup_info_created">Ngày tạo</string>
+    <string name="security_backup_info_transactions">Giao dịch</string>
+    <string name="security_backup_info_transactions_val">%1$d giao dịch</string>
+    <string name="security_backup_info_categories">Danh mục</string>
+    <string name="security_backup_info_categories_val">%1$d danh mục</string>
+    <string name="security_backup_info_receipts">Ảnh hóa đơn</string>
+    <string name="security_backup_info_receipts_val">%1$d ảnh</string>
+    <string name="security_backup_info_settings">Cài đặt kèm theo</string>
+    <string name="security_backup_restore_warning">Xác nhận khôi phục sẽ thay thế toàn bộ dữ liệu giao dịch, danh mục, ảnh hóa đơn và giao diện/tiền tệ hiện tại. Khóa PIN trên máy không bị thay đổi.</string>
+    <string name="security_backup_confirm_restore_btn">Xác nhận khôi phục</string>
+    <string name="security_backup_hide_pass">Ẩn mật khẩu</string>
+    <string name="security_backup_show_pass">Hiện mật khẩu</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">Xanh ngọc</string>
+    <string name="security_cat_swatch_blue">Xanh lam</string>
+    <string name="security_cat_swatch_amber">Hổ phách</string>
+    <string name="security_cat_swatch_clay">Đất nung</string>
+    <string name="security_cat_add_btn">Thêm danh mục</string>
+    <string name="security_cat_save_error">Không lưu được màu danh mục. Hãy thử lại.</string>
+    <string name="security_cat_color_for">Màu cho %1$s</string>
+    <string name="security_cat_name_label">Tên danh mục</string>
+    <string name="security_cat_type_expense">Khoản chi</string>
+    <string name="security_cat_type_income">Khoản thu</string>
+    <string name="security_cat_new_color_label">Màu danh mục mới</string>
+    <string name="security_cat_create_error">Không tạo được danh mục. Hãy thử lại.</string>
+    <string name="security_cat_save_btn">Lưu danh mục</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">Màn hình chính Android</string>
+    <string name="security_widget_hero_title">Ví ngay trên widget</string>
+    <string name="security_widget_hero_desc">Xem số dư và ghi giao dịch nhanh từ màn hình chính.</string>
+    <string name="security_widget_preview_title">Xem trước với số dư minh họa</string>
+    <string name="security_widget_balance_short">Số dư ví</string>
+    <string name="security_widget_quick_add_cd">Ghi nhanh</string>
+    <string name="security_widget_spent_today_sample">Chi hôm nay · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">Ngân sách tháng · 42%%</string>
+    <string name="security_widget_tap_plus_hint">Chạm nút + để mở hộp thoại ghi nhanh.</string>
+    <string name="security_widget_pin_btn">Ghim widget lên màn hình chính</string>
+    <string name="security_widget_today_prefix">Hôm nay: %1$s</string>
+    <string name="security_widget_add_short">+ Thêm</string>
+    <string name="security_widget_available_balance">Số dư khả dụng</string>
+    <string name="security_widget_quick_spend">+ Chi nhanh</string>
+    <string name="security_widget_spent_today_label">Chi hôm nay</string>
+    <string name="security_widget_month_reference">Chi tháng / Tham chiếu</string>
+    <string name="security_widget_month_limit">Chi tháng / Hạn mức</string>
+    <string name="security_widget_status_ok">An toàn</string>
+    <string name="security_widget_status_warn">Sắp chạm ngưỡng</string>
+    <string name="security_widget_status_bad">Vượt ngân sách</string>
+    <string name="security_quickadd_saved_toast">Đã lưu %1$s · Đã cập nhật Widget</string>
+    <string name="security_quickadd_header">Ghi nhanh vào ví</string>
+    <string name="security_quickadd_expense">Chi tiêu</string>
+    <string name="security_quickadd_income">Thu nhập</string>
+    <string name="security_quickadd_amount_label">Số tiền (%1$s)</string>
+    <string name="security_quickadd_amount_placeholder">Ví dụ: 35000</string>
+    <string name="security_quickadd_category">Danh mục</string>
+    <string name="security_quickadd_note_label">Ghi chú ngắn (tùy chọn)</string>
+    <string name="security_quickadd_save_btn">Lưu giao dịch</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">Tháng trước</string>
+    <string name="security_audit_next_month">Tháng sau</string>
+    <string name="security_audit_month_format">Tháng %1$s/%2$d</string>
+    <string name="security_audit_sample_toggle">Xem dữ liệu mẫu minh họa</string>
+    <string name="security_audit_score_label">Điểm kỷ luật</string>
+    <string name="security_audit_breakdown_title">Điểm thành phần</string>
+    <string name="security_audit_score_savings">Cân đối thu chi</string>
+    <string name="security_audit_score_consistency">Ghi chép đều đặn</string>
+    <string name="security_audit_score_stability">Chi tiêu ổn định</string>
+    <string name="security_audit_score_streak">Chuỗi ngày liên tiếp</string>
+    <string name="security_audit_points_format">%1$d / %2$d đ</string>
+    <string name="security_audit_heatmap_title">Hoạt động chi tiêu · 12 tuần</string>
+    <string name="security_audit_day_detail_header">Ngày %1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">Chi: %1$s · Thu: %2$s (%3$d GD)</string>
+    <string name="security_audit_day_hint">Chạm vào bất kỳ ô ngày nào trên biểu đồ để xem chi tiết Thu/Chi.</string>
+    <string name="security_audit_metrics_title">Thống kê kỷ luật trong tháng</string>
+    <string name="security_audit_no_spend_days">Ngày không chi (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d ngày</string>
+    <string name="security_audit_longest_streak">Chuỗi ghi chép dài nhất</string>
+    <string name="security_audit_savings_rate">Tỷ lệ tiết kiệm</string>
+    <string name="security_audit_avg_active_day">TB ngày có chi</string>
+    <string name="security_audit_day_mon">T2</string>
+    <string name="security_audit_day_tue">T3</string>
+    <string name="security_audit_day_wed">T4</string>
+    <string name="security_audit_day_thu">T5</string>
+    <string name="security_audit_day_fri">T6</string>
+    <string name="security_audit_day_sat">T7</string>
+    <string name="security_audit_day_sun">CN</string>
+    <string name="security_audit_heat_none">Không chi</string>
+    <string name="security_audit_heat_low">Chi nhẹ</string>
+    <string name="security_audit_heat_medium">Vừa phải</string>
+    <string name="security_audit_heat_high">Chi cao</string>
+    <string name="security_audit_heat_peak">Đột biến</string>
+    <string name="security_audit_grade_no_data">Chưa có dữ liệu</string>
+    <string name="security_audit_grade_excellent">Kỷ luật xuất sắc</string>
+    <string name="security_audit_grade_good">Kỷ luật tốt</string>
+    <string name="security_audit_grade_fair">Cần chú ý</string>
+    <string name="security_audit_grade_needs_improvement">Cảnh báo chi tiêu</string>
 </resources>

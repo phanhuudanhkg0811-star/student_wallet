@@ -19,7 +19,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.security.R
 
 @Composable
 internal fun BackupRestoreCard(
@@ -31,16 +33,16 @@ internal fun BackupRestoreCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
         WalletFeatureHero(
-            label = "AES-256 · .wallet",
-            title = "Bảo vệ dữ liệu ví",
-            description = "Lưu giao dịch, cài đặt và ảnh hóa đơn trong một tệp được mã hóa.",
+            label = stringResource(R.string.security_backup_hero_label),
+            title = stringResource(R.string.security_backup_hero_title),
+            description = stringResource(R.string.security_backup_hero_desc),
         ) {
             WalletHeroIcon(Icons.Outlined.Shield)
         }
         WalletSettingsCard {
-            Text("Dữ liệu trong ví", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.security_backup_wallet_data_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "$transactionCount giao dịch có thể sao lưu. Hãy dùng mật khẩu của tệp .wallet khi khôi phục.",
+                text = stringResource(R.string.security_backup_wallet_data_desc, transactionCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -61,7 +63,7 @@ internal fun BackupRestoreCard(
                 Icon(Icons.Outlined.FileUpload, null, Modifier.size(20.dp))
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (isBusy) "Đang xử lý…" else "Tạo bản sao lưu")
+            Text(stringResource(if (isBusy) R.string.security_backup_processing else R.string.security_backup_create_btn))
         }
         OutlinedButton(
             onClick = onRestoreBackupClick,
@@ -71,7 +73,7 @@ internal fun BackupRestoreCard(
         ) {
             Icon(Icons.Outlined.Restore, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Khôi phục từ tệp .wallet")
+            Text(stringResource(R.string.security_backup_restore_btn))
         }
     }
 }

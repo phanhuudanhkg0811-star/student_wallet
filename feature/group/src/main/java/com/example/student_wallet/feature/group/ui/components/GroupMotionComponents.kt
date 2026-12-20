@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -56,8 +57,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.GroupType
+import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.GroupDetailTab
+import com.example.student_wallet.feature.group.R
+import com.example.student_wallet.feature.group.TimelineTypeFilter
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -271,7 +277,7 @@ fun GroupSettlementDial(
     activeColor: Color = MaterialTheme.financeColors.heroGlow,
     trackColor: Color = Color.White.copy(alpha = 0.18f),
     textColor: Color = Color.White,
-    subtitle: String = "Tất toán",
+    subtitle: String = stringResource(R.string.group_dial_subtitle_settled),
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     var revealed by remember { mutableStateOf(reducedMotion) }
@@ -388,4 +394,45 @@ fun GroupSettlementDial(
             )
         }
     }
+}
+
+@Composable
+internal fun GroupType.localizedLabel(): String = when (this) {
+    GroupType.ROOMMATE -> stringResource(R.string.group_type_roommate)
+    GroupType.TRAVEL -> stringResource(R.string.group_type_travel)
+    GroupType.CUSTOM -> stringResource(R.string.group_type_custom)
+}
+
+@Composable
+internal fun SplitMode.localizedLabel(): String = when (this) {
+    SplitMode.EQUAL -> stringResource(R.string.group_split_equal)
+    SplitMode.PERCENTAGE -> stringResource(R.string.group_split_percentage)
+    SplitMode.FIXED -> stringResource(R.string.group_split_fixed_short)
+    SplitMode.BY_ITEM -> stringResource(R.string.group_split_by_item)
+}
+
+@Composable
+internal fun GroupDetailTab.localizedLabel(): String = when (this) {
+    GroupDetailTab.OVERVIEW -> stringResource(R.string.group_tab_overview)
+    GroupDetailTab.SETTLE -> stringResource(R.string.group_tab_settle)
+    GroupDetailTab.TIMELINE -> stringResource(R.string.group_tab_timeline)
+    GroupDetailTab.MEMBERS -> stringResource(R.string.group_tab_members)
+}
+
+@Composable
+internal fun TimelineTypeFilter.localizedLabel(): String = when (this) {
+    TimelineTypeFilter.ALL -> stringResource(R.string.group_timeline_filter_all)
+    TimelineTypeFilter.EXPENSE -> stringResource(R.string.group_timeline_filter_expense)
+    TimelineTypeFilter.SETTLEMENT -> stringResource(R.string.group_timeline_filter_settlement)
+    TimelineTypeFilter.REVERT -> stringResource(R.string.group_timeline_filter_revert)
+}
+
+@Composable
+internal fun formatMemberDisplayName(
+    displayName: String,
+    isCurrentUser: Boolean,
+): String = if (isCurrentUser) {
+    stringResource(R.string.group_member_current_user_format, displayName)
+} else {
+    displayName
 }

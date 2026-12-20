@@ -35,8 +35,10 @@ import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.assistant.R
 
 @Composable
 fun SuggestionChipsRow(
@@ -44,6 +46,7 @@ fun SuggestionChipsRow(
     enabled: Boolean,
     onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    labelFor: @Composable (String) -> String = { it },
 ) {
     Row(
         modifier = modifier
@@ -56,7 +59,7 @@ fun SuggestionChipsRow(
             SuggestionChip(
                 onClick = { onClick(suggestion) },
                 enabled = enabled,
-                label = { Text(suggestion) },
+                label = { Text(labelFor(suggestion)) },
             )
         }
     }
@@ -74,20 +77,30 @@ fun AssistantInputBar(
     modifier: Modifier = Modifier,
 ) {
     val raw = composer.text.toString()
-    val canSend = enabled && raw.isNotBlank() && raw.trim().length <= CloudInputGuard.MAX_CHARS
-    val hint by produceState<String?>(null, raw) {
+    val trimmedLength = raw.trim().length
+    val overLimit = trimmedLength > CloudInputGuard.MAX_CHARS
+    val canSend = enabled && raw.isNotBlank() && !overLimit
+    val overLimitHint = if (overLimit) {
+        stringResource(R.string.assistant_input_max_chars, CloudInputGuard.MAX_CHARS, trimmedLength)
+    } else {
+        null
+    }
+    val moneyHint by produceState<String?>(null, raw) {
         value = null
-        if (raw.trim().length > CloudInputGuard.MAX_CHARS) {
-            value = "Tối đa 300 ký tự · ${raw.trim().length}/300"
-        } else if (raw.length >= 3 && raw.length <= CloudInputGuard.MAX_CHARS) {
+        if (raw.trim().length <= CloudInputGuard.MAX_CHARS && raw.length >= 3) {
             delay(110)
             value = withContext(Dispatchers.Default) { moneyPreview(raw) }
         }
     }
+    val hint = overLimitHint ?: moneyHint
     hint?.let { preview ->
-        Text(preview, style = MaterialTheme.typography.labelLarge,
-            color = if (raw.length > CloudInputGuard.MAX_CHARS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            maxLines = 2, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp))
+        Text(
+            preview,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (overLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp),
+        )
     }
     Row(
         modifier = modifier
@@ -100,7 +113,15 @@ fun AssistantInputBar(
             state = composer,
             enabled = enabled,
             modifier = Modifier.weight(1f).focusRequester(inputFocus),
-            placeholder = { Text(if (quickEntry) "Tên khoản và số tiền" else "Nhắn cho trợ lý…") },
+            placeholder = {
+                Text(
+                    if (quickEntry) {
+                        stringResource(R.string.assistant_input_placeholder_quick)
+                    } else {
+                        stringResource(R.string.assistant_input_placeholder)
+                    },
+                )
+            },
             shape = RoundedCornerShape(28.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -110,7 +131,11 @@ fun AssistantInputBar(
             trailingIcon = if (voiceAvailable) {
                 {
                     IconButton(onClick = onMic, enabled = enabled) {
-                        Icon(Icons.Filled.Mic, contentDescription = "Nói để nhập", tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Filled.Mic,
+                            contentDescription = stringResource(R.string.assistant_input_voice_desc),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             } else null,
@@ -119,7 +144,10 @@ fun AssistantInputBar(
             onKeyboardAction = { if (canSend) onSend() },
         )
         FilledIconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(48.dp)) {
-            Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = "Gửi")
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = stringResource(R.string.assistant_input_send_desc),
+            )
         }
     }
 }

@@ -23,8 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.scanner.R
 
 /**
  * Screen frame used inside the scanner module. Window insets are zero because the app level
@@ -50,7 +52,7 @@ fun ScannerScaffold(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(R.string.scanner_cd_back),
                         )
                     }
                 },
@@ -60,15 +62,16 @@ fun ScannerScaffold(
         },
         bottomBar = bottomBar,
         snackbarHost = {
+            val viewImageLabel = stringResource(R.string.scanner_action_view_image)
             SnackbarHost(snackbarHostState) { data ->
-                if (data.visuals.actionLabel == "Xem ảnh") {
+                if (data.visuals.actionLabel == viewImageLabel) {
                     Snackbar(
                         modifier = Modifier.padding(12.dp),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         action = {
                             TextButton(onClick = data::performAction) {
-                                Text("Xem ảnh", color = MaterialTheme.colorScheme.onPrimary)
+                                Text(viewImageLabel, color = MaterialTheme.colorScheme.onPrimary)
                             }
                         },
                     ) {

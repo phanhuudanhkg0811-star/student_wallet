@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +66,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.camera.CameraPermissionGate
 import com.example.student_wallet.feature.scanner.common.camera.CameraPreview
 import com.example.student_wallet.feature.scanner.common.camera.ScanFrame
@@ -139,16 +141,19 @@ fun ReceiptCaptureRoute(
     }
 
     ScannerScaffold(
-        title = "Chụp hóa đơn",
+        title = stringResource(R.string.scanner_capture_title),
         onBack = onBack,
         snackbarHostState = snackbarHostState,
     ) { padding ->
         CameraPermissionGate(
-            rationale = "Ứng dụng cần quyền camera để chụp hóa đơn. " +
-                "Bạn vẫn có thể chọn ảnh có sẵn trong thư viện.",
+            rationale = stringResource(R.string.scanner_capture_camera_rationale),
             modifier = Modifier.padding(padding),
             fallback = {
-                GalleryButton(state = state, onIntent = viewModel::onIntent, label = "Chọn ảnh có sẵn")
+                GalleryButton(
+                    state = state,
+                    onIntent = viewModel::onIntent,
+                    label = stringResource(R.string.scanner_action_pick_existing_image),
+                )
                 if (state.phase == CapturePhase.IMPORTING) CircularProgressIndicator()
             },
         ) {
@@ -298,16 +303,15 @@ private fun Viewfinder(
                 }
             }
             CameraStatus.UNAVAILABLE -> Text(
-                text = "Không khởi động được camera trên thiết bị này. " +
-                    "Hãy chọn ảnh hóa đơn từ thư viện.",
+                text = stringResource(R.string.scanner_capture_camera_unavailable),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(24.dp),
             )
         }
         val busyLabel = when (state.phase) {
-            CapturePhase.CAPTURING -> "Đang chụp…"
-            CapturePhase.IMPORTING -> "Đang mở ảnh…"
+            CapturePhase.CAPTURING -> stringResource(R.string.scanner_capture_capturing)
+            CapturePhase.IMPORTING -> stringResource(R.string.scanner_capture_importing)
             else -> null
         }
         if (busyLabel != null) {
@@ -381,8 +385,8 @@ private fun CaptureControls(
                 IconButton(
                     onClick = { onIntent(CaptureIntent.GalleryClicked) },
                     enabled = state.canPickFromGallery,
-                ) { Icon(Icons.Filled.PhotoLibrary, "Chọn ảnh từ thư viện") }
-                Text("Thư viện", style = MaterialTheme.typography.labelMedium)
+                ) { Icon(Icons.Filled.PhotoLibrary, stringResource(R.string.scanner_capture_cd_gallery)) }
+                Text(stringResource(R.string.scanner_capture_gallery_short), style = MaterialTheme.typography.labelMedium)
             }
             Box(contentAlignment = Alignment.Center) {
                 FilledIconButton(
@@ -391,7 +395,11 @@ private fun CaptureControls(
                     modifier = Modifier.size(78.dp)
                         .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape).padding(6.dp),
                 ) {
-                    Icon(Icons.Filled.PhotoCamera, "Chụp", modifier = Modifier.size(30.dp))
+                    Icon(
+                        Icons.Filled.PhotoCamera,
+                        stringResource(R.string.scanner_capture_cd_shutter),
+                        modifier = Modifier.size(30.dp),
+                    )
                 }
                 if (state.autoCaptureEnabled && state.canShoot) {
                     CircularProgressIndicator(
@@ -401,14 +409,15 @@ private fun CaptureControls(
                     )
                 }
             }
+            val autoCaptureDesc = stringResource(R.string.scanner_capture_cd_auto_capture)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Switch(
                     checked = state.autoCaptureEnabled,
                     enabled = state.canShoot,
-                    modifier = Modifier.semantics { contentDescription = "Tự chụp khi ảnh nét" },
+                    modifier = Modifier.semantics { contentDescription = autoCaptureDesc },
                     onCheckedChange = { onIntent(CaptureIntent.AutoCaptureToggled(it)) },
                 )
-                Text("Tự chụp", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.scanner_capture_auto_short), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -424,15 +433,19 @@ private fun SharpnessPanel(
         state.autoPhase == AutoCapturePhase.FIRED &&
         state.phase == CapturePhase.IDLE
     val message = when {
-        sharpness == null -> "Đưa hóa đơn vào khung"
-        !state.autoCaptureEnabled -> if (state.isSharp) "Ảnh đã rõ" else "Chạm vào hóa đơn để lấy nét"
-        isPaused -> "Tự động chụp đang tạm dừng"
-        !state.receiptVisible && state.isSharp -> "Đưa phần có chữ vào khung hoặc chụp tay"
+        sharpness == null -> stringResource(R.string.scanner_capture_guide_frame)
+        !state.autoCaptureEnabled -> if (state.isSharp) {
+            stringResource(R.string.scanner_capture_guide_sharp)
+        } else {
+            stringResource(R.string.scanner_capture_guide_tap_focus)
+        }
+        isPaused -> stringResource(R.string.scanner_capture_guide_paused)
+        !state.receiptVisible && state.isSharp -> stringResource(R.string.scanner_capture_guide_show_text)
         else -> when (state.autoPhase) {
-            AutoCapturePhase.WARMING_UP -> "Đưa hóa đơn vào khung"
-            AutoCapturePhase.TOO_BLURRY -> "Giữ máy ổn định hoặc chạm để lấy nét"
-            AutoCapturePhase.STABILIZING -> "Giữ yên máy…"
-            AutoCapturePhase.FIRED -> "Đã đủ nét"
+            AutoCapturePhase.WARMING_UP -> stringResource(R.string.scanner_capture_guide_frame)
+            AutoCapturePhase.TOO_BLURRY -> stringResource(R.string.scanner_capture_guide_blurry)
+            AutoCapturePhase.STABILIZING -> stringResource(R.string.scanner_capture_guide_stabilizing)
+            AutoCapturePhase.FIRED -> stringResource(R.string.scanner_capture_guide_ready)
         }
     }
 
@@ -449,7 +462,7 @@ private fun SharpnessPanel(
         )
         if (isPaused) {
             TextButton(onClick = { onIntent(CaptureIntent.RearmClicked) }) {
-                Text("Bật lại tự động chụp")
+                Text(stringResource(R.string.scanner_capture_rearm_auto))
             }
         }
     }
@@ -461,9 +474,9 @@ private fun FlashControls(
     onIntent: (CaptureIntent) -> Unit,
 ) {
     val (label, icon) = when (state.flash) {
-        FlashSetting.OFF -> "Flash: tắt" to Icons.Filled.FlashOff
-        FlashSetting.AUTO -> "Flash: tự động" to Icons.Filled.FlashAuto
-        FlashSetting.ON -> "Flash: bật" to Icons.Filled.FlashOn
+        FlashSetting.OFF -> stringResource(R.string.scanner_capture_flash_off) to Icons.Filled.FlashOff
+        FlashSetting.AUTO -> stringResource(R.string.scanner_capture_flash_auto) to Icons.Filled.FlashAuto
+        FlashSetting.ON -> stringResource(R.string.scanner_capture_flash_on) to Icons.Filled.FlashOn
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AssistChip(
@@ -476,7 +489,7 @@ private fun FlashControls(
             modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
             selected = state.torchOn,
             onClick = { onIntent(CaptureIntent.TorchToggled(!state.torchOn)) },
-            label = { Text("Đèn pin") },
+            label = { Text(stringResource(R.string.scanner_capture_torch)) },
             leadingIcon = { Icon(Icons.Filled.FlashlightOn, contentDescription = null) },
         )
     }
@@ -487,7 +500,7 @@ private fun GalleryButton(
     state: CaptureUiState,
     onIntent: (CaptureIntent) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Chọn ảnh",
+    label: String = stringResource(R.string.scanner_action_pick_image),
 ) {
     OutlinedButton(
         onClick = { onIntent(CaptureIntent.GalleryClicked) },

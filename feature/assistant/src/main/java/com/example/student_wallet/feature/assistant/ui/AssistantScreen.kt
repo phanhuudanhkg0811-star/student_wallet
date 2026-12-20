@@ -60,11 +60,13 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.ui.components.AssistantInputBar
 import com.example.student_wallet.feature.assistant.ui.components.AssistantMascot
@@ -143,12 +145,14 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói câu hỏi hoặc khoản chi của bạn")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.assistant_voice_prompt))
         }
         try {
             speechLauncher.launch(intent)
         } catch (e: ActivityNotFoundException) {
-            scope.launch { snackbarHostState.showSnackbar("Thiết bị không hỗ trợ nhập giọng nói") }
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.assistant_voice_not_supported))
+            }
         }
     }
 
@@ -188,10 +192,13 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                title = { Text("Trợ lý AI") },
+                title = { Text(stringResource(R.string.assistant_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.assistant_back),
+                        )
                     }
                 },
                 actions = {
@@ -202,7 +209,7 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         },
                         enabled = !state.isThinking && state.busyMessage == null,
                     ) {
-                        Text("Thống kê nhanh")
+                        Text(stringResource(R.string.assistant_quick_stats_title))
                     }
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
@@ -239,7 +246,11 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                     welcomeMessage?.let { welcome ->
                         item(key = welcome.id) {
                             AssistantWelcome(
-                                message = welcome.text,
+                                message = if (welcome.text == AssistantDefaults.WELCOME_TEXT) {
+                                    stringResource(R.string.assistant_welcome_subtitle)
+                                } else {
+                                    welcome.text
+                                },
                                 motionEnabled = motionEnabled,
                                 typing = typing,
                                 quickEntry = quickEntry,
@@ -304,14 +315,15 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
                         if (conversation.isNotEmpty()) {
                             SuggestionChipsRow(
                                 suggestions = buildList {
-                                    if (state.canUndo) add("Hoàn tác sửa")
+                                    if (state.canUndo) add(CHIP_UNDO)
                                     addAll(state.suggestions)
-                                    add("Gợi ý món")
-                                    add("Bắt đầu lại")
+                                    add(CHIP_MEAL_SUGGESTIONS)
+                                    add(CHIP_RESTART)
                                 }.distinct(),
                                 enabled = !state.isThinking && state.busyMessage == null,
+                                labelFor = { localizedSuggestionLabel(it) },
                                 onClick = { suggestion ->
-                                    if (suggestion == "Gợi ý món") {
+                                    if (suggestion == CHIP_MEAL_SUGGESTIONS) {
                                         keyboard?.hide()
                                         onIntent(AssistantUiIntent.OpenMealSuggestions)
                                     } else {
@@ -384,4 +396,28 @@ private fun AssistantContent(viewModel: AssistantViewModel, onBack: () -> Unit) 
             onDismiss = { onIntent(AssistantUiIntent.DismissMealSuggestions) },
         )
     }
+}
+
+private const val CHIP_UNDO = "Hoàn tác sửa"
+private const val CHIP_MEAL_SUGGESTIONS = "Gợi ý món"
+private const val CHIP_RESTART = "Bắt đầu lại"
+
+@Composable
+private fun localizedSuggestionLabel(command: String): String = when (command) {
+    CHIP_UNDO -> stringResource(R.string.assistant_chip_undo)
+    CHIP_MEAL_SUGGESTIONS -> stringResource(R.string.assistant_chip_meal_suggestions)
+    CHIP_RESTART -> stringResource(R.string.assistant_chip_restart)
+    "Chi tiêu tháng này" -> stringResource(R.string.assistant_suggestion_spending_this_month)
+    "So với tháng trước" -> stringResource(R.string.assistant_suggestion_compare_last_month)
+    "Ăn trưa 35k" -> stringResource(R.string.assistant_suggestion_lunch_35k)
+    "Tiêu nhiều nhất vào gì" -> stringResource(R.string.assistant_suggestion_top_spending)
+    "Hủy" -> stringResource(R.string.assistant_action_cancel)
+    "Còn tháng trước?" -> stringResource(R.string.assistant_suggestion_what_about_last_month)
+    "Còn tháng này?" -> stringResource(R.string.assistant_suggestion_what_about_this_month)
+    "Lập kế hoạch tháng tới" -> stringResource(R.string.assistant_quick_stats_plan_next_month)
+    "Dự báo cuối tháng" -> stringResource(R.string.assistant_quick_stats_month_forecast)
+    "Khoản chi định kỳ" -> stringResource(R.string.assistant_quick_stats_recurring_spending)
+    "Vì sao tăng?" -> stringResource(R.string.assistant_suggestion_why_increased)
+    "Nếu giảm 20%?" -> stringResource(R.string.assistant_suggestion_if_cut_20)
+    else -> command
 }

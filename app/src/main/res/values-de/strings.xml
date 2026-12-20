@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">Student mit Blick über die Stadt von einer Dachterrasse</string>
+    <string name="welcome_title">Mehr Kontrolle</string>
+    <string name="welcome_title_accent">über dein Geld.</string>
+    <string name="welcome_description">Erfasse Ausgaben, teile Kosten mit Freunden und spare für das, was zählt.</string>
+    <string name="welcome_continue">Loslegen</string>
+    <string name="welcome_privacy">Daten werden auf dem Gerät gespeichert</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_transactions">Buchungen</string>
+    <string name="nav_budget">Budget</string>
+    <string name="nav_group">Gruppen</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="fab_add_transaction">Buchung hinzufügen</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">Hallo!</string>
+    <string name="home_open_settings">Einstellungen öffnen</string>
+    <string name="home_balance_period">Verfügbares Guthaben · Monat %1$d</string>
+    <string name="home_shortcut_scan_receipt">Beleg scannen</string>
+    <string name="home_shortcut_scan_qr">QR scannen</string>
+    <string name="home_shortcut_split_group">Gruppe teilen</string>
+    <string name="home_shortcut_savings">Spartöpfe</string>
+    <string name="home_recent_transactions">Letzte Buchungen</string>
+    <string name="home_see_all">Alle ansehen</string>
+    <string name="home_no_transactions">Noch keine Buchungen</string>
+    <string name="home_monthly_budget">Monatsbudget</string>
+    <string name="home_details">Details</string>
+    <string name="home_budget_remaining">Übrig</string>
+    <string name="home_budget_exceeded">Limit überschritten</string>
+    <string name="home_budget_reference_limit">Referenzlimit</string>
+    <string name="home_budget_monthly_limit">Monatslimit</string>
+    <string name="home_budget_percent_used">%1$d%% verbraucht</string>
+    <string name="home_budget_spent">Ausgegeben</string>
+    <string name="home_spending_by_category">Ausgaben nach Kategorie</string>
+    <string name="home_no_monthly_expenses">Diesen Monat noch keine Ausgaben</string>
+    <string name="home_savings_goal">Sparziel</string>
+    <string name="home_manage">Verwalten</string>
+    <string name="home_no_savings_goal">Noch keine Spartöpfe</string>
+    <string name="home_goal_progress">Zielfortschritt</string>
+    <string name="home_goal_reached">Ziel erreicht</string>
+    <string name="home_goal_remaining">Noch %1$s</string>
+    <string name="home_goal_saved">Gespart</string>
+    <string name="home_goal_target">Ziel</string>
+</resources>

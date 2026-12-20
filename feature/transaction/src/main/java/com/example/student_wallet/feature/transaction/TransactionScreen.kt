@@ -42,6 +42,7 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.transaction.recurring.RecurringSheet
@@ -64,7 +65,6 @@ import com.example.student_wallet.feature.transaction.ui.resourceId
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
@@ -255,6 +255,10 @@ internal fun TransactionContent(
         ?: remember(rows, zone) { LedgerSummary(rows, zone) }
     val groups = summary.groups
     val largeText = LocalDensity.current.fontScale > 1.2f
+    val appLocale = LocalAppLocale.current
+    val dateHeaderFormatter = remember(appLocale) {
+        DateTimeFormatter.ofPattern("EEEE, dd/MM/yyyy", appLocale)
+    }
     LazyColumn(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = if (largeText) 8.dp else 18.dp),
@@ -369,7 +373,7 @@ internal fun TransactionContent(
                         Text(when (date) {
                             today -> stringResource(R.string.transaction_today)
                             today.minusDays(1) -> stringResource(R.string.transaction_yesterday)
-                            else -> date.format(DateTimeFormatter.ofPattern("EEEE, dd/MM/yyyy", Locale.forLanguageTag("vi-VN")))
+                            else -> date.format(dateHeaderFormatter)
                         }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
                     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.*
 import org.koin.compose.viewmodel.koinViewModel
@@ -206,8 +207,8 @@ private fun ImportMapping(file: Statement, map: Mapping, state: ImportState, cha
             val options = state.categories.filter { it.type == type }
             val id = if (expense) map.expenseId else map.incomeId
             val category = options.find { it.id == id }
-            LedgerPicker(type.label(), category?.name
-                ?: stringResource(R.string.transaction_confirm), options, { it.name },
+            LedgerPicker(type.label(), category?.let { localizedCategoryName(it.name) }
+                ?: stringResource(R.string.transaction_confirm), options, { localizedCategoryName(it.name) },
                 selected = category, selectedColorHex = category?.colorHex,
                 optionIcon = { CategoryOptionIcon(it) },
                 enabled = !state.busy) {

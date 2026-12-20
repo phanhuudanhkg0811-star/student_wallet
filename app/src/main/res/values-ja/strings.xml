@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">屋上から街を眺める学生のイラスト</string>
+    <string name="welcome_title">自分のお金を、</string>
+    <string name="welcome_title_accent">もっと主体的に。</string>
+    <string name="welcome_description">支出の記録、友達との割り勘、大切な目標のための貯金をこれ一つで。</string>
+    <string name="welcome_continue">はじめる</string>
+    <string name="welcome_privacy">データは端末内に保存されます</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">ウォレット</string>
+    <string name="nav_transactions">取引</string>
+    <string name="nav_budget">予算</string>
+    <string name="nav_group">グループ</string>
+    <string name="nav_settings">設定</string>
+    <string name="fab_add_transaction">取引を追加</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">こんにちは！</string>
+    <string name="home_open_settings">設定を開く</string>
+    <string name="home_balance_period">利用可能残高 · %1$d月</string>
+    <string name="home_shortcut_scan_receipt">レシート読取</string>
+    <string name="home_shortcut_scan_qr">QR読取</string>
+    <string name="home_shortcut_split_group">割り勘</string>
+    <string name="home_shortcut_savings">貯金箱</string>
+    <string name="home_recent_transactions">最近の取引</string>
+    <string name="home_see_all">すべて見る</string>
+    <string name="home_no_transactions">取引はまだありません</string>
+    <string name="home_monthly_budget">今月の予算</string>
+    <string name="home_details">詳細</string>
+    <string name="home_budget_remaining">残り</string>
+    <string name="home_budget_exceeded">上限超過</string>
+    <string name="home_budget_reference_limit">目安上限</string>
+    <string name="home_budget_monthly_limit">月間上限</string>
+    <string name="home_budget_percent_used">%1$d%% 使用済み</string>
+    <string name="home_budget_spent">支出済み</string>
+    <string name="home_spending_by_category">カテゴリ別支出</string>
+    <string name="home_no_monthly_expenses">今月の支出はまだありません</string>
+    <string name="home_savings_goal">貯金目標</string>
+    <string name="home_manage">管理</string>
+    <string name="home_no_savings_goal">貯金箱はまだありません</string>
+    <string name="home_goal_progress">目標の進捗</string>
+    <string name="home_goal_reached">目標達成</string>
+    <string name="home_goal_remaining">残り %1$s</string>
+    <string name="home_goal_saved">貯蓄済み</string>
+    <string name="home_goal_target">目標</string>
+</resources>

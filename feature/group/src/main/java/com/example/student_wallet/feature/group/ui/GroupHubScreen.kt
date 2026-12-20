@@ -83,6 +83,7 @@ import com.example.student_wallet.feature.group.ui.components.GroupShimmerCard
 import com.example.student_wallet.feature.group.ui.components.MemberAvatarStack
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import kotlin.math.roundToInt
 
 /**
@@ -151,7 +152,7 @@ fun GroupHubScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Tạo nhóm",
+                        text = stringResource(R.string.group_action_create_short),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                     )
@@ -307,7 +308,7 @@ private fun GroupHubHeroCard(
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
-                            text = "$activeGroupCount nhóm",
+                            text = stringResource(R.string.group_hero_active_count, activeGroupCount),
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                         )
@@ -504,7 +505,7 @@ private fun GroupHubCard(
                                     modifier = Modifier.size(11.dp),
                                 )
                                 Text(
-                                    text = "Lưu trữ",
+                                    text = stringResource(R.string.group_badge_archived),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -513,7 +514,12 @@ private fun GroupHubCard(
                     }
                 }
                 Text(
-                    text = "${group.groupType.displayLabel} · ${activeMembers.size} thành viên · ${summary.activeExpenseCount} khoản",
+                    text = stringResource(
+                        R.string.group_hub_card_meta,
+                        group.groupType.localizedLabel(),
+                        activeMembers.size,
+                        summary.activeExpenseCount,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -544,9 +550,15 @@ private fun GroupHubCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 val debtText = if (summary.remainingUnsettledDebt > 0L) {
-                    "Còn nợ ${formatNonBreakingMoney(summary.remainingUnsettledDebt, currency)}"
+                    stringResource(
+                        R.string.group_hub_card_remaining_debt,
+                        formatNonBreakingMoney(summary.remainingUnsettledDebt, currency),
+                    )
                 } else {
-                    "Đã cân bằng 0\u00A0đ"
+                    stringResource(
+                        R.string.group_hub_card_settled_zero,
+                        formatNonBreakingMoney(0L, currency),
+                    )
                 }
                 Text(
                     text = debtText,

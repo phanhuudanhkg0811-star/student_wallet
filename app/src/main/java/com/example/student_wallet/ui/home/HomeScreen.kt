@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -24,9 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.R
 import com.example.student_wallet.core.domain.budget.MonthlyBudget
 import com.example.student_wallet.core.domain.budget.WalletDay
 import com.example.student_wallet.core.domain.budget.observeCurrentMonthlyBudget
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
@@ -38,6 +41,8 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import com.example.student_wallet.core.ui.components.BalanceCard
 import com.example.student_wallet.core.ui.components.WalletLogo
+import com.example.student_wallet.core.ui.locale.LocalAppLanguage
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.security.widget.WidgetSummaryCalculator
 import org.koin.compose.koinInject
@@ -162,7 +167,7 @@ private fun HomeScreenContent(
                 balance = summary.currentBalance,
                 monthlyIncome = summary.monthIncome,
                 monthlyExpense = summary.monthExpense,
-                periodLabel = "Số dư khả dụng · Tháng ${today.monthValue}",
+                periodLabel = stringResource(R.string.home_balance_period, today.monthValue),
                 currency = currency,
             )
         }
@@ -171,13 +176,23 @@ private fun HomeScreenContent(
         }
         item {
             Column {
-                HomeSectionLabel("Giao dịch gần đây", "Xem tất cả", colors, onOpenTransaction)
+                HomeSectionLabel(
+                    stringResource(R.string.home_recent_transactions),
+                    stringResource(R.string.home_see_all),
+                    colors,
+                    onOpenTransaction,
+                )
                 HomeRecentTransactions(recentItems, currency, colors, onOpenTransaction, onOpenTransactionDetail)
             }
         }
         item {
             Column {
-                HomeSectionLabel("Ngân sách tháng", "Chi tiết", colors, onOpenBudget)
+                HomeSectionLabel(
+                    stringResource(R.string.home_monthly_budget),
+                    stringResource(R.string.home_details),
+                    colors,
+                    onOpenBudget,
+                )
                 HomeBudgetPanel(
                     spent = summary.monthExpense,
                     limit = summary.budgetLimit,
@@ -225,6 +240,18 @@ internal fun monthlyHomeSpending(
 
 @Composable
 private fun HomeGreeting(today: LocalDate, colors: HomeColors, onOpenSecurity: () -> Unit) {
+    val activeLocale = LocalAppLocale.current
+    val activeLanguage = LocalAppLanguage.current
+    val formattedDate = remember(today, activeLocale, activeLanguage) {
+        val formatter = when (activeLanguage) {
+            AppLanguage.VI -> headingDateFormat
+            AppLanguage.JA, AppLanguage.ZH_CN -> DateTimeFormatter.ofPattern("M月d日 (E)", activeLocale)
+            AppLanguage.KO -> DateTimeFormatter.ofPattern("M월 d일 (E)", activeLocale)
+            else -> DateTimeFormatter.ofPattern("EEEE, d MMM", activeLocale)
+        }
+        formatter.format(today).replaceFirstChar { it.titlecase(activeLocale) }
+    }
+    val openSettingsDesc = stringResource(R.string.home_open_settings)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -232,12 +259,12 @@ private fun HomeGreeting(today: LocalDate, colors: HomeColors, onOpenSecurity: (
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                headingDateFormat.format(today).replaceFirstChar { it.titlecase(vietLocale) },
+                formattedDate,
                 color = colors.muted,
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                "Chào bạn!",
+                stringResource(R.string.home_greeting),
                 modifier = Modifier.semantics { heading() },
                 color = colors.ink,
                 style = MaterialTheme.typography.headlineSmall,
@@ -246,7 +273,7 @@ private fun HomeGreeting(today: LocalDate, colors: HomeColors, onOpenSecurity: (
         }
         IconButton(
             onClick = onOpenSecurity,
-            modifier = Modifier.semantics { contentDescription = "Mở cài đặt" },
+            modifier = Modifier.semantics { contentDescription = openSettingsDesc },
         ) { WalletLogo(Modifier.size(36.dp)) }
     }
 }

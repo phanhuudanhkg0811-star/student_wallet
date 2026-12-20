@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">식비</string>
+    <string name="core_category_housing">주거 &amp; 공과금</string>
+    <string name="core_category_transport">교통</string>
+    <string name="core_category_shopping">장보기 / 쇼핑</string>
+    <string name="core_category_entertainment">여가</string>
+    <string name="core_category_study">학업</string>
+    <string name="core_category_allowance">용돈 / 급여</string>
+    <string name="core_category_coffee">카페</string>
+    <string name="core_category_income">수입</string>
+    <string name="core_category_uncategorized">미분류</string>
+    <string name="core_category_other">기타 카테고리</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · 이번 달 %2$d%% 저축</string>
+    <string name="core_balance_trend_deficit">이번 달 지출이 수입보다 %1$s 초과</string>
+    <string name="core_balance_trend_spent">이번 달 지출 %1$s</string>
+    <string name="core_balance_show">잔액 표시</string>
+    <string name="core_balance_hide">잔액 숨기기</string>
+    <string name="core_balance_hidden_trend">현금 흐름 세부 정보가 숨겨져 있습니다</string>
+    <string name="core_balance_income">수입</string>
+    <string name="core_balance_expense">지출</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">%1$d%% 초과</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">메모 없음</string>
+    <string name="core_payment_cash">현금</string>
+    <string name="core_payment_bank_transfer">계좌이체</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">기타</string>
+    <string name="core_placeholder_features">이 모듈의 기능:</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">기기 언어 따르기</string>
+    <string name="core_lang_system_short">시스템</string>
+    <string name="core_lang_vi">베트남어</string>
+    <string name="core_lang_en">영어</string>
+    <string name="core_lang_ja">일본어</string>
+    <string name="core_lang_ko">한국어</string>
+    <string name="core_lang_zh_cn">중국어(간체)</string>
+    <string name="core_lang_th">태국어</string>
+    <string name="core_lang_fr">프랑스어</string>
+    <string name="core_lang_de">독일어</string>
+    <string name="core_lang_es">스페인어</string>
+    <string name="core_lang_pt">포르투갈어</string>
+</resources>

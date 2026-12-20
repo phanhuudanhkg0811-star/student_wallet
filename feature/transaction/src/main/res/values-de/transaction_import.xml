@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">Kontoauszug importieren</string>
+    <string name="transaction_import_title">CSV (UTF-8) oder XLSX</string>
+    <string name="transaction_import_hint">Die erste Zeile enthält die Spaltennamen.\nMax. 5 MB und 5.000 Buchungen.\nDaten werden auf dem Gerät verarbeitet.</string>
+    <string name="transaction_import_pick">Datei wählen</string>
+    <string name="transaction_import_error">Auszug konnte nicht gelesen werden. Prüfe Format, Spaltenköpfe und Dateilimits.</string>
+    <string name="transaction_import_access_failure">Datei konnte nicht geöffnet werden. Wähle sie erneut aus und erteile den Zugriff.</string>
+    <string name="transaction_import_invalid_failure">Ungültige oder nicht unterstützte Datei. Prüfe den Inhalt und wähle sie erneut.</string>
+    <string name="transaction_import_unexpected_failure">Fehler beim Verarbeiten des Auszugs. Wähle die Datei erneut, um es noch einmal zu versuchen.</string>
+    <string name="transaction_import_date">Buchungsdatum</string>
+    <string name="transaction_import_skip">Überspringen</string>
+    <string name="transaction_import_choose">Spalte wählen</string>
+    <string name="transaction_import_mapping">Wähle unterschiedliche Spalten für Datum, Betrag und Notiz.</string>
+    <string name="transaction_import_signed">Nach Vorzeichen</string>
+    <string name="transaction_import_sign">Negative Beträge sind Ausgaben, positive sind Einnahmen.</string>
+    <string name="transaction_import_rules">Buchungen werden als Überweisung gespeichert. Fehlen Uhrzeiten im Auszug, prüfe mögliche Duplikate.</string>
+    <string name="transaction_import_summary">Gültig %1$d · Duplikate %2$d · Fehler %3$d</string>
+    <string name="transaction_import_totals">Geplanter Import</string>
+    <string name="transaction_import_file_rows">Gesamte Datei · %1$d Zeilen</string>
+    <string name="transaction_import_replace">Datei wechseln</string>
+    <string name="transaction_import_settings">Spalten und Kategorien</string>
+    <string name="transaction_import_suspects">Duplikate</string>
+    <string name="transaction_import_errors">Fehler</string>
+    <string name="transaction_import_no_rows">Keine Zeilen in dieser Gruppe.</string>
+    <string name="transaction_import_prev">Vorherige Seite</string>
+    <string name="transaction_import_next">Nächste Seite</string>
+    <string name="transaction_import_page">Seite %1$d / %2$d</string>
+    <string name="transaction_import_range">Seitenzahl (1–%1$d)</string>
+    <string name="transaction_import_details">Buchungsdetails</string>
+    <string name="transaction_import_row">Zeile %1$d</string>
+    <string name="transaction_import_bad_date">Ungültiges Datum (dd/MM/yyyy oder yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">Mögliches Duplikat</string>
+    <string name="transaction_import_save">Import bestätigen (%1$d)</string>
+    <string name="transaction_import_retry_save">Erneut speichern (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">Erfolgreich importiert · %1$d Buchung</item>
+        <item quantity="other">Erfolgreich importiert · %1$d Buchungen</item>
+    </plurals>
+    <string name="transaction_import_keep">Diese Zeile trotzdem importieren</string>
+    <string name="transaction_import_report">Persönlicher Bericht · Behält ursprüngliche Kategorien und Zahlungsarten bei.</string>
+    <string name="transaction_import_currency">Die Währung des Berichts weicht vom Wallet ab. Prüfe Datei und Währungseinstellungen.</string>
+    <string name="transaction_import_long_note">Notiz ist länger als 500 Zeichen. Kürze sie in der Datei vor dem Import.</string>
+    <string name="transaction_future">Zukünftige Buchung · Noch nicht in aktuellen Ausgaben enthalten</string>
+    <string name="transaction_missing_receipt">Belegfoto auf dem Gerät nicht gefunden.</string>
+    <string name="transaction_wait_undo">Warte, bis die Rückgängig-Frist abgelaufen ist, um zu importieren.</string>
+</resources>

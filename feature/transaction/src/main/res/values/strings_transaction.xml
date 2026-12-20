@@ -112,4 +112,8 @@
     <string name="transaction_trends_surplus">Thu vượt chi</string>
     <string name="transaction_trends_balanced">Thu chi cân bằng</string>
     <string name="transaction_trends_record_count">%1$d giao dịch</string>
+    <string name="transaction_discard_title">Bỏ thay đổi chưa lưu?</string>
+    <string name="transaction_discard_message">Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.</string>
+    <string name="transaction_continue_editing">Tiếp tục sửa</string>
+    <string name="transaction_discard_changes">Bỏ thay đổi</string>
 </resources>

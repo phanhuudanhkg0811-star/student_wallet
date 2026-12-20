@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,13 +33,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.assistant.R
+import com.example.student_wallet.feature.assistant.ui.QuickStatsSection
 import com.example.student_wallet.feature.assistant.ui.QuickStatsShortcut
 
+private data class AnalysisShortcut(val query: String, @StringRes val labelRes: Int)
+
 private val shortcutsBySection = QuickStatsShortcut.entries.groupBy(QuickStatsShortcut::section)
+private val analysisShortcuts = listOf(
+    AnalysisShortcut("Dòng tiền ròng tháng này", R.string.assistant_quick_stats_net_cashflow),
+    AnalysisShortcut("Phân tích chi tiêu cùng kỳ", R.string.assistant_quick_stats_period_analysis),
+    AnalysisShortcut("Khoản chi bất thường", R.string.assistant_quick_stats_unusual_spending),
+    AnalysisShortcut("Dự báo cuối tháng", R.string.assistant_quick_stats_month_forecast),
+    AnalysisShortcut("Khoản chi định kỳ", R.string.assistant_quick_stats_recurring_spending),
+    AnalysisShortcut("Nếu giảm 20% tiền ăn tháng này?", R.string.assistant_quick_stats_cut_food_20),
+    AnalysisShortcut("Lập kế hoạch tháng tới", R.string.assistant_quick_stats_plan_next_month),
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,12 +78,12 @@ internal fun QuickStatsSheet(
         ) {
             item {
                 Text(
-                    "Thống kê nhanh",
+                    stringResource(R.string.assistant_quick_stats_title),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    "Tính từ giao dịch trong sổ trên máy",
+                    stringResource(R.string.assistant_quick_stats_subtitle),
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
@@ -77,7 +92,7 @@ internal fun QuickStatsSheet(
             for ((section, shortcuts) in shortcutsBySection) {
                 item(key = section.name) {
                     Text(
-                        section.title,
+                        localizedSectionTitle(section),
                         modifier = Modifier.padding(top = 14.dp, bottom = 4.dp).semantics { heading() },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.titleSmall,
@@ -88,41 +103,66 @@ internal fun QuickStatsSheet(
                 }
             }
             item {
-                Text("Phân tích & kế hoạch", style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 14.dp))
+                Text(
+                    stringResource(R.string.assistant_quick_stats_section_analysis_plan),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
             }
-            items(listOf("Dòng tiền ròng tháng này", "Phân tích chi tiêu cùng kỳ", "Khoản chi bất thường",
-                "Dự báo cuối tháng", "Khoản chi định kỳ", "Nếu giảm 20% tiền ăn tháng này?", "Lập kế hoạch tháng tới")) { question ->
-                Text(question, modifier = Modifier.fillMaxWidth().clickable { onSelect(question) }.padding(vertical = 15.dp))
+            items(analysisShortcuts, key = { it.query }) { shortcut ->
+                Text(
+                    stringResource(shortcut.labelRes),
+                    modifier = Modifier.fillMaxWidth().clickable { onSelect(shortcut.query) }.padding(vertical = 15.dp),
+                )
             }
             if (cloudCallsToday != null) {
                 item {
                     HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
                     Text(
-                        "Gemini hôm nay · $cloudCallsToday/$dailyCloudLimit lượt",
+                        stringResource(R.string.assistant_quick_stats_cloud_usage, cloudCallsToday, dailyCloudLimit),
                         modifier = Modifier.padding(top = 12.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Text("Còn ${(dailyCloudLimit - cloudCallsToday).coerceAtLeast(0)} lượt trên máy · Gồm cả lượt lỗi",
-                        style = MaterialTheme.typography.bodySmall)
-                    Text(tokens?.let { "Đã ghi nhận $it token hôm nay" } ?: "Chưa có số liệu token hôm nay",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(
+                            R.string.assistant_quick_stats_cloud_remaining,
+                            (dailyCloudLimit - cloudCallsToday).coerceAtLeast(0),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        tokens?.let { stringResource(R.string.assistant_quick_stats_tokens_recorded, it) }
+                            ?: stringResource(R.string.assistant_quick_stats_tokens_none),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     if (consent != null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Dùng Gemini cho câu khó", modifier = Modifier.weight(1f))
+                            Text(
+                                stringResource(R.string.assistant_quick_stats_use_cloud_toggle),
+                                modifier = Modifier.weight(1f),
+                            )
                             androidx.compose.material3.Switch(checked = consent, onCheckedChange = setConsent)
                         }
                         if (consent) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Gửi nhãn tác vụ trước trong phiên này", modifier = Modifier.weight(1f))
+                                Text(
+                                    stringResource(R.string.assistant_quick_stats_share_label_toggle),
+                                    modifier = Modifier.weight(1f),
+                                )
                                 androidx.compose.material3.Switch(checked = shareLabel, onCheckedChange = onShare)
                             }
-                            Text("Tùy chọn này chỉ bổ sung nhãn như “chi tiêu” hoặc “lập ngân sách”. Không gửi lại tin nhắn cũ hay số liệu trong sổ.",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                stringResource(R.string.assistant_quick_stats_share_label_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Text("Khi bật, câu hỏi khó được gửi đến Gemini để phân loại. Hãy bỏ thông tin riêng tư trước khi gửi.",
-                            style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.assistant_quick_stats_use_cloud_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -164,6 +204,24 @@ private fun QuickStatsRow(shortcut: QuickStatsShortcut, onClick: () -> Unit) {
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-        Text(shortcut.question, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(localizedShortcutLabel(shortcut), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+@Composable
+private fun localizedSectionTitle(section: QuickStatsSection): String = when (section) {
+    QuickStatsSection.STATISTICS -> stringResource(R.string.assistant_quick_stats_section_statistics)
+    QuickStatsSection.COMPARISON -> stringResource(R.string.assistant_quick_stats_section_comparison)
+    QuickStatsSection.HISTORY -> stringResource(R.string.assistant_quick_stats_section_history)
+}
+
+@Composable
+private fun localizedShortcutLabel(shortcut: QuickStatsShortcut): String = when (shortcut) {
+    QuickStatsShortcut.TODAY_SPENDING -> stringResource(R.string.assistant_quick_stats_today_spending)
+    QuickStatsShortcut.MONTHLY_INCOME -> stringResource(R.string.assistant_quick_stats_monthly_income)
+    QuickStatsShortcut.MONTHLY_FOOD_SPENDING -> stringResource(R.string.assistant_quick_stats_monthly_food_spending)
+    QuickStatsShortcut.TOP_CATEGORIES -> stringResource(R.string.assistant_quick_stats_top_categories)
+    QuickStatsShortcut.MONTH_COMPARISON -> stringResource(R.string.assistant_quick_stats_month_comparison)
+    QuickStatsShortcut.RECENT_TRANSACTIONS -> stringResource(R.string.assistant_quick_stats_recent_transactions)
+    QuickStatsShortcut.WEEK_SPENDING -> stringResource(R.string.assistant_quick_stats_week_spending)
 }

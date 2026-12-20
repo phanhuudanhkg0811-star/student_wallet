@@ -22,4 +22,5 @@ data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val currency: CurrencyOption = CurrencyOption.VND,
     val dynamicColor: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
 )

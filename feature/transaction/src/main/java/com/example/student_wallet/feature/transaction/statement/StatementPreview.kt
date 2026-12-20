@@ -29,6 +29,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.*
@@ -170,12 +171,13 @@ internal fun StatementRow(
                 }
             }
             if (tx != null) {
+                val categoryDisplay = localizedCategoryName(tx.categoryName)
                 val income = tx.type == TransactionType.INCOME
                 val amount = MoneyFormatter.formatSigned(tx.amount, income, currency)
                 val tone = if (income) colors.primary else MaterialTheme.financeColors.expense
                 Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tx.note.ifBlank { tx.categoryName }, Modifier.weight(1f),
+                        Text(tx.note.ifBlank { categoryDisplay }, Modifier.weight(1f),
                             maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -183,34 +185,34 @@ internal fun StatementRow(
                     }
                     Text(amount, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = tone)
-                if (tx.note.isNotBlank()) {
-                    Text("${tx.categoryEmoji} ${tx.categoryName}",
-                        maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    if (tx.note.isNotBlank()) {
+                        Text("${tx.categoryEmoji} $categoryDisplay",
+                            maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    if (expanded) {
+                        val time = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).format(timeFormat)
+                        Text("$time · ${tx.paymentMethod.label()}", style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 var categoryMenu by remember(row.number) { mutableStateOf(false) }
-                val categoryLabel = stringResource(R.string.transaction_import_category_selector, tx.categoryName)
+                val categoryLabel = stringResource(R.string.transaction_import_category_selector, categoryDisplay)
                 Box {
                     TextButton(
                         onClick = { categoryMenu = true },
                         enabled = enabled,
                         modifier = Modifier.semantics { contentDescription = categoryLabel },
-                    ) { Text(stringResource(R.string.transaction_import_category, tx.categoryEmoji, tx.categoryName)) }
+                    ) { Text(stringResource(R.string.transaction_import_category, tx.categoryEmoji, categoryDisplay)) }
                     DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                         categories.filter { it.type == tx.type }.forEach { category ->
                             DropdownMenuItem(
-                                text = { Text("${category.emoji} ${category.name}") },
+                                text = { Text("${category.emoji} ${localizedCategoryName(category.name)}") },
                                 onClick = {
                                     categoryMenu = false
                                     chooseCategory(row.number, category.id)
                                 },
                             )
                         }
-                    }
-                }
-                if (expanded) {
-                        val time = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).format(timeFormat)
-                        Text("$time · ${tx.paymentMethod.label()}", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (tx.timestampEpochMillis > System.currentTimeMillis()) {

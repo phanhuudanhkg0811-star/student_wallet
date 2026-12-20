@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,7 +59,9 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
+import com.example.student_wallet.feature.scanner.common.ui.localizedScannerCategoryName
 
 @Composable
 internal fun TransactionFormFields(
@@ -68,7 +71,7 @@ internal fun TransactionFormFields(
     validationAttempt: Int,
     noteLabel: String,
     detectedTotal: Long? = null,
-    inspectLabel: String = "Xem ảnh gốc",
+    inspectLabel: String = stringResource(R.string.scanner_action_view_original_image),
     onInspectTotal: (() -> Unit)? = null,
     readingAmount: Boolean = false,
     categoryRequired: Boolean = false,
@@ -102,7 +105,7 @@ internal fun TransactionFormFields(
                             Modifier.weight(1f).clickable(onClick = onInspectTotal).padding(vertical = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text("Số tiền ghi sổ", style = MaterialTheme.typography.labelMedium,
+                            Text(stringResource(R.string.scanner_form_amount_label), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(MoneyFormatter.format(amount), style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold)
@@ -111,15 +114,23 @@ internal fun TransactionFormFields(
                                 Icon(Icons.Filled.Search, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
                                 Text(
                                     if (amount == detectedTotal) inspectLabel
-                                    else "$inspectLabel · ${MoneyFormatter.format(detectedTotal)}",
+                                    else stringResource(
+                                        R.string.scanner_form_inspect_with_amount,
+                                        inspectLabel,
+                                        MoneyFormatter.format(detectedTotal),
+                                    ),
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
                         }
                         TextButton(onClick = { editing = true }) {
-                            Icon(Icons.Filled.Edit, "Sửa số tiền", Modifier.size(18.dp))
-                            Text(" Sửa")
+                            Icon(
+                                Icons.Filled.Edit,
+                                stringResource(R.string.scanner_form_cd_edit_amount),
+                                Modifier.size(18.dp),
+                            )
+                            Text(" " + stringResource(R.string.scanner_action_edit))
                         }
                     }
                 } else {
@@ -130,8 +141,8 @@ internal fun TransactionFormFields(
                         onValueChange = {
                             onDraftChange(draft.copy(amountText = it))
                         },
-                        label = { Text("Số tiền ghi sổ") },
-                        placeholder = { Text("Nhập số tiền (đ)") },
+                        label = { Text(stringResource(R.string.scanner_form_amount_label)) },
+                        placeholder = { Text(stringResource(R.string.scanner_form_amount_placeholder)) },
                         visualTransformation = AmountTransformation,
                         textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         trailingIcon = { Icon(Icons.Filled.Edit, null, tint = MaterialTheme.colorScheme.primary) },
@@ -146,18 +157,20 @@ internal fun TransactionFormFields(
                         modifier = Modifier.fillMaxWidth().focusRequester(requester),
                     )
                     if (onInspectTotal != null && detectedTotal != null) {
-                        TextButton(onClick = onInspectTotal) { Text("Ảnh gốc · ${MoneyFormatter.format(detectedTotal)}") }
+                        TextButton(onClick = onInspectTotal) {
+                            Text(stringResource(R.string.scanner_form_original_image_amount, MoneyFormatter.format(detectedTotal)))
+                        }
                     }
                 }
                 if (readingAmount) {
                     Text(
-                        "Đang đọc số tiền…",
+                        stringResource(R.string.scanner_form_reading_amount),
                         modifier = Modifier.padding(vertical = 6.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (amountError) InputError(DraftError.INVALID_AMOUNT.message)
+                if (amountError) InputError(stringResource(R.string.scanner_error_invalid_amount))
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 TransactionType.entries.forEachIndexed { index, type ->
@@ -167,15 +180,32 @@ internal fun TransactionFormFields(
                             if (draft.type != type) onDraftChange(draft.copy(type = type, categoryId = null))
                         },
                         shape = SegmentedButtonDefaults.itemShape(index, TransactionType.entries.size),
-                    ) { Text(if (type == TransactionType.EXPENSE) "Chi" else "Thu") }
+                    ) {
+                        Text(
+                            stringResource(
+                                if (type == TransactionType.EXPENSE) {
+                                    R.string.scanner_form_type_expense
+                                } else {
+                                    R.string.scanner_form_type_income
+                                },
+                            ),
+                        )
+                    }
                 }
             }
             Column(Modifier.bringIntoViewRequester(categoryTarget)) {
                 FormRow(
-                    if (categoryRequired && category == null) "Danh mục (bắt buộc)" else "Danh mục",
-                    category?.let { "${it.emoji} ${it.name}" } ?: "Chọn danh mục",
+                    stringResource(
+                        if (categoryRequired && category == null) {
+                            R.string.scanner_form_category_required
+                        } else {
+                            R.string.scanner_form_category
+                        },
+                    ),
+                    category?.let { "${it.emoji} ${localizedScannerCategoryName(it.name)}" }
+                        ?: stringResource(R.string.scanner_form_category_placeholder),
                 ) { choosingCategory = true }
-                if (categoryError) InputError(DraftError.MISSING_CATEGORY.message)
+                if (categoryError) InputError(stringResource(R.string.scanner_error_missing_category))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             TextField(
@@ -190,15 +220,15 @@ internal fun TransactionFormFields(
                 onDraftChange(draft.copy(timestampEpochMillis = it))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FormRow("Thanh toán", draft.paymentMethod.label()) { choosingPayment = true }
+            FormRow(stringResource(R.string.scanner_form_payment), draft.paymentMethod.label()) { choosingPayment = true }
         }
     }
     if (choosingCategory) {
         val options = categories.filter { it.type == draft.type }
-        ChooseValue("Danh mục", { choosingCategory = false }) {
-            if (options.isEmpty()) Text("Chưa có danh mục cho loại giao dịch này.")
+        ChooseValue(stringResource(R.string.scanner_form_category), { choosingCategory = false }) {
+            if (options.isEmpty()) Text(stringResource(R.string.scanner_form_no_categories))
             options.forEach { option ->
-                Choice("${option.emoji} ${option.name}", option.id == draft.categoryId) {
+                Choice("${option.emoji} ${localizedScannerCategoryName(option.name)}", option.id == draft.categoryId) {
                     onDraftChange(draft.copy(categoryId = option.id))
                     choosingCategory = false
                 }
@@ -206,7 +236,7 @@ internal fun TransactionFormFields(
         }
     }
     if (choosingPayment) {
-        ChooseValue("Phương thức thanh toán", { choosingPayment = false }) {
+        ChooseValue(stringResource(R.string.scanner_form_payment_method_title), { choosingPayment = false }) {
             PaymentMethod.entries.forEach { method ->
                 Choice(method.label(), method == draft.paymentMethod) {
                     onDraftChange(draft.copy(paymentMethod = method))
@@ -257,7 +287,7 @@ private fun ChooseValue(title: String, onClose: () -> Unit, choices: @Composable
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), content = choices) },
-        confirmButton = { TextButton(onClick = onClose) { Text("Đóng") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.scanner_action_close)) } },
     )
 }
 
@@ -268,7 +298,13 @@ private fun Choice(value: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        if (selected) Icon(Icons.Filled.Check, "Đã chọn", tint = MaterialTheme.colorScheme.primary)
+        if (selected) {
+            Icon(
+                Icons.Filled.Check,
+                stringResource(R.string.scanner_cd_selected),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -276,7 +312,7 @@ private fun Choice(value: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DateField(timestampEpochMillis: Long, onDateChange: (Long) -> Unit) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
-    FormRow("Ngày", DraftDates.format(timestampEpochMillis), Icons.Filled.CalendarMonth) {
+    FormRow(stringResource(R.string.scanner_form_date), DraftDates.format(timestampEpochMillis), Icons.Filled.CalendarMonth) {
         showPicker = true
     }
     if (showPicker) {
@@ -293,10 +329,10 @@ private fun DateField(timestampEpochMillis: Long, onDateChange: (Long) -> Unit) 
                         }
                         showPicker = false
                     },
-                ) { Text("Chọn") }
+                ) { Text(stringResource(R.string.scanner_action_select)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text("Hủy") }
+                TextButton(onClick = { showPicker = false }) { Text(stringResource(R.string.scanner_action_cancel)) }
             },
         ) {
             DatePicker(state = pickerState)
@@ -304,9 +340,10 @@ private fun DateField(timestampEpochMillis: Long, onDateChange: (Long) -> Unit) 
     }
 }
 
+@Composable
 internal fun PaymentMethod.label(): String = when (this) {
-    PaymentMethod.CASH -> "Tiền mặt"
-    PaymentMethod.BANK_TRANSFER -> "Chuyển khoản"
-    PaymentMethod.MOMO -> "MoMo"
-    PaymentMethod.OTHER -> "Khác"
+    PaymentMethod.CASH -> stringResource(R.string.scanner_payment_cash)
+    PaymentMethod.BANK_TRANSFER -> stringResource(R.string.scanner_payment_bank_transfer)
+    PaymentMethod.MOMO -> stringResource(R.string.scanner_payment_momo)
+    PaymentMethod.OTHER -> stringResource(R.string.scanner_payment_other)
 }

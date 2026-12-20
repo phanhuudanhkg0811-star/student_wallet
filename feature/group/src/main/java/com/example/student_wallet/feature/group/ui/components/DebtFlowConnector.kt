@@ -35,12 +35,14 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.R
 
 /**
  * Custom Compose Canvas directional debt connector (`Debtor ──[amount]──▶ Creditor`)
@@ -129,7 +131,11 @@ private fun RoleHaloAvatar(
             MemberAvatar(member = member, size = 38.dp)
         }
         Text(
-            text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+            text = if (member.isCurrentUser) {
+                stringResource(R.string.group_member_current_user_format, member.displayName)
+            } else {
+                member.displayName
+            },
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,

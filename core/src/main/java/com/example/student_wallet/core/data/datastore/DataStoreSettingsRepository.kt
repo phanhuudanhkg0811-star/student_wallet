@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.student_wallet.core.data.locale.AppLocaleManager
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -31,10 +33,12 @@ class DataStoreSettingsRepository(
                 ?.let { runCatching { CurrencyOption.valueOf(it) }.getOrNull() }
                 ?: CurrencyOption.VND
             val dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: false
+            val language = AppLanguage.fromStorageName(prefs[KEY_LANGUAGE])
             UserSettings(
                 themeMode = theme,
                 currency = currency,
                 dynamicColor = dynamicColor,
+                language = language,
             )
         }
 
@@ -56,9 +60,17 @@ class DataStoreSettingsRepository(
         }
     }
 
+    override suspend fun setLanguage(language: AppLanguage) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[KEY_LANGUAGE] = language.name
+        }
+        AppLocaleManager.saveLanguage(context, language)
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_CURRENCY = stringPreferencesKey("currency")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val KEY_LANGUAGE = stringPreferencesKey("app_language")
     }
 }

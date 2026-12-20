@@ -85,7 +85,7 @@ internal fun GroupExportSheetContent(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Tạo tệp ngoại tuyến ngay trên thiết bị, bao gồm số dư từng thành viên và đề xuất trả nợ tối ưu.",
+                text = stringResource(R.string.group_export_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -98,15 +98,15 @@ internal fun GroupExportSheetContent(
             when (format) {
                 ExportFormat.PDF -> {
                     icon = Icons.Rounded.PictureAsPdf
-                    subtitle = "Trình bày đẹp, sẵn sàng in hoặc gửi Zalo / Messenger"
+                    subtitle = stringResource(R.string.group_export_pdf_subtitle)
                 }
                 ExportFormat.XLSX -> {
                     icon = Icons.Rounded.TableChart
-                    subtitle = "Bảng tính Excel chuẩn để đối soát chi tiết từng khoản"
+                    subtitle = stringResource(R.string.group_export_xlsx_subtitle)
                 }
                 ExportFormat.CSV -> {
                     icon = Icons.Rounded.Description
-                    subtitle = "Tệp văn bản UTF-8 nhẹ, tương thích mọi ứng dụng"
+                    subtitle = stringResource(R.string.group_export_csv_subtitle)
                 }
             }
             FinoraCard(
@@ -182,12 +182,12 @@ internal fun GroupExportSheetContent(
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Đang xuất báo cáo…")
+                Text(stringResource(R.string.group_export_in_progress))
             } else {
                 Icon(Icons.Rounded.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Xuất & Chia sẻ ${state.selectedFormat.displayLabel}",
+                    text = stringResource(R.string.group_export_share_action, state.selectedFormat.displayLabel),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }

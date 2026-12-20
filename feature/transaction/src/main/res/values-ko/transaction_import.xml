@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">거래내역 가져오기</string>
+    <string name="transaction_import_title">CSV (UTF-8) 또는 XLSX</string>
+    <string name="transaction_import_hint">첫 번째 행은 열 제목이어야 합니다.\n최대 5 MB, 5,000건까지 지원합니다.\n데이터는 기기 내에서 처리됩니다.</string>
+    <string name="transaction_import_pick">파일 선택</string>
+    <string name="transaction_import_error">거래내역을 읽을 수 없습니다. 파일 형식, 헤더 및 용량 제한을 확인해 주세요.</string>
+    <string name="transaction_import_access_failure">거래내역 파일을 열 수 없습니다. 파일을 다시 선택하고 접근 권한을 허용해 주세요.</string>
+    <string name="transaction_import_invalid_failure">유효하지 않거나 지원되지 않는 파일입니다. 내용을 확인한 뒤 다시 선택해 주세요.</string>
+    <string name="transaction_import_unexpected_failure">거래내역 처리 중 오류가 발생했습니다. 파일을 다시 선택해 시도해 주세요.</string>
+    <string name="transaction_import_date">거래 날짜</string>
+    <string name="transaction_import_skip">건너뛰기</string>
+    <string name="transaction_import_choose">열 선택</string>
+    <string name="transaction_import_mapping">날짜, 금액, 메모에 각각 다른 열을 선택해 주세요.</string>
+    <string name="transaction_import_signed">부호 기준</string>
+    <string name="transaction_import_sign">음수는 지출, 양수는 수입으로 처리됩니다.</string>
+    <string name="transaction_import_rules">거래는 계좌이체로 저장됩니다. 내역에 시간이 없는 경우 중복 의심 항목을 확인해 주세요.</string>
+    <string name="transaction_import_summary">유효 %1$d · 중복 %2$d · 오류 %3$d</string>
+    <string name="transaction_import_totals">가져오기 예정</string>
+    <string name="transaction_import_file_rows">전체 파일 · %1$d행</string>
+    <string name="transaction_import_replace">파일 변경</string>
+    <string name="transaction_import_settings">데이터 열 및 카테고리</string>
+    <string name="transaction_import_suspects">중복 의심</string>
+    <string name="transaction_import_errors">오류</string>
+    <string name="transaction_import_no_rows">이 그룹에 해당하는 행이 없습니다.</string>
+    <string name="transaction_import_prev">이전 페이지</string>
+    <string name="transaction_import_next">다음 페이지</string>
+    <string name="transaction_import_page">%1$d / %2$d 페이지</string>
+    <string name="transaction_import_range">페이지 번호 (1–%1$d)</string>
+    <string name="transaction_import_details">거래 상세</string>
+    <string name="transaction_import_row">%1$d행</string>
+    <string name="transaction_import_bad_date">잘못된 날짜 형식 (dd/MM/yyyy 또는 yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">중복 의심 거래</string>
+    <string name="transaction_import_save">가져오기 확인 (%1$d)</string>
+    <string name="transaction_import_retry_save">다시 저장 시도 (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">가져오기 완료 · 거래 %1$d건</item>
+        <item quantity="other">가져오기 완료 · 거래 %1$d건</item>
+    </plurals>
+    <string name="transaction_import_keep">이 행도 가져오기</string>
+    <string name="transaction_import_report">개인 리포트 · 기존 카테고리와 결제 수단을 유지합니다.</string>
+    <string name="transaction_import_currency">리포트의 통화가 지갑과 다릅니다. 파일과 통화 설정을 확인해 주세요.</string>
+    <string name="transaction_import_long_note">메모가 500자를 초과합니다. 가져오기 전에 파일에서 줄여 주세요.</string>
+    <string name="transaction_future">예정된 거래 · 실제 지출에 아직 포함되지 않음</string>
+    <string name="transaction_missing_receipt">기기에서 영수증 사진을 찾을 수 없습니다.</string>
+    <string name="transaction_wait_undo">실행 취소 시간이 끝난 후 거래내역을 가져와 주세요.</string>
+</resources>

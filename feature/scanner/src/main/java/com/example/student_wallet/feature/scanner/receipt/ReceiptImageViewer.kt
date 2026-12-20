@@ -37,12 +37,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.example.student_wallet.feature.scanner.R
 import java.io.File
 
 private const val MIN_SCALE = 1f
@@ -57,7 +59,7 @@ private const val VIEWER_DECODE_PX = 2560
 internal fun ReceiptImageViewer(
     imagePath: String,
     region: ReceiptRegion? = null,
-    contentDescription: String = "Ảnh hóa đơn phóng to",
+    contentDescription: String = stringResource(R.string.scanner_receipt_cd_enlarged),
     onDismiss: () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(MIN_SCALE) }
@@ -163,7 +165,7 @@ internal fun ReceiptImageViewer(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Đóng",
+                    contentDescription = stringResource(R.string.scanner_action_close),
                     tint = Color.White,
                 )
             }

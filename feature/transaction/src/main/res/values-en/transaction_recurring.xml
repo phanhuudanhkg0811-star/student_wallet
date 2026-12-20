@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">Recurring</string>
+    <string name="transaction_recurring_title">Recurring transactions</string>
+    <string name="transaction_recurring_total">Fixed monthly expenses</string>
+    <string name="transaction_recurring_empty">No recurring expenses yet.</string>
+    <string name="transaction_recurring_day">Day of month</string>
+    <string name="transaction_recurring_date">Day %1$02d every month</string>
+    <string name="transaction_recurring_next">Next due · %1$s</string>
+    <string name="transaction_recurring_timing">Logged at 00:01. If delayed on your device, the app will backfill on the right date.</string>
+    <string name="transaction_recurring_short_month">Shorter months will use the last day of the month.</string>
+    <string name="transaction_recurring_new">Add new schedule</string>
+    <string name="transaction_recurring_name">Expense name</string>
+    <string name="transaction_recurring_add">Add recurring schedule</string>
+    <string name="transaction_recurring_remove">Delete schedule</string>
+    <string name="transaction_recurring_remove_name">Delete schedule %1$s</string>
+    <string name="transaction_recurring_question">Stop auto-logging for “%1$s”? Previously recorded transactions will be kept.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">Logged %1$d recurring expense.</item>
+        <item quantity="other">Logged %1$d recurring expenses.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Enable notifications when logged</string>
+    <string name="transaction_recurring_missing">Expense category is missing. Delete this schedule and create it again.</string>
+</resources>

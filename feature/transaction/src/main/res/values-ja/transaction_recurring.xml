@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">定期</string>
+    <string name="transaction_recurring_title">定期取引</string>
+    <string name="transaction_recurring_total">毎月の固定支出</string>
+    <string name="transaction_recurring_empty">定期支出はまだありません。</string>
+    <string name="transaction_recurring_day">毎月の記録日</string>
+    <string name="transaction_recurring_date">毎月 %1$02d 日</string>
+    <string name="transaction_recurring_next">次回予定 · %1$s</string>
+    <string name="transaction_recurring_timing">00:01 に自動記帳されます。端末の処理が遅れた場合も、本来の日付で補完記録されます。</string>
+    <string name="transaction_recurring_short_month">該当する日がない月は月末日が使用されます。</string>
+    <string name="transaction_recurring_new">新しいスケジュールを追加</string>
+    <string name="transaction_recurring_name">支出名</string>
+    <string name="transaction_recurring_add">定期スケジュールを追加</string>
+    <string name="transaction_recurring_remove">スケジュールを削除</string>
+    <string name="transaction_recurring_remove_name">「%1$s」のスケジュールを削除</string>
+    <string name="transaction_recurring_question">「%1$s」の自動記帳を停止しますか？すでに記録された取引はそのまま残ります。</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">定期支出を %1$d 件記録しました。</item>
+        <item quantity="other">定期支出を %1$d 件記録しました。</item>
+    </plurals>
+    <string name="transaction_recurring_enable">記帳時の通知を有効にする</string>
+    <string name="transaction_recurring_missing">支出カテゴリが見つかりません。スケジュールを削除して作り直してください。</string>
+</resources>

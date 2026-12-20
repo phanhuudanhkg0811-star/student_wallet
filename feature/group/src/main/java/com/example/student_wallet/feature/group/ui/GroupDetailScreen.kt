@@ -99,7 +99,9 @@ import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
 import com.example.student_wallet.feature.group.ui.components.GroupSettlementDial
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -136,7 +138,7 @@ fun GroupDetailScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Quay lại danh sách nhóm",
+                    contentDescription = stringResource(R.string.group_cd_back_to_hub),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -148,7 +150,11 @@ fun GroupDetailScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${group.groupType.displayLabel} · Mặc định: ${group.defaultSplitMode.displayLabel}",
+                    text = stringResource(
+                        R.string.group_detail_header_subtitle,
+                        group.groupType.localizedLabel(),
+                        group.defaultSplitMode.localizedLabel(),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -169,7 +175,10 @@ fun GroupDetailScreen(
                     onClick = { menuExpanded = true },
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Tùy chọn nhóm")
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.group_cd_options_menu),
+                    )
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -177,7 +186,7 @@ fun GroupDetailScreen(
                 ) {
                     if (!group.isArchived) {
                         DropdownMenuItem(
-                            text = { Text("Sửa tên & quy tắc chia") },
+                            text = { Text(stringResource(R.string.group_menu_edit_group)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -187,7 +196,13 @@ fun GroupDetailScreen(
                     }
                     DropdownMenuItem(
                         text = {
-                            Text(if (group.isArchived) "Khôi phục nhóm" else "Lưu trữ nhóm (chỉ đọc)")
+                            Text(
+                                if (group.isArchived) {
+                                    stringResource(R.string.group_menu_unarchive_group)
+                                } else {
+                                    stringResource(R.string.group_menu_archive_group)
+                                },
+                            )
                         },
                         leadingIcon = {
                             Icon(
@@ -203,7 +218,7 @@ fun GroupDetailScreen(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = "Xóa vĩnh viễn nhóm",
+                                text = stringResource(R.string.group_menu_delete_group),
                                 color = MaterialTheme.colorScheme.error,
                             )
                         },
@@ -261,7 +276,7 @@ fun GroupDetailScreen(
         SlidingSegmentedPill(
             items = GroupDetailTab.entries,
             selectedItem = uiState.selectedTab,
-            labelProvider = { it.label },
+            labelProvider = { it.localizedLabel() },
             onSelect = { onIntent(GroupIntent.SelectDetailTab(it)) },
             badgeDotProvider = { it == GroupDetailTab.SETTLE && uiState.optimizedTransfers.isNotEmpty() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -360,7 +375,7 @@ private fun GroupOverviewTab(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "Tổng chi tiêu nhóm",
+                                text = stringResource(R.string.group_overview_total_spend_label),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color.White.copy(alpha = 0.85f),
                             )
@@ -371,9 +386,16 @@ private fun GroupOverviewTab(
                             )
                             Text(
                                 text = if (uiState.remainingUnsettledDebt > 0L) {
-                                    "Chưa tất toán: ${formatNonBreakingMoney(uiState.remainingUnsettledDebt, uiState.currency)}"
+                                    stringResource(
+                                        R.string.group_overview_unsettled_debt,
+                                        formatNonBreakingMoney(uiState.remainingUnsettledDebt, uiState.currency),
+                                    )
                                 } else {
-                                    "Đã cân bằng 0\u00A0đ · ${uiState.activeExpenses.size} khoản chi"
+                                    stringResource(
+                                        R.string.group_overview_settled_summary,
+                                        formatNonBreakingMoney(0L, uiState.currency),
+                                        uiState.activeExpenses.size,
+                                    )
                                 },
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = Color.White.copy(alpha = 0.88f),
@@ -388,7 +410,7 @@ private fun GroupOverviewTab(
                             activeColor = finColors.heroGlow,
                             trackColor = Color.White.copy(alpha = 0.18f),
                             textColor = Color.White,
-                            subtitle = "Tất toán",
+                            subtitle = stringResource(R.string.group_dial_subtitle_settled),
                         )
                     }
                 }
@@ -437,7 +459,7 @@ private fun GroupOverviewTab(
                         Spacer(Modifier.width(4.dp))
                         if (uiState.optimizedTransfers.isEmpty()) {
                             Text(
-                                text = "Đã cân bằng",
+                                text = stringResource(R.string.group_action_settled_balanced),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -472,7 +494,7 @@ private fun GroupOverviewTab(
 
         item(key = "overview_balances_header") {
             Text(
-                text = "Vị thế số dư thành viên",
+                text = stringResource(R.string.group_overview_member_balances_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -506,8 +528,8 @@ private fun GroupOverviewTab(
         if (uiState.activeExpenses.isEmpty()) {
             item(key = "overview_empty") {
                 GroupEmptyState(
-                    title = "Chưa có khoản chi nhóm nào",
-                    subtitle = "Nhấn \"Thêm khoản chi\" để chia tiền theo 4 chế độ và tự động tính Min-Cash Flow.",
+                    title = stringResource(R.string.group_overview_empty_title),
+                    subtitle = stringResource(R.string.group_overview_empty_subtitle),
                     icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                     actionLabel = if (!group.isArchived) stringResource(R.string.group_action_add_expense) else null,
                     onAction = if (!group.isArchived) {
@@ -525,7 +547,7 @@ private fun GroupOverviewTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Khoản chi gần đây",
+                        text = stringResource(R.string.group_overview_recent_expenses_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
@@ -533,7 +555,7 @@ private fun GroupOverviewTab(
                         onClick = { onIntent(GroupIntent.SelectDetailTab(GroupDetailTab.TIMELINE)) },
                         modifier = Modifier.height(48.dp),
                     ) {
-                        Text("Xem tất cả")
+                        Text(stringResource(R.string.group_action_view_all))
                     }
                 }
             }
@@ -543,7 +565,7 @@ private fun GroupOverviewTab(
                 key = { "recent_exp_${it.id}" },
             ) { expense ->
                 val payerName = group.members.firstOrNull { it.member.id == expense.payerMemberId }
-                    ?.member?.displayName ?: "Thành viên"
+                    ?.member?.displayName ?: stringResource(R.string.group_member_fallback)
                 FinoraCard(
                     cornerRadius = 18.dp,
                     contentPadding = PaddingValues(14.dp),
@@ -562,7 +584,12 @@ private fun GroupOverviewTab(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "$payerName trả · ${expense.splitMode.displayLabel} · ${expense.shares.size} người",
+                                text = stringResource(
+                                    R.string.group_recent_expense_meta,
+                                    payerName,
+                                    expense.splitMode.localizedLabel(),
+                                    expense.shares.size,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -595,17 +622,17 @@ internal fun MemberNetBalanceRow(
     when {
         summary.netBalance > 0L -> {
             netFormatted = "+${formatNonBreakingMoney(summary.netBalance, currency)}"
-            pillLabel = "Được nhận"
+            pillLabel = stringResource(R.string.group_balance_status_receivable)
             statusColor = finColors.income
         }
         summary.netBalance < 0L -> {
             netFormatted = formatNonBreakingMoney(summary.netBalance, currency)
-            pillLabel = "Cần trả"
+            pillLabel = stringResource(R.string.group_balance_status_payable)
             statusColor = finColors.expense
         }
         else -> {
             netFormatted = formatNonBreakingMoney(0L, currency)
-            pillLabel = "Cân bằng"
+            pillLabel = stringResource(R.string.group_balance_status_settled)
             statusColor = MaterialTheme.colorScheme.onSurfaceVariant
         }
     }
@@ -629,14 +656,18 @@ internal fun MemberNetBalanceRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = if (summary.member.isCurrentUser) "${summary.member.displayName} (Tôi)" else summary.member.displayName,
+                    text = formatMemberDisplayName(summary.member.displayName, summary.member.isCurrentUser),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Chi ${formatNonBreakingMoney(summary.totalPaid, currency)} · Phần ${formatNonBreakingMoney(summary.totalOwed, currency)}",
+                    text = stringResource(
+                        R.string.group_member_balance_detail,
+                        formatNonBreakingMoney(summary.totalPaid, currency),
+                        formatNonBreakingMoney(summary.totalOwed, currency),
+                    ),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -744,7 +775,7 @@ private fun GroupMembersTab(
                 ) {
                     Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Thêm hoặc liên kết thành viên (N-N)")
+                    Text(stringResource(R.string.group_members_add_or_link))
                 }
             }
         }
@@ -771,23 +802,33 @@ private fun GroupMembersTab(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = if (membership.member.isCurrentUser) {
-                                    "${membership.member.displayName} (Tôi)"
-                                } else {
-                                    membership.member.displayName
-                                },
+                                text = formatMemberDisplayName(
+                                    membership.member.displayName,
+                                    membership.member.isCurrentUser,
+                                ),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             if (membership.role == GroupMemberRole.ADMIN) {
-                                MemberTagBadge("Quản trị", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                                MemberTagBadge(
+                                    stringResource(R.string.group_member_role_admin),
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
                             }
                             if (isFormer) {
-                                MemberTagBadge("Thành viên cũ", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                                MemberTagBadge(
+                                    stringResource(R.string.group_member_status_former),
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                         Text(
-                            text = "Số dư ròng: ${formatNonBreakingMoney(net, uiState.currency)}",
+                            text = stringResource(
+                                R.string.group_member_net_balance,
+                                formatNonBreakingMoney(net, uiState.currency),
+                            ),
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -799,7 +840,7 @@ private fun GroupMembersTab(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PersonRemove,
-                                contentDescription = "Gỡ thành viên",
+                                contentDescription = stringResource(R.string.group_cd_remove_member),
                                 tint = if (net == 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline,
                             )
                         }
@@ -839,15 +880,24 @@ private fun ArchiveGroupDialog(
     AlertDialog(
         onDismissRequest = { onIntent(GroupIntent.DismissArchiveConfirm) },
         title = {
-            Text(if (state.targetArchived) "Lưu trữ nhóm?" else "Khôi phục nhóm?")
+            Text(
+                if (state.targetArchived) {
+                    stringResource(R.string.group_archive_dialog_title)
+                } else {
+                    stringResource(R.string.group_unarchive_dialog_title)
+                },
+            )
         },
         text = {
             val warning = if (state.targetArchived && state.remainingUnsettledDebt > 0L) {
-                "Nhóm vẫn còn dư nợ chưa tất toán (${formatNonBreakingMoney(state.remainingUnsettledDebt, currency)}). Sau khi lưu trữ, nhóm chuyển sang chế độ chỉ đọc."
+                stringResource(
+                    R.string.group_archive_dialog_message_with_debt,
+                    formatNonBreakingMoney(state.remainingUnsettledDebt, currency),
+                )
             } else if (state.targetArchived) {
-                "Nhóm sẽ được chuyển sang danh sách Đã lưu trữ ở chế độ chỉ đọc."
+                stringResource(R.string.group_archive_dialog_message)
             } else {
-                "Nhóm sẽ trở lại trạng thái hoạt động bình thường."
+                stringResource(R.string.group_unarchive_dialog_message)
             }
             Text(warning)
         },
@@ -857,7 +907,13 @@ private fun ArchiveGroupDialog(
                 enabled = !state.isSubmitting,
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(if (state.targetArchived) "Lưu trữ" else "Khôi phục")
+                Text(
+                    if (state.targetArchived) {
+                        stringResource(R.string.group_action_archive)
+                    } else {
+                        stringResource(R.string.group_action_unarchive)
+                    },
+                )
             }
         },
         dismissButton = {
@@ -865,7 +921,7 @@ private fun ArchiveGroupDialog(
                 onClick = { onIntent(GroupIntent.DismissArchiveConfirm) },
                 modifier = Modifier.height(48.dp),
             ) {
-                Text("Hủy")
+                Text(stringResource(R.string.group_action_cancel))
             }
         },
     )
@@ -878,11 +934,9 @@ private fun DeleteGroupDialog(
 ) {
     AlertDialog(
         onDismissRequest = { onIntent(GroupIntent.DismissDeleteConfirm) },
-        title = { Text("Xóa vĩnh viễn nhóm?") },
+        title = { Text(stringResource(R.string.group_delete_dialog_title)) },
         text = {
-            Text(
-                "Nhóm \"${state.group.name}\" đã cân bằng 0 đ. Toàn bộ lịch sử chi tiêu và tất toán trong nhóm sẽ bị xóa khỏi thiết bị (hồ sơ thành viên ở các nhóm khác vẫn giữ nguyên).",
-            )
+            Text(stringResource(R.string.group_delete_dialog_message, state.group.name))
         },
         confirmButton = {
             Button(
@@ -894,7 +948,7 @@ private fun DeleteGroupDialog(
                 ),
                 modifier = Modifier.height(48.dp),
             ) {
-                Text("Xóa nhóm")
+                Text(stringResource(R.string.group_action_delete_group))
             }
         },
         dismissButton = {
@@ -902,7 +956,7 @@ private fun DeleteGroupDialog(
                 onClick = { onIntent(GroupIntent.DismissDeleteConfirm) },
                 modifier = Modifier.height(48.dp),
             ) {
-                Text("Hủy")
+                Text(stringResource(R.string.group_action_cancel))
             }
         },
     )
