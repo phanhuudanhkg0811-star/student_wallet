@@ -90,8 +90,10 @@ internal fun LinkedGroupWorkspace(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
     var showInviteQr by remember { mutableStateOf(false) }
+    var showAddGuestDialog by remember { mutableStateOf(false) }
     var showAddExpenseSheet by remember { mutableStateOf(false) }
     var activePayTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
+    var activeOfflineSettleTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
     var activeProofSettlement by remember { mutableStateOf<LinkedSettlement?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -167,8 +169,10 @@ internal fun LinkedGroupWorkspace(
                     onBack = viewModel::closeGroupDetail,
                     onRefresh = viewModel::refreshCurrentDetail,
                     onShowInviteQr = { showInviteQr = true },
+                    onAddOfflineGuest = { showAddGuestDialog = true },
                     onAddExpense = { showAddExpenseSheet = true },
                     onPayTransfer = { activePayTransfer = it },
+                    onSettleOfflineTransfer = { activeOfflineSettleTransfer = it },
                     onInspectSettlement = { settlement ->
                         activeProofSettlement = settlement
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
@@ -245,15 +249,26 @@ internal fun LinkedGroupWorkspace(
             )
         }
 
+        if (showAddGuestDialog && detail != null) {
+            AddOfflineGuestDialog(
+                isBusy = uiState.isLoading,
+                onDismiss = { showAddGuestDialog = false },
+                onAdd = { name, contactEmail ->
+                    showAddGuestDialog = false
+                    viewModel.addOfflineGuestMember(detail.group.id, name, contactEmail)
+                },
+            )
+        }
+
         if (showAddExpenseSheet && detail != null) {
             AddLinkedExpenseSheet(
                 members = detail.members,
                 currency = uiState.currency,
                 isBusy = uiState.isLoading,
                 onDismiss = { showAddExpenseSheet = false },
-                onSubmit = { title, amount, participantIds, note ->
+                onSubmit = { title, amount, payerUserId, participantIds, note ->
                     showAddExpenseSheet = false
-                    viewModel.addSharedExpense(detail.group.id, title, amount, participantIds, note)
+                    viewModel.addSharedExpense(detail.group.id, title, amount, payerUserId, participantIds, note)
                 },
             )
         }
@@ -275,6 +290,33 @@ internal fun LinkedGroupWorkspace(
                         transactionRef = ref,
                         note = note,
                         proofImageBase64 = proofBase64,
+                    )
+                },
+            )
+        }
+
+        val offlineTransfer = activeOfflineSettleTransfer
+        if (offlineTransfer != null && detail != null) {
+            OfflineMemberSettleSheet(
+                transfer = offlineTransfer,
+                currency = uiState.currency,
+                isBusy = uiState.isLoading,
+                onDismiss = { activeOfflineSettleTransfer = null },
+                onConfirmOnSpot = { memo, ref, note, proofBase64, notifyEmail ->
+                    activeOfflineSettleTransfer = null
+                    viewModel.confirmOfflineMemberSettlement(
+                        groupId = detail.group.id,
+                        groupName = detail.group.name,
+                        fromUserId = offlineTransfer.fromUserId,
+                        fromName = offlineTransfer.fromDisplayName,
+                        toUserId = offlineTransfer.toUserId,
+                        toName = offlineTransfer.toDisplayName,
+                        amount = offlineTransfer.amount,
+                        transferMemo = memo,
+                        transactionRef = ref,
+                        note = note,
+                        proofImageBase64 = proofBase64,
+                        notifyEmail = notifyEmail,
                     )
                 },
             )
@@ -814,8 +856,10 @@ private fun LinkedGroupDetailContent(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowInviteQr: () -> Unit,
+    onAddOfflineGuest: () -> Unit,
     onAddExpense: () -> Unit,
     onPayTransfer: (LinkedTransferSuggestion) -> Unit,
+    onSettleOfflineTransfer: (LinkedTransferSuggestion) -> Unit,
     onInspectSettlement: (LinkedSettlement) -> Unit,
 ) {
     var tab by rememberSaveable(detail.group.id) { mutableIntStateOf(0) }
@@ -901,29 +945,71 @@ private fun LinkedGroupDetailContent(
                     item {
                         FinoraCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.group_sync_members_heading, detail.members.size),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.group_sync_members_heading, detail.members.size),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                    TextButton(onClick = onAddOfflineGuest) {
+                                        Icon(Icons.Rounded.GroupAdd, null, Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(stringResource(R.string.group_sync_add_guest_short))
+                                    }
+                                }
                                 detail.members.forEach { member ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (member.isCurrentUser) {
+                                                        stringResource(R.string.group_member_current_user_format, member.displayName)
+                                                    } else {
+                                                        member.displayName
+                                                    },
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(99.dp),
+                                                    color = if (member.isGuest) {
+                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    },
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(
+                                                            if (member.isGuest) {
+                                                                R.string.group_sync_member_badge_offline
+                                                            } else {
+                                                                R.string.group_sync_member_badge_online
+                                                            },
+                                                        ),
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = if (member.isGuest) {
+                                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        },
+                                                    )
+                                                }
+                                            }
                                             Text(
-                                                text = if (member.isCurrentUser) {
-                                                    stringResource(R.string.group_member_current_user_format, member.displayName)
-                                                } else {
-                                                    member.displayName
-                                                },
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            )
-                                            Text(
-                                                text = if (member.bankProfile.isConfigured) {
-                                                    "VietQR · ${member.bankProfile.bankName}"
-                                                } else {
-                                                    member.email
+                                                text = when {
+                                                    member.isGuest && member.contactEmail.isNotBlank() -> member.contactEmail
+                                                    member.isGuest -> stringResource(R.string.group_sync_member_offline_hint)
+                                                    member.bankProfile.isConfigured -> "VietQR · ${member.bankProfile.bankName}"
+                                                    else -> member.email
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1047,17 +1133,44 @@ private fun LinkedGroupDetailContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    if (transfer.isCurrentUserDebtor) {
-                                        Button(
-                                            onClick = { onPayTransfer(transfer) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(46.dp),
-                                            shape = RoundedCornerShape(14.dp),
-                                        ) {
-                                            Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                    when {
+                                        transfer.involvesOfflineMember -> {
+                                            Button(
+                                                onClick = { onSettleOfflineTransfer(transfer) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(46.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.group_sync_offline_settle_btn))
+                                            }
+                                        }
+
+                                        transfer.isCurrentUserDebtor -> {
+                                            Button(
+                                                onClick = { onPayTransfer(transfer) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(46.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                            }
+                                        }
+
+                                        else -> {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.group_sync_waiting_online_payer,
+                                                    transfer.fromDisplayName,
+                                                ),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                     }
                                 }

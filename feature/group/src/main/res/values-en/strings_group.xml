@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">A Remote Push notification will be sent straight to %1$s\'s phone to verify your receipt.</string>
     <string name="group_sync_push_channel_name">Linked Groups &amp; Settlements</string>
     <string name="group_sync_push_channel_desc">Remote Push notifications for shared expenses, receipt verification requests, and settlement confirmations.</string>
+    <string name="group_sync_add_guest_short">Offline Guest</string>
+    <string name="group_sync_add_guest_title">Add Offline Member</string>
+    <string name="group_sync_add_guest_desc">This member does not need to install the app or sign in. When settling up, show your VietQR for them to pay on the spot and confirm immediately (optional Gmail receipt).</string>
+    <string name="group_sync_member_badge_online">Online</string>
+    <string name="group_sync_member_badge_offline">Offline</string>
+    <string name="group_sync_member_offline_hint">Offline member (no sign-in required)</string>
+    <string name="group_sync_payer_label">Paid by</string>
+    <string name="group_sync_offline_settle_btn">Show QR &amp; Confirm on Spot</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; On-Spot Confirm</string>
+    <string name="group_sync_offline_settle_desc">Let the offline member scan the QR below to pay right away, then tap confirm (optional Gmail receipt).</string>
+    <string name="group_sync_offline_settle_confirm_btn">Confirm Settlement Now</string>
+    <string name="group_sync_waiting_online_payer">Waiting for %1$s to pay and submit proof in the app.</string>
 </resources>

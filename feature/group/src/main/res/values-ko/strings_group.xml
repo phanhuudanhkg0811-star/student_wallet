@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">영수증 확인을 위해 %1$s님의 기기로 원격 푸시 알림이 즉시 전송됩니다.</string>
     <string name="group_sync_push_channel_name">연동 그룹 및 정산 알림</string>
     <string name="group_sync_push_channel_desc">공유 지출, 영수증 확인 요청 및 정산 완료에 대한 원격 푸시 알림.</string>
+    <string name="group_sync_add_guest_short">오프라인 게스트</string>
+    <string name="group_sync_add_guest_title">오프라인 멤버 추가</string>
+    <string name="group_sync_add_guest_desc">앱 설치나 로그인 없이 참여하는 멤버입니다. 정산 시 VietQR을 바로 보여주고 현장에서 즉시 확인(선택적 Gmail 영수증 발송)할 수 있습니다.</string>
+    <string name="group_sync_member_badge_online">온라인</string>
+    <string name="group_sync_member_badge_offline">오프라인</string>
+    <string name="group_sync_member_offline_hint">오프라인 멤버 (로그인 불필요)</string>
+    <string name="group_sync_payer_label">결제한 사람</string>
+    <string name="group_sync_offline_settle_btn">QR 보기 &amp; 현장 즉시 확인</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; 현장 정산 확인</string>
+    <string name="group_sync_offline_settle_desc">오프라인 멤버가 아래 QR을 스캔해 송금하면 바로 정산을 확정하고 선택적으로 Gmail 영수증을 보냅니다.</string>
+    <string name="group_sync_offline_settle_confirm_btn">현장 정산 즉시 확정</string>
+    <string name="group_sync_waiting_online_payer">%1$s님이 앱에서 송금하고 증빙을 제출하길 기다리는 중입니다.</string>
 </resources>

@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">系统将立即向 %1$s 的手机发送远程推送通知以核验回执。</string>
     <string name="group_sync_push_channel_name">互联群组与结算通知</string>
     <string name="group_sync_push_channel_desc">新支出、回执核验请求及结算确认的远程推送通知。</string>
+    <string name="group_sync_add_guest_short">离线成员</string>
+    <string name="group_sync_add_guest_title">添加离线成员</string>
+    <string name="group_sync_add_guest_desc">该成员无需安装应用或登录。结算时直接出示您的 VietQR 让其当场扫码转账并由您立即确认（可选发送 Gmail 回执）。</string>
+    <string name="group_sync_member_badge_online">在线</string>
+    <string name="group_sync_member_badge_offline">离线</string>
+    <string name="group_sync_member_offline_hint">离线成员（无需登录）</string>
+    <string name="group_sync_payer_label">付款人</string>
+    <string name="group_sync_offline_settle_btn">出示 QR 并当场确认</string>
+    <string name="group_sync_offline_settle_title">VietQR 与当场确认</string>
+    <string name="group_sync_offline_settle_desc">请让离线成员扫描下方二维码立即转账，然后点击当场确认（可选择发送 Gmail 回执）。</string>
+    <string name="group_sync_offline_settle_confirm_btn">立即确认当场结算</string>
+    <string name="group_sync_waiting_online_payer">正在等待 %1$s 在应用内转账并提交凭证。</string>
 </resources>

@@ -163,6 +163,21 @@ class GroupSyncApiClient(
         parseGroupDetail(obj)
     }
 
+    suspend fun addGuestMember(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        displayName: String,
+        contactEmail: String = "",
+    ): LinkedGroupDetail = withContext(ioDispatcher) {
+        val body = JSONObject().apply {
+            put("displayName", displayName.trim())
+            put("contactEmail", contactEmail.trim())
+        }
+        val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/guests", token = token, body = body)
+        parseGroupDetail(obj)
+    }
+
     suspend fun getGroupDetail(
         serverUrl: String,
         token: String,
@@ -219,6 +234,45 @@ class GroupSyncApiClient(
         SettlementSubmitResponse(
             settlementId = obj.getLong("settlementId"),
             verificationHash = obj.optString("verificationHash"),
+            pushNotice = obj.optJSONObject("pushNotice")?.let(::parsePushNotice),
+            detail = parseGroupDetail(obj.getJSONObject("detail")),
+        )
+    }
+
+    suspend fun confirmOfflineMemberSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+        notifyEmail: String,
+    ): OfflineConfirmSettlementResponse = withContext(ioDispatcher) {
+        val body = JSONObject().apply {
+            put("fromUserId", fromUserId)
+            put("toUserId", toUserId)
+            put("amount", amount)
+            put("transferMemo", transferMemo.trim())
+            put("transactionRef", transactionRef.trim())
+            put("note", note.trim())
+            put("proofImageBase64", proofImageBase64)
+            put("notifyEmail", notifyEmail.trim())
+        }
+        val obj = requestJson(
+            serverUrl,
+            "POST",
+            "/api/groups/$groupId/settlements/offline-confirm",
+            token = token,
+            body = body,
+        )
+        OfflineConfirmSettlementResponse(
+            settlementId = obj.getLong("settlementId"),
+            verificationHash = obj.optString("verificationHash"),
+            emailNotice = obj.optJSONObject("emailNotice")?.let { parseEmailNotice(it, obj.optString("verificationHash")) },
             pushNotice = obj.optJSONObject("pushNotice")?.let(::parsePushNotice),
             detail = parseGroupDetail(obj.getJSONObject("detail")),
         )
@@ -423,6 +477,8 @@ class GroupSyncApiClient(
                     isCurrentUser = m.optBoolean("isCurrentUser"),
                     netBalance = m.optLong("netBalance"),
                     bankProfile = parseBankProfile(m.optJSONObject("bankProfile")),
+                    isGuest = m.optBoolean("isGuest"),
+                    contactEmail = m.optString("contactEmail"),
                 )
             }
             val expensesArr = obj.optJSONArray("expenses") ?: JSONArray()
@@ -462,6 +518,9 @@ class GroupSyncApiClient(
                     recipientBankProfile = parseBankProfile(t.optJSONObject("recipientBankProfile")),
                     isCurrentUserDebtor = t.optBoolean("isCurrentUserDebtor"),
                     isCurrentUserCreditor = t.optBoolean("isCurrentUserCreditor"),
+                    fromIsGuest = t.optBoolean("fromIsGuest"),
+                    toIsGuest = t.optBoolean("toIsGuest"),
+                    guestContactEmail = t.optString("guestContactEmail"),
                 )
             }
             val settlementsArr = obj.optJSONArray("settlements") ?: JSONArray()

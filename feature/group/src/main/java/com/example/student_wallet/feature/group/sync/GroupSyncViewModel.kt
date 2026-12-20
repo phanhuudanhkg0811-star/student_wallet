@@ -287,10 +287,31 @@ class GroupSyncViewModel(
         refreshGroups()
     }
 
+    fun addOfflineGuestMember(
+        groupId: Long,
+        displayName: String,
+        contactEmail: String,
+    ) {
+        val session = sessionStore.session.value
+        val token = session.token ?: return
+        runBusy {
+            val detail = api.addGuestMember(
+                serverUrl = session.serverUrl,
+                token = token,
+                groupId = groupId,
+                displayName = displayName,
+                contactEmail = contactEmail,
+            )
+            localState.update { it.copy(selectedDetail = detail) }
+            _effects.send(GroupSyncEffect.ShowMessage("Đã thêm thành viên Offline \"${displayName.trim()}\" vào nhóm."))
+        }
+    }
+
     fun addSharedExpense(
         groupId: Long,
         title: String,
         amount: Long,
+        payerUserId: Long?,
         participantUserIds: List<Long>,
         note: String,
     ) {
@@ -303,12 +324,75 @@ class GroupSyncViewModel(
                 groupId = groupId,
                 title = title,
                 totalAmount = amount,
-                payerUserId = session.user?.id,
+                payerUserId = payerUserId ?: session.user?.id,
                 participantUserIds = participantUserIds,
                 note = note,
             )
             localState.update { it.copy(selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã đồng bộ khoản chi & gửi thông báo tới nhóm."))
+        }
+    }
+
+    fun confirmOfflineMemberSettlement(
+        groupId: Long,
+        groupName: String,
+        fromUserId: Long,
+        fromName: String,
+        toUserId: Long,
+        toName: String,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+        notifyEmail: String,
+    ) {
+        val session = sessionStore.session.value
+        val token = session.token ?: return
+        val currency = uiState.value.currency
+        runBusy {
+            val res = api.confirmOfflineMemberSettlement(
+                serverUrl = session.serverUrl,
+                token = token,
+                groupId = groupId,
+                fromUserId = fromUserId,
+                toUserId = toUserId,
+                amount = amount,
+                transferMemo = transferMemo,
+                transactionRef = transactionRef,
+                note = note,
+                proofImageBase64 = proofImageBase64,
+                notifyEmail = notifyEmail,
+            )
+            localState.update { it.copy(selectedDetail = res.detail) }
+            val trimmedEmail = notifyEmail.trim()
+            if (trimmedEmail.isNotBlank() && res.emailNotice?.status == "SENT") {
+                _effects.send(
+                    GroupSyncEffect.ShowMessage(
+                        "Đã xác nhận tại chỗ (Mã #${res.verificationHash}) & gửi biên nhận tới $trimmedEmail.",
+                    ),
+                )
+            } else {
+                _effects.send(
+                    GroupSyncEffect.ShowMessage(
+                        "Đã xác nhận tất toán tại chỗ (Mã #${res.verificationHash}).",
+                    ),
+                )
+                if (trimmedEmail.isNotBlank()) {
+                    val subject = "[Student Wallet] Biên nhận tất toán $groupName"
+                    val body = buildString {
+                        appendLine("Biên nhận xác nhận tất toán tại chỗ từ nhóm \"$groupName\":")
+                        appendLine("- Người chuyển: $fromName")
+                        appendLine("- Người nhận: $toName")
+                        appendLine("- Số tiền: $amount ${currency.symbol}")
+                        if (transferMemo.isNotBlank()) appendLine("- Nội dung CK: $transferMemo")
+                        if (transactionRef.isNotBlank()) appendLine("- Mã giao dịch: $transactionRef")
+                        if (note.isNotBlank()) appendLine("- Ghi chú: $note")
+                        appendLine("- Mã kiểm chứng (SHA-256): #${res.verificationHash}")
+                    }
+                    _effects.send(GroupSyncEffect.OpenMailFallback(trimmedEmail, subject, body))
+                }
+            }
         }
     }
 

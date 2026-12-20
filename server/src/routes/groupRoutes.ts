@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import type { WalletDb } from "../db.js";
@@ -6,6 +7,7 @@ import {
   computeVerificationHash,
   createAuthMiddleware,
   generateInviteCode,
+  hashPassword,
   type AuthenticatedRequest,
 } from "../auth.js";
 import { computeMinCashFlow } from "../minCashFlow.js";
@@ -51,6 +53,38 @@ const submitSettlementSchema = z.object({
 
 const rejectSettlementSchema = z.object({
   reason: z.string().trim().min(1, "Vui lòng nhập lý do.").max(200),
+});
+
+const addGuestMemberSchema = z.object({
+  displayName: z.string().trim().min(1, "Vui lòng nhập tên thành viên.").max(60),
+  contactEmail: z
+    .string()
+    .trim()
+    .email("Gmail không đúng định dạng.")
+    .or(z.literal(""))
+    .optional()
+    .default(""),
+  bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số.").optional().default(""),
+  bankName: z.string().trim().max(60).optional().default(""),
+  accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ.").optional().default(""),
+  accountName: z.string().trim().max(60).optional().default(""),
+});
+
+const offlineConfirmSettlementSchema = z.object({
+  fromUserId: z.number().int().positive("Thiếu người trả tiền."),
+  toUserId: z.number().int().positive("Thiếu người nhận tiền."),
+  amount: z.number().int().positive("Số tiền phải lớn hơn 0.").max(999_000_000),
+  transferMemo: z.string().trim().max(60).optional(),
+  transactionRef: z.string().trim().max(80).optional().default(""),
+  note: z.string().trim().max(240).optional().default(""),
+  proofImageBase64: z.string().max(4_000_000).optional().default(""),
+  notifyEmail: z
+    .string()
+    .trim()
+    .email("Gmail không đúng định dạng.")
+    .or(z.literal(""))
+    .optional()
+    .default(""),
 });
 
 const offlineSettlementEmailSchema = z.object({
@@ -136,17 +170,20 @@ export function createGroupRouter(
 
     const memberRows = db
       .prepare(
-        `SELECT u.id, u.email, u.display_name, u.bank_bin, u.bank_name, u.account_number, u.account_name,
+        `SELECT u.id, u.email, u.display_name, u.is_guest, u.contact_email,
+                u.bank_bin, u.bank_name, u.account_number, u.account_name,
                 m.role, m.joined_at
          FROM linked_group_members m
          JOIN users u ON u.id = m.user_id
          WHERE m.group_id = ?
-         ORDER BY m.joined_at ASC`,
+         ORDER BY u.is_guest ASC, m.joined_at ASC`,
       )
       .all(groupId) as Array<{
       id: number;
       email: string;
       display_name: string;
+      is_guest: number;
+      contact_email: string;
       bank_bin: string;
       bank_name: string;
       account_number: string;
@@ -264,11 +301,21 @@ export function createGroupRouter(
       const to = memberMap.get(t.toUserId);
       const cleanName = sanitizeMemoText(from?.display_name || "TV").slice(0, 10);
       const suggestedMemo = `SW G${group.id} ${cleanName}`.trim().slice(0, 25);
+      const fromIsGuest = Number(from?.is_guest || 0) === 1;
+      const toIsGuest = Number(to?.is_guest || 0) === 1;
+      const guestContactEmail = fromIsGuest
+        ? from?.contact_email || ""
+        : toIsGuest
+          ? to?.contact_email || ""
+          : "";
       return {
         fromUserId: t.fromUserId,
         fromDisplayName: from?.display_name || `User #${t.fromUserId}`,
+        fromIsGuest,
         toUserId: t.toUserId,
         toDisplayName: to?.display_name || `User #${t.toUserId}`,
+        toIsGuest,
+        guestContactEmail,
         amount: t.amount,
         suggestedMemo,
         recipientBankProfile: {
@@ -322,21 +369,26 @@ export function createGroupRouter(
         currentUserNetBalance: netByUser.get(currentUserId) || 0,
         pendingConfirmationsForMe,
       },
-      members: memberRows.map((m) => ({
-        userId: Number(m.id),
-        email: m.email,
-        displayName: m.display_name,
-        role: m.role,
-        joinedAt: Number(m.joined_at),
-        isCurrentUser: Number(m.id) === currentUserId,
-        netBalance: netByUser.get(Number(m.id)) || 0,
-        bankProfile: {
-          bankBin: m.bank_bin,
-          bankName: m.bank_name,
-          accountNumber: m.account_number,
-          accountName: m.account_name,
-        },
-      })),
+      members: memberRows.map((m) => {
+        const isGuest = Number(m.is_guest || 0) === 1;
+        return {
+          userId: Number(m.id),
+          email: isGuest ? m.contact_email || "" : m.email,
+          contactEmail: m.contact_email || "",
+          isGuest,
+          displayName: m.display_name,
+          role: isGuest ? "OFFLINE_GUEST" : m.role,
+          joinedAt: Number(m.joined_at),
+          isCurrentUser: Number(m.id) === currentUserId,
+          netBalance: netByUser.get(Number(m.id)) || 0,
+          bankProfile: {
+            bankBin: m.bank_bin,
+            bankName: m.bank_name,
+            accountNumber: m.account_number,
+            accountName: m.account_name,
+          },
+        };
+      }),
       expenses: expenseRows.map((e) => ({
         id: Number(e.id),
         title: e.title,
@@ -483,7 +535,11 @@ export function createGroupRouter(
     if (!assertMembership(groupId, userId)) {
       const existingMemberIds = (
         db
-          .prepare("SELECT user_id FROM linked_group_members WHERE group_id = ?")
+          .prepare(
+            `SELECT u.id AS user_id FROM linked_group_members m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.group_id = ? AND u.is_guest = 0`,
+          )
           .all(groupId) as Array<{ user_id: number }>
       ).map((r) => Number(r.user_id));
 
@@ -515,6 +571,64 @@ export function createGroupRouter(
     }
 
     res.json(buildGroupDetail(groupId, userId));
+  });
+
+  // Add an Offline (Guest) member into a linked group — no app install or login required for them!
+  router.post("/groups/:groupId/guests", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const groupId = Number(req.params.groupId);
+    const actorUserId = req.auth!.userId;
+    if (!Number.isInteger(groupId) || groupId <= 0 || !assertMembership(groupId, actorUserId)) {
+      res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
+      return;
+    }
+
+    const parsed = addGuestMemberSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin thành viên không hợp lệ." });
+      return;
+    }
+
+    const now = Date.now();
+    const internalEmail = `guest.${groupId}.${crypto.randomBytes(8).toString("hex")}@offline.local`;
+    const unguessableHash = await hashPassword(crypto.randomBytes(24).toString("hex"));
+
+    const userRes = db
+      .prepare(
+        `INSERT INTO users
+         (email, password_hash, display_name, auth_provider, is_guest, contact_email, bank_bin, bank_name, account_number, account_name, created_at)
+         VALUES (?, ?, ?, 'offline_guest', 1, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        internalEmail,
+        unguessableHash,
+        parsed.data.displayName,
+        parsed.data.contactEmail,
+        parsed.data.bankBin,
+        parsed.data.bankName,
+        parsed.data.accountNumber,
+        parsed.data.accountName,
+        now,
+      );
+
+    const guestUserId = Number(userRes.lastInsertRowid);
+    db.prepare(
+      `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
+       VALUES (?, ?, 'OFFLINE_GUEST', ?)`,
+    ).run(groupId, guestUserId, now);
+
+    const actor = db
+      .prepare("SELECT display_name FROM users WHERE id = ?")
+      .get(actorUserId) as { display_name: string } | undefined;
+
+    appendAudit(
+      groupId,
+      "GUEST_MEMBER_ADDED",
+      actorUserId,
+      `${actor?.display_name || "Thành viên"} đã thêm thành viên Offline "${parsed.data.displayName}" vào nhóm.`,
+      guestUserId,
+    );
+
+    res.status(201).json(buildGroupDetail(groupId, actorUserId));
   });
 
   // Get full detail of a linked group
@@ -632,7 +746,20 @@ export function createGroupRouter(
     const groupInfo = db
       .prepare("SELECT name FROM linked_groups WHERE id = ?")
       .get(groupId) as { name: string } | undefined;
-    const notifyTargets = finalSplits.map((s) => s.userId).filter((uid) => uid !== userId);
+    const onlineMemberIds = new Set(
+      (
+        db
+          .prepare(
+            `SELECT u.id FROM linked_group_members m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.group_id = ? AND u.is_guest = 0`,
+          )
+          .all(groupId) as Array<{ id: number }>
+      ).map((r) => Number(r.id)),
+    );
+    const notifyTargets = finalSplits
+      .map((s) => s.userId)
+      .filter((uid) => uid !== userId && onlineMemberIds.has(uid));
     if (notifyTargets.length > 0) {
       await pushService.sendToUsers(notifyTargets, {
         groupId,
@@ -923,6 +1050,167 @@ export function createGroupRouter(
         status: "REJECTED",
         pushNotice,
         detail: buildGroupDetail(groupId, userId),
+      });
+    },
+  );
+
+  // Instant on-the-spot confirmation for a settlement involving an Offline (Guest) member + optional Gmail receipt!
+  router.post(
+    "/groups/:groupId/settlements/offline-confirm",
+    requireAuth,
+    async (req: AuthenticatedRequest, res) => {
+      const groupId = Number(req.params.groupId);
+      const actorUserId = req.auth!.userId;
+      if (!Number.isInteger(groupId) || groupId <= 0 || !assertMembership(groupId, actorUserId)) {
+        res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
+        return;
+      }
+
+      const parsed = offlineConfirmSettlementSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin tất toán không hợp lệ." });
+        return;
+      }
+
+      const { fromUserId, toUserId, amount, transactionRef, note, proofImageBase64, notifyEmail } = parsed.data;
+      if (fromUserId === toUserId) {
+        res.status(400).json({ error: "Người trả và người nhận phải khác nhau." });
+        return;
+      }
+      if (!assertMembership(groupId, fromUserId) || !assertMembership(groupId, toUserId)) {
+        res.status(400).json({ error: "Thành viên không thuộc nhóm này." });
+        return;
+      }
+
+      const fromUser = db
+        .prepare("SELECT display_name, is_guest, contact_email FROM users WHERE id = ?")
+        .get(fromUserId) as { display_name: string; is_guest: number; contact_email: string };
+      const toUser = db
+        .prepare("SELECT display_name, is_guest, contact_email FROM users WHERE id = ?")
+        .get(toUserId) as { display_name: string; is_guest: number; contact_email: string };
+
+      const involvesGuest = Number(fromUser.is_guest) === 1 || Number(toUser.is_guest) === 1;
+      if (!involvesGuest) {
+        res.status(400).json({
+          error: "Cả 2 người đều là thành viên Online — vui lòng dùng luồng xác nhận 2 chiều.",
+        });
+        return;
+      }
+
+      const actor = db
+        .prepare("SELECT display_name FROM users WHERE id = ?")
+        .get(actorUserId) as { display_name: string };
+      const group = db
+        .prepare("SELECT name FROM linked_groups WHERE id = ?")
+        .get(groupId) as { name: string };
+
+      const now = Date.now();
+      const transferMemo =
+        parsed.data.transferMemo?.trim() ||
+        `SW G${groupId} ${sanitizeMemoText(fromUser.display_name).slice(0, 10)}`.trim();
+
+      const resolvedEmail =
+        notifyEmail ||
+        (Number(fromUser.is_guest) === 1 ? fromUser.contact_email : toUser.contact_email) ||
+        "";
+
+      const sealedHash = computeVerificationHash({
+        stage: "OFFLINE_GUEST_CONFIRMED",
+        groupId,
+        actorUserId,
+        fromUserId,
+        toUserId,
+        amount,
+        confirmedAt: now,
+        transactionRef,
+      });
+
+      const stRes = db
+        .prepare(
+          `INSERT INTO linked_settlements
+           (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+            proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?)`,
+        )
+        .run(
+          groupId,
+          fromUserId,
+          toUserId,
+          amount,
+          transferMemo,
+          transactionRef,
+          note,
+          proofImageBase64,
+          now,
+          now,
+          sealedHash,
+          resolvedEmail,
+        );
+
+      const settlementId = Number(stRes.lastInsertRowid);
+      appendAudit(
+        groupId,
+        "OFFLINE_SETTLEMENT_CONFIRMED",
+        actorUserId,
+        `${actor.display_name} xác nhận tất toán tại chỗ ${formatVnd(amount)} (${fromUser.display_name} → ${toUser.display_name}).`,
+        settlementId,
+        sealedHash,
+      );
+
+      let emailNotice = null;
+      if (resolvedEmail) {
+        emailNotice = await emailService.sendSettlementNotice({
+          to: resolvedEmail,
+          subject: `[Student Wallet] Biên nhận tất toán ${formatVnd(amount)} — ${group.name}`,
+          bodyText: [
+            `Biên nhận xác nhận tất toán tại chỗ từ nhóm "${group.name}":`,
+            `- Người chuyển: ${fromUser.display_name}`,
+            `- Người nhận: ${toUser.display_name}`,
+            `- Số tiền: ${formatVnd(amount)}`,
+            `- Xác nhận bởi: ${actor.display_name}`,
+            `- Nội dung CK: ${transferMemo}`,
+            transactionRef ? `- Mã giao dịch: ${transactionRef}` : null,
+            note ? `- Ghi chú: ${note}` : null,
+            `- Thời gian: ${new Date(now).toISOString()}`,
+            `- Mã kiểm chứng (SHA-256): ${sealedHash}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        });
+      }
+
+      // Notify other Online members in the group via Remote Push
+      const otherOnlineIds = (
+        db
+          .prepare(
+            `SELECT u.id FROM linked_group_members m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.group_id = ? AND u.is_guest = 0 AND u.id <> ?`,
+          )
+          .all(groupId, actorUserId) as Array<{ id: number }>
+      ).map((r) => Number(r.id));
+
+      const pushNotice =
+        otherOnlineIds.length > 0
+          ? await pushService.sendToUsers(otherOnlineIds, {
+              groupId,
+              eventType: "OFFLINE_SETTLEMENT_CONFIRMED",
+              title: `${group.name} · Xác nhận tất toán tại chỗ`,
+              body: `${actor.display_name} xác nhận ${fromUser.display_name} → ${toUser.display_name} (${formatVnd(amount)}).`,
+              data: {
+                settlementId: String(settlementId),
+                verificationHash: sealedHash,
+              },
+            })
+          : null;
+
+      res.status(201).json({
+        settlementId,
+        status: "CONFIRMED",
+        verificationHash: sealedHash,
+        emailNotice,
+        pushNotice,
+        detail: buildGroupDetail(groupId, actorUserId),
       });
     },
   );

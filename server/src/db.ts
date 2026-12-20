@@ -37,6 +37,8 @@ function initSchema(db: WalletDb): void {
       auth_provider TEXT NOT NULL DEFAULT 'local',
       google_sub TEXT,
       avatar_url TEXT NOT NULL DEFAULT '',
+      is_guest INTEGER NOT NULL DEFAULT 0,
+      contact_email TEXT NOT NULL DEFAULT '',
       bank_bin TEXT NOT NULL DEFAULT '',
       bank_name TEXT NOT NULL DEFAULT '',
       account_number TEXT NOT NULL DEFAULT '',
@@ -165,10 +167,12 @@ function initSchema(db: WalletDb): void {
     CREATE INDEX IF NOT EXISTS idx_push_notifications_user ON push_notifications(user_id, created_at DESC);
   `);
 
-  // Safe schema upgrades for existing SQLite databases created prior to Google OIDC support.
+  // Safe schema upgrades for existing SQLite databases created prior to Google OIDC / Offline Guest support.
   ensureColumn(db, "users", "auth_provider", "TEXT NOT NULL DEFAULT 'local'");
   ensureColumn(db, "users", "google_sub", "TEXT");
   ensureColumn(db, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "is_guest", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "users", "contact_email", "TEXT NOT NULL DEFAULT ''");
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL",
   );

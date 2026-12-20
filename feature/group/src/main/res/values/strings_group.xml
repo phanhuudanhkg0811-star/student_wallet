@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">Hệ thống sẽ gửi Remote Push ngay tới điện thoại của %1$s để duyệt biên lai.</string>
     <string name="group_sync_push_channel_name">Nhóm liên kết &amp; Tất toán</string>
     <string name="group_sync_push_channel_desc">Thông báo đẩy khi có khoản chi mới, yêu cầu duyệt biên lai hoặc xác nhận tất toán.</string>
+    <string name="group_sync_add_guest_short">Khách Offline</string>
+    <string name="group_sync_add_guest_title">Thêm thành viên Offline</string>
+    <string name="group_sync_add_guest_desc">Thành viên này không cần cài app hay đăng nhập. Khi tất toán, bạn chỉ cần mở VietQR cho họ quét tại chỗ và tự xác nhận (kèm gửi Gmail tùy chọn).</string>
+    <string name="group_sync_member_badge_online">Online</string>
+    <string name="group_sync_member_badge_offline">Offline</string>
+    <string name="group_sync_member_offline_hint">Thành viên Offline (không cần đăng nhập)</string>
+    <string name="group_sync_payer_label">Người trả tiền</string>
+    <string name="group_sync_offline_settle_btn">Hiện QR &amp; Xác nhận tại chỗ</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; Xác nhận tại chỗ</string>
+    <string name="group_sync_offline_settle_desc">Cho thành viên Offline quét mã QR bên dưới để chuyển ngay, sau đó bạn bấm xác nhận tại chỗ (có thể gửi biên nhận về Gmail tùy chọn).</string>
+    <string name="group_sync_offline_settle_confirm_btn">Xác nhận tất toán tại chỗ</string>
+    <string name="group_sync_waiting_online_payer">Đang chờ %1$s thanh toán &amp; gửi biên lai trên ứng dụng.</string>
 </resources>

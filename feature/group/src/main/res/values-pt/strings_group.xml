@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">Uma notificação push será enviada direto ao celular de %1$s para validar o comprovante.</string>
     <string name="group_sync_push_channel_name">Grupos vinculados &amp; Quitações</string>
     <string name="group_sync_push_channel_desc">Notificações push remotas para novas despesas, revisão de comprovantes e confirmações.</string>
+    <string name="group_sync_add_guest_short">Convidado offline</string>
+    <string name="group_sync_add_guest_title">Adicionar membro offline</string>
+    <string name="group_sync_add_guest_desc">Este membro não precisa instalar o app nem fazer login. Na hora de quitar, mostre o VietQR para pagar na hora e confirme imediatamente (recibo por Gmail opcional).</string>
+    <string name="group_sync_member_badge_online">Online</string>
+    <string name="group_sync_member_badge_offline">Offline</string>
+    <string name="group_sync_member_offline_hint">Membro offline (sem login)</string>
+    <string name="group_sync_payer_label">Pago por</string>
+    <string name="group_sync_offline_settle_btn">Mostrar QR &amp; confirmar na hora</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; Confirmação na hora</string>
+    <string name="group_sync_offline_settle_desc">Deixe o membro offline escanear o QR abaixo para transferir na hora e confirme (recibo por Gmail opcional).</string>
+    <string name="group_sync_offline_settle_confirm_btn">Confirmar quitação agora</string>
+    <string name="group_sync_waiting_online_payer">Aguardando %1$s pagar e enviar o comprovante no app.</string>
 </resources>

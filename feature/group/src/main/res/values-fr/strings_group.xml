@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">Une notification push sera envoyée directement sur le téléphone de %1$s pour vérifier le reçu.</string>
     <string name="group_sync_push_channel_name">Groupes liés &amp; Règlements</string>
     <string name="group_sync_push_channel_desc">Notifications push pour les dépenses partagées, justificatifs à valider et confirmations.</string>
+    <string name="group_sync_add_guest_short">Invité hors ligne</string>
+    <string name="group_sync_add_guest_title">Ajouter un membre hors ligne</string>
+    <string name="group_sync_add_guest_desc">Ce membre n\'a pas besoin d\'installer l\'app ni de compte. Lors du règlement, montrez votre VietQR et confirmez sur place (reçu Gmail optionnel).</string>
+    <string name="group_sync_member_badge_online">En ligne</string>
+    <string name="group_sync_member_badge_offline">Hors ligne</string>
+    <string name="group_sync_member_offline_hint">Membre hors ligne (sans connexion)</string>
+    <string name="group_sync_payer_label">Payé par</string>
+    <string name="group_sync_offline_settle_btn">Afficher QR &amp; confirmer sur place</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; Confirmation immédiate</string>
+    <string name="group_sync_offline_settle_desc">Faites scanner le QR ci-dessous au membre hors ligne puis confirmez immédiatement (reçu Gmail optionnel).</string>
+    <string name="group_sync_offline_settle_confirm_btn">Confirmer le règlement sur place</string>
+    <string name="group_sync_waiting_online_payer">En attente du paiement et du justificatif de %1$s dans l\'app.</string>
 </resources>

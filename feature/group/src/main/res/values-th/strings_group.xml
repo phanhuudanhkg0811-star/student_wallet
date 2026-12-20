@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">ระบบจะส่ง Remote Push ไปยังมือถือของ %1$s ทันทีเพื่อตรวจสอบสลิป</string>
     <string name="group_sync_push_channel_name">กลุ่มเชื่อมต่อและการเคลียร์ยอด</string>
     <string name="group_sync_push_channel_desc">การแจ้งเตือน Remote Push สำหรับค่าใช้จ่ายใหม่ คำขอตรวจสลิป และการยืนยันยอด</string>
+    <string name="group_sync_add_guest_short">สมาชิกออฟไลน์</string>
+    <string name="group_sync_add_guest_title">เพิ่มสมาชิกออฟไลน์</string>
+    <string name="group_sync_add_guest_desc">สมาชิกนี้ไม่ต้องติดตั้งแอปหรือเข้าสู่ระบบ ตอนเคลียร์ยอดแค่เปิด VietQR ให้สแกนโอนทันทีแล้วคุณกดยืนยันได้เลย (ส่งใบเสร็จ Gmail ได้ตามต้องการ)</string>
+    <string name="group_sync_member_badge_online">ออนไลน์</string>
+    <string name="group_sync_member_badge_offline">ออฟไลน์</string>
+    <string name="group_sync_member_offline_hint">สมาชิกออฟไลน์ (ไม่ต้องเข้าสู่ระบบ)</string>
+    <string name="group_sync_payer_label">ผู้จ่ายเงิน</string>
+    <string name="group_sync_offline_settle_btn">แสดง QR &amp; ยืนยันทันที</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; ยืนยันทันที</string>
+    <string name="group_sync_offline_settle_desc">ให้สมาชิกออฟไลน์สแกน QR ด้านล่างเพื่อโอนทันที จากนั้นกดยืนยัน (เลือกส่งใบเสร็จทาง Gmail ได้)</string>
+    <string name="group_sync_offline_settle_confirm_btn">ยืนยันการเคลียร์ยอดทันที</string>
+    <string name="group_sync_waiting_online_payer">กำลังรอ %1$s ชำระเงินและส่งหลักฐานผ่านแอป</string>
 </resources>

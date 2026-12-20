@@ -61,9 +61,11 @@ export function createApp(
       <li><code>POST /api/auth/me/push-token</code> &amp; <code>DELETE /api/auth/me/push-token</code> — Đăng ký / gỡ FCM Remote Push token</li>
       <li><code>GET /api/groups</code> &amp; <code>POST /api/groups</code> — Danh sách &amp; tạo nhóm liên kết (sinh mã mời <code>SW-XXXXXX</code> + QR)</li>
       <li><code>POST /api/groups/join</code> — Liên kết tài khoản vào nhóm bằng mã mời / QR</li>
-      <li><code>GET /api/groups/:groupId</code> — Chi tiết nhóm, số dư ròng, lệnh tất toán Min-Cash Flow kèm VietQR &amp; lịch sử kiểm chứng</li>
-      <li><code>POST /api/groups/:groupId/expenses</code> — Ghi khoản chi chia chung (+ Remote Push tới thành viên)</li>
-      <li><code>POST /api/groups/:groupId/settlements</code> — Báo đã chuyển tiền + đính kèm ảnh biên lai (+ Remote Push tới người nhận)</li>
+      <li><code>POST /api/groups/:groupId/guests</code> — Thêm thành viên Offline (Khách không dùng app) vào chung nhóm</li>
+      <li><code>GET /api/groups/:groupId</code> — Chi tiết nhóm (hỗ trợ cả thành viên Online &amp; Offline), Min-Cash Flow kèm VietQR &amp; lịch sử kiểm chứng</li>
+      <li><code>POST /api/groups/:groupId/expenses</code> — Ghi khoản chi chia chung (+ Remote Push tới thành viên Online)</li>
+      <li><code>POST /api/groups/:groupId/settlements</code> — Báo đã chuyển tiền 2 chiều giữa 2 thành viên Online (+ Remote Push)</li>
+      <li><code>POST /api/groups/:groupId/settlements/offline-confirm</code> — Xác nhận tất toán tại chỗ cho thành viên Offline (+ gửi Gmail biên nhận tùy chọn &amp; Remote Push tới thành viên Online)</li>
       <li><code>POST /api/groups/:groupId/settlements/:settlementId/confirm</code> — Người nhận xác nhận &amp; niêm phong SHA-256 (+ Remote Push)</li>
       <li><code>POST /api/groups/:groupId/settlements/:settlementId/reject</code> — Từ chối xác nhận nếu chưa nhận được tiền (+ Remote Push)</li>
       <li><code>GET /api/groups/:groupId/settlements/:settlementId/proof</code> — Xem ảnh biên lai &amp; mã kiểm chứng</li>

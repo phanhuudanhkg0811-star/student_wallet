@@ -77,6 +77,8 @@ data class LinkedGroupMember(
     val isCurrentUser: Boolean,
     val netBalance: Long,
     val bankProfile: BankProfile,
+    val isGuest: Boolean = false,
+    val contactEmail: String = "",
 )
 
 data class LinkedExpenseSplit(
@@ -107,7 +109,12 @@ data class LinkedTransferSuggestion(
     val recipientBankProfile: BankProfile,
     val isCurrentUserDebtor: Boolean,
     val isCurrentUserCreditor: Boolean,
-)
+    val fromIsGuest: Boolean = false,
+    val toIsGuest: Boolean = false,
+    val guestContactEmail: String = "",
+) {
+    val involvesOfflineMember: Boolean get() = fromIsGuest || toIsGuest
+}
 
 enum class LinkedSettlementStatus {
     PENDING_CONFIRMATION,
@@ -190,6 +197,14 @@ data class AuthResponse(
 data class SettlementSubmitResponse(
     val settlementId: Long,
     val verificationHash: String,
+    val pushNotice: PushNoticeResult?,
+    val detail: LinkedGroupDetail,
+)
+
+data class OfflineConfirmSettlementResponse(
+    val settlementId: Long,
+    val verificationHash: String,
+    val emailNotice: EmailNoticeResult?,
     val pushNotice: PushNoticeResult?,
     val detail: LinkedGroupDetail,
 )

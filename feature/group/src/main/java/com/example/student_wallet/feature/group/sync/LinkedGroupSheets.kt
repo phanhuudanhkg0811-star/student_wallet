@@ -366,6 +366,54 @@ internal fun JoinLinkedGroupDialog(
     )
 }
 
+@Composable
+internal fun AddOfflineGuestDialog(
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (displayName: String, contactEmail: String) -> Unit,
+) {
+    var displayName by remember { mutableStateOf("") }
+    var contactEmail by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.group_sync_add_guest_title), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.group_sync_add_guest_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it.take(60) },
+                    label = { Text(stringResource(R.string.group_form_member_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = contactEmail,
+                    onValueChange = { contactEmail = it.take(120) },
+                    label = { Text(stringResource(R.string.group_settlement_gmail_label)) },
+                    placeholder = { Text(stringResource(R.string.group_settlement_gmail_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onAdd(displayName.trim(), contactEmail.trim()) },
+                enabled = !isBusy && displayName.isNotBlank(),
+            ) { Text(stringResource(R.string.group_action_add)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.group_action_cancel)) }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AddLinkedExpenseSheet(
@@ -373,12 +421,15 @@ internal fun AddLinkedExpenseSheet(
     currency: CurrencyOption,
     isBusy: Boolean,
     onDismiss: () -> Unit,
-    onSubmit: (title: String, amount: Long, participantIds: List<Long>, note: String) -> Unit,
+    onSubmit: (title: String, amount: Long, payerUserId: Long?, participantIds: List<Long>, note: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var payerUserId by remember(members) {
+        mutableStateOf(members.firstOrNull { it.isCurrentUser }?.userId ?: members.firstOrNull()?.userId)
+    }
     var selectedIds by remember(members) { mutableStateOf(members.map { it.userId }.toSet()) }
 
     val parsedAmount = amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
@@ -419,6 +470,23 @@ internal fun AddLinkedExpenseSheet(
                 shape = RoundedCornerShape(14.dp),
             )
             Text(
+                text = stringResource(R.string.group_sync_payer_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                members.forEach { member ->
+                    FilterChip(
+                        selected = payerUserId == member.userId,
+                        onClick = { payerUserId = member.userId },
+                        label = { Text(member.displayName) },
+                    )
+                }
+            }
+            Text(
                 text = stringResource(R.string.group_sync_split_members_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -451,7 +519,7 @@ internal fun AddLinkedExpenseSheet(
                 shape = RoundedCornerShape(14.dp),
             )
             Button(
-                onClick = { onSubmit(title.trim(), parsedAmount, selectedIds.toList(), note.trim()) },
+                onClick = { onSubmit(title.trim(), parsedAmount, payerUserId, selectedIds.toList(), note.trim()) },
                 enabled = !isBusy && title.isNotBlank() && parsedAmount > 0L && selectedIds.isNotEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -699,6 +767,250 @@ internal fun LinkedVietQrPaySheet(
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(stringResource(R.string.group_sync_submit_transferred_btn))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/**
+ * On-the-spot VietQR display & instant confirmation sheet for Offline (Guest) members
+ * inside a linked group — no app install/login needed for them, plus optional Gmail receipt.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun OfflineMemberSettleSheet(
+    transfer: LinkedTransferSuggestion,
+    currency: CurrencyOption,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmOnSpot: (
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+        notifyEmail: String,
+    ) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var notifyEmail by remember(transfer.guestContactEmail) { mutableStateOf(transfer.guestContactEmail) }
+    var note by remember { mutableStateOf("") }
+    var proofBase64 by remember { mutableStateOf("") }
+    var copiedFeedback by remember { mutableStateOf<String?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val encoded = withContext(Dispatchers.IO) {
+                    ProofImageEncoder.encodeUriToBase64(context, uri)
+                }
+                if (encoded != null) {
+                    proofBase64 = encoded
+                }
+            }
+        }
+    }
+
+    val bank = transfer.recipientBankProfile
+    val qrPayload = remember(bank, transfer.amount, transfer.suggestedMemo) {
+        if (!bank.isConfigured) {
+            null
+        } else {
+            runCatching {
+                VietQrBuilder.build(
+                    VietQrRequest(
+                        bankBin = bank.bankBin,
+                        accountNumber = bank.accountNumber,
+                        amount = transfer.amount,
+                        content = transfer.suggestedMemo,
+                        accountName = bank.accountName,
+                    ),
+                )
+            }.getOrNull()
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.group_sync_offline_settle_title),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            )
+            Text(
+                text = "${transfer.fromDisplayName} → ${transfer.toDisplayName} · ${MoneyFormatter.format(transfer.amount, currency)}",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(R.string.group_sync_offline_settle_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (qrPayload != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(shape = RoundedCornerShape(14.dp)) {
+                            QrCodeImage(
+                                content = qrPayload,
+                                modifier = Modifier
+                                    .size(210.dp)
+                                    .padding(8.dp),
+                                contentDescription = "VietQR",
+                            )
+                        }
+                        Text(
+                            text = "${bank.bankName} · ${bank.accountNumber}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        )
+                        if (bank.accountName.isNotBlank()) {
+                            Text(
+                                text = bank.accountName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.group_sync_memo_display, transfer.suggestedMemo),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    copyToClipboard(context, "Account", bank.accountNumber)
+                                    copiedFeedback = bank.accountNumber
+                                },
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.group_sync_copy_account))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    copyToClipboard(context, "Memo", transfer.suggestedMemo)
+                                    copiedFeedback = transfer.suggestedMemo
+                                },
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.group_sync_copy_memo))
+                            }
+                        }
+                        copiedFeedback?.let {
+                            Text(
+                                text = stringResource(R.string.group_sync_copied_hint, it),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.AccountBalance, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(
+                            text = stringResource(R.string.group_sync_recipient_no_bank, transfer.toDisplayName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = notifyEmail,
+                onValueChange = { notifyEmail = it.take(120) },
+                label = { Text(stringResource(R.string.group_settlement_gmail_label)) },
+                placeholder = { Text(stringResource(R.string.group_settlement_gmail_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+
+            OutlinedButton(
+                onClick = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(
+                    imageVector = if (proofBase64.isNotBlank()) Icons.Rounded.CheckCircle else Icons.Rounded.Image,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(
+                        if (proofBase64.isNotBlank()) R.string.group_sync_receipt_attached else R.string.group_sync_attach_receipt,
+                    ),
+                )
+            }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(200) },
+                label = { Text(stringResource(R.string.group_settlement_note_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+
+            Button(
+                onClick = {
+                    onConfirmOnSpot(
+                        transfer.suggestedMemo,
+                        "",
+                        note.trim(),
+                        proofBase64,
+                        notifyEmail.trim(),
+                    )
+                },
+                enabled = !isBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Text(stringResource(R.string.group_sync_offline_settle_confirm_btn))
             }
             Spacer(Modifier.height(8.dp))
         }

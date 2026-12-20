@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">Eine Push-Nachricht wird direkt an das Smartphone von %1$s zur Belegprüfung gesendet.</string>
     <string name="group_sync_push_channel_name">Verknüpfte Gruppen &amp; Ausgleich</string>
     <string name="group_sync_push_channel_desc">Push-Benachrichtigungen bei neuen Ausgaben, Belegprüfungen und Zahlungsbestätigungen.</string>
+    <string name="group_sync_add_guest_short">Offline-Gast</string>
+    <string name="group_sync_add_guest_title">Offline-Mitglied hinzufügen</string>
+    <string name="group_sync_add_guest_desc">Dieses Mitglied braucht weder App noch Konto. Beim Ausgleich einfach VietQR vor Ort scannen lassen und direkt bestätigen (optionaler Gmail-Beleg).</string>
+    <string name="group_sync_member_badge_online">Online</string>
+    <string name="group_sync_member_badge_offline">Offline</string>
+    <string name="group_sync_member_offline_hint">Offline-Mitglied (kein Konto erforderlich)</string>
+    <string name="group_sync_payer_label">Bezahlt von</string>
+    <string name="group_sync_offline_settle_btn">QR zeigen &amp; vor Ort bestätigen</string>
+    <string name="group_sync_offline_settle_title">VietQR &amp; Sofortbestätigung</string>
+    <string name="group_sync_offline_settle_desc">Lassen Sie das Offline-Mitglied den QR-Code scannen und bestätigen Sie sofort vor Ort (optional mit Gmail-Beleg).</string>
+    <string name="group_sync_offline_settle_confirm_btn">Ausgleich vor Ort bestätigen</string>
+    <string name="group_sync_waiting_online_payer">Wartet darauf, dass %1$s in der App bezahlt und den Beleg sendet.</string>
 </resources>

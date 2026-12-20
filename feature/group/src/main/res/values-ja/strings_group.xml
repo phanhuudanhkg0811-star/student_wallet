@@ -302,4 +302,16 @@
     <string name="group_sync_push_auto_hint">%1$sの端末にリモートプッシュ通知が送信され、領収書を確認できます。</string>
     <string name="group_sync_push_channel_name">連携グループ・精算通知</string>
     <string name="group_sync_push_channel_desc">共有支出、領収書の確認依頼、精算完了のリモートプッシュ通知。</string>
+    <string name="group_sync_add_guest_short">オフライン参加</string>
+    <string name="group_sync_add_guest_title">オフラインメンバーを追加</string>
+    <string name="group_sync_add_guest_desc">アプリやログイン不要のメンバーです。精算時はVietQRを提示してその場で送金してもらい、あなたが即座に確定できます（任意のGmail通知対応）。</string>
+    <string name="group_sync_member_badge_online">オンライン</string>
+    <string name="group_sync_member_badge_offline">オフライン</string>
+    <string name="group_sync_member_offline_hint">オフラインメンバー（ログイン不要）</string>
+    <string name="group_sync_payer_label">支払った人</string>
+    <string name="group_sync_offline_settle_btn">QRを表示してその場で確定</string>
+    <string name="group_sync_offline_settle_title">VietQR・その場で確定</string>
+    <string name="group_sync_offline_settle_desc">オフラインメンバーに下のQRをスキャンして送金してもらい、その場で精算を確定します（任意のGmail領収書送信）。</string>
+    <string name="group_sync_offline_settle_confirm_btn">その場で精算を確定</string>
+    <string name="group_sync_waiting_online_payer">%1$sがアプリで送金・明細送信するのを待っています。</string>
 </resources>

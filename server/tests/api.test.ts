@@ -238,6 +238,61 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     });
     assert.equal(offlineMail.status, 200);
     assert.equal(offlineMail.data.emailNotice.status, "LOGGED_ONLY");
+
+    // 14. Hybrid group: add an Offline (Guest) member "Chi" into the SAME group with An & Binh
+    const addGuest = await apiJson(baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: anToken,
+      body: {
+        displayName: "Le Thi Chi (Offline)",
+        contactEmail: "chi.offline@gmail.com",
+      },
+    });
+    assert.equal(addGuest.status, 201);
+    assert.equal(addGuest.data.members.length, 3);
+    const guestChi = addGuest.data.members.find((m: any) => m.isGuest === true);
+    assert.ok(guestChi);
+    assert.equal(guestChi.contactEmail, "chi.offline@gmail.com");
+
+    // 15. An adds 300,000 VND split equally among An (Online), Binh (Online), and Chi (Offline)
+    const hybridExpense = await apiJson(baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: anToken,
+      body: { title: "Lau bo 3 nguoi", totalAmount: 300000, splitMode: "EQUAL" },
+    });
+    assert.equal(hybridExpense.status, 201);
+    const chiTransfer = hybridExpense.data.suggestedTransfers.find(
+      (t: any) => t.fromUserId === guestChi.userId,
+    );
+    assert.ok(chiTransfer);
+    assert.equal(chiTransfer.fromIsGuest, true);
+    assert.equal(chiTransfer.toIsGuest, false);
+    assert.equal(chiTransfer.guestContactEmail, "chi.offline@gmail.com");
+    assert.equal(chiTransfer.amount, 100000);
+    assert.equal(chiTransfer.recipientBankProfile.bankBin, "970436");
+
+    // 16. An shows VietQR to Chi on-the-spot, Chi pays, An confirms immediately + sends optional Gmail receipt
+    const offlineConfirm = await apiJson(
+      baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: anToken,
+        body: {
+          fromUserId: guestChi.userId,
+          toUserId: anId,
+          amount: 100000,
+          note: "Chi da quet VietQR chuyen tai cho",
+          notifyEmail: "chi.offline@gmail.com",
+        },
+      },
+    );
+    assert.equal(offlineConfirm.status, 201);
+    assert.equal(offlineConfirm.data.status, "CONFIRMED");
+    assert.equal(offlineConfirm.data.emailNotice.recipient, "chi.offline@gmail.com");
+    // Chi's debt is cleared immediately, only Binh's 100,000 transfer remains
+    assert.equal(offlineConfirm.data.detail.suggestedTransfers.length, 1);
+    assert.equal(offlineConfirm.data.detail.suggestedTransfers[0].fromIsGuest, false);
   } finally {
     server.close();
     db.close();

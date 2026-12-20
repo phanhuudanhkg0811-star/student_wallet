@@ -121,6 +121,8 @@ class GroupSyncApiClientTest {
                             put("displayName", "Bob")
                             put("role", "MEMBER")
                             put("isCurrentUser", true)
+                            put("isGuest", true)
+                            put("contactEmail", "bob.guest@gmail.com")
                             put("netBalance", -150_000L)
                             put("bankProfile", JSONObject())
                         },
@@ -176,6 +178,9 @@ class GroupSyncApiClientTest {
                             put("suggestedMemo", "SW42 Bob->Alice")
                             put("isCurrentUserDebtor", true)
                             put("isCurrentUserCreditor", false)
+                            put("fromIsGuest", true)
+                            put("toIsGuest", false)
+                            put("guestContactEmail", "bob.guest@gmail.com")
                             put(
                                 "recipientBankProfile",
                                 JSONObject().apply {
@@ -238,10 +243,15 @@ class GroupSyncApiClientTest {
         assertEquals("SW-A1B2C3", detail.group.inviteCode)
         assertEquals(2, detail.members.size)
         assertTrue(detail.members[0].bankProfile.isConfigured)
+        assertFalse(detail.members[0].isGuest)
+        assertTrue(detail.members[1].isGuest)
+        assertEquals("bob.guest@gmail.com", detail.members[1].contactEmail)
         assertEquals(1, detail.expenses.size)
         assertEquals(2, detail.expenses[0].splits.size)
         assertEquals(1, detail.suggestedTransfers.size)
         assertTrue(detail.suggestedTransfers[0].isCurrentUserDebtor)
+        assertTrue(detail.suggestedTransfers[0].involvesOfflineMember)
+        assertEquals("bob.guest@gmail.com", detail.suggestedTransfers[0].guestContactEmail)
         assertEquals("970436", detail.suggestedTransfers[0].recipientBankProfile.bankBin)
         assertEquals(1, detail.settlements.size)
         assertEquals(LinkedSettlementStatus.PENDING_CONFIRMATION, detail.settlements[0].status)
