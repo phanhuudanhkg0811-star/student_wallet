@@ -12,7 +12,7 @@ Ba tính năng **`[TBD]` (`02`, `06`, `08`)** do thành viên phụ trách từn
 | 1 | **Phan Huu Danh** (`24120280`) — *Leader* | `:app`, `:core`, `:feature:security` | **05, 12, 27, 28, 29, 30** *(6)* | `0` | Dựng `:core` & `:app`, CI/PR Review, Biometric + PIN PBKDF2 (`28`), Backup AES-256 (`29`), Currency/Theme & Export cá nhân (`30`), Glance AppWidget (`05`, `27`), Nhật ký kỷ luật Heatmap (`12`). |
 | 2 | **Phan Van Viet** (`24120244`) | `:feature:transaction` | **01, 02, 03, 04, 17, 26** *(6)* | **Feature `02`** *(1)* | Bàn phím số tài chính (`01`), `WorkManager` định kỳ (`03`), Room `FTS4` Search `< 16ms` (`04`), Import `.csv`/`.xlsx` (`17`), So sánh xu hướng chi tiêu theo kỳ MoM (`26`) + **Feature `02 [TBD]`**. |
 | 3 | **Phi Hoang Duc** (`24120248`) | `:feature:scanner`, `:feature:assistant` | **13, 14, 15, 16, 18, 22** *(6)* | `0` | `CameraX` Laplacian (`13`), Trợ lý tài chính AI (`14`), `ML Kit OCR` Review + WebP (`15`), Đọc QR VietQR/MoMo (`16`), Thư viện ảnh hóa đơn (`18`), Thanh toán trả nợ VietQR 1 chạm + ảnh biên lai (`22`). |
-| 4 | **Nguyen Trung Chinh** (`24120271`) | `:feature:budget` | **07, 08, 09, 10, 11, 25** *(6)* | **Feature `08`** *(1)* | Ngân sách nhiều kỳ & Daily Safe-to-Spend (`07`), Hũ tiết kiệm `Lottie` (`09`), Cảnh báo `80/90/100%` (`10`), Kéo-thả điều chuyển (`11`), Biểu đồ tương tác Vico/Canvas (`25`) + **Feature `08 [TBD]`**. |
+| 4 | **Nguyen Trung Chinh** (`24120271`) | `:feature:budget` | **07, 08, 09, 10, 11, 25** *(6)* | **Feature `08`** *(1)* | Ngân sách nhiều kỳ & Daily Safe-to-Spend (`07`), Hũ tiết kiệm `Lottie` (`09`), Cảnh báo `80/90/100%` (`10`), Kéo-thả điều chuyển (`11`), Biểu đồ tương tác Compose Canvas (`25`) + **Feature `08 [TBD]`**. |
 | 5 | **Nguyen Anh Thai** (`24120224`) | `:feature:group` | **06, 19, 20, 21, 23, 24** *(6)* | **Feature `06`** *(1)* | Quản lý nhóm Room `N-N` (`19`), Chia tiền 4 chế độ (`20`), Thuật toán **Min-Cash Flow** (`21`), Xuất tất toán PDF/`.xlsx`/CSV (`23`), Timeline nhóm & Safe Revert (`24`) + **Feature `06 [TBD]`**. |
 
 ---
@@ -45,7 +45,7 @@ Module [`:feature:assistant`](../feature/assistant/README.md) nhận câu nói h
 
 ## 3. Lưu ý phối hợp giữa các module
 
-- **QR Code EMVCo (`16` & `22`):** Giao cho **Phi Hoang Duc** làm cả đọc (`16`) và sinh mã VietQR (`22`) để dùng chung 1 bộ parser/builder EMVCo, rồi cung cấp callback/component từ `:core` hoặc màn hình cho phần trả nợ nhóm.
-- **Export PDF / Excel / CSV (`23` & `30`):** **Danh** (`30`) và **Thai** (`23`) dùng chung một Export helper đặt trong `:core` để tránh code trùng.
-- **Tiểu tiết UX/UI gốc của `02`, `06`, `08`:** Dù slot `02, 06, 08` được nhường cho 4 bạn tự chọn tính năng mới, phần gợi ý danh mục cơ bản (`02` cũ), Snackbar Undo 5s khi xóa (`06` cũ) và Progress Bar đổi màu xanh/cam/đỏ (`08` cũ) vẫn nên được làm kèm trong `:feature:transaction` và `:feature:budget` để trải nghiệm app hoàn chỉnh (chi tiết xem trong [FEATURES.md](FEATURES.md)).
+- **QR Code EMVCo (`16` & `22`):** **Phi Hoang Duc** phụ trách cả đọc (`16`) và sinh mã VietQR (`22`), dùng chung bộ parser/builder EMVCo đặt trong `:core` và callback/màn hình cho phần trả nợ nhóm.
+- **Export PDF / Excel / CSV (`23` & `30`):** **Danh** (`30`) và **Thai** (`23`) dùng chung `ReportExporter` đặt trong `:core` để tránh code trùng.
+- **Tiểu tiết UX/UI gốc của `02`, `06`, `08`:** Ba slot `02, 06, 08` được nhường cho 3 bạn tự chọn tính năng mới; phần gợi ý danh mục cơ bản (`02` cũ), Snackbar Undo 5s khi xóa (`06` cũ) và Progress Bar đổi màu xanh/cam/đỏ (`08` cũ) đã được làm kèm trong `:feature:transaction` và `:feature:budget` để trải nghiệm app hoàn chỉnh (chi tiết xem trong [FEATURES.md](FEATURES.md)).
 - **Đổi module:** Nếu 4 thành viên muốn hoán đổi cụm module với nhau, cập nhật lại bảng trên trước khi bắt đầu tạo nhánh code.

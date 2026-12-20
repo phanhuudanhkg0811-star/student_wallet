@@ -22,31 +22,36 @@
 
 ## Core User Flows & Feature Modules
 
-The project targets **30 feature slots** across five functional domains (see [docs/FEATURES.md](docs/FEATURES.md) for the complete breakdown; features **02, 06, 08, and 14** are currently marked `[TBD]` while undergoing redesign for higher technical depth):
+The project targets **30 feature slots** across five functional domains (see [docs/FEATURES.md](docs/FEATURES.md) for the complete breakdown; features **02, 06, and 08** are still marked `[TBD]`, while slot **14** is implemented as `:feature:assistant`):
 
 1. **Transactions & Entry (`:feature:transaction`)**
    - Custom financial numeric keypad (`+`, `-`, `×`, `÷`, haptic feedback, VND formatting, range validation `0 < amount <= 999M`).
    - Recurring monthly expenses scheduled automatically with `WorkManager` (`PeriodicWorkRequest`).
-   - Full-text search (`< 16ms`) powered by Room SQLite `FTS4` with keyword highlighting and multi-dimensional filters.
-   - Bulk bank statement import from `.csv` and `.xlsx` with column mapping and duplicate detection.
+   - Full-text search powered by an in-memory Room `FTS4` index with keyword highlighting and multi-dimensional filters (`< 16ms` is a device-measured target, not a hard guarantee).
+   - Bulk bank statement import from `.csv` and `.xlsx` with column mapping, per-row category overrides, and duplicate detection.
+   - Month-over-month spending trend comparison with Savings Rate and automatic commentary.
 2. **Computer Vision & Receipt Scanning (`:feature:scanner`)**
    - Automatic receipt capture with `CameraX` + Laplacian variance sharpness detection.
    - On-device receipt OCR using Google `ML Kit Text Recognition v2`, verification assistant, and WebP storage.
    - `VietQR` & `MoMo` EMVCo QR code reader via `ML Kit Barcode Scanning`.
    - Local high-resolution receipt image library (zoom, `90°` rotation, storage cleanup) with `Coil`.
-3. **Budgets, Goals & Analytics (`:feature:budget`)**
-   - Multi-period budget setup with Daily Safe-to-Spend calculation and tiered overspending alerts (`80%`, `90%`, `100%`).
+3. **AI Personal Finance Assistant (`:feature:assistant`)**
+   - Vietnamese text/voice chat for recording expenses, querying the ledger, and planning budgets.
+   - On-device rule parsing for common phrases; optional Gemini via Firebase AI Logic for ambiguous sentences (the app still computes all figures locally from Room and requires confirmation before any write).
+4. **Budgets, Goals & Analytics (`:feature:budget`)**
+   - Multi-period budget setup with Daily Safe-to-Spend calculation, per-category limit editing/removal with 5-second Undo, and tiered overspending alerts (`80%`, `90%`, `100%`).
    - Drag-and-drop budget reallocation tool and Saving Piggy Bank goals with `Lottie` celebrations.
-   - Interactive spending charts (Donut, Stacked Bar, Trend Line via `Vico` / Compose Canvas), month-over-month variance insights, and a GitHub-style Financial Discipline Heatmap.
-   - Home screen `Glance AppWidget` (`2x2`, `4x1`, `4x2`) with translucent Quick Add dialog.
-4. **Group Expense Splitting & Debt Settlement (`:feature:group`)**
+   - Interactive spending charts (Donut, Stacked Bar, Trend Line via Compose `Canvas`).
+   - Optional bank-notification listener (only user-selected apps; local inbox requires confirmation before writing).
+5. **Group Expense Splitting & Debt Settlement (`:feature:group`)**
    - Room `N-N` group/member management (`GroupEntity`, `MemberEntity`, `GroupMemberCrossRef`).
    - 4-mode splitting toolkit: equal, percentage, fixed amount, and by item (validated to `0 VND` difference).
    - Greedy **Min-Cash Flow** debt optimization reducing settlement transfers from $O(N^2)$ to at most $N - 1$.
    - One-tap personal VietQR debt payment, group cash-flow timeline with safe revert, and settlement report export (`PDF`, `.xlsx`, `CSV`).
-5. **Security, Backup & Settings (`:feature:security`)**
-   - `BiometricPrompt` + 6-digit PIN hashed with `PBKDF2` in `Android Keystore`, with `30s` background auto-lock.
+6. **Security, Backup & Settings (`:feature:security`)**
+   - `BiometricPrompt` + 6-digit PIN hashed with `PBKDF2` and an Android Keystore AES-256-GCM key, with `30s` background auto-lock.
    - Full database and receipt image backup/restore to AES-256 CBC encrypted `.wallet` archives verified with `SHA-256` checksums.
+   - Home screen `Glance AppWidget` (`2x2`, `4x1`, `4x2`) with translucent Quick Add dialog, plus the Financial Discipline Audit Journal (`0–100` score and GitHub-style heatmap).
    - Multi-currency (`VND`, `USD`, `EUR`), Dark/Light theme via `DataStore`, and multi-format personal report exports (`PDF`, `.xlsx`, `CSV`).
 
 ---
@@ -55,7 +60,7 @@ The project targets **30 feature slots** across five functional domains (see [do
 
 ### Software Architecture
 - **Pattern:** Clean Architecture + Pragmatic MVI (Unidirectional Data Flow: `Intent -> ViewModel -> Domain/Data -> State/Effect`).
-- **Modularization:** 7-module Gradle layout isolating shared infrastructure (`:core`), the application shell (`:app`), and five independent feature modules (`:feature:*`) so all five developers can work in parallel with minimal merge conflicts.
+- **Modularization:** 8-module Gradle layout isolating shared infrastructure (`:core`), the application shell (`:app`), and six feature modules (`:feature:transaction`, `:feature:scanner`, `:feature:assistant`, `:feature:budget`, `:feature:group`, `:feature:security`) so the five developers can work in parallel with minimal merge conflicts.
 
 ### Technology Stack
 
@@ -63,11 +68,12 @@ The project targets **30 feature slots** across five functional domains (see [do
 | :--- | :--- |
 | **Language & UI** | 100% Kotlin (`2.2.10`), Jetpack Compose (`BOM 2026.02.01`), Material Design 3, `Lottie Compose`, `Coil` |
 | **Build Toolchain** | Android Gradle Plugin `9.4.1` (Built-in Kotlin), Gradle `9.6.0`, JDK `25` Daemon Toolchain, Version Catalog (`libs.versions.toml`) |
-| **Android SDK Targets** | `minSdk = 24`, `compileSdk = 37`, `targetSdk = 37`, Java `11` bytecode compatibility |
-| **Local Persistence** | Room Persistence Library (SQLite `FTS4`, `1-N` / `N-N` Relations, Database Views) + Encrypted `DataStore` |
+| **Android SDK Targets** | `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, Java `11` bytecode compatibility |
+| **Local Persistence** | Room Persistence Library (`AppDatabase` v3, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
 | **Background & Widgets** | `WorkManager` (`PeriodicWorkRequest`), `androidx.glance` AppWidget |
 | **Computer Vision** | `CameraX`, Google `ML Kit Text Recognition v2` (On-device OCR), `ML Kit Barcode Scanning` |
-| **Charting & Export** | `Vico` Charting Library, Compose `Canvas`, Android `Canvas` PDF Generator, CSV/Excel (`.xlsx`) |
+| **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
+| **Charting & Export** | Compose `Canvas` charts, Android `Canvas` PDF Generator, CSV / Excel (`.xlsx`) exporters |
 | **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256 CBC`, `SHA-256` integrity checks |
 | **CI/CD** | GitHub Actions (`testDebugUnitTest`, `assembleDebug`, APK artifact upload) |
 
@@ -84,19 +90,24 @@ student_wallet/
 │       └── ci.yml                  # GitHub Actions CI: unit tests + debug APK build
 ├── docs/
 │   ├── README.md                   # Documentation index
-│   └── FEATURES.md                 # Feature catalog (26 confirmed + 4 TBD slots)
+│   ├── FEATURES.md                 # 30-slot feature catalog (02, 06, 08 TBD)
+│   ├── TEAM_ALLOCATION.md          # Per-member feature allocation
+│   ├── assistant-manual-test.md    # Feature 14 manual test guide
+│   ├── scanner-manual-test.md      # Scanner manual test guide
+│   └── privacy-policy.html         # Privacy policy (VI/EN)
 ├── app/                            # Application entry point & root 5-tab navigation shell
 ├── core/                           # Single shared module across all features
 │   └── src/main/java/com/example/student_wallet/core/
-│       ├── data/                   # Room DB, DAOs, Entities, DataStore, Crypto/Backup
-│       ├── domain/                 # Shared domain models, Repository interfaces, algorithms
+│       ├── data/                   # Room DB v3, DAOs, repositories, DataStore, export writers
+│       ├── domain/                 # Shared domain models, repository interfaces, QR/export logic
 │       └── ui/                     # Material 3 theme, colors, typography & shared UI
-├── feature/                        # 5 isolated feature modules (1 per team member)
-│   ├── transaction/                # Member 1: Entries, Keypad, FTS4 Search, Recurring, Import
-│   ├── scanner/                    # Member 2: CameraX OCR, Review Assistant, VietQR, Gallery
-│   ├── budget/                     # Member 3: Budgets, Alerts, Piggy Bank, Charts, Widget
-│   ├── group/                      # Member 4: Groups N-N, 4-Mode Split, Min-Cash Flow, Export
-│   └── security/                   # Member 5: Biometric/PIN, AES-256 Backup, Settings, Export
+├── feature/                        # 6 isolated feature modules
+│   ├── transaction/                # Member 2: Entries, Keypad, FTS4 Search, Recurring, Import, Trends
+│   ├── scanner/                    # Member 3: CameraX OCR, Review Assistant, VietQR, Gallery
+│   ├── assistant/                  # Member 3: AI finance assistant (feature 14)
+│   ├── budget/                     # Member 4: Budgets, Alerts, Piggy Bank, Charts, Bank listener
+│   ├── group/                      # Member 5: Groups N-N, 4-Mode Split, Min-Cash Flow, Export
+│   └── security/                   # Member 1: Biometric/PIN, Backup, Settings, Widget, Audit Journal
 ├── CONTRIBUTING.md                 # Git branching, Conventional Commits & PR workflow rules
 ├── README.md                       # Project documentation
 ├── build.gradle.kts                # Root Gradle build configuration
@@ -139,4 +150,4 @@ Every push or pull request targeting `main` or `dev` triggers [ci.yml](.github/w
 
 ## Contributing
 
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before writing code. All team members must work on dedicated `feat/...` branches, follow **Conventional Commits**, and pass CI checks before merging into the main branch.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before writing code. All team members must work on dedicated `feat/...` branches, follow **Conventional Commits**, and pass CI checks before merging into `dev` (stable releases move from `dev` to `main`).

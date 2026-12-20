@@ -64,7 +64,7 @@ Date,Amount,Description
 2026-12-15,1500000,Trợ cấp
 ```
 
-Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Chế độ theo dấu coi số âm là chi và số dương là thu. Với sao kê tách hai cột ghi nợ và ghi có, nhập lần lượt từng cột và chọn loại tương ứng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng giữ giờ địa phương nếu có (HH:mm hoặc HH:mm:ss) và đặt phương thức chuyển khoản cho sao kê thường. Giới hạn ghi chú là 500 ký tự. Dòng vượt giới hạn được báo lỗi để người dùng tự chỉnh.
+Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Trong bước xem trước, có thể đổi danh mục cho từng dòng miễn là cùng loại thu/chi; lựa chọn được kiểm tra lại trong cùng giao dịch Room khi lưu và toàn bộ lần nhập sẽ hủy nếu danh mục đã chọn không còn khả dụng. Chế độ theo dấu coi số âm là chi và số dương là thu. Với sao kê tách hai cột ghi nợ và ghi có, nhập lần lượt từng cột và chọn loại tương ứng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng giữ giờ địa phương nếu có (HH:mm hoặc HH:mm:ss) và đặt phương thức chuyển khoản cho sao kê thường. Giới hạn ghi chú là 500 ký tự. Dòng vượt giới hạn được báo lỗi để người dùng tự chỉnh.
 
 Có thể nhập báo cáo cá nhân do Student Wallet xuất ra nếu đơn vị tiền trùng với ví. Ứng dụng nhận diện tiêu đề, bỏ phần tổng kết, đối chiếu danh mục theo tên, giữ phương thức và thời gian đến phút. Báo cáo dùng dấu gạch ngang cho ghi chú trống nên một ghi chú chỉ chứa dấu gạch ngang cũng được hiểu là trống. Báo cáo không chứa ảnh hay lịch định kỳ.
 
