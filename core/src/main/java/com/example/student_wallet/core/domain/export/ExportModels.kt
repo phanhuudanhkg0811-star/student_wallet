@@ -29,6 +29,36 @@ data class ReportSummaryRow(
     val value: String,
 )
 
+/** High-level KPI summary card rendered near the top of rich PDF reports. */
+data class ReportKpiCard(
+    val label: String,
+    val value: String,
+    val detail: String = "",
+)
+
+/** Single bar entry in a horizontal [ReportBarChart]. */
+data class ReportBarChartItem(
+    val label: String,
+    val value: Long,
+    val formattedValue: String,
+)
+
+/** Single-direction horizontal bar chart payload rendered in PDF reports. */
+data class ReportBarChart(
+    val title: String,
+    val items: List<ReportBarChartItem>,
+)
+
+/** Named tabular section with optional column weights, right-aligned numeric indices, and empty copy. */
+data class ReportTableSection(
+    val title: String,
+    val headers: List<String>,
+    val rows: List<List<String>>,
+    val columnWeights: List<Float> = emptyList(),
+    val numericColumns: Set<Int> = emptySet(),
+    val emptyMessage: String? = null,
+)
+
 /** Tabular report payload shared between `:feature:security` (30) and `:feature:group` (23). */
 data class ReportDocument(
     val title: String,
@@ -37,4 +67,7 @@ data class ReportDocument(
     val rows: List<List<String>>,
     val summaryRows: List<ReportSummaryRow> = emptyList(),
     val generatedAtMillis: Long = System.currentTimeMillis(),
+    val kpiCards: List<ReportKpiCard> = emptyList(),
+    val chart: ReportBarChart? = null,
+    val sections: List<ReportTableSection> = emptyList(),
 )
