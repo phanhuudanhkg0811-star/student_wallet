@@ -35,11 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.payment.VietnamBanks
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
@@ -96,7 +99,7 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
                 .setPrimaryClip(ClipData.newPlainText(label, value))
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar("Đã sao chép: $label")
+                snackbarHostState.showSnackbar(context.getString(R.string.scanner_debt_copied, label))
             }
         },
     )
@@ -119,10 +122,16 @@ private fun DebtPaymentContent(
 
     ScannerScaffold(
         title = when (page) {
-            DebtPage.LIST -> "Thu nợ bằng QR"
-            DebtPage.ACCOUNT_FORM -> "Tài khoản nhận tiền"
-            DebtPage.REQUEST_FORM -> "Yêu cầu trả nợ mới"
-            DebtPage.DETAIL -> if (state.selected?.isPaid == true) "Khoản đã nhận" else "Mã nhận tiền"
+            DebtPage.LIST -> stringResource(R.string.scanner_debt_title)
+            DebtPage.ACCOUNT_FORM -> stringResource(R.string.scanner_debt_account_title)
+            DebtPage.REQUEST_FORM -> stringResource(R.string.scanner_debt_new_request_title)
+            DebtPage.DETAIL -> stringResource(
+                if (state.selected?.isPaid == true) {
+                    R.string.scanner_debt_detail_paid_title
+                } else {
+                    R.string.scanner_debt_detail_unpaid_title
+                },
+            )
         },
         onBack = exit,
         snackbarHostState = snackbarHostState,
@@ -138,8 +147,8 @@ private fun DebtPaymentContent(
         when {
             state.loadFailed -> Column(modifier.padding(24.dp), verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Không đọc được danh sách thu nợ.")
-                TextButton(onClick = { onIntent(DebtIntent.Retry) }) { Text("Thử lại") }
+                Text(stringResource(R.string.scanner_debt_load_failed))
+                TextButton(onClick = { onIntent(DebtIntent.Retry) }) { Text(stringResource(R.string.scanner_action_retry)) }
             }
             state.isLoading -> Box(modifier, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -194,14 +203,14 @@ private fun DebtListPage(
         item(key = "summary") {
             ScannerCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Còn phải thu", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.scanner_debt_unpaid_heading), style = MaterialTheme.typography.titleSmall)
                     Text(
                         MoneyFormatter.format(state.unpaidTotal),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Đã nhận ${MoneyFormatter.format(state.paidTotal)}",
+                        stringResource(R.string.scanner_debt_paid_total, MoneyFormatter.format(state.paidTotal)),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -209,22 +218,39 @@ private fun DebtListPage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val account = state.account
                         Column(Modifier.weight(1f)) {
-                            Text("Tài khoản nhận tiền", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                account?.let { "${it.bankName} · ${com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber)}" } ?: "Chưa thiết lập",
+                                stringResource(R.string.scanner_debt_account_title),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                account?.let {
+                                    "${it.localizedBankName()} · ${com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber)}"
+                                } ?: stringResource(R.string.scanner_debt_account_unset),
                                 style = MaterialTheme.typography.titleSmall,
                             )
                         }
                         TextButton(onClick = { onIntent(DebtIntent.EditAccount) }) {
-                            Text(if (account == null) "Thiết lập" else "Sửa")
+                            Text(
+                                stringResource(
+                                    if (account == null) R.string.scanner_debt_action_setup else R.string.scanner_action_edit,
+                                ),
+                            )
                         }
                     }
                 }
             }
         }
         item(key = "new") {
-            ScannerAction(if (state.account == null) "Thiết lập tài khoản nhận tiền" else "Tạo yêu cầu trả nợ") {
+            ScannerAction(
+                stringResource(
+                    if (state.account == null) {
+                        R.string.scanner_debt_action_setup_account
+                    } else {
+                        R.string.scanner_debt_action_new_request
+                    },
+                ),
+            ) {
                 onIntent(if (state.account == null) DebtIntent.EditAccount else DebtIntent.NewRequest)
             }
         }
@@ -233,12 +259,12 @@ private fun DebtListPage(
                 FilterChip(
                     selected = state.tab == DebtTab.UNPAID,
                     onClick = { onIntent(DebtIntent.SelectTab(DebtTab.UNPAID)) },
-                    label = { Text("Chờ nhận (${state.unpaid.size})") },
+                    label = { Text(stringResource(R.string.scanner_debt_tab_unpaid, state.unpaid.size)) },
                 )
                 FilterChip(
                     selected = state.tab == DebtTab.PAID,
                     onClick = { onIntent(DebtIntent.SelectTab(DebtTab.PAID)) },
-                    label = { Text("Đã nhận (${state.paid.size})") },
+                    label = { Text(stringResource(R.string.scanner_debt_tab_paid, state.paid.size)) },
                 )
             }
         }
@@ -246,8 +272,8 @@ private fun DebtListPage(
             item(key = "empty") {
                 Text(
                     text = when (state.tab) {
-                        DebtTab.UNPAID -> "Không có khoản nào đang chờ nhận."
-                        DebtTab.PAID -> "Chưa có khoản nào đã nhận."
+                        DebtTab.UNPAID -> stringResource(R.string.scanner_debt_empty_unpaid)
+                        DebtTab.PAID -> stringResource(R.string.scanner_debt_empty_paid)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -283,13 +309,17 @@ private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
                 }
                 val paidAt = request.paidAtEpochMillis
                 val status = if (paidAt == null) {
-                    "Tạo ngày ${DraftDates.format(request.createdAtEpochMillis)}"
+                    stringResource(R.string.scanner_debt_created_date, DraftDates.format(request.createdAtEpochMillis))
                 } else {
-                    "Đã nhận ngày ${DraftDates.format(paidAt)}"
+                    stringResource(R.string.scanner_debt_paid_date, DraftDates.format(paidAt))
                 }
-                val receiptNote = if (request.receiptPath != null) " · Có biên lai" else ""
+                val statusText = if (request.receiptPath != null) {
+                    stringResource(R.string.scanner_debt_status_with_receipt, status)
+                } else {
+                    status
+                }
                 Text(
-                    text = status + receiptNote,
+                    text = statusText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -302,3 +332,7 @@ private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
         }
     }
 }
+
+@Composable
+internal fun ReceivingAccount.localizedBankName(): String =
+    VietnamBanks.findByBin(bankBin)?.shortName ?: stringResource(R.string.scanner_debt_unknown_bank, bankBin)

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">Food &amp; Drinks</string>
+    <string name="core_category_housing">Rent &amp; Utilities</string>
+    <string name="core_category_transport">Transport</string>
+    <string name="core_category_shopping">Groceries / Shopping</string>
+    <string name="core_category_entertainment">Entertainment</string>
+    <string name="core_category_study">Study</string>
+    <string name="core_category_allowance">Allowance / Salary</string>
+    <string name="core_category_coffee">Coffee</string>
+    <string name="core_category_income">Income</string>
+    <string name="core_category_uncategorized">Uncategorized</string>
+    <string name="core_category_other">Other category</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · saved %2$d%% this month</string>
+    <string name="core_balance_trend_deficit">Overspent by %1$s this month</string>
+    <string name="core_balance_trend_spent">Spent %1$s this month</string>
+    <string name="core_balance_show">Show balance</string>
+    <string name="core_balance_hide">Hide balance</string>
+    <string name="core_balance_hidden_trend">Cash flow details hidden</string>
+    <string name="core_balance_income">Income</string>
+    <string name="core_balance_expense">Expense</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">Over by %1$d%%</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">No note</string>
+    <string name="core_payment_cash">Cash</string>
+    <string name="core_payment_bank_transfer">Bank transfer</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">Other</string>
+    <string name="core_placeholder_features">Features in this module:</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">Follow device language</string>
+    <string name="core_lang_system_short">System</string>
+    <string name="core_lang_vi">Vietnamese</string>
+    <string name="core_lang_en">English</string>
+    <string name="core_lang_ja">Japanese</string>
+    <string name="core_lang_ko">Korean</string>
+    <string name="core_lang_zh_cn">Chinese (Simplified)</string>
+    <string name="core_lang_th">Thai</string>
+    <string name="core_lang_fr">French</string>
+    <string name="core_lang_de">German</string>
+    <string name="core_lang_es">Spanish</string>
+    <string name="core_lang_pt">Portuguese</string>
+</resources>

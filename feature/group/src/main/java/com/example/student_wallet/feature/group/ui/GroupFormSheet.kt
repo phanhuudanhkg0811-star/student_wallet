@@ -72,6 +72,8 @@ import com.example.student_wallet.feature.group.GroupViewModel
 import com.example.student_wallet.feature.group.R
 import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 
 /** Create / Edit Group modal bottom sheet with reusable member selection and inline creation. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -183,7 +185,7 @@ fun GroupFormSheet(
                     FilterChip(
                         selected = selected,
                         onClick = { onIntent(GroupIntent.UpdateGroupType(type)) },
-                    label = { Text(type.displayLabel, maxLines = 1) },
+                        label = { Text(type.localizedLabel(), maxLines = 1) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = FilterChipDefaults.filterChipColors(
@@ -195,7 +197,7 @@ fun GroupFormSheet(
             }
 
             Text(
-                text = stringResource(R.string.group_form_split_label),
+                text = stringResource(R.string.group_form_default_split_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -207,7 +209,7 @@ fun GroupFormSheet(
                     FilterChip(
                         selected = formState.defaultSplitMode == mode,
                         onClick = { onIntent(GroupIntent.UpdateDefaultSplitMode(mode)) },
-                        label = { Text(mode.displayLabel) },
+                        label = { Text(mode.localizedLabel()) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -217,7 +219,7 @@ fun GroupFormSheet(
             OutlinedTextField(
                 value = formState.description,
                 onValueChange = { onIntent(GroupIntent.UpdateGroupDescription(it)) },
-                label = { Text(stringResource(R.string.group_form_desc_label)) },
+                label = { Text(stringResource(R.string.group_form_description_label)) },
                 supportingText = { Text("${formState.description.length}/160") },
                 isError = formState.description.length > 160,
                 singleLine = true,
@@ -228,7 +230,7 @@ fun GroupFormSheet(
             if (formState.editingGroupId == null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    text = stringResource(R.string.group_form_members_label),
+                    text = stringResource(R.string.group_form_members_section_title),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -244,11 +246,7 @@ fun GroupFormSheet(
                                 onClick = { onIntent(GroupIntent.ToggleFormMember(sel.memberId)) },
                                 label = {
                                     Text(
-                                        text = if (sel.isCurrentUser) {
-                                            stringResource(R.string.group_member_you_suffix, sel.displayName)
-                                        } else {
-                                            sel.displayName
-                                        },
+                                        text = formatMemberDisplayName(sel.displayName, sel.isCurrentUser),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -303,7 +301,7 @@ fun GroupFormSheet(
                             OutlinedTextField(
                                 value = formState.newMemberName,
                                 onValueChange = { onIntent(GroupIntent.UpdateNewMemberName(it)) },
-                                label = { Text(stringResource(R.string.group_form_new_member_name_label)) },
+                                label = { Text(stringResource(R.string.group_form_member_name_label)) },
                                 supportingText = {
                                     Text(newMemberError ?: "${formState.newMemberName.length}/40")
                                 },
@@ -319,7 +317,7 @@ fun GroupFormSheet(
                             ) {
                                 Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.group_form_add_btn))
+                                Text(stringResource(R.string.group_action_add))
                             }
                         }
 
@@ -343,7 +341,7 @@ fun GroupFormSheet(
                                 onCheckedChange = { onIntent(GroupIntent.ToggleNewMemberCurrentUser(it)) },
                             )
                             Text(
-                                text = stringResource(R.string.group_form_current_user_label),
+                                text = stringResource(R.string.group_form_mark_current_user),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -367,9 +365,9 @@ fun GroupFormSheet(
                 Text(
                     text = stringResource(
                         when {
-                            formState.isSaving -> R.string.group_composer_saving
-                            formState.editingGroupId == null -> R.string.group_form_save_create
-                            else -> R.string.group_form_save_edit
+                            formState.isSaving -> R.string.group_action_saving
+                            formState.editingGroupId == null -> R.string.group_form_submit_create
+                            else -> R.string.group_form_submit_edit
                         },
                     ),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -446,7 +444,7 @@ fun AddMemberSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(R.string.group_members_add_title),
+                text = stringResource(R.string.group_add_member_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -458,7 +456,7 @@ fun AddMemberSheet(
 
             if (sheetStateData.existingUnlinkedMembers.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.group_member_link_existing),
+                    text = stringResource(R.string.group_add_member_quick_pick),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -494,14 +492,14 @@ fun AddMemberSheet(
                     Text(
                         stringResource(
                             if (sheetStateData.existingUnlinkedMembers.isNotEmpty()) {
-                                R.string.group_member_new_or_label
+                                R.string.group_add_member_create_label
                             } else {
                                 R.string.group_member_new_label
                             },
                         ),
                     )
                 },
-                placeholder = { Text(stringResource(R.string.group_member_new_placeholder)) },
+                placeholder = { Text(stringResource(R.string.group_add_member_name_placeholder)) },
                 supportingText = { Text("${sheetStateData.newMemberName.length}/40") },
                 isError = sheetStateData.newMemberName.length > 40,
                 singleLine = true,
@@ -525,7 +523,7 @@ fun AddMemberSheet(
                 Text(
                     text = stringResource(
                         if (sheetStateData.isSaving) R.string.group_members_adding
-                        else R.string.group_members_add_short,
+                        else R.string.group_action_add_member,
                     ),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -539,7 +537,16 @@ private fun ColorSwatchRow(
     selectedColorHex: Long,
     onSelect: (Long) -> Unit,
 ) {
-    val colorNames = listOf("xanh lá", "xanh dương", "hổ phách", "nâu", "xanh ngọc", "xám xanh", "cam", "xanh lục")
+    val colorNames = listOf(
+        stringResource(R.string.group_color_emerald),
+        stringResource(R.string.group_color_blue),
+        stringResource(R.string.group_color_amber),
+        stringResource(R.string.group_color_brown),
+        stringResource(R.string.group_color_teal),
+        stringResource(R.string.group_color_slate),
+        stringResource(R.string.group_color_orange),
+        stringResource(R.string.group_color_forest),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -548,13 +555,14 @@ private fun ColorSwatchRow(
     ) {
         GroupViewModel.AVATAR_PALETTE.forEachIndexed { index, hex ->
             val selected = hex == selectedColorHex
-            val colorLabel = colorNames.getOrElse(index) { "màu ${index + 1}" }
+            val colorLabel = colorNames.getOrElse(index) { colorNames.first() }
+            val swatchCd = stringResource(R.string.group_color_swatch_cd, colorLabel)
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
                     .semantics {
-                        contentDescription = "Màu $colorLabel"
+                        contentDescription = swatchCd
                         this.selected = selected
                     }
                     .clickable(role = Role.RadioButton) { onSelect(hex) },

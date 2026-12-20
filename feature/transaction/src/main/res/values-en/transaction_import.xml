@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">Import statement</string>
+    <string name="transaction_import_title">CSV (UTF-8) or XLSX</string>
+    <string name="transaction_import_hint">First row contains column headers.\nMax 5 MB and 5,000 transactions.\nData is processed on your device.</string>
+    <string name="transaction_import_pick">Choose file</string>
+    <string name="transaction_import_error">Couldn\'t read the statement. Check the format, headers, and file limits.</string>
+    <string name="transaction_import_access_failure">Couldn\'t open the statement file. Please select it again and grant access.</string>
+    <string name="transaction_import_invalid_failure">Invalid or unsupported statement file. Check its contents and try again.</string>
+    <string name="transaction_import_unexpected_failure">An error occurred while processing the statement. Select the file to try again.</string>
+    <string name="transaction_import_date">Transaction date</string>
+    <string name="transaction_import_skip">Skip</string>
+    <string name="transaction_import_choose">Select column</string>
+    <string name="transaction_import_mapping">Choose distinct columns for date, amount, and note.</string>
+    <string name="transaction_import_signed">By sign</string>
+    <string name="transaction_import_sign">Negative numbers are expenses; positive numbers are income.</string>
+    <string name="transaction_import_rules">Imported transactions are saved as bank transfers. If the statement omits timestamps, review suspected duplicates.</string>
+    <string name="transaction_import_summary">Valid %1$d · Duplicates %2$d · Errors %3$d</string>
+    <string name="transaction_import_totals">Ready to import</string>
+    <string name="transaction_import_file_rows">Whole file · %1$d rows</string>
+    <string name="transaction_import_replace">Change file</string>
+    <string name="transaction_import_settings">Columns &amp; categories</string>
+    <string name="transaction_import_suspects">Duplicates</string>
+    <string name="transaction_import_errors">Errors</string>
+    <string name="transaction_import_no_rows">No rows in this group.</string>
+    <string name="transaction_import_prev">Previous page</string>
+    <string name="transaction_import_next">Next page</string>
+    <string name="transaction_import_page">Page %1$d / %2$d</string>
+    <string name="transaction_import_range">Page number (1–%1$d)</string>
+    <string name="transaction_import_details">Transaction details</string>
+    <string name="transaction_import_row">Row %1$d</string>
+    <string name="transaction_import_bad_date">Invalid date (dd/MM/yyyy or yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">Suspected duplicate</string>
+    <string name="transaction_import_save">Confirm import (%1$d)</string>
+    <string name="transaction_import_retry_save">Retry saving (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">Imported successfully · %1$d transaction</item>
+        <item quantity="other">Imported successfully · %1$d transactions</item>
+    </plurals>
+    <string name="transaction_import_keep">Import this row anyway</string>
+    <string name="transaction_import_report">Personal report · Preserves original categories and payment methods.</string>
+    <string name="transaction_import_currency">The report\'s currency differs from your wallet. Check the file and currency settings.</string>
+    <string name="transaction_import_long_note">Note exceeds 500 characters. Shorten it in the file before importing.</string>
+    <string name="transaction_future">Future transaction · Not yet counted in actual spending</string>
+    <string name="transaction_missing_receipt">Receipt photo not found on device.</string>
+    <string name="transaction_wait_undo">Wait for the undo timer to finish before importing a statement.</string>
+</resources>

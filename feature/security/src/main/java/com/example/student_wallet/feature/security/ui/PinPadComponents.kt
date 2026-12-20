@@ -29,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.motion.shakeOnTrigger
+import com.example.student_wallet.feature.security.R
 
 @Composable
 internal fun PinDotsIndicator(
@@ -153,7 +155,7 @@ internal fun NumericPinKeypad(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Fingerprint,
-                            contentDescription = "Mở khóa vân tay",
+                            contentDescription = stringResource(R.string.security_pin_biometric_cd),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(27.dp),
                         )
@@ -188,7 +190,7 @@ internal fun NumericPinKeypad(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
-                        contentDescription = "Xóa số",
+                        contentDescription = stringResource(R.string.security_pin_backspace_cd),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )

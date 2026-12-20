@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">Estudiante mirando la ciudad desde una azotea</string>
+    <string name="welcome_title">Toma el control</string>
+    <string name="welcome_title_accent">de tu dinero.</string>
+    <string name="welcome_description">Registra tus gastos, divide cuentas con amigos y ahorra para lo que importa.</string>
+    <string name="welcome_continue">Empezar a explorar</string>
+    <string name="welcome_privacy">Tus datos se guardan en el dispositivo</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">Billetera</string>
+    <string name="nav_transactions">Movimientos</string>
+    <string name="nav_budget">Presupuesto</string>
+    <string name="nav_group">Grupos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="fab_add_transaction">Agregar movimiento</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">¡Hola!</string>
+    <string name="home_open_settings">Abrir ajustes</string>
+    <string name="home_balance_period">Saldo disponible · Mes %1$d</string>
+    <string name="home_shortcut_scan_receipt">Escanear recibo</string>
+    <string name="home_shortcut_scan_qr">Escanear QR</string>
+    <string name="home_shortcut_split_group">Dividir gasto</string>
+    <string name="home_shortcut_savings">Metas de ahorro</string>
+    <string name="home_recent_transactions">Movimientos recientes</string>
+    <string name="home_see_all">Ver todo</string>
+    <string name="home_no_transactions">Sin movimientos aún</string>
+    <string name="home_monthly_budget">Presupuesto mensual</string>
+    <string name="home_details">Detalles</string>
+    <string name="home_budget_remaining">Restante</string>
+    <string name="home_budget_exceeded">Límite excedido</string>
+    <string name="home_budget_reference_limit">Límite de referencia</string>
+    <string name="home_budget_monthly_limit">Límite mensual</string>
+    <string name="home_budget_percent_used">%1$d%% usado</string>
+    <string name="home_budget_spent">Gastado</string>
+    <string name="home_spending_by_category">Gastos por categoría</string>
+    <string name="home_no_monthly_expenses">Aún no hay gastos este mes</string>
+    <string name="home_savings_goal">Meta de ahorro</string>
+    <string name="home_manage">Gestionar</string>
+    <string name="home_no_savings_goal">Aún no hay metas de ahorro</string>
+    <string name="home_goal_progress">Progreso de la meta</string>
+    <string name="home_goal_reached">Meta alcanzada</string>
+    <string name="home_goal_remaining">Faltan %1$s</string>
+    <string name="home_goal_saved">Ahorrado</string>
+    <string name="home_goal_target">Meta</string>
+</resources>

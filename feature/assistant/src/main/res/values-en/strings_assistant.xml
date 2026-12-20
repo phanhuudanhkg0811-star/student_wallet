@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">AI Assistant</string>
+    <string name="assistant_back">Back</string>
+    <string name="assistant_quick_stats_title">Quick stats</string>
+    <string name="assistant_voice_prompt">Say your question or expense</string>
+    <string name="assistant_voice_not_supported">Voice input is not supported on this device</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">Budget alert active</string>
+    <string name="assistant_launcher_view_budget">View budget →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">Welcome aboard! 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">Tap me to log spending fast</string>
+    <string name="assistant_mascot_greeting_morning_title">Good morning! ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">Log your morning coffee?</string>
+    <string name="assistant_mascot_greeting_lunch_title">Lunchtime! 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">What\'s for lunch today?</string>
+    <string name="assistant_mascot_greeting_afternoon_title">Happy afternoon! ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">Update your spending with me</string>
+    <string name="assistant_mascot_greeting_evening_title">What\'s for dinner? 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">Budget-friendly meal ideas</string>
+    <string name="assistant_mascot_greeting_night_title">Still up? 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">Let\'s wrap up today\'s wallet</string>
+    <string name="assistant_mascot_checkin_bought_title">Bought anything new? 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">Tell me and I\'ll log it</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">Wallet looking good today? 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">Ask me to check your spending</string>
+    <string name="assistant_mascot_checkin_meal_title">Getting hungry? 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">Budget-friendly meal picks</string>
+    <string name="assistant_mascot_checkin_streak_title">Keep your streak going! 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">Log via chat in 3 seconds</string>
+    <string name="assistant_mascot_checkin_plan_title">Balance this month\'s budget?</string>
+    <string name="assistant_mascot_checkin_plan_action">Let me crunch the numbers ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">Time to eat! 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">Tasty, wallet-friendly ideas</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">Don\'t forget to log your meal! ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">Tell me and I\'ll add it fast</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">How much spent today?</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">Ask me for a quick check</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">How\'s your monthly limit?</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">Ask me for saving tips 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">Need help splitting your budget?</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">Chat for a quick plan ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">Hi there!</string>
+    <string name="assistant_welcome_subtitle">How can I help you today?</string>
+    <string name="assistant_welcome_quick_title">What did you just spend on?</string>
+    <string name="assistant_welcome_quick_example">e.g. “Beef noodles 35k”</string>
+    <string name="assistant_welcome_manual_entry">Manual entry</string>
+    <string name="assistant_welcome_action_record">Log expense</string>
+    <string name="assistant_welcome_action_spending">This month</string>
+    <string name="assistant_welcome_action_plan">Plan budget</string>
+    <string name="assistant_welcome_action_meals">Meal ideas</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">Max %1$d chars · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">Item name and amount</string>
+    <string name="assistant_input_placeholder">Message assistant…</string>
+    <string name="assistant_input_voice_desc">Voice input</string>
+    <string name="assistant_input_send_desc">Send</string>
+    <string name="assistant_chip_undo">Undo edit</string>
+    <string name="assistant_chip_meal_suggestions">Meal ideas</string>
+    <string name="assistant_chip_restart">Start over</string>
+    <string name="assistant_suggestion_spending_this_month">Spending this month</string>
+    <string name="assistant_suggestion_compare_last_month">Compare with last month</string>
+    <string name="assistant_suggestion_lunch_35k">Lunch 35k</string>
+    <string name="assistant_suggestion_top_spending">Top spending category</string>
+    <string name="assistant_suggestion_what_about_last_month">What about last month?</string>
+    <string name="assistant_suggestion_what_about_this_month">What about this month?</string>
+    <string name="assistant_suggestion_why_increased">Why did it increase?</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">What if cut by 20%?</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">Report response</string>
+    <string name="assistant_message_options">Options</string>
+    <string name="assistant_source_on_device">On device</string>
+    <string name="assistant_source_cloud">Gemini · Computed on device</string>
+    <string name="assistant_source_detail_action">See how this was processed</string>
+    <string name="assistant_source_on_device_default_detail">This question was processed on your device.</string>
+    <string name="assistant_action_understood">Got it</string>
+    <string name="assistant_thinking_cloud">Gemini is analyzing…</string>
+    <string name="assistant_thinking_local">Checking…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">Log first expense</string>
+    <string name="assistant_summary_total_expense">Total expense</string>
+    <string name="assistant_summary_total_income">Total income</string>
+    <string name="assistant_card_summary_period_count">%1$s · %2$d transactions</string>
+    <string name="assistant_card_no_data">No data yet.</string>
+    <string name="assistant_card_no_transactions">No transactions yet.</string>
+    <string name="assistant_card_open_transaction">Open transaction</string>
+    <string name="assistant_card_comparison_no_previous">No data from previous period</string>
+    <string name="assistant_card_comparison_unchanged">Unchanged</string>
+    <string name="assistant_card_comparison_increased">Up %1$s</string>
+    <string name="assistant_card_comparison_decreased">Down %1$s</string>
+    <string name="assistant_draft_card_saved">Saved to ledger</string>
+    <string name="assistant_draft_card_pending_income">Income pending confirmation</string>
+    <string name="assistant_draft_card_pending_expense">Expense pending confirmation</string>
+    <string name="assistant_draft_card_missing_amount">Amount not entered</string>
+    <string name="assistant_draft_card_missing_category">Category not selected</string>
+    <string name="assistant_draft_card_review_and_save">Review &amp; save</string>
+    <string name="assistant_payment_cash">Cash</string>
+    <string name="assistant_payment_bank_transfer">Bank transfer</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">Other</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">In %1$s</string>
+    <string name="assistant_batch_summary_expense">Out %1$s</string>
+    <string name="assistant_batch_remove_row_desc">Remove row %1$d</string>
+    <string name="assistant_batch_complete_row">Complete row %1$d</string>
+    <string name="assistant_batch_review_and_save">Review &amp; save %1$d items</string>
+    <string name="assistant_batch_confirm_title">Save %1$d items to ledger?</string>
+    <string name="assistant_batch_save_all">Save all</string>
+    <string name="assistant_batch_review_again">Review</string>
+    <string name="assistant_action_collapse">Collapse</string>
+    <string name="assistant_evidence_compare_count">Cross-check %1$d transactions</string>
+    <string name="assistant_evidence_showing_count">Showing %1$d / %2$d items.</string>
+    <string name="assistant_plan_month_year">Month %1$d/%2$d</string>
+    <string name="assistant_plan_income_saving">Income %1$s · Save %2$s</string>
+    <string name="assistant_plan_daily_flexible">Flexible per day</string>
+    <string name="assistant_plan_free_in_days">%1$s over %2$d days</string>
+    <string name="assistant_plan_dominant_warning">%1$s takes over half the budget. If it includes a one-off purchase, you can split it evenly when adjusting.</string>
+    <string name="assistant_plan_locked_fixed">Locked · Fixed cost</string>
+    <string name="assistant_plan_recurring_3_months">Stable for 3 months</string>
+    <string name="assistant_plan_applied">Applied</string>
+    <string name="assistant_plan_existing">A plan already exists for this period. Go to Budget to adjust it.</string>
+    <string name="assistant_plan_adjust_and_apply">Adjust &amp; apply</string>
+    <string name="assistant_plan_dialog_title">Next month\'s budget</string>
+    <string name="assistant_plan_over_budget">Over by %1$s</string>
+    <string name="assistant_plan_remaining">%1$s left to allocate</string>
+    <string name="assistant_plan_split_evenly">Split evenly</string>
+    <string name="assistant_plan_reset">Reset</string>
+    <string name="assistant_plan_field_fixed">%1$s · Fixed</string>
+    <string name="assistant_plan_field_amount">%1$s (VND)</string>
+    <string name="assistant_action_apply">Apply</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">Use Gemini for complex questions?</string>
+    <string name="assistant_consent_message">When Gemini is needed, the app only sends your current question. Your chat history, categories, and transactions stay on your device. Filters detect only some sensitive details, so please omit account numbers, phone numbers, and private info.</string>
+    <string name="assistant_consent_confirm">Allow</string>
+    <string name="assistant_consent_decline">On-device only</string>
+    <string name="assistant_draft_title_confirm">Confirm transaction</string>
+    <string name="assistant_draft_title_edit">Edit transaction</string>
+    <string name="assistant_type_expense">Expense</string>
+    <string name="assistant_type_income">Income</string>
+    <string name="assistant_draft_amount_label">Amount</string>
+    <string name="assistant_draft_amount_error_empty">Please enter an amount.</string>
+    <string name="assistant_draft_amount_error_format">Enter a whole number in VND, e.g., 68000 or 68,000.</string>
+    <string name="assistant_draft_amount_error_max_digits">Amount can have at most %1$d digits.</string>
+    <string name="assistant_draft_amount_error_range">Amount must be greater than 0 and at most %1$s.</string>
+    <string name="assistant_draft_category_required">Please select a category.</string>
+    <string name="assistant_draft_error_not_found">Transaction is no longer in your ledger.</string>
+    <string name="assistant_draft_error_save_failed">Couldn\'t save transaction. Please try again.</string>
+    <string name="assistant_draft_select_category">Select category</string>
+    <string name="assistant_draft_category_label">Category</string>
+    <string name="assistant_draft_no_categories">No categories yet</string>
+    <string name="assistant_draft_note_label">Note</string>
+    <string name="assistant_draft_payment_method_label">Payment method</string>
+    <string name="assistant_draft_date_label">Date: %1$s</string>
+    <string name="assistant_action_cancel">Cancel</string>
+    <string name="assistant_action_saving">Saving…</string>
+    <string name="assistant_action_update">Update</string>
+    <string name="assistant_action_save">Save</string>
+    <string name="assistant_action_save_changes">Save changes</string>
+    <string name="assistant_discard_title">Discard changes?</string>
+    <string name="assistant_discard_message">Your changes to this transaction haven\'t been saved yet.</string>
+    <string name="assistant_discard_confirm">Discard</string>
+    <string name="assistant_discard_keep_editing">Keep editing</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">Savory sticky rice</string>
+    <string name="assistant_meal_banh_mi_trung">Egg banh mi</string>
+    <string name="assistant_meal_banh_cuon">Steamed rice rolls</string>
+    <string name="assistant_meal_bun_thit_nuong">Grilled pork vermicelli</string>
+    <string name="assistant_meal_com_ga">Chicken rice</string>
+    <string name="assistant_meal_bun_bo">Spicy beef noodle soup</string>
+    <string name="assistant_meal_com_suon_trung">Pork chop &amp; egg rice</string>
+    <string name="assistant_meals_title">What to eat today?</string>
+    <string name="assistant_meals_subtitle">Within %1$s per meal</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">No meals in this price range. Try picking a higher budget.</string>
+    <string name="assistant_meals_eaten_before">%1$s · Had before</string>
+    <string name="assistant_meals_price_disclaimer">Estimated prices; actual cost may vary by eatery.</string>
+    <string name="assistant_meals_record_action">Log this meal</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">Calculated from transactions stored on your device</string>
+    <string name="assistant_quick_stats_section_statistics">Statistics</string>
+    <string name="assistant_quick_stats_section_comparison">Comparison</string>
+    <string name="assistant_quick_stats_section_history">History</string>
+    <string name="assistant_quick_stats_today_spending">How much did I spend today?</string>
+    <string name="assistant_quick_stats_monthly_income">How much income this month?</string>
+    <string name="assistant_quick_stats_monthly_food_spending">How much spent on food this month?</string>
+    <string name="assistant_quick_stats_top_categories">Top 3 spending categories this month</string>
+    <string name="assistant_quick_stats_month_comparison">This month vs last month</string>
+    <string name="assistant_quick_stats_recent_transactions">5 recent transactions</string>
+    <string name="assistant_quick_stats_week_spending">Spending over the past 7 days</string>
+    <string name="assistant_quick_stats_section_analysis_plan">Analysis &amp; Planning</string>
+    <string name="assistant_quick_stats_net_cashflow">Net cash flow this month</string>
+    <string name="assistant_quick_stats_period_analysis">Same-period spending analysis</string>
+    <string name="assistant_quick_stats_unusual_spending">Unusual expenses</string>
+    <string name="assistant_quick_stats_month_forecast">End-of-month forecast</string>
+    <string name="assistant_quick_stats_recurring_spending">Recurring expenses</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">What if I cut food spending by 20% this month?</string>
+    <string name="assistant_quick_stats_plan_next_month">Plan next month\'s budget</string>
+    <string name="assistant_quick_stats_cloud_usage">Gemini today · %1$d/%2$d requests</string>
+    <string name="assistant_quick_stats_cloud_remaining">%1$d local requests left · Includes errors</string>
+    <string name="assistant_quick_stats_tokens_recorded">%1$d tokens recorded today</string>
+    <string name="assistant_quick_stats_tokens_none">No token usage recorded today</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">Use Gemini for complex questions</string>
+    <string name="assistant_quick_stats_share_label_toggle">Send previous task label in this session</string>
+    <string name="assistant_quick_stats_share_label_desc">Only appends a label like “spending” or “budgeting”. Never resends past messages or ledger amounts.</string>
+    <string name="assistant_quick_stats_use_cloud_desc">When enabled, complex questions are sent to Gemini for classification. Please remove private info before sending.</string>
+</resources>

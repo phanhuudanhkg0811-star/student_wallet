@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">Voltar</string>
+    <string name="scanner_cd_collapse">Recolher</string>
+    <string name="scanner_cd_expand">Expandir</string>
+    <string name="scanner_cd_selected">Selecionado</string>
+    <string name="scanner_cd_hide_account">Ocultar número</string>
+    <string name="scanner_cd_show_account">Mostrar número por 10 segundos</string>
+    <string name="scanner_cd_copy_field">Copiar %1$s</string>
+    <string name="scanner_action_close">Fechar</string>
+    <string name="scanner_action_cancel">Cancelar</string>
+    <string name="scanner_action_select">Selecionar</string>
+    <string name="scanner_action_confirm">Confirmar</string>
+    <string name="scanner_action_done">Concluir</string>
+    <string name="scanner_action_edit">Editar</string>
+    <string name="scanner_action_delete">Excluir</string>
+    <string name="scanner_action_retry">Tentar novamente</string>
+    <string name="scanner_action_undo">Desfazer</string>
+    <string name="scanner_action_view_image">Ver foto</string>
+    <string name="scanner_action_view_original_image">Ver foto original</string>
+    <string name="scanner_action_pick_image">Escolher foto</string>
+    <string name="scanner_action_pick_existing_image">Escolher foto existente</string>
+    <string name="scanner_action_save_transaction">Salvar transação</string>
+    <string name="scanner_action_saving">Salvando…</string>
+    <string name="scanner_label_value">%1$s: %2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">Descartar rascunho?</string>
+    <string name="scanner_discard_draft_message">As alterações que você acabou de inserir serão perdidas.</string>
+    <string name="scanner_discard_draft_confirm">Descartar</string>
+    <string name="scanner_discard_draft_keep">Continuar editando</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">Salvo no registro\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">Permitir câmera</string>
+    <string name="scanner_camera_open_settings">Abrir configurações do app</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">Escanear recibos &amp; QR</string>
+    <string name="scanner_hub_qr_desc">Registre lançamentos a partir de códigos VietQR ou MoMo.</string>
+    <string name="scanner_hub_library_count">%1$d fotos salvas no dispositivo</string>
+    <string name="scanner_hub_library_desc">Revise recibos e comprovantes.</string>
+    <string name="scanner_hub_debt_desc">Crie códigos VietQR e acompanhe valores recebidos.</string>
+    <string name="scanner_hero_title">Do recibo\nà transação</string>
+    <string name="scanner_hero_subtitle">Fotografe, confira e registre.</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">Fotografar recibo</string>
+    <string name="scanner_capture_camera_rationale">O app precisa de permissão da câmera para fotografar recibos. Você ainda pode escolher uma foto da galeria.</string>
+    <string name="scanner_capture_camera_unavailable">Não foi possível iniciar a câmera neste dispositivo. Escolha uma foto do recibo na galeria.</string>
+    <string name="scanner_capture_capturing">Capturando…</string>
+    <string name="scanner_capture_importing">Abrindo foto…</string>
+    <string name="scanner_capture_cd_gallery">Escolher foto da galeria</string>
+    <string name="scanner_capture_gallery_short">Galeria</string>
+    <string name="scanner_capture_cd_shutter">Capturar</string>
+    <string name="scanner_capture_cd_auto_capture">Captura automática quando estiver nítido</string>
+    <string name="scanner_capture_auto_short">Auto</string>
+    <string name="scanner_capture_guide_frame">Enquadre o recibo na moldura</string>
+    <string name="scanner_capture_guide_sharp">Imagem nítida</string>
+    <string name="scanner_capture_guide_tap_focus">Toque no recibo para focar</string>
+    <string name="scanner_capture_guide_paused">Captura automática pausada</string>
+    <string name="scanner_capture_guide_show_text">Enquadre a parte com texto ou capture manualmente</string>
+    <string name="scanner_capture_guide_blurry">Segure firme o celular ou toque para focar</string>
+    <string name="scanner_capture_guide_stabilizing">Mantenha o celular parado…</string>
+    <string name="scanner_capture_guide_ready">Foco pronto</string>
+    <string name="scanner_capture_rearm_auto">Reativar captura automática</string>
+    <string name="scanner_capture_flash_off">Flash: desligado</string>
+    <string name="scanner_capture_flash_auto">Flash: automático</string>
+    <string name="scanner_capture_flash_on">Flash: ligado</string>
+    <string name="scanner_capture_torch">Lanterna</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">Valor a registrar</string>
+    <string name="scanner_form_amount_placeholder">Digite o valor (VND)</string>
+    <string name="scanner_form_cd_edit_amount">Editar valor</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">Foto original · %1$s</string>
+    <string name="scanner_form_reading_amount">Lendo valor…</string>
+    <string name="scanner_form_type_expense">Despesa</string>
+    <string name="scanner_form_type_income">Receita</string>
+    <string name="scanner_form_category">Categoria</string>
+    <string name="scanner_form_category_required">Categoria (obrigatória)</string>
+    <string name="scanner_form_category_placeholder">Escolher categoria</string>
+    <string name="scanner_form_no_categories">Nenhuma categoria para este tipo de transação.</string>
+    <string name="scanner_form_note">Nota</string>
+    <string name="scanner_form_date">Data</string>
+    <string name="scanner_form_payment">Pagamento</string>
+    <string name="scanner_form_payment_method_title">Forma de pagamento</string>
+    <string name="scanner_payment_cash">Dinheiro</string>
+    <string name="scanner_payment_bank_transfer">Transferência</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">Outro</string>
+    <string name="scanner_error_invalid_amount">Digite um valor inteiro entre 1 e 999.000.000 VND. Você pode usar separadores de milhar.</string>
+    <string name="scanner_error_missing_category">Escolha uma categoria.</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">Banco</string>
+    <string name="scanner_field_account_number">Número da conta</string>
+    <string name="scanner_field_account_holder">Titular da conta</string>
+    <string name="scanner_field_amount">Valor</string>
+    <string name="scanner_field_content">Descrição</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">Cobrar dívidas por QR</string>
+    <string name="scanner_debt_account_title">Conta de recebimento</string>
+    <string name="scanner_debt_new_request_title">Nova cobrança</string>
+    <string name="scanner_debt_detail_paid_title">Valor recebido</string>
+    <string name="scanner_debt_detail_unpaid_title">Código de recebimento</string>
+    <string name="scanner_debt_copied">Copiado: %1$s</string>
+    <string name="scanner_debt_load_failed">Não foi possível carregar a lista de cobranças.</string>
+    <string name="scanner_debt_unpaid_heading">A receber</string>
+    <string name="scanner_debt_paid_total">Recebido %1$s</string>
+    <string name="scanner_debt_account_unset">Não configurada</string>
+    <string name="scanner_debt_unknown_bank">Banco %1$s</string>
+    <string name="scanner_debt_action_setup">Configurar</string>
+    <string name="scanner_debt_action_setup_account">Configurar conta de recebimento</string>
+    <string name="scanner_debt_action_new_request">Criar solicitação de pagamento</string>
+    <string name="scanner_debt_tab_unpaid">Pendentes (%1$d)</string>
+    <string name="scanner_debt_tab_paid">Recebidos (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">Nenhum valor pendente de recebimento.</string>
+    <string name="scanner_debt_empty_paid">Nenhum valor recebido ainda.</string>
+    <string name="scanner_debt_created_date">Criado em %1$s</string>
+    <string name="scanner_debt_paid_date">Recebido em %1$s</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · Com comprovante</string>
+    <string name="scanner_debt_recovery_category">Recebimento de dívida</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">Recebido</string>
+    <string name="scanner_debt_status_unpaid">Pendente</string>
+    <string name="scanner_debt_cd_options">Opções da solicitação</string>
+    <string name="scanner_debt_action_change_receipt">Trocar foto</string>
+    <string name="scanner_debt_action_remove_receipt">Remover foto</string>
+    <string name="scanner_debt_action_delete_request">Excluir solicitação</string>
+    <string name="scanner_debt_qr_error">Não foi possível gerar o código QR com os dados salvos.</string>
+    <string name="scanner_debt_cd_enlarge_qr">Ampliar código QR</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">Código de recebimento de %1$s</string>
+    <string name="scanner_debt_cd_vietqr_receive">Código VietQR para recebimento</string>
+    <string name="scanner_debt_transfer_details">Dados da transferência</string>
+    <string name="scanner_debt_no_qr_content">O código QR não inclui descrição da transferência.</string>
+    <string name="scanner_debt_receipt_section_title">Comprovante de transferência</string>
+    <string name="scanner_debt_receipt_load_error">Não foi possível abrir a foto do comprovante.</string>
+    <string name="scanner_debt_cd_receipt_image">Foto do comprovante de transferência</string>
+    <string name="scanner_debt_action_view_receipt">Ver comprovante</string>
+    <string name="scanner_debt_action_attach_receipt">Anexar comprovante</string>
+    <string name="scanner_debt_cd_receipt_enlarged">Foto ampliada do comprovante</string>
+    <string name="scanner_debt_delete_title">Excluir solicitação?</string>
+    <string name="scanner_debt_delete_message_base">Excluir cobrança de %1$s de %2$s. Esta ação não pode ser desfeita.</string>
+    <string name="scanner_debt_delete_message_picture">A foto do comprovante anexado também será excluída.</string>
+    <string name="scanner_debt_delete_message_wallet">A transação na Carteira será mantida.</string>
+    <string name="scanner_debt_remove_receipt_title">Remover foto do comprovante?</string>
+    <string name="scanner_debt_remove_receipt_message">A foto será excluída do app. A imagem original na galeria continuará salva.</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">Banco: %1$s</string>
+    <string name="scanner_debt_choose_bank">Escolher banco</string>
+    <string name="scanner_debt_account_max_length">Máximo de %1$d caracteres</string>
+    <string name="scanner_debt_holder_name_label">Nome do titular</string>
+    <string name="scanner_debt_in_qr_preview">No código QR: %1$s</string>
+    <string name="scanner_debt_account_edit_note">Solicitações já criadas mantêm os dados da conta informados no momento da criação.</string>
+    <string name="scanner_debt_save_account">Salvar conta</string>
+    <string name="scanner_debt_search_bank">Buscar banco</string>
+    <string name="scanner_debt_bank_not_found">Nenhum banco encontrado.</string>
+    <string name="scanner_debt_receiving_into">Receber em %1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">Nome do devedor</string>
+    <string name="scanner_debt_amount_label">Valor (VND)</string>
+    <string name="scanner_debt_transfer_content_label">Descrição da transferência</string>
+    <string name="scanner_debt_qr_content_empty_hint">O código QR não incluirá descrição da transferência.</string>
+    <string name="scanner_debt_qr_content_preview">No código QR: %1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">No código QR: %1$s (%2$d/%3$d, encurtado)</string>
+    <string name="scanner_debt_create_qr">Criar código VietQR</string>
+    <string name="scanner_debt_error_missing_bank">Escolha um banco.</string>
+    <string name="scanner_debt_error_invalid_account">O número da conta deve ter de 4 a 19 dígitos ou letras sem acento.</string>
+    <string name="scanner_debt_error_missing_holder">Digite o nome do titular.</string>
+    <string name="scanner_debt_error_missing_debtor">Digite o nome do devedor.</string>
+    <string name="scanner_debt_error_invalid_amount">O valor deve ser maior que 0 e não ultrapassar 999.999.999.999 VND.</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">Apenas confirmado como recebido, sem registrar na Carteira.</string>
+    <string name="scanner_debt_wallet_tx_missing">Transação não encontrada na Carteira. Verifique o registro ou desfaça a confirmação para voltar a Pendente.</string>
+    <string name="scanner_debt_wallet_tx_deleting">A transação está aguardando exclusão na Carteira. Aguarde a conclusão do processo.</string>
+    <string name="scanner_debt_wallet_recorded_with_category">Registrado na Carteira · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">A transação foi editada na Carteira.</string>
+    <string name="scanner_debt_action_view_tx">Ver transação</string>
+    <string name="scanner_debt_wallet_tx_title">Transação na Carteira</string>
+    <string name="scanner_debt_action_undo_confirm">Desfazer confirmação</string>
+    <string name="scanner_debt_action_mark_paid">Marcar como recebido</string>
+    <string name="scanner_debt_undo_confirm_title">Desfazer confirmação?</string>
+    <string name="scanner_debt_mark_paid_title">Confirmar pagamento recebido?</string>
+    <string name="scanner_debt_undo_blocked_changed">A transação foi editada ou está aguardando exclusão. Verifique e resolva na Carteira antes de desfazer.</string>
+    <string name="scanner_debt_undo_with_wallet">Remove esta receita da Carteira e volta a solicitação para Pendente. O comprovante será mantido.</string>
+    <string name="scanner_debt_undo_without_wallet">Volta a solicitação para Pendente. O saldo da Carteira não será alterado.</string>
+    <string name="scanner_debt_confirm_check_bank">Verifique se o dinheiro caiu na sua conta bancária antes de confirmar.</string>
+    <string name="scanner_debt_record_in_wallet">Registrar na Carteira</string>
+    <string name="scanner_debt_over_limit_note">Ultrapassa o limite de %1$s por transação. Apenas será confirmado como recebido.</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s. Este valor será somado ao total de receitas.</string>
+    <string name="scanner_debt_status_only_note">Apenas altera o status. O saldo da Carteira não muda.</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">Biblioteca de recibos</string>
+    <string name="scanner_library_selected_count">%1$d selecionados</string>
+    <string name="scanner_library_cd_select_all">Selecionar tudo</string>
+    <string name="scanner_library_cd_share">Compartilhar fotos</string>
+    <string name="scanner_library_share_clip_label">Fotos selecionadas</string>
+    <string name="scanner_library_share_failed">Não foi possível compartilhar as fotos selecionadas.</string>
+    <string name="scanner_library_cd_delete_selected">Excluir fotos selecionadas</string>
+    <string name="scanner_library_cd_add">Adicionar recibo</string>
+    <string name="scanner_library_cd_search">Buscar fotos</string>
+    <string name="scanner_library_search_placeholder">Loja, pagador, nota…</string>
+    <string name="scanner_library_cd_search_field">Buscar na biblioteca</string>
+    <string name="scanner_library_cd_clear_search">Limpar busca</string>
+    <string name="scanner_library_filter_all">Todos</string>
+    <string name="scanner_library_filter_purchases">Recibos</string>
+    <string name="scanner_library_filter_repayments">Comprovantes</string>
+    <string name="scanner_library_empty_search">Nenhuma foto correspondente encontrada</string>
+    <string name="scanner_library_empty_repayments">Nenhum comprovante de pagamento ainda</string>
+    <string name="scanner_library_empty_purchases">Nenhum recibo ainda</string>
+    <string name="scanner_library_view_all">Ver todas as fotos</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d fotos\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1 foto\u0020\u0020·\u0020\u0020Pressione e segure para compartilhar ou excluir</string>
+    <string name="scanner_library_multi_hint">%1$d fotos\u0020\u0020·\u0020\u0020Pressione e segure para selecionar várias</string>
+    <string name="scanner_library_cd_grid_view">Visualização em grade</string>
+    <string name="scanner_library_cd_list_view">Visualização em lista</string>
+    <string name="scanner_library_month_header">Mês %1$d/%2$d\u0020\u0020·\u0020\u0020%3$d fotos</string>
+    <string name="scanner_library_cd_deselect_image">Desmarcar foto</string>
+    <string name="scanner_library_cd_image_date">%1$s em %2$s</string>
+    <string name="scanner_library_cd_broken_image">Não foi possível abrir a imagem</string>
+    <string name="scanner_library_receipt_photo">Foto do recibo</string>
+    <string name="scanner_library_repayment_receipt">Comprovante de pagamento</string>
+    <string name="scanner_library_no_amount">Sem valor</string>
+    <string name="scanner_library_request_count">%1$d cobranças</string>
+    <string name="scanner_library_unlinked">Sem transação vinculada</string>
+    <string name="scanner_library_awaiting_payment">Aguardando pagamento</string>
+    <string name="scanner_library_load_failed_title">Não foi possível carregar a biblioteca de fotos</string>
+    <string name="scanner_library_empty_title">Nenhuma foto de recibo ainda</string>
+    <string name="scanner_library_empty_desc">Recibos e comprovantes salvos aparecerão aqui.</string>
+    <string name="scanner_library_empty_action">Fotografar primeiro recibo</string>
+    <string name="scanner_library_delete_linked_tx">%1$d transações</string>
+    <string name="scanner_library_delete_linked_debt">%1$d solicitações de pagamento</string>
+    <string name="scanner_library_delete_linked_both">%1$s e %2$s</string>
+    <string name="scanner_library_delete_keep_linked">Mantém %1$s, mas a foto anexada será excluída.\n\n</string>
+    <string name="scanner_library_delete_freed">Libera %1$s. Esta ação não pode ser desfeita.</string>
+    <string name="scanner_library_delete_one_title">Excluir esta foto?</string>
+    <string name="scanner_library_delete_many_title">Excluir %1$d fotos?</string>
+    <string name="scanner_library_viewer_title">Foto %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">Foto anterior</string>
+    <string name="scanner_library_cd_rotate">Girar 90 graus</string>
+    <string name="scanner_library_cd_delete_image">Excluir foto</string>
+    <string name="scanner_library_cd_next">Próxima foto</string>
+    <string name="scanner_library_recorded_amount">Registrado · %1$s</string>
+    <string name="scanner_library_image_load_error">Não foi possível abrir esta foto.</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">Escanear código QR</string>
+    <string name="scanner_qr_record_title">Registrar via QR</string>
+    <string name="scanner_qr_no_transfer_notice">Apenas registra no app, sem transferir dinheiro.</string>
+    <string name="scanner_qr_copied">Copiado: %1$s</string>
+    <string name="scanner_qr_choose_recipient_title">Escolher destinatário</string>
+    <string name="scanner_qr_multiple_codes_desc">Há %1$d códigos de pagamento. Confira o valor e a conta.</string>
+    <string name="scanner_qr_enter_amount_later">Informar valor depois</string>
+    <string name="scanner_qr_select_code">Usar este código</string>
+    <string name="scanner_qr_rescan">Escanear novamente</string>
+    <string name="scanner_qr_cd_picked_image">Imagem do código QR selecionada</string>
+    <string name="scanner_qr_decoding_image">Lendo código…</string>
+    <string name="scanner_qr_scan_with_camera">Escanear com a câmera</string>
+    <string name="scanner_qr_camera_rationale">É necessária permissão da câmera para escanear códigos QR de pagamento. Você também pode escolher uma imagem QR salva sem usar a câmera.</string>
+    <string name="scanner_qr_camera_unavailable">Não foi possível abrir a câmera. Você ainda pode escolher uma imagem do código QR na galeria.</string>
+    <string name="scanner_qr_camera_error">A câmera está com problema ou em uso por outro app.</string>
+    <string name="scanner_qr_cd_torch_off">Desligar lanterna</string>
+    <string name="scanner_qr_cd_torch_on">Ligar lanterna</string>
+    <string name="scanner_qr_guide_frame">Alinhe o código VietQR ou MoMo na moldura</string>
+    <string name="scanner_qr_pick_from_gallery">Escolher imagem QR da galeria</string>
+    <string name="scanner_qr_scan_more">Continuar escaneando</string>
+    <string name="scanner_qr_raw_details">Dados originais do código</string>
+    <string name="scanner_qr_raw_amount">Valor: %1$s</string>
+    <string name="scanner_qr_raw_no_amount">O código não informa valor</string>
+    <string name="scanner_qr_raw_content">Descrição: %1$s</string>
+    <string name="scanner_qr_change_recipient">Trocar destinatário</string>
+    <string name="scanner_qr_scan_another">Escanear outro código</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">Outro QR de pagamento (EMVCo)</string>
+    <string name="scanner_qr_other_bank">Outro banco (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">Número de telefone MoMo</string>
+    <string name="scanner_qr_notice_no_currency">O código não informa a moeda. Digite o valor real em VND.</string>
+    <string name="scanner_qr_notice_foreign_currency">O código usa moeda estrangeira. Digite o valor real em VND.</string>
+    <string name="scanner_qr_notice_invalid_amount">O valor no código é inválido. Confira e digite o valor em VND.</string>
+    <string name="scanner_qr_notice_no_amount">Este código não tem valor. Digite o valor pago.</string>
+    <string name="scanner_qr_notice_over_limit">O valor no código (%1$s) excede o limite de %2$s por transação e não foi preenchido automaticamente.</string>
+    <string name="scanner_qr_error_checksum">O código QR tem soma de verificação inválida e não é confiável. Peça outro código ao destinatário ou escaneie outro.</string>
+    <string name="scanner_qr_error_unsupported">Este não é um código de pagamento VietQR ou MoMo compatível. Escaneie outro código.</string>
+    <string name="scanner_qr_error_no_code_in_image">Nenhum código QR encontrado na imagem selecionada.</string>
+    <string name="scanner_qr_error_save_failed">Não foi possível salvar a transação. Tente novamente.</string>
+    <string name="scanner_qr_error_model_not_ready">O leitor de QR está sendo baixado pelo Google Play. Conecte-se à internet, aguarde um instante e tente novamente.</string>
+    <string name="scanner_qr_error_unreadable_image">Não foi possível ler a imagem selecionada.</string>
+    <string name="scanner_qr_error_scanner">Não foi possível reconhecer o código QR. Tente novamente.</string>
+    <string name="scanner_qr_saved_income">Receita de %1$s registrada em %2$s.</string>
+    <string name="scanner_qr_saved_expense">Despesa de %1$s registrada em %2$s.</string>
+    <string name="scanner_qr_saved_expense_with_recipient">Despesa de %1$s para %2$s registrada em %3$s.</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">Revisar recibo</string>
+    <string name="scanner_receipt_status_scanning">Lendo imagem…</string>
+    <string name="scanner_receipt_status_failed">Não foi possível ler a imagem</string>
+    <string name="scanner_receipt_status_empty">Nenhum dado detectado</string>
+    <string name="scanner_receipt_status_completed">Lido da foto</string>
+    <string name="scanner_receipt_empty_hint">Digite manualmente ou tente ler a foto novamente.</string>
+    <string name="scanner_receipt_missing_amount">valor</string>
+    <string name="scanner_receipt_missing_store">loja</string>
+    <string name="scanner_receipt_missing_date">data</string>
+    <string name="scanner_receipt_missing_category">categoria</string>
+    <string name="scanner_receipt_check_more">Confira também: %1$s.</string>
+    <string name="scanner_receipt_check_before_save">Conferir antes de salvar</string>
+    <string name="scanner_receipt_estimated_warning">Não foi possível identificar a linha do total. Compare o valor sugerido com a foto antes de salvar.</string>
+    <string name="scanner_receipt_inspect_suggested">Ver sugerido</string>
+    <string name="scanner_receipt_inspect_total">Ver total</string>
+    <string name="scanner_receipt_note_label">Loja / nota</string>
+    <string name="scanner_receipt_detection_title">Resultado da leitura</string>
+    <string name="scanner_receipt_suggested_amount">Valor sugerido</string>
+    <string name="scanner_receipt_total_amount">Total</string>
+    <string name="scanner_receipt_store">Loja</string>
+    <string name="scanner_receipt_suggested_category">Categoria sugerida</string>
+    <string name="scanner_receipt_not_detected">não detectado</string>
+    <string name="scanner_receipt_cd_enlarged">Foto ampliada do recibo</string>
+    <string name="scanner_receipt_error_model_unavailable">O reconhecimento de texto está sendo baixado pelo Google Play. Verifique sua conexão e tente novamente, ou digite manualmente.</string>
+    <string name="scanner_receipt_error_scan_failed">Não foi possível ler o texto na foto. Tente novamente ou digite manualmente.</string>
+    <string name="scanner_receipt_error_image_save">Não foi possível salvar a foto do recibo. Tente novamente.</string>
+    <string name="scanner_receipt_error_save_failed">Não foi possível salvar a transação. Tente novamente.</string>
+</resources>

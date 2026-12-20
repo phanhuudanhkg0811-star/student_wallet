@@ -83,6 +83,7 @@ import com.example.student_wallet.feature.group.ui.components.GroupShimmerCard
 import com.example.student_wallet.feature.group.ui.components.MemberAvatarStack
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import kotlin.math.roundToInt
 
 /**
@@ -495,8 +496,8 @@ private fun GroupHubCard(
                 }
                 Text(
                     text = stringResource(
-                        R.string.group_card_meta,
-                        group.groupType.displayLabel,
+                        R.string.group_hub_card_meta,
+                        group.groupType.localizedLabel(),
                         activeMembers.size,
                         summary.activeExpenseCount,
                     ),
@@ -531,11 +532,11 @@ private fun GroupHubCard(
                 )
                 val debtText = if (summary.remainingUnsettledDebt > 0L) {
                     stringResource(
-                        R.string.group_card_remaining_debt,
+                        R.string.group_hub_card_remaining_debt,
                         formatNonBreakingMoney(summary.remainingUnsettledDebt, currency),
                     )
                 } else {
-                    stringResource(R.string.group_card_balanced)
+                    stringResource(R.string.group_action_settled_balanced)
                 }
                 Text(
                     text = debtText,

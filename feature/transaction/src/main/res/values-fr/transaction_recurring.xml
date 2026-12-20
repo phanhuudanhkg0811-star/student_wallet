@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">Récurrent</string>
+    <string name="transaction_recurring_title">Opérations récurrentes</string>
+    <string name="transaction_recurring_total">Charges fixes par mois</string>
+    <string name="transaction_recurring_empty">Aucune dépense récurrente.</string>
+    <string name="transaction_recurring_day">Jour du mois</string>
+    <string name="transaction_recurring_date">Le %1$02d de chaque mois</string>
+    <string name="transaction_recurring_next">Prochaine échéance · %1$s</string>
+    <string name="transaction_recurring_timing">Enregistré à 00:01. En cas de retard de l\'appareil, l\'application rattrapera à la bonne date.</string>
+    <string name="transaction_recurring_short_month">Les mois plus courts utiliseront le dernier jour du mois.</string>
+    <string name="transaction_recurring_new">Nouvelle échéance</string>
+    <string name="transaction_recurring_name">Nom de la dépense</string>
+    <string name="transaction_recurring_add">Ajouter une récurrence</string>
+    <string name="transaction_recurring_remove">Supprimer</string>
+    <string name="transaction_recurring_remove_name">Supprimer l\'échéance %1$s</string>
+    <string name="transaction_recurring_question">Arrêter la saisie automatique pour « %1$s » ? Les opérations déjà enregistrées seront conservées.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">%1$d dépense récurrente enregistrée.</item>
+        <item quantity="other">%1$d dépenses récurrentes enregistrées.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Activer les notifications lors de la saisie</string>
+    <string name="transaction_recurring_missing">Catégorie de dépense manquante. Supprime cette échéance et recrée-la.</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">อาหาร &amp; เครื่องดื่ม</string>
+    <string name="core_category_housing">ค่าหอ &amp; ค่าน้ำไฟ</string>
+    <string name="core_category_transport">เดินทาง</string>
+    <string name="core_category_shopping">ช้อปปิ้ง / ของใช้</string>
+    <string name="core_category_entertainment">บันเทิง</string>
+    <string name="core_category_study">การเรียน</string>
+    <string name="core_category_allowance">ค่าขนม / เงินเดือน</string>
+    <string name="core_category_coffee">กาแฟ</string>
+    <string name="core_category_income">รายรับ</string>
+    <string name="core_category_uncategorized">ไม่ระบุหมวดหมู่</string>
+    <string name="core_category_other">หมวดหมู่อื่นๆ</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · เก็บได้ %2$d%% เดือนนี้</string>
+    <string name="core_balance_trend_deficit">รายจ่ายเกินรายรับ %1$s เดือนนี้</string>
+    <string name="core_balance_trend_spent">ใช้จ่ายแล้ว %1$s เดือนนี้</string>
+    <string name="core_balance_show">แสดงยอดเงิน</string>
+    <string name="core_balance_hide">ซ่อนยอดเงิน</string>
+    <string name="core_balance_hidden_trend">ซ่อนรายละเอียดกระแสเงินสดอยู่</string>
+    <string name="core_balance_income">รายรับ</string>
+    <string name="core_balance_expense">รายจ่าย</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">เกิน %1$d%%</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">ไม่มีบันทึก</string>
+    <string name="core_payment_cash">เงินสด</string>
+    <string name="core_payment_bank_transfer">โอนเงิน</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">อื่นๆ</string>
+    <string name="core_placeholder_features">ฟีเจอร์ในโมดูลนี้:</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">ตามภาษาของอุปกรณ์</string>
+    <string name="core_lang_system_short">ตามเครื่อง</string>
+    <string name="core_lang_vi">ภาษาเวียดนาม</string>
+    <string name="core_lang_en">ภาษาอังกฤษ</string>
+    <string name="core_lang_ja">ภาษาญี่ปุ่น</string>
+    <string name="core_lang_ko">ภาษาเกาหลี</string>
+    <string name="core_lang_zh_cn">ภาษาจีน (ตัวย่อ)</string>
+    <string name="core_lang_th">ภาษาไทย</string>
+    <string name="core_lang_fr">ภาษาฝรั่งเศส</string>
+    <string name="core_lang_de">ภาษาเยอรมัน</string>
+    <string name="core_lang_es">ภาษาสเปน</string>
+    <string name="core_lang_pt">ภาษาโปรตุเกส</string>
+</resources>

@@ -121,15 +121,15 @@ internal fun GroupExportSheetContent(
             when (format) {
                 ExportFormat.PDF -> {
                     icon = Icons.Rounded.PictureAsPdf
-                    subtitle = stringResource(R.string.group_export_pdf_desc)
+                    subtitle = stringResource(R.string.group_export_pdf_subtitle)
                 }
                 ExportFormat.XLSX -> {
                     icon = Icons.Rounded.TableChart
-                    subtitle = stringResource(R.string.group_export_xlsx_desc)
+                    subtitle = stringResource(R.string.group_export_xlsx_subtitle)
                 }
                 ExportFormat.CSV -> {
                     icon = Icons.Rounded.Description
-                    subtitle = stringResource(R.string.group_export_csv_desc)
+                    subtitle = stringResource(R.string.group_export_csv_subtitle)
                 }
             }
             FinoraCard(
@@ -198,12 +198,12 @@ internal fun GroupExportSheetContent(
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.group_export_loading, state.selectedFormat.displayLabel))
+                Text(stringResource(R.string.group_export_in_progress))
             } else {
                 Icon(Icons.Rounded.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.group_export_submit, state.selectedFormat.displayLabel),
+                    text = stringResource(R.string.group_export_share_action, state.selectedFormat.displayLabel),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }

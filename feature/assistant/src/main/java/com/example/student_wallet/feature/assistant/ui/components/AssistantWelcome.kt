@@ -25,10 +25,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.assistant.R
 
 @Composable
 internal fun AssistantWelcome(
@@ -51,37 +53,66 @@ internal fun AssistantWelcome(
         ) {
             WelcomeMascot(motionEnabled)
             Text(
-                if (quickEntry) "Bạn vừa chi gì?" else "Chào bạn!",
+                if (quickEntry) {
+                    stringResource(R.string.assistant_welcome_quick_title)
+                } else {
+                    stringResource(R.string.assistant_welcome_title)
+                },
                 modifier = Modifier.padding(top = 14.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
                 color = colors.onSurface,
             )
             Text(
-                if (quickEntry) "Ví dụ “Bún bò 35k”" else message,
+                if (quickEntry) stringResource(R.string.assistant_welcome_quick_example) else message,
                 modifier = Modifier.padding(top = 4.dp, bottom = if (typing) 4.dp else 28.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant,
             )
             if (typing) {
-                if (quickEntry) TextButton(onClick = onManualEntry) { Text("Nhập thủ công") }
+                if (quickEntry) {
+                    TextButton(onClick = onManualEntry) {
+                        Text(stringResource(R.string.assistant_welcome_manual_entry))
+                    }
+                }
                 return@Column
             }
             val compact = LocalDensity.current.fontScale > 1.35f
             ActionPair(compact, {
-                WelcomeAction("Ghi khoản chi", Icons.Outlined.EditNote, colors.primary, it, onQuickEntry)
+                WelcomeAction(
+                    stringResource(R.string.assistant_welcome_action_record),
+                    Icons.Outlined.EditNote,
+                    colors.primary,
+                    it,
+                    onQuickEntry,
+                )
             }, {
-                WelcomeAction("Chi tháng này", Icons.Outlined.Insights,
-                    if (dark) Color(0xFFACCAFF) else Color(0xFF365FA4), it, onSpending)
+                WelcomeAction(
+                    stringResource(R.string.assistant_welcome_action_spending),
+                    Icons.Outlined.Insights,
+                    if (dark) Color(0xFFACCAFF) else Color(0xFF365FA4),
+                    it,
+                    onSpending,
+                )
             })
             Spacer(Modifier.height(12.dp))
             ActionPair(compact, {
-                WelcomeAction("Lập ngân sách", Icons.Outlined.DateRange,
-                    if (dark) Color(0xFFD3BBFF) else Color(0xFF76539B), it, onPlan)
+                WelcomeAction(
+                    stringResource(R.string.assistant_welcome_action_plan),
+                    Icons.Outlined.DateRange,
+                    if (dark) Color(0xFFD3BBFF) else Color(0xFF76539B),
+                    it,
+                    onPlan,
+                )
             }, {
-                WelcomeAction("Gợi ý món ăn", Icons.Outlined.RestaurantMenu,
-                    if (dark) Color(0xFFFFC384) else Color(0xFFAA541D), it, onMeals)
+                WelcomeAction(
+                    stringResource(R.string.assistant_welcome_action_meals),
+                    Icons.Outlined.RestaurantMenu,
+                    if (dark) Color(0xFFFFC384) else Color(0xFFAA541D),
+                    it,
+                    onMeals,
+                )
             })
         }
     }

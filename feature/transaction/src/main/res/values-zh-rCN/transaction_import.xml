@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">导入账单</string>
+    <string name="transaction_import_title">CSV (UTF-8) 或 XLSX</string>
+    <string name="transaction_import_hint">第一行为列名。\n最大支持 5 MB 和 5,000 笔交易。\n所有数据均在本机处理。</string>
+    <string name="transaction_import_pick">选择文件</string>
+    <string name="transaction_import_error">无法读取账单。请检查文件格式、表头及大小限制。</string>
+    <string name="transaction_import_access_failure">无法打开账单文件。请重新选择文件并授予访问权限。</string>
+    <string name="transaction_import_invalid_failure">账单文件无效或不受支持。请检查文件内容后重新选择。</string>
+    <string name="transaction_import_unexpected_failure">处理账单时发生错误。请重新选择文件重试。</string>
+    <string name="transaction_import_date">交易日期</string>
+    <string name="transaction_import_skip">跳过</string>
+    <string name="transaction_import_choose">选择列</string>
+    <string name="transaction_import_mapping">请为日期、金额和备注分别选择不同的列。</string>
+    <string name="transaction_import_signed">按正负号</string>
+    <string name="transaction_import_sign">负数为支出，正数为收入。</string>
+    <string name="transaction_import_rules">交易将保存为银行转账。若账单不含具体时间，请核对疑似重复项。</string>
+    <string name="transaction_import_summary">有效 %1$d · 重复 %2$d · 错误 %3$d</string>
+    <string name="transaction_import_totals">预计导入</string>
+    <string name="transaction_import_file_rows">整个文件 · %1$d 行</string>
+    <string name="transaction_import_replace">更换文件</string>
+    <string name="transaction_import_settings">数据列与分类</string>
+    <string name="transaction_import_suspects">疑似重复</string>
+    <string name="transaction_import_errors">错误</string>
+    <string name="transaction_import_no_rows">此分组中没有记录。</string>
+    <string name="transaction_import_prev">上一页</string>
+    <string name="transaction_import_next">下一页</string>
+    <string name="transaction_import_page">第 %1$d / %2$d 页</string>
+    <string name="transaction_import_range">页码（1–%1$d）</string>
+    <string name="transaction_import_details">交易详情</string>
+    <string name="transaction_import_row">第 %1$d 行</string>
+    <string name="transaction_import_bad_date">日期无效（dd/MM/yyyy 或 yyyy-MM-dd）</string>
+    <string name="transaction_import_duplicate">疑似重复交易</string>
+    <string name="transaction_import_save">确认导入（%1$d）</string>
+    <string name="transaction_import_retry_save">重试保存（%1$d）</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">导入成功 · 共 %1$d 笔交易</item>
+        <item quantity="other">导入成功 · 共 %1$d 笔交易</item>
+    </plurals>
+    <string name="transaction_import_keep">仍然导入此行</string>
+    <string name="transaction_import_report">个人报表 · 保留原有分类与支付方式。</string>
+    <string name="transaction_import_currency">报表的货币单位与钱包不一致。请检查文件与货币设置。</string>
+    <string name="transaction_import_long_note">备注超过 500 个字符。请在导入前于文件中精简。</string>
+    <string name="transaction_future">未来交易 · 暂不计入实际支出</string>
+    <string name="transaction_missing_receipt">本机未找到该票据图片。</string>
+    <string name="transaction_wait_undo">请等待撤销倒计时结束后再导入账单。</string>
+</resources>

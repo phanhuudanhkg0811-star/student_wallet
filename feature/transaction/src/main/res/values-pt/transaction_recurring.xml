@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">Recorrentes</string>
+    <string name="transaction_recurring_title">Despesas recorrentes</string>
+    <string name="transaction_recurring_total">Gasto fixo mensal</string>
+    <string name="transaction_recurring_empty">Nenhuma despesa recorrente ainda.</string>
+    <string name="transaction_recurring_day">Dia do mês</string>
+    <string name="transaction_recurring_date">Dia %1$02d de cada mês</string>
+    <string name="transaction_recurring_next">Próxima · %1$s</string>
+    <string name="transaction_recurring_timing">Registrada às 00:01. Se o dispositivo atrasar, o app registrará na data correta.</string>
+    <string name="transaction_recurring_short_month">Em meses mais curtos, será usado o último dia do mês.</string>
+    <string name="transaction_recurring_new">Novo agendamento</string>
+    <string name="transaction_recurring_name">Nome da despesa</string>
+    <string name="transaction_recurring_add">Adicionar recorrente</string>
+    <string name="transaction_recurring_remove">Remover</string>
+    <string name="transaction_recurring_remove_name">Remover %1$s</string>
+    <string name="transaction_recurring_question">Parar o registro automático de “%1$s”? As transações já registradas serão mantidas.</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">Registrada %1$d despesa recorrente.</item>
+        <item quantity="other">Registradas %1$d despesas recorrentes.</item>
+    </plurals>
+    <string name="transaction_recurring_enable">Notificar ao registrar</string>
+    <string name="transaction_recurring_missing">Categoria de despesa ausente. Remova o agendamento e crie novamente.</string>
+</resources>

@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.R
 
 @Composable
 fun PlaceholderScreen(
@@ -35,7 +37,7 @@ fun PlaceholderScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "Tính năng trong module này:",
+                    text = stringResource(R.string.core_placeholder_features),
                     style = MaterialTheme.typography.titleMedium
                 )
                 features.forEach { item ->

@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.security
 
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -47,6 +48,7 @@ sealed interface SecurityIntent {
     data class SelectTheme(val themeMode: ThemeMode) : SecurityIntent
     data class ToggleDynamicColor(val enabled: Boolean) : SecurityIntent
     data class SelectCurrency(val currency: CurrencyOption) : SecurityIntent
+    data class SelectLanguage(val language: AppLanguage) : SecurityIntent
 
     data object RequestTogglePinLock : SecurityIntent
     data object RequestChangePin : SecurityIntent
@@ -108,6 +110,7 @@ enum class SecuritySetting {
     THEME,
     CURRENCY,
     DYNAMIC_COLOR,
+    LANGUAGE,
     BIOMETRIC_LOCK,
     AUTO_LOCK_DELAY,
 }

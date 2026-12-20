@@ -1,5 +1,6 @@
 package com.example.student_wallet
 
+import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,9 +60,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.student_wallet.core.data.locale.AppLocaleManager
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.core.ui.locale.ProvideAppLanguage
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.assistant.ui.AssistantLauncher
@@ -92,26 +96,24 @@ private object AppRoutes {
     const val ASSISTANT_DESTINATION = "$ASSISTANT?$SHOW_MEAL_SUGGESTIONS={$SHOW_MEAL_SUGGESTIONS}"
 }
 
-private val bottomNavTabs = listOf(
-    WalletTab(AppRoutes.HOME, "Ví", R.drawable.ic_nav_wallet),
-    WalletTab(AppRoutes.TRANSACTION, "Giao dịch", R.drawable.ic_nav_transactions),
-    WalletTab(AppRoutes.BUDGET, "Ngân sách", R.drawable.ic_nav_budget),
-    WalletTab(AppRoutes.GROUP, "Nhóm", R.drawable.ic_nav_group),
-    WalletTab(AppRoutes.SECURITY, "Cài đặt", R.drawable.ic_nav_settings),
-)
-
 class MainActivity : FragmentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val onboarding = getSharedPreferences("student_wallet_onboarding", MODE_PRIVATE)
+        val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
             var welcomeCompleted by remember { mutableStateOf(onboarding.getBoolean("welcome_completed", false)) }
             val isFirstWalletVisit = remember { !welcomeCompleted }
             val settingsRepository: SettingsRepository = koinInject()
             val appLockManager: AppLockManager = koinInject()
             val settings by settingsRepository.observeSettings()
-                .collectAsStateWithLifecycle(initialValue = UserSettings())
+                .collectAsStateWithLifecycle(initialValue = UserSettings(language = initialLanguage))
             val lockState by appLockManager.state.collectAsStateWithLifecycle()
 
             val darkTheme = when (settings.themeMode) {
@@ -134,59 +136,61 @@ class MainActivity : FragmentActivity() {
                 onDispose {}
             }
 
-            Student_walletTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings.dynamicColor,
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (lockState.isInitialized) {
-                        AnimatedContent(
-                            targetState = welcomeCompleted,
-                            transitionSpec = {
-                                (fadeIn(tween(300, delayMillis = 90)) + scaleIn(initialScale = 0.985f))
-                                    .togetherWith(fadeOut(tween(190)))
-                            },
-                            label = "welcomeToWallet",
-                        ) { completed ->
-                            if (completed) {
-                                StudentWalletMainScreen(
-                                    settings = settings,
-                                    isAppLocked = lockState.isLocked,
-                                    isFirstWalletVisit = isFirstWalletVisit,
-                                )
-                            } else {
-                                WelcomeScreen(
-                                    onContinue = {
-                                        onboarding.edit().putBoolean("welcome_completed", true).apply()
-                                        welcomeCompleted = true
-                                    },
-                                )
+            ProvideAppLanguage(language = settings.language) {
+                Student_walletTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = settings.dynamicColor,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (lockState.isInitialized) {
+                            AnimatedContent(
+                                targetState = welcomeCompleted,
+                                transitionSpec = {
+                                    (fadeIn(tween(300, delayMillis = 90)) + scaleIn(initialScale = 0.985f))
+                                        .togetherWith(fadeOut(tween(190)))
+                                },
+                                label = "welcomeToWallet",
+                            ) { completed ->
+                                if (completed) {
+                                    StudentWalletMainScreen(
+                                        settings = settings,
+                                        isAppLocked = lockState.isLocked,
+                                        isFirstWalletVisit = isFirstWalletVisit,
+                                    )
+                                } else {
+                                    WelcomeScreen(
+                                        onContinue = {
+                                            onboarding.edit().putBoolean("welcome_completed", true).apply()
+                                            welcomeCompleted = true
+                                        },
+                                    )
+                                }
                             }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.background),
+                            )
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background),
-                        )
-                    }
 
-                    AnimatedVisibility(
-                        visible = lockState.isInitialized && lockState.isLocked,
-                        enter = fadeIn(tween(220)) + scaleIn(initialScale = 1.03f, animationSpec = tween(220)),
-                        exit = fadeOut(tween(240)) + scaleOut(targetScale = 0.96f, animationSpec = tween(240)),
-                    ) {
-                        // Intercept touch events so the underlying NavHost cannot be tapped while locked.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {},
-                                ),
+                        AnimatedVisibility(
+                            visible = lockState.isInitialized && lockState.isLocked,
+                            enter = fadeIn(tween(220)) + scaleIn(initialScale = 1.03f, animationSpec = tween(220)),
+                            exit = fadeOut(tween(240)) + scaleOut(targetScale = 0.96f, animationSpec = tween(240)),
                         ) {
-                            AppLockOverlayRoute(appLockManager = appLockManager)
+                            // Intercept touch events so the underlying NavHost cannot be tapped while locked.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    ),
+                            ) {
+                                AppLockOverlayRoute(appLockManager = appLockManager)
+                            }
                         }
                     }
                 }
@@ -256,6 +260,14 @@ fun StudentWalletMainScreen(
         )
     }
 
+    val bottomNavTabs = listOf(
+        WalletTab(AppRoutes.HOME, stringResource(R.string.nav_wallet), R.drawable.ic_nav_wallet),
+        WalletTab(AppRoutes.TRANSACTION, stringResource(R.string.nav_transactions), R.drawable.ic_nav_transactions),
+        WalletTab(AppRoutes.BUDGET, stringResource(R.string.nav_budget), R.drawable.ic_nav_budget),
+        WalletTab(AppRoutes.GROUP, stringResource(R.string.nav_group), R.drawable.ic_nav_group),
+        WalletTab(AppRoutes.SECURITY, stringResource(R.string.nav_settings), R.drawable.ic_nav_settings),
+    )
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -280,7 +292,10 @@ fun StudentWalletMainScreen(
                             pressedElevation = 1.dp,
                         ),
                     ) {
-                        Icon(imageVector = Icons.Filled.Add, contentDescription = "Thêm giao dịch")
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.fab_add_transaction),
+                        )
                     }
                 }
             }

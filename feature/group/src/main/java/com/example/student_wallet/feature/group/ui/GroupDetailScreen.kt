@@ -106,7 +106,9 @@ import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.GroupSettlementDial
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import com.example.student_wallet.feature.group.ui.components.sortedByBalancePosition
 import kotlin.math.abs
@@ -144,7 +146,7 @@ fun GroupDetailScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.group_detail_back_cd),
+                    contentDescription = stringResource(R.string.group_cd_back_to_hub),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -157,9 +159,9 @@ fun GroupDetailScreen(
                 )
                 Text(
                     text = stringResource(
-                        R.string.group_detail_subtitle,
-                        group.groupType.displayLabel,
-                        group.defaultSplitMode.displayLabel,
+                        R.string.group_detail_header_subtitle,
+                        group.groupType.localizedLabel(),
+                        group.defaultSplitMode.localizedLabel(),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -181,7 +183,10 @@ fun GroupDetailScreen(
                     onClick = { menuExpanded = true },
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.group_detail_more_cd))
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.group_cd_options_menu),
+                    )
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -189,7 +194,7 @@ fun GroupDetailScreen(
                 ) {
                     if (!group.isArchived) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.group_detail_menu_edit)) },
+                            text = { Text(stringResource(R.string.group_menu_edit_group)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -201,8 +206,8 @@ fun GroupDetailScreen(
                         text = {
                             Text(
                                 stringResource(
-                                    if (group.isArchived) R.string.group_detail_menu_restore
-                                    else R.string.group_detail_menu_archive,
+                                    if (group.isArchived) R.string.group_menu_unarchive_group
+                                    else R.string.group_menu_archive_group,
                                 ),
                             )
                         },
@@ -220,7 +225,7 @@ fun GroupDetailScreen(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = stringResource(R.string.group_detail_menu_delete),
+                                text = stringResource(R.string.group_menu_delete_group),
                                 color = MaterialTheme.colorScheme.error,
                             )
                         },
@@ -278,7 +283,7 @@ fun GroupDetailScreen(
         SlidingSegmentedPill(
             items = GroupDetailTab.entries,
             selectedItem = uiState.selectedTab,
-            labelProvider = { stringResource(it.labelRes) },
+            labelProvider = { it.localizedLabel() },
             onSelect = { onIntent(GroupIntent.SelectDetailTab(it)) },
             badgeDotProvider = { it == GroupDetailTab.SETTLE && uiState.optimizedTransfers.isNotEmpty() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -387,7 +392,7 @@ private fun GroupOverviewTab(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.group_overview_hero_title),
+                                text = stringResource(R.string.group_overview_total_spend_label),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color.White.copy(alpha = 0.85f),
                             )
@@ -399,12 +404,13 @@ private fun GroupOverviewTab(
                             Text(
                                 text = if (uiState.remainingUnsettledDebt > 0L) {
                                     stringResource(
-                                        R.string.group_overview_unsettled_label,
+                                        R.string.group_overview_unsettled_debt,
                                         formatNonBreakingMoney(uiState.remainingUnsettledDebt, uiState.currency),
                                     )
                                 } else {
                                     stringResource(
-                                        R.string.group_overview_balanced_summary,
+                                        R.string.group_overview_settled_summary,
+                                        formatNonBreakingMoney(0L, uiState.currency),
                                         uiState.activeExpenses.size,
                                     )
                                 },
@@ -421,7 +427,7 @@ private fun GroupOverviewTab(
                             activeColor = finColors.heroGlow,
                             trackColor = Color.White.copy(alpha = 0.18f),
                             textColor = Color.White,
-                            subtitle = stringResource(R.string.group_overview_dial_subtitle),
+                            subtitle = stringResource(R.string.group_dial_subtitle_settled),
                         )
                     }
                 }
@@ -471,7 +477,7 @@ private fun GroupOverviewTab(
                         Spacer(Modifier.width(4.dp))
                         if (uiState.optimizedTransfers.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.group_action_balanced),
+                                text = stringResource(R.string.group_action_settled_balanced),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -506,7 +512,7 @@ private fun GroupOverviewTab(
 
         item(key = "overview_balances_header") {
             Text(
-                text = stringResource(R.string.group_overview_balances_title),
+                text = stringResource(R.string.group_overview_member_balances_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(top = 8.dp),
@@ -562,7 +568,7 @@ private fun GroupOverviewTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.group_overview_recent_title),
+                        text = stringResource(R.string.group_overview_recent_expenses_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
@@ -570,7 +576,7 @@ private fun GroupOverviewTab(
                         onClick = { onIntent(GroupIntent.SelectDetailTab(GroupDetailTab.TIMELINE)) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.group_action_see_all))
+                        Text(stringResource(R.string.group_action_view_all))
                     }
                 }
             }
@@ -580,7 +586,7 @@ private fun GroupOverviewTab(
                 key = { "recent_exp_${it.id}" },
             ) { expense ->
                 val payerName = group.members.firstOrNull { it.member.id == expense.payerMemberId }
-                    ?.member?.displayName ?: stringResource(R.string.group_member_fallback_name)
+                    ?.member?.displayName ?: stringResource(R.string.group_member_fallback)
                 FinoraCard(
                     cornerRadius = 18.dp,
                     contentPadding = PaddingValues(14.dp),
@@ -601,9 +607,9 @@ private fun GroupOverviewTab(
                             )
                             Text(
                                 text = stringResource(
-                                    R.string.group_overview_recent_meta,
+                                    R.string.group_recent_expense_meta,
                                     payerName,
-                                    expense.splitMode.displayLabel,
+                                    expense.splitMode.localizedLabel(),
                                     expense.shares.size,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
@@ -672,11 +678,7 @@ internal fun MemberNetBalanceRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = if (summary.member.isCurrentUser) {
-                        stringResource(R.string.group_member_you_suffix, summary.member.displayName)
-                    } else {
-                        summary.member.displayName
-                    },
+                    text = formatMemberDisplayName(summary.member.displayName, summary.member.isCurrentUser),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -684,7 +686,7 @@ internal fun MemberNetBalanceRow(
                 )
                 Text(
                     text = stringResource(
-                        R.string.group_balance_breakdown,
+                        R.string.group_member_balance_detail,
                         formatNonBreakingMoney(summary.totalPaid, currency),
                         formatNonBreakingMoney(summary.totalOwed, currency),
                     ),
@@ -800,7 +802,7 @@ private fun GroupMembersTab(
                     Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.group_members_add_button),
+                        text = stringResource(R.string.group_members_add_or_link),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -1078,11 +1080,11 @@ private fun ArchiveGroupDialog(
         text = {
             val warning = when {
                 state.targetArchived && state.remainingUnsettledDebt > 0L -> stringResource(
-                    R.string.group_archive_warning_debt,
+                    R.string.group_archive_dialog_message_with_debt,
                     formatNonBreakingMoney(state.remainingUnsettledDebt, currency),
                 )
-                state.targetArchived -> stringResource(R.string.group_archive_message)
-                else -> stringResource(R.string.group_unarchive_message)
+                state.targetArchived -> stringResource(R.string.group_archive_dialog_message)
+                else -> stringResource(R.string.group_unarchive_dialog_message)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(warning)
@@ -1100,7 +1102,7 @@ private fun ArchiveGroupDialog(
                         when {
                             state.isSubmitting && state.targetArchived -> R.string.group_archive_loading
                             state.isSubmitting -> R.string.group_unarchive_loading
-                            state.targetArchived -> R.string.group_archive_confirm
+                            state.targetArchived -> R.string.group_action_archive
                             else -> R.string.group_action_unarchive
                         },
                     ),
@@ -1147,7 +1149,7 @@ private fun DeleteGroupDialog(
                 Text(
                     stringResource(
                         if (state.isDeleting) R.string.group_delete_loading
-                        else R.string.group_delete_confirm,
+                        else R.string.group_action_delete_group,
                     ),
                 )
             }

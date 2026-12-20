@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Wallet</string>
+    <string name="welcome_art_description">옥상에서 도시를 바라보는 학생 일러스트</string>
+    <string name="welcome_title">내 돈을 더</string>
+    <string name="welcome_title_accent">주체적으로 관리해요.</string>
+    <string name="welcome_description">지출을 기록하고, 친구들과 정산하며, 소중한 목표를 위해 저축해 보세요.</string>
+    <string name="welcome_continue">시작하기</string>
+    <string name="welcome_privacy">데이터는 기기에 안전하게 저장됩니다</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">지갑</string>
+    <string name="nav_transactions">거래</string>
+    <string name="nav_budget">예산</string>
+    <string name="nav_group">그룹</string>
+    <string name="nav_settings">설정</string>
+    <string name="fab_add_transaction">거래 추가</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">안녕하세요!</string>
+    <string name="home_open_settings">설정 열기</string>
+    <string name="home_balance_period">사용 가능 잔액 · %1$d월</string>
+    <string name="home_shortcut_scan_receipt">영수증 스캔</string>
+    <string name="home_shortcut_scan_qr">QR 스캔</string>
+    <string name="home_shortcut_split_group">그룹 정산</string>
+    <string name="home_shortcut_savings">저금통</string>
+    <string name="home_recent_transactions">최근 거래</string>
+    <string name="home_see_all">전체 보기</string>
+    <string name="home_no_transactions">아직 거래 내역이 없습니다</string>
+    <string name="home_monthly_budget">월간 예산</string>
+    <string name="home_details">자세히</string>
+    <string name="home_budget_remaining">남은 금액</string>
+    <string name="home_budget_exceeded">한도 초과</string>
+    <string name="home_budget_reference_limit">참고 한도</string>
+    <string name="home_budget_monthly_limit">월간 한도</string>
+    <string name="home_budget_percent_used">%1$d%% 사용</string>
+    <string name="home_budget_spent">지출</string>
+    <string name="home_spending_by_category">카테고리별 지출</string>
+    <string name="home_no_monthly_expenses">이번 달 지출 내역이 없습니다</string>
+    <string name="home_savings_goal">저축 목표</string>
+    <string name="home_manage">관리</string>
+    <string name="home_no_savings_goal">등록된 저금통이 없습니다</string>
+    <string name="home_goal_progress">목표 달성률</string>
+    <string name="home_goal_reached">목표 달성</string>
+    <string name="home_goal_remaining">남은 금액 %1$s</string>
+    <string name="home_goal_saved">모은 금액</string>
+    <string name="home_goal_target">목표</string>
+</resources>

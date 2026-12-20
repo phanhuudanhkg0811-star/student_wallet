@@ -92,6 +92,7 @@ import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTO
 import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
 import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -157,7 +158,7 @@ fun GroupTimelineSection(
                     onClick = { onIntent(GroupIntent.SelectTimelineMemberFilter(null)) },
                     label = {
                         Text(
-                            text = stringResource(R.string.group_timeline_all_members),
+                            text = stringResource(R.string.group_timeline_filter_all_members),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -414,22 +415,22 @@ private fun TimelineRailItem(
     when (event.eventType) {
         GroupActivityType.EXPENSE -> {
             dotColor = finColors.expense
-            typeBadge = stringResource(R.string.group_timeline_type_expense)
+            typeBadge = stringResource(R.string.group_timeline_badge_expense)
             nodeIcon = Icons.AutoMirrored.Rounded.ReceiptLong
         }
         GroupActivityType.SETTLEMENT -> {
             dotColor = finColors.income
-            typeBadge = stringResource(R.string.group_timeline_type_settlement)
+            typeBadge = stringResource(R.string.group_timeline_badge_settlement)
             nodeIcon = Icons.Rounded.CheckCircle
         }
         GroupActivityType.REVERT_EXPENSE -> {
             dotColor = finColors.budgetWarn
-            typeBadge = stringResource(R.string.group_timeline_type_revert_expense)
+            typeBadge = stringResource(R.string.group_timeline_badge_revert_expense)
             nodeIcon = Icons.AutoMirrored.Rounded.Undo
         }
         GroupActivityType.REVERT_SETTLEMENT -> {
             dotColor = finColors.budgetWarn
-            typeBadge = stringResource(R.string.group_timeline_type_revert_settlement)
+            typeBadge = stringResource(R.string.group_timeline_badge_revert_settlement)
             nodeIcon = Icons.AutoMirrored.Rounded.Undo
         }
     }
@@ -532,7 +533,7 @@ private fun TimelineRailItem(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                             ) {
                                 Text(
-                                    text = stringResource(R.string.group_timeline_reverted_badge),
+                                    text = stringResource(R.string.group_timeline_badge_reverted),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -568,7 +569,7 @@ private fun TimelineRailItem(
                         )
                         if (actorName != null) {
                             Text(
-                                text = stringResource(R.string.group_timeline_actor, actorName),
+                                text = stringResource(R.string.group_timeline_actor_prefix, actorName),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -642,12 +643,12 @@ fun TimelineDetailSheet(
             )
 
             state.expense?.let { expense ->
-                val payer = memberNames[expense.payerMemberId] ?: stringResource(R.string.group_member_fallback_name)
+                val payer = memberNames[expense.payerMemberId] ?: stringResource(R.string.group_member_fallback)
                 Text(
                     text = stringResource(
                         R.string.group_timeline_detail_expense_meta,
                         payer,
-                        expense.splitMode.displayLabel,
+                        expense.splitMode.localizedLabel(),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -667,7 +668,7 @@ fun TimelineDetailSheet(
                         )
                         expense.shares.forEachIndexed { idx, share ->
                             val memberLabel = memberNames[share.memberId]
-                                ?: stringResource(R.string.group_member_fallback_numbered, share.memberId)
+                                ?: stringResource(R.string.group_member_short_id_fallback, share.memberId)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -699,9 +700,9 @@ fun TimelineDetailSheet(
             }
 
             state.settlement?.let { settlement ->
-                val fallbackName = stringResource(R.string.group_member_fallback_name)
-                val fromName = memberNames[settlement.fromMemberId] ?: fallbackName
-                val toName = memberNames[settlement.toMemberId] ?: fallbackName
+                val fallbackMember = stringResource(R.string.group_member_fallback)
+                val fromName = memberNames[settlement.fromMemberId] ?: fallbackMember
+                val toName = memberNames[settlement.toMemberId] ?: fallbackMember
                 Text(
                     text = stringResource(R.string.group_timeline_detail_settlement_flow, fromName, toName),
                     style = MaterialTheme.typography.bodyMedium,
@@ -724,7 +725,7 @@ fun TimelineDetailSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(R.string.group_timeline_reverted_notice),
+                        text = stringResource(R.string.group_timeline_detail_reverted_notice),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp),
@@ -762,12 +763,12 @@ fun SafeRevertConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.isReverting) onIntent(GroupIntent.DismissSafeRevert) },
-        title = { Text(stringResource(R.string.group_revert_dialog_title)) },
+        title = { Text(stringResource(R.string.group_safe_revert_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(
-                        R.string.group_revert_dialog_message,
+                        R.string.group_safe_revert_dialog_message,
                         state.event.title,
                         formatNonBreakingMoney(state.event.amount, currency),
                     ),
@@ -787,8 +788,8 @@ fun SafeRevertConfirmDialog(
             ) {
                 Text(
                     stringResource(
-                        if (state.isReverting) R.string.group_revert_dialog_loading
-                        else R.string.group_revert_dialog_confirm,
+                        if (state.isReverting) R.string.group_safe_revert_in_progress
+                        else R.string.group_safe_revert_confirm,
                     ),
                 )
             }
@@ -799,7 +800,7 @@ fun SafeRevertConfirmDialog(
                 enabled = !state.isReverting,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(stringResource(R.string.group_revert_dialog_keep))
+                Text(stringResource(R.string.group_safe_revert_keep))
             }
         },
     )

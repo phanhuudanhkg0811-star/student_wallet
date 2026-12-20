@@ -138,7 +138,7 @@ private fun RoleHaloAvatar(
         }
         Text(
             text = if (member.isCurrentUser) {
-                stringResource(R.string.group_member_you_suffix, member.displayName)
+                stringResource(R.string.group_member_current_user_format, member.displayName)
             } else {
                 member.displayName
             },

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">Essen &amp; Trinken</string>
+    <string name="core_category_housing">Miete &amp; Nebenkosten</string>
+    <string name="core_category_transport">Transport</string>
+    <string name="core_category_shopping">Einkauf / Shopping</string>
+    <string name="core_category_entertainment">Freizeit</string>
+    <string name="core_category_study">Studium</string>
+    <string name="core_category_allowance">Unterhalt / Gehalt</string>
+    <string name="core_category_coffee">Kaffee</string>
+    <string name="core_category_income">Einnahmen</string>
+    <string name="core_category_uncategorized">Unkategorisiert</string>
+    <string name="core_category_other">Andere Kategorie</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · %2$d%% diesen Monat gespart</string>
+    <string name="core_balance_trend_deficit">Defizit von %1$s diesen Monat</string>
+    <string name="core_balance_trend_spent">%1$s diesen Monat ausgegeben</string>
+    <string name="core_balance_show">Guthaben anzeigen</string>
+    <string name="core_balance_hide">Guthaben ausblenden</string>
+    <string name="core_balance_hidden_trend">Cashflow-Details ausgeblendet</string>
+    <string name="core_balance_income">Einnahmen</string>
+    <string name="core_balance_expense">Ausgaben</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">+%1$d%% über Limit</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">Keine Notiz</string>
+    <string name="core_payment_cash">Bargeld</string>
+    <string name="core_payment_bank_transfer">Überweisung</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">Sonstiges</string>
+    <string name="core_placeholder_features">Funktionen in diesem Modul:</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">Gerätesprache verwenden</string>
+    <string name="core_lang_system_short">System</string>
+    <string name="core_lang_vi">Vietnamesisch</string>
+    <string name="core_lang_en">Englisch</string>
+    <string name="core_lang_ja">Japanisch</string>
+    <string name="core_lang_ko">Koreanisch</string>
+    <string name="core_lang_zh_cn">Chinesisch (vereinfacht)</string>
+    <string name="core_lang_th">Thailändisch</string>
+    <string name="core_lang_fr">Französisch</string>
+    <string name="core_lang_de">Deutsch</string>
+    <string name="core_lang_es">Spanisch</string>
+    <string name="core_lang_pt">Portugiesisch</string>
+</resources>

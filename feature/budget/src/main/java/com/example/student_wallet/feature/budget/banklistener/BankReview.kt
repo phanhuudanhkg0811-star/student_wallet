@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.PaymentMethod
@@ -16,7 +17,9 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.BankTransactionWriter
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.budget.BudgetEngine
+import com.example.student_wallet.feature.budget.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,6 +49,10 @@ internal fun BankReview(message: (String) -> Unit) {
             .associate { it.packageName to manager.getApplicationLabel(it).toString() }
     }
 
+    val saveFailedMessage by rememberUpdatedState(stringResource(R.string.budget_save_failed))
+    val savedTransactionMessage by rememberUpdatedState(stringResource(R.string.budget_bank_saved_transaction))
+    val alreadySavedMessage by rememberUpdatedState(stringResource(R.string.budget_bank_already_saved))
+
     fun change(operation: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -55,7 +62,7 @@ internal fun BankReview(message: (String) -> Unit) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                message(error.message ?: "Không lưu được thay đổi")
+                message(error.message ?: saveFailedMessage)
             } finally {
                 busy = false
             }
@@ -69,7 +76,7 @@ internal fun BankReview(message: (String) -> Unit) {
         color = colors.secondaryContainer,
     ) {
         Text(
-            "Chọn ứng dụng ngân hàng được phép phân tích. Giao dịch chỉ được lưu sau khi xác nhận.",
+            stringResource(R.string.budget_bank_intro),
             modifier = Modifier.padding(14.dp),
             color = colors.onSecondaryContainer,
         )
@@ -78,9 +85,9 @@ internal fun BankReview(message: (String) -> Unit) {
         onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Quản lý quyền đọc thông báo")
+        Text(stringResource(R.string.budget_bank_manage_permission))
     }
-    OutlinedTextField(search, { search = it }, label = { Text("Tìm ứng dụng ngân hàng đã cài") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.budget_bank_search_apps)) }, modifier = Modifier.fillMaxWidth())
     val matches = apps.filter { (id, name) ->
         id in enabled || (search.isNotBlank() && (name.contains(search, true) || id.contains(search, true)))
     }
@@ -92,14 +99,13 @@ internal fun BankReview(message: (String) -> Unit) {
     }
     if (matches.isEmpty()) {
         Text(
-            if (apps.isEmpty()) "Chưa có ứng dụng nguồn nào được tìm thấy trên thiết bị."
-            else "Nhập tên ứng dụng đã cài để chọn nguồn thông báo.",
+            stringResource(if (apps.isEmpty()) R.string.budget_bank_no_apps_found else R.string.budget_bank_search_apps_hint),
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    Text("Chờ kiểm tra (${pending.size})", style = MaterialTheme.typography.titleMedium)
-    if (pending.isEmpty()) Text("Chưa có giao dịch nhận diện được.")
+    Text(stringResource(R.string.budget_bank_pending_count, pending.size), style = MaterialTheme.typography.titleMedium)
+    if (pending.isEmpty()) Text(stringResource(R.string.budget_bank_no_pending))
     pending.forEach { item -> key(item.draft.fingerprint) {
         var input by remember { mutableStateOf(item.draft.amount.toString()) }
         var note by remember { mutableStateOf(item.draft.note) }
@@ -116,8 +122,8 @@ internal fun BankReview(message: (String) -> Unit) {
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(apps[item.source] ?: item.source, style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(input, { input = it.filter(Char::isDigit).take(9) }, label = { Text("Số tiền (VND)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Nội dung") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(input, { input = it.filter(Char::isDigit).take(9) }, label = { Text(stringResource(R.string.budget_bank_amount_vnd)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text(stringResource(R.string.budget_bank_note_label)) }, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TransactionType.entries.forEach { option ->
                         val selected = type == option
@@ -126,7 +132,7 @@ internal fun BankReview(message: (String) -> Unit) {
                         FilterChip(
                             selected = selected,
                             onClick = { type = option; categoryId = null },
-                            label = { Text(if (option == TransactionType.INCOME) "Thu" else "Chi") },
+                            label = { Text(stringResource(if (option == TransactionType.INCOME) R.string.budget_bank_type_income else R.string.budget_bank_type_expense)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = selectedContainer,
                                 selectedLabelColor = selectedContent,
@@ -139,7 +145,7 @@ internal fun BankReview(message: (String) -> Unit) {
                         FilterChip(
                             selected = categoryId == option.id,
                             onClick = { categoryId = option.id },
-                            label = { Text(option.name) },
+                            label = { Text(localizedCategoryName(option.name)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.primaryContainer,
                                 selectedLabelColor = colors.onPrimaryContainer,
@@ -149,7 +155,7 @@ internal fun BankReview(message: (String) -> Unit) {
                 }
                 if (category == null) {
                     Text(
-                        "Chọn danh mục để bật xác nhận và lưu.",
+                        stringResource(R.string.budget_bank_select_category_hint),
                         color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -159,7 +165,7 @@ internal fun BankReview(message: (String) -> Unit) {
                         onClick = { change { inbox.finish(item.draft.fingerprint) } },
                         enabled = !busy,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Bỏ qua", maxLines = 1) }
+                    ) { Text(stringResource(R.string.budget_bank_skip), maxLines = 1) }
                     Button(
                         enabled = !busy && category != null && amount != null,
                         modifier = Modifier.weight(1.45f),
@@ -177,7 +183,7 @@ internal fun BankReview(message: (String) -> Unit) {
                         suspend fun save() {
                             val added = writer.saveOnce(item.draft.fingerprint, transaction)
                             inbox.finish(item.draft.fingerprint)
-                            message(if (added) "Đã lưu giao dịch" else "Thông báo này đã được lưu")
+                            message(if (added) savedTransactionMessage else alreadySavedMessage)
                         }
                         change {
                             val similar = repository.observeTransactions().first().any {
@@ -186,7 +192,7 @@ internal fun BankReview(message: (String) -> Unit) {
                             }
                             if (similar) confirmDuplicate = { change { save() } } else save()
                         }
-                    }) { Text("Xác nhận và lưu", maxLines = 1) }
+                    }) { Text(stringResource(R.string.budget_bank_confirm_save), maxLines = 1) }
                 }
             }
         }
@@ -194,10 +200,10 @@ internal fun BankReview(message: (String) -> Unit) {
     confirmDuplicate?.let { confirm ->
         AlertDialog(
             onDismissRequest = { confirmDuplicate = null },
-            title = { Text("Giao dịch có thể trùng") },
-            text = { Text("Đã có giao dịch cùng số tiền và loại thu/chi trong vòng 5 phút.") },
-            confirmButton = { TextButton(onClick = { confirmDuplicate = null; confirm() }) { Text("Vẫn lưu") } },
-            dismissButton = { TextButton(onClick = { confirmDuplicate = null }) { Text("Kiểm tra lại") } },
+            title = { Text(stringResource(R.string.budget_bank_duplicate_title)) },
+            text = { Text(stringResource(R.string.budget_bank_duplicate_message)) },
+            confirmButton = { TextButton(onClick = { confirmDuplicate = null; confirm() }) { Text(stringResource(R.string.budget_bank_save_anyway)) } },
+            dismissButton = { TextButton(onClick = { confirmDuplicate = null }) { Text(stringResource(R.string.budget_bank_review_again)) } },
         )
     }
 }

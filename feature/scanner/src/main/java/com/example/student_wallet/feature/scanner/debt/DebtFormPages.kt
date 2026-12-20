@@ -25,12 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietnamBank
 import com.example.student_wallet.core.domain.payment.VietnamBanks
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.AmountTransformation
 
 @Composable
@@ -59,7 +61,10 @@ internal fun AccountFormPage(
     ) {
         OutlinedButton(onClick = { showBanks = true }, modifier = Modifier.fillMaxWidth()) {
             val bank = form.bankBin?.let(VietnamBanks::findByBin)
-            Text(bank?.let { "Ngân hàng: ${it.shortName}" } ?: "Chọn ngân hàng")
+            Text(
+                bank?.let { stringResource(R.string.scanner_debt_bank_selected, it.shortName) }
+                    ?: stringResource(R.string.scanner_debt_choose_bank),
+            )
         }
 
         OutlinedTextField(
@@ -67,9 +72,11 @@ internal fun AccountFormPage(
             onValueChange = {
                 edit(form.copy(accountNumber = DebtForms.sanitizeAccountNumber(it)))
             },
-            label = { Text("Số tài khoản") },
+            label = { Text(stringResource(R.string.scanner_field_account_number)) },
             supportingText = {
-                if (form.accountNumber.length > DebtForms.MAX_ACCOUNT_LENGTH) Text("Tối đa 19 ký tự")
+                if (form.accountNumber.length > DebtForms.MAX_ACCOUNT_LENGTH) {
+                    Text(stringResource(R.string.scanner_debt_account_max_length, DebtForms.MAX_ACCOUNT_LENGTH))
+                }
             },
             isError = error == AccountError.INVALID_ACCOUNT_NUMBER || form.accountNumber.length > DebtForms.MAX_ACCOUNT_LENGTH,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
@@ -82,10 +89,10 @@ internal fun AccountFormPage(
             onValueChange = {
                 edit(form.copy(holderName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)))
             },
-            label = { Text("Tên chủ tài khoản") },
+            label = { Text(stringResource(R.string.scanner_debt_holder_name_label)) },
             supportingText = {
                 val qrName = DebtForms.qrName(form.holderName)
-                if (qrName.isNotEmpty()) Text("Trong mã QR: $qrName")
+                if (qrName.isNotEmpty()) Text(stringResource(R.string.scanner_debt_in_qr_preview, qrName))
             },
             isError = error == AccountError.MISSING_HOLDER_NAME,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
@@ -94,18 +101,18 @@ internal fun AccountFormPage(
         )
 
         Text(
-            text = "Các yêu cầu đã tạo vẫn giữ thông tin tài khoản tại thời điểm tạo.",
+            text = stringResource(R.string.scanner_debt_account_edit_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        error?.let { Text(it.message, color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(it.localizedMessage(), color = MaterialTheme.colorScheme.error) }
 
         Button(
             onClick = { onIntent(DebtIntent.SaveAccount) },
             enabled = !isSaving,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Lưu tài khoản") }
+        ) { Text(stringResource(R.string.scanner_debt_save_account)) }
     }
 
     if (showBanks) {
@@ -128,19 +135,19 @@ private fun BankPickerDialog(onPick: (VietnamBank) -> Unit, onDismiss: () -> Uni
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Đóng") } },
-        title = { Text("Chọn ngân hàng") },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.scanner_action_close)) } },
+        title = { Text(stringResource(R.string.scanner_debt_choose_bank)) },
         containerColor = MaterialTheme.colorScheme.surface,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Tìm ngân hàng") },
+                    label = { Text(stringResource(R.string.scanner_debt_search_bank)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (banks.isEmpty()) Text("Không tìm thấy ngân hàng.")
+                if (banks.isEmpty()) Text(stringResource(R.string.scanner_debt_bank_not_found))
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     items(banks, key = { it.bin }) { bank ->
                         Text(
@@ -182,7 +189,12 @@ internal fun RequestFormPage(
     ) {
         account?.let {
             Text(
-                text = "Nhận vào ${it.bankName} · ${com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber)} · ${it.holderName}",
+                text = stringResource(
+                    R.string.scanner_debt_receiving_into,
+                    it.localizedBankName(),
+                    com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber),
+                    it.holderName,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -193,7 +205,7 @@ internal fun RequestFormPage(
             onValueChange = {
                 edit(form.copy(debtorName = it.take(DebtForms.MAX_NAME_INPUT_LENGTH)))
             },
-            label = { Text("Tên người nợ") },
+            label = { Text(stringResource(R.string.scanner_debt_debtor_name_label)) },
             isError = error == RequestError.MISSING_DEBTOR,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             singleLine = true,
@@ -205,12 +217,12 @@ internal fun RequestFormPage(
             onValueChange = {
                 edit(form.copy(amountText = DebtForms.sanitizeAmountText(it)))
             },
-            label = { Text("Số tiền (đ)") },
+            label = { Text(stringResource(R.string.scanner_debt_amount_label)) },
             visualTransformation = if (form.amountText.all(Char::isDigit)) AmountTransformation
             else androidx.compose.ui.text.input.VisualTransformation.None,
             supportingText = {
                 if (form.amountText.isNotEmpty() && DebtForms.parseAmount(form.amountText) == null) {
-                    Text(RequestError.INVALID_AMOUNT.message)
+                    Text(RequestError.INVALID_AMOUNT.localizedMessage())
                 }
             },
             isError = error == RequestError.INVALID_AMOUNT ||
@@ -225,33 +237,49 @@ internal fun RequestFormPage(
             onValueChange = {
                 edit(form.copy(content = it.take(DebtForms.MAX_CONTENT_INPUT_LENGTH)))
             },
-            label = { Text("Nội dung chuyển khoản") },
+            label = { Text(stringResource(R.string.scanner_debt_transfer_content_label)) },
             supportingText = {
                 val qrContent = DebtForms.qrContent(form.content)
                 Text(
                     when {
-                        qrContent.isEmpty() -> "Mã QR sẽ không kèm nội dung chuyển khoản."
-                        else -> {
-                            val cut = if (DebtForms.isContentShortened(form.content)) {
-                                ", đã cắt bớt"
-                            } else {
-                                ""
-                            }
-                            "Trong mã QR: $qrContent " +
-                                "(${qrContent.length}/${VietQrBuilder.MAX_CONTENT_LENGTH}$cut)"
-                        }
+                        qrContent.isEmpty() -> stringResource(R.string.scanner_debt_qr_content_empty_hint)
+                        DebtForms.isContentShortened(form.content) -> stringResource(
+                            R.string.scanner_debt_qr_content_preview_shortened,
+                            qrContent,
+                            qrContent.length,
+                            VietQrBuilder.MAX_CONTENT_LENGTH,
+                        )
+                        else -> stringResource(
+                            R.string.scanner_debt_qr_content_preview,
+                            qrContent,
+                            qrContent.length,
+                            VietQrBuilder.MAX_CONTENT_LENGTH,
+                        )
                     },
                 )
             },
             modifier = Modifier.fillMaxWidth(),
         )
 
-        error?.let { Text(it.message, color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(it.localizedMessage(), color = MaterialTheme.colorScheme.error) }
 
         Button(
             onClick = { onIntent(DebtIntent.CreateRequest) },
             enabled = !isSaving,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Tạo mã VietQR") }
+        ) { Text(stringResource(R.string.scanner_debt_create_qr)) }
     }
+}
+
+@Composable
+private fun AccountError.localizedMessage(): String = when (this) {
+    AccountError.MISSING_BANK -> stringResource(R.string.scanner_debt_error_missing_bank)
+    AccountError.INVALID_ACCOUNT_NUMBER -> stringResource(R.string.scanner_debt_error_invalid_account)
+    AccountError.MISSING_HOLDER_NAME -> stringResource(R.string.scanner_debt_error_missing_holder)
+}
+
+@Composable
+private fun RequestError.localizedMessage(): String = when (this) {
+    RequestError.MISSING_DEBTOR -> stringResource(R.string.scanner_debt_error_missing_debtor)
+    RequestError.INVALID_AMOUNT -> stringResource(R.string.scanner_debt_error_invalid_amount)
 }

@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.backup
 
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -72,6 +73,7 @@ internal object WalletBackupArchive {
                 setProperty("themeMode", settings.themeMode.name)
                 setProperty("currency", settings.currency.name)
                 setProperty("dynamicColor", settings.dynamicColor.toString())
+                setProperty("language", settings.language.name)
             }
             writePropertiesEntry(zip, ENTRY_SETTINGS, settingsProps)
 
@@ -205,7 +207,13 @@ internal object WalletBackupArchive {
             ?.let { runCatching { CurrencyOption.valueOf(it) }.getOrNull() }
             ?: CurrencyOption.VND
         val dynamicColor = props.getProperty("dynamicColor")?.toBooleanStrictOrNull() ?: false
-        return UserSettings(themeMode = theme, currency = currency, dynamicColor = dynamicColor)
+        val language = AppLanguage.fromStorageName(props.getProperty("language"))
+        return UserSettings(
+            themeMode = theme,
+            currency = currency,
+            dynamicColor = dynamicColor,
+            language = language,
+        )
     }
 
     private fun writePropertiesEntry(zip: ZipOutputStream, entryName: String, props: Properties) {

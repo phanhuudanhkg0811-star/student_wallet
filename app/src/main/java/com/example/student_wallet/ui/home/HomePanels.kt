@@ -63,6 +63,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.budget.budgetProgress
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.motion.AnimatedCircularScoreRing
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.financeColors
@@ -118,7 +119,7 @@ internal fun HomeShortcuts(
     val shortcuts = listOf(
         HomeShortcut(stringResource(R.string.home_shortcut_scan_receipt), R.drawable.ic_home_scan, onOpenScanner),
         HomeShortcut(stringResource(R.string.home_shortcut_scan_qr), R.drawable.ic_home_qr, onOpenQrScanner),
-        HomeShortcut(stringResource(R.string.home_shortcut_groups), R.drawable.ic_nav_group, onOpenGroup),
+        HomeShortcut(stringResource(R.string.home_shortcut_split_group), R.drawable.ic_nav_group, onOpenGroup),
         HomeShortcut(stringResource(R.string.home_shortcut_savings), R.drawable.ic_home_savings, onOpenSavings),
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -213,7 +214,7 @@ internal fun HomeRecentTransactions(
         Column {
             if (items.isEmpty()) {
                 Text(
-                    text = "Chưa có giao dịch",
+                    text = stringResource(R.string.home_no_transactions),
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     color = colors.muted,
                     textAlign = TextAlign.Center,
@@ -269,8 +270,10 @@ private fun HomeTransactionRow(
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val localizedCat = localizedCategoryName(item.category)
+            val displayTitle = if (item.title == item.category) localizedCat else item.title
             Text(
-                item.title,
+                displayTitle,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.ink,
@@ -278,7 +281,7 @@ private fun HomeTransactionRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${item.category} · ${item.timeLabel}",
+                "$localizedCat · ${item.timeLabel}",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted,
                 maxLines = 1,
@@ -306,8 +309,16 @@ internal fun HomeBudgetPanel(
 ) {
     val progress = budgetProgress(spent, limit)
     val remaining = limit - spent
-    val remainingLabel = if (remaining >= 0L) "Còn lại" else "Vượt hạn mức"
-    val limitLabel = if (isReferenceBudget) "Hạn mức tham chiếu" else "Hạn mức tháng"
+    val remainingLabel = if (remaining >= 0L) {
+        stringResource(R.string.home_budget_remaining)
+    } else {
+        stringResource(R.string.home_budget_exceeded)
+    }
+    val limitLabel = if (isReferenceBudget) {
+        stringResource(R.string.home_budget_reference_limit)
+    } else {
+        stringResource(R.string.home_budget_monthly_limit)
+    }
     val percent = if (limit > 0L) (spent.toDouble() * 100 / limit).roundToInt() else 0
     val accent = if (remaining < 0L) MaterialTheme.colorScheme.error else colors.primary
     var appeared by remember { mutableStateOf(false) }
@@ -344,7 +355,7 @@ internal fun HomeBudgetPanel(
                         )
                     }
                     Text(
-                        "$percent% đã dùng",
+                        stringResource(R.string.home_budget_percent_used, percent),
                         modifier = Modifier.background(accent.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                         color = accent,
@@ -362,7 +373,7 @@ internal fun HomeBudgetPanel(
                     Modifier.fillMaxWidth().background(colors.soft, RoundedCornerShape(9.dp)).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    HomeAmountColumn("Đã chi", spent, currency, colors.muted, colors.ink, Modifier.weight(1f))
+                    HomeAmountColumn(stringResource(R.string.home_budget_spent), spent, currency, colors.muted, colors.ink, Modifier.weight(1f))
                     HomeAmountColumn(limitLabel, limit, currency, colors.muted, colors.ink, Modifier.weight(1f))
                 }
             }
@@ -385,9 +396,9 @@ private fun HomeBudgetBreakdown(
         if (stored == null) colors.muted else if (dark) lerp(stored, Color.White, 0.36f) else stored
     }
     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Chi tiêu theo danh mục", color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.home_spending_by_category), color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         if (spending.isEmpty()) {
-            Text("Chưa có khoản chi trong tháng này", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.home_no_monthly_expenses), color = colors.muted, style = MaterialTheme.typography.bodySmall)
             return@Column
         }
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -398,7 +409,7 @@ private fun HomeBudgetBreakdown(
         spending.forEachIndexed { index, category ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(tints[index]))
-                Text(category.label, modifier = Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                Text(localizedCategoryName(category.label), modifier = Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.bodySmall)
                 Text(MoneyFormatter.format(category.amount, currency), color = colors.ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -429,10 +440,15 @@ internal fun HomeSavingsGoal(
 ) {
     val shape = RoundedCornerShape(20.dp)
     Column {
-        HomeSectionLabel("Mục tiêu tiết kiệm", "Quản lý", colors, onOpenBudget)
+        HomeSectionLabel(
+            stringResource(R.string.home_savings_goal),
+            stringResource(R.string.home_manage),
+            colors,
+            onOpenBudget,
+        )
         if (goal == null) {
             HomePanel(colors) {
-                Text("Chưa có hũ tiết kiệm", Modifier.padding(15.dp), color = colors.muted)
+                Text(stringResource(R.string.home_no_savings_goal), Modifier.padding(15.dp), color = colors.muted)
             }
             return@Column
         }
@@ -455,12 +471,12 @@ internal fun HomeSavingsGoal(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Laptop, null, tint = colors.primary, modifier = Modifier.size(16.dp))
-                            Text("Tiến độ mục tiêu", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.home_goal_progress), color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         }
                         Text(goal.name, color = colors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                         Text(
-                            if (savedAmount >= goalAmount) "Đã đạt mục tiêu" else
-                                "Còn " + MoneyFormatter.format(goalAmount - savedAmount, currency),
+                            if (savedAmount >= goalAmount) stringResource(R.string.home_goal_reached) else
+                                stringResource(R.string.home_goal_remaining, MoneyFormatter.format(goalAmount - savedAmount, currency)),
                             color = colors.muted,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -479,8 +495,8 @@ internal fun HomeSavingsGoal(
                 }
                 HorizontalDivider(color = colors.edge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HomeAmountColumn("Đã tiết kiệm", savedAmount, currency, colors.muted, colors.primary, Modifier.weight(1f))
-                    HomeAmountColumn("Mục tiêu", goalAmount, currency, colors.muted, colors.ink, Modifier.weight(1f))
+                    HomeAmountColumn(stringResource(R.string.home_goal_saved), savedAmount, currency, colors.muted, colors.primary, Modifier.weight(1f))
+                    HomeAmountColumn(stringResource(R.string.home_goal_target), goalAmount, currency, colors.muted, colors.ink, Modifier.weight(1f))
                 }
             }
         }

@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +81,7 @@ import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTO
 import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
 import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import com.example.student_wallet.feature.group.ui.components.sortedByBalancePosition
@@ -118,7 +119,7 @@ fun GroupSettlementSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.group_overview_balances_title),
+                    text = stringResource(R.string.group_settlement_balances_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -205,7 +206,7 @@ fun GroupSettlementSection(
                     FinoraCard(cornerRadius = 24.dp, contentPadding = PaddingValues(18.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = stringResource(R.string.group_settlement_single_member_title),
+                                text = stringResource(R.string.group_single_member_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             )
                             Text(
@@ -219,7 +220,7 @@ fun GroupSettlementSection(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shape = RoundedCornerShape(20.dp),
                                 ) {
-                                    Text(stringResource(R.string.group_members_add_short))
+                                    Text(stringResource(R.string.group_action_add_member))
                                 }
                             }
                         }
@@ -453,11 +454,7 @@ private fun MemberBalanceSummaryBanner(
                 ) {
                     MemberAvatar(member = summary.member, size = 28.dp)
                     Text(
-                        text = if (summary.member.isCurrentUser) {
-                            stringResource(R.string.group_member_you_suffix, summary.member.displayName)
-                        } else {
-                            summary.member.displayName
-                        },
+                        text = formatMemberDisplayName(summary.member.displayName, summary.member.isCurrentUser),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -498,16 +495,20 @@ private fun MemberBalanceSummaryBanner(
     }
 }
 
-/** Manual full/partial settlement confirmation modal sheet (Feature 21 + Q2). */
+/** Manual full/partial settlement confirmation modal sheet (Feature 21 + Q2 + optional Gmail receipt). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettlementConfirmSheet(
     state: SettlementConfirmState,
     currency: CurrencyOption,
     onIntent: (GroupIntent) -> Unit,
+    onNotifyOfflineEmail: (String) -> Unit = {},
 ) {
     var showDiscardDialog by remember { mutableStateOf(false) }
-    val hasUnsaved by rememberUpdatedState(state.hasUnsavedChanges)
+    var optionalGmail by remember(state.groupId, state.fromMember.id, state.toMember.id) {
+        mutableStateOf("")
+    }
+    val hasUnsaved by rememberUpdatedState(state.hasUnsavedChanges || optionalGmail.isNotBlank())
     val isSaving by rememberUpdatedState(state.isSaving)
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -610,6 +611,16 @@ fun SettlementConfirmSheet(
                 shape = RoundedCornerShape(16.dp),
             )
 
+            OutlinedTextField(
+                value = optionalGmail,
+                onValueChange = { optionalGmail = it.take(120) },
+                label = { Text(stringResource(R.string.group_settlement_gmail_label)) },
+                placeholder = { Text(stringResource(R.string.group_settlement_gmail_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -624,13 +635,20 @@ fun SettlementConfirmSheet(
                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.group_action_pay_vietqr),
+                        text = stringResource(R.string.group_settlement_open_vietqr),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Button(
-                    onClick = { onIntent(GroupIntent.SubmitSettlementConfirm) },
+                    onClick = {
+                        val parsedAmount = state.amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
+                        val trimmedEmail = optionalGmail.trim()
+                        if (parsedAmount > 0L && trimmedEmail.isNotBlank()) {
+                            onNotifyOfflineEmail(trimmedEmail)
+                        }
+                        onIntent(GroupIntent.SubmitSettlementConfirm)
+                    },
                     enabled = !state.isSaving,
                     modifier = Modifier
                         .weight(1.2f)
@@ -643,8 +661,8 @@ fun SettlementConfirmSheet(
                 ) {
                     Text(
                         text = stringResource(
-                            if (state.isSaving) R.string.group_composer_saving
-                            else R.string.group_settlement_submit,
+                            if (state.isSaving) R.string.group_action_saving
+                            else R.string.group_settlement_confirm_button,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

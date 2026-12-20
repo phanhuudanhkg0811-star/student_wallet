@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">食費</string>
+    <string name="core_category_housing">家賃 &amp; 光熱費</string>
+    <string name="core_category_transport">交通費</string>
+    <string name="core_category_shopping">日用品 / 買い物</string>
+    <string name="core_category_entertainment">娯楽</string>
+    <string name="core_category_study">学業</string>
+    <string name="core_category_allowance">仕送り / 給与</string>
+    <string name="core_category_coffee">カフェ</string>
+    <string name="core_category_income">収入</string>
+    <string name="core_category_uncategorized">未分類</string>
+    <string name="core_category_other">その他</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · 今月の %2$d%% を貯蓄</string>
+    <string name="core_balance_trend_deficit">今月は支出が収入を %1$s 超過</string>
+    <string name="core_balance_trend_spent">今月の支出 %1$s</string>
+    <string name="core_balance_show">残高を表示</string>
+    <string name="core_balance_hide">残高を非表示</string>
+    <string name="core_balance_hidden_trend">収支の詳細は非表示です</string>
+    <string name="core_balance_income">収入</string>
+    <string name="core_balance_expense">支出</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">%1$d%% 超過</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">メモなし</string>
+    <string name="core_payment_cash">現金</string>
+    <string name="core_payment_bank_transfer">銀行振込</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">その他</string>
+    <string name="core_placeholder_features">このモジュールの機能：</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">端末の言語に合わせる</string>
+    <string name="core_lang_system_short">システム</string>
+    <string name="core_lang_vi">ベトナム語</string>
+    <string name="core_lang_en">英語</string>
+    <string name="core_lang_ja">日本語</string>
+    <string name="core_lang_ko">韓国語</string>
+    <string name="core_lang_zh_cn">中国語（簡体字）</string>
+    <string name="core_lang_th">タイ語</string>
+    <string name="core_lang_fr">フランス語</string>
+    <string name="core_lang_de">ドイツ語</string>
+    <string name="core_lang_es">スペイン語</string>
+    <string name="core_lang_pt">ポルトガル語</string>
+</resources>

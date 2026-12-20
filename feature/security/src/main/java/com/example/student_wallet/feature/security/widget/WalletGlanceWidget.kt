@@ -44,6 +44,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.example.student_wallet.core.R as CoreR
+import com.example.student_wallet.core.data.locale.AppLocaleManager
 import com.example.student_wallet.core.domain.budget.BudgetLevel
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -51,6 +52,7 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.ui.WalletHeroMint
 import com.example.student_wallet.feature.security.ui.WalletHeroStart
 import kotlinx.coroutines.flow.first
@@ -97,21 +99,25 @@ class WalletGlanceWidget : GlanceAppWidget() {
             val summary by produceState(initialValue = initialSummary, key1 = refreshNonce) {
                 summaryFlow.collect { value = it }
             }
+            val localizedContext = AppLocaleManager.wrapContext(context)
 
             GlanceTheme {
                 val size = LocalSize.current
                 when {
                     size.height < 90.dp -> WidgetLayout4x1(
+                        context = localizedContext,
                         summary = summary,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
                     )
                     size.width < 220.dp -> WidgetLayout2x2(
+                        context = localizedContext,
                         summary = summary,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
                     )
                     else -> WidgetLayout4x2(
+                        context = localizedContext,
                         summary = summary,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
@@ -144,8 +150,15 @@ private fun budgetLevelColor(level: BudgetLevel): ColorProvider = when (level) {
     BudgetLevel.BAD -> WidgetBadColor
 }
 
+private fun localizedBudgetStatusLabel(context: Context, level: BudgetLevel): String = when (level) {
+    BudgetLevel.OK -> context.getString(R.string.security_widget_status_ok)
+    BudgetLevel.WARN -> context.getString(R.string.security_widget_status_warn)
+    BudgetLevel.BAD -> context.getString(R.string.security_widget_status_bad)
+}
+
 @Composable
 private fun WidgetLayout2x2(
+    context: Context,
     summary: WidgetSummary,
     onOpenApp: Action?,
     onQuickAdd: Action,
@@ -174,7 +187,7 @@ private fun WidgetLayout2x2(
             )
             Spacer(modifier = GlanceModifier.width(3.dp))
             Text(
-                text = "Số dư ví",
+                text = context.getString(R.string.security_widget_balance_short),
                 style = TextStyle(
                     color = WidgetPrimaryColor,
                     fontSize = 11.sp,
@@ -200,13 +213,16 @@ private fun WidgetLayout2x2(
         Spacer(modifier = GlanceModifier.defaultWeight())
 
         Text(
-            text = "Hôm nay: ${MoneyFormatter.format(summary.todayExpense, summary.currency)}",
+            text = context.getString(
+                R.string.security_widget_today_prefix,
+                MoneyFormatter.format(summary.todayExpense, summary.currency),
+            ),
             style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
             maxLines = 1,
         )
         Spacer(modifier = GlanceModifier.height(4.dp))
         Text(
-            text = "${WidgetSummaryCalculator.budgetStatusLabel(summary.budgetLevel)} (${summary.budgetPercent}%)",
+            text = "${localizedBudgetStatusLabel(context, summary.budgetLevel)} (${summary.budgetPercent}%)",
             style = TextStyle(
                 color = statusColor,
                 fontSize = 11.sp,
@@ -219,6 +235,7 @@ private fun WidgetLayout2x2(
 
 @Composable
 private fun WidgetLayout4x1(
+    context: Context,
     summary: WidgetSummary,
     onOpenApp: Action?,
     onQuickAdd: Action,
@@ -249,7 +266,10 @@ private fun WidgetLayout4x1(
             Spacer(modifier = GlanceModifier.height(2.dp))
             Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Text(
-                    text = "Hôm nay: ${MoneyFormatter.format(summary.todayExpense, summary.currency)}",
+                    text = context.getString(
+                        R.string.security_widget_today_prefix,
+                        MoneyFormatter.format(summary.todayExpense, summary.currency),
+                    ),
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
                     maxLines = 1,
                 )
@@ -267,12 +287,13 @@ private fun WidgetLayout4x1(
         }
 
         Spacer(modifier = GlanceModifier.width(8.dp))
-        QuickAddPillButton(label = "+ Thêm", action = onQuickAdd)
+        QuickAddPillButton(label = context.getString(R.string.security_widget_add_short), action = onQuickAdd)
     }
 }
 
 @Composable
 private fun WidgetLayout4x2(
+    context: Context,
     summary: WidgetSummary,
     onOpenApp: Action?,
     onQuickAdd: Action,
@@ -299,7 +320,7 @@ private fun WidgetLayout4x2(
             Spacer(modifier = GlanceModifier.width(6.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = "Số dư khả dụng",
+                    text = context.getString(R.string.security_widget_available_balance),
                     style = TextStyle(
                         color = WidgetPrimaryColor,
                         fontSize = 11.sp,
@@ -316,7 +337,7 @@ private fun WidgetLayout4x2(
                     maxLines = 1,
                 )
             }
-            QuickAddPillButton(label = "+ Chi nhanh", action = onQuickAdd)
+            QuickAddPillButton(label = context.getString(R.string.security_widget_quick_spend), action = onQuickAdd)
         }
 
         Spacer(modifier = GlanceModifier.height(4.dp))
@@ -331,7 +352,7 @@ private fun WidgetLayout4x2(
         ) {
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = "Chi hôm nay",
+                    text = context.getString(R.string.security_widget_spent_today_label),
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 10.sp),
                 )
                 Text(
@@ -346,7 +367,9 @@ private fun WidgetLayout4x2(
             }
             Column(horizontalAlignment = Alignment.Horizontal.End) {
                 Text(
-                    text = if (summary.isReferenceBudget) "Chi tháng / Tham chiếu" else "Chi tháng / Hạn mức",
+                    text = context.getString(
+                        if (summary.isReferenceBudget) R.string.security_widget_month_reference else R.string.security_widget_month_limit,
+                    ),
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 10.sp),
                 )
                 Text(
@@ -368,7 +391,7 @@ private fun WidgetLayout4x2(
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             Text(
-                text = WidgetSummaryCalculator.budgetStatusLabel(summary.budgetLevel),
+                text = localizedBudgetStatusLabel(context, summary.budgetLevel),
                 style = TextStyle(
                     color = statusColor,
                     fontSize = 11.sp,

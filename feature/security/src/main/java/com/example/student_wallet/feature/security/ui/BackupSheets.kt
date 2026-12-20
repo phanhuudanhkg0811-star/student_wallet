@@ -52,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -107,6 +108,7 @@ internal fun BackupCreateSheet(
     onShareFile: (passphrase: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var passphrase by remember { mutableStateOf("") }
     var confirmPassphrase by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -116,11 +118,11 @@ internal fun BackupCreateSheet(
 
     fun validate(): String? {
         if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
-            localError = "Mật khẩu sao lưu cần tối thiểu ${WalletCrypto.MIN_PASSPHRASE_LENGTH} ký tự."
+            localError = context.getString(R.string.security_backup_pass_too_short, WalletCrypto.MIN_PASSPHRASE_LENGTH)
             return null
         }
         if (passphrase != confirmPassphrase) {
-            localError = "Mật khẩu xác nhận chưa trùng khớp."
+            localError = context.getString(R.string.security_backup_pass_mismatch)
             return null
         }
         localError = null
@@ -142,9 +144,9 @@ internal fun BackupCreateSheet(
             verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing),
         ) {
             WalletFeatureHero(
-                label = "Bản sao mã hóa",
-                title = "Đặt mật khẩu tệp .wallet",
-                description = "Hãy ghi nhớ mật khẩu để có thể mở tệp khi khôi phục.",
+                label = stringResource(R.string.security_backup_create_hero_label),
+                title = stringResource(R.string.security_backup_create_hero_title),
+                description = stringResource(R.string.security_backup_create_hero_desc),
             ) {
                 WalletHeroIcon(Icons.Outlined.Lock)
             }
@@ -156,7 +158,7 @@ internal fun BackupCreateSheet(
                         passphrase = it
                         localError = null
                     },
-                    label = "Mật khẩu sao lưu (>= 6 ký tự)",
+                    label = stringResource(R.string.security_backup_pass_label),
                     showPassword = showPassword,
                     onToggleVisibility = { showPassword = !showPassword },
                     enabled = !isBusy,
@@ -168,7 +170,7 @@ internal fun BackupCreateSheet(
                         confirmPassphrase = it
                         localError = null
                     },
-                    label = "Nhập lại mật khẩu",
+                    label = stringResource(R.string.security_backup_pass_confirm_label),
                     showPassword = showPassword,
                     onToggleVisibility = { showPassword = !showPassword },
                     enabled = !isBusy,
@@ -199,7 +201,7 @@ internal fun BackupCreateSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Lưu về máy", maxLines = 1)
+                    Text(stringResource(R.string.security_save_file), maxLines = 1)
                 }
 
                 Button(
@@ -221,7 +223,7 @@ internal fun BackupCreateSheet(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Chia sẻ", maxLines = 1)
+                        Text(stringResource(R.string.security_share_file), maxLines = 1)
                     }
                 }
             }
@@ -231,7 +233,7 @@ internal fun BackupCreateSheet(
                 enabled = !isBusy,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
-                Text("Hủy")
+                Text(stringResource(R.string.security_cancel))
             }
             Spacer(modifier = Modifier.height(6.dp))
         }
@@ -250,6 +252,7 @@ internal fun BackupRestoreSheet(
     onConfirmRestore: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var passphrase by remember(fileName) { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var localError by remember(fileName) { mutableStateOf<String?>(null) }
@@ -280,14 +283,14 @@ internal fun BackupRestoreSheet(
             ) {
                 if (targetPreview == null) {
                     WalletFeatureHero(
-                        label = "Bước 1/2",
-                        title = "Kiểm tra bản sao",
-                        description = "Nhập mật khẩu để giải mã và xem trước dữ liệu.",
+                        label = stringResource(R.string.security_backup_restore_step1_label),
+                        title = stringResource(R.string.security_backup_restore_step1_title),
+                        description = stringResource(R.string.security_backup_restore_step1_desc),
                     ) {
                         WalletHeroIcon(Icons.Outlined.Restore)
                     }
                     Text(
-                        text = "Tệp đã chọn: $fileName",
+                        text = stringResource(R.string.security_backup_selected_file, fileName),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -299,7 +302,7 @@ internal fun BackupRestoreSheet(
                                 passphrase = it
                                 localError = null
                             },
-                            label = "Mật khẩu bản sao lưu",
+                            label = stringResource(R.string.security_backup_restore_pass_label),
                             showPassword = showPassword,
                             onToggleVisibility = { showPassword = !showPassword },
                             enabled = !isBusy,
@@ -324,12 +327,15 @@ internal fun BackupRestoreSheet(
                             shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Hủy")
+                            Text(stringResource(R.string.security_cancel))
                         }
                         Button(
                             onClick = {
                                 if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
-                                    localError = "Vui lòng nhập mật khẩu tối thiểu ${WalletCrypto.MIN_PASSPHRASE_LENGTH} ký tự."
+                                    localError = context.getString(
+                                        R.string.security_backup_restore_pass_too_short,
+                                        WalletCrypto.MIN_PASSPHRASE_LENGTH,
+                                    )
                                 } else {
                                     localError = null
                                     onInspectWithPassphrase(passphrase)
@@ -346,7 +352,7 @@ internal fun BackupRestoreSheet(
                                     color = MaterialTheme.colorScheme.onPrimary,
                                 )
                             } else {
-                                Text("Kiểm tra & Xem trước", maxLines = 1)
+                                Text(stringResource(R.string.security_backup_inspect_btn), maxLines = 1)
                             }
                         }
                     }
@@ -357,11 +363,11 @@ internal fun BackupRestoreSheet(
                             .atZone(ZoneId.systemDefault())
                             .format(backupTimestampFormatter)
                     } else {
-                        "Không rõ thời gian"
+                        stringResource(R.string.security_backup_unknown_time)
                     }
 
                     Text(
-                        text = "Bước 2/2 · Xem trước bản sao lưu",
+                        text = stringResource(R.string.security_backup_restore_step2_title),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
@@ -385,12 +391,16 @@ internal fun BackupRestoreSheet(
                             )
                             Column {
                                 Text(
-                                    text = "Đã xác thực AES-256 & SHA-256",
+                                    text = stringResource(R.string.security_backup_verified_title),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = finance.budgetOk,
                                 )
                                 Text(
-                                    text = "Checksum: ${targetPreview.checksumShortHex}… · DB v${targetPreview.dbVersion}",
+                                    text = stringResource(
+                                        R.string.security_backup_verified_checksum,
+                                        targetPreview.checksumShortHex,
+                                        targetPreview.dbVersion,
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -409,14 +419,23 @@ internal fun BackupRestoreSheet(
                                 .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            PreviewInfoRow("Tệp", targetPreview.fileName)
-                            PreviewInfoRow("Ngày tạo", createdLabel)
-                            PreviewInfoRow("Giao dịch", "${targetPreview.transactionCount} giao dịch")
-                            PreviewInfoRow("Danh mục", "${targetPreview.categoryCount} danh mục")
-                            PreviewInfoRow("Ảnh hóa đơn", "${targetPreview.receiptCount} ảnh")
+                            PreviewInfoRow(stringResource(R.string.security_backup_info_file), targetPreview.fileName)
+                            PreviewInfoRow(stringResource(R.string.security_backup_info_created), createdLabel)
                             PreviewInfoRow(
-                                "Cài đặt kèm theo",
-                                "${targetPreview.settings.currency.name} (${targetPreview.settings.currency.symbol}) · ${themeLabel(targetPreview.settings.themeMode)}",
+                                stringResource(R.string.security_backup_info_transactions),
+                                stringResource(R.string.security_backup_info_transactions_val, targetPreview.transactionCount),
+                            )
+                            PreviewInfoRow(
+                                stringResource(R.string.security_backup_info_categories),
+                                stringResource(R.string.security_backup_info_categories_val, targetPreview.categoryCount),
+                            )
+                            PreviewInfoRow(
+                                stringResource(R.string.security_backup_info_receipts),
+                                stringResource(R.string.security_backup_info_receipts_val, targetPreview.receiptCount),
+                            )
+                            PreviewInfoRow(
+                                stringResource(R.string.security_backup_info_settings),
+                                "${targetPreview.settings.currency.name} (${targetPreview.settings.currency.symbol}) · ${localizedThemeLabel(targetPreview.settings.themeMode)}",
                             )
                         }
                     }
@@ -438,7 +457,7 @@ internal fun BackupRestoreSheet(
                                 tint = MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = "Xác nhận khôi phục sẽ thay thế toàn bộ dữ liệu giao dịch, danh mục, ảnh hóa đơn và giao diện/tiền tệ hiện tại. Khóa PIN trên máy không bị thay đổi.",
+                                text = stringResource(R.string.security_backup_restore_warning),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -463,7 +482,7 @@ internal fun BackupRestoreSheet(
                             shape = WalletSettingsControlShape,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Hủy")
+                            Text(stringResource(R.string.security_cancel))
                         }
                         Button(
                             onClick = onConfirmRestore,
@@ -482,7 +501,7 @@ internal fun BackupRestoreSheet(
                                     color = MaterialTheme.colorScheme.onError,
                                 )
                             } else {
-                                Text("Xác nhận khôi phục", maxLines = 1)
+                                Text(stringResource(R.string.security_backup_confirm_restore_btn), maxLines = 1)
                             }
                         }
                     }
@@ -515,7 +534,9 @@ private fun PassphraseField(
             IconButton(onClick = onToggleVisibility) {
                 Icon(
                     imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (showPassword) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                    contentDescription = stringResource(
+                        if (showPassword) R.string.security_backup_hide_pass else R.string.security_backup_show_pass,
+                    ),
                 )
             }
         },
@@ -543,8 +564,9 @@ private fun PreviewInfoRow(label: String, value: String) {
     }
 }
 
-private fun themeLabel(mode: ThemeMode): String = when (mode) {
-    ThemeMode.SYSTEM -> "Theo máy"
-    ThemeMode.LIGHT -> "Sáng"
-    ThemeMode.DARK -> "Tối"
+@Composable
+private fun localizedThemeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> stringResource(R.string.security_theme_system)
+    ThemeMode.LIGHT -> stringResource(R.string.security_theme_light)
+    ThemeMode.DARK -> stringResource(R.string.security_theme_dark)
 }

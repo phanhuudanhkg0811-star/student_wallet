@@ -27,6 +27,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.CategoryOptionIcon
 import com.example.student_wallet.feature.transaction.ui.LedgerPicker
@@ -95,7 +96,7 @@ private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 @Composable
 internal fun LedgerSearch.filterSummary(currency: CurrencyOption, categories: List<Category> = emptyList()): String {
     val parts = mutableListOf<String>()
-    categories.find { it.id == categoryId }?.let { parts += it.name }
+    categories.find { it.id == categoryId }?.let { parts += localizedCategoryName(it.name) }
     if (from != null && from == through) {
         parts += from.format(dateFormat)
     } else {
@@ -148,10 +149,10 @@ internal fun SearchFilterSheet(
                 val all = stringResource(R.string.transaction_all)
                 LedgerPicker(
                     label = stringResource(R.string.transaction_category),
-                    value = categories.find { it.id == categoryId }?.name ?: all,
+                    value = categories.find { it.id == categoryId }?.let { localizedCategoryName(it.name) } ?: all,
                     options = listOf(null) + categories,
                     selected = categories.find { it.id == categoryId },
-                    optionText = { it?.name ?: all },
+                    optionText = { it?.let { cat -> localizedCategoryName(cat.name) } ?: all },
                     selectedColorHex = categories.find { it.id == categoryId }?.colorHex,
                     optionIcon = { CategoryOptionIcon(it) },
                 ) { categoryId = it?.id }

@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">設定 &amp; セキュリティ</string>
+    <string name="security_subtitle">外観、通貨、個人レポート出力をカスタマイズ</string>
+    <string name="security_appearance_section">外観 &amp; 表示</string>
+    <string name="security_currency_section">通貨単位</string>
+    <string name="security_applock_section">アプリロック &amp; 生体認証</string>
+    <string name="security_export_section">個人レポートのエクスポート</string>
+    <string name="security_backup_section">バックアップ &amp; 復元 (.wallet)</string>
+    <string name="security_backup_create">バックアップ (.wallet)</string>
+    <string name="security_backup_restore">復元</string>
+    <string name="security_recovery_required_title">ウォレットの復元が必要です</string>
+    <string name="security_recovery_required_message">前回の復元が完了しませんでした。以前のウォレットデータは端末に安全に保管されています。</string>
+    <string name="security_recovery_retry">以前のウォレットを復元</string>
+    <string name="security_setting_theme">テーマ</string>
+    <string name="security_setting_currency">通貨</string>
+    <string name="security_setting_dynamic_color">Dynamic Color</string>
+    <string name="security_setting_language">言語</string>
+    <string name="security_setting_biometric">生体認証ロック</string>
+    <string name="security_setting_auto_lock">自動ロック時間</string>
+    <string name="security_setting_save_failed">%1$sを保存できませんでした。以前の設定は保持されています。もう一度お試しください。</string>
+    <string name="security_widget_section">ホーム画面ウィジェット (Widget)</string>
+    <string name="security_widget_label">StudentWallet · 残高 &amp; クイック支出</string>
+    <string name="security_widget_description">残高、今日の支出、予算アラート（2x2、4x1、4x2）の表示と取引のクイック記録</string>
+    <string name="security_widget_loading_hint">残高を読み込み中…</string>
+    <string name="security_widget_pin_action">Widget を固定</string>
+    <string name="security_widget_quick_add_test">Quick Add を試す</string>
+    <string name="security_roadmap_section">家計管理の規律</string>
+    <string name="security_save_file">端末に保存</string>
+    <string name="security_share_file">共有</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">戻る</string>
+    <string name="security_cancel">キャンセル</string>
+    <string name="security_close">閉じる</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">設定</string>
+    <string name="security_page_category_colors">カテゴリ</string>
+    <string name="security_page_lock">アプリロック</string>
+    <string name="security_page_backup">バックアップ &amp; 復元</string>
+    <string name="security_page_widget">Widget &amp; クイック入力</string>
+    <string name="security_page_appearance">外観設定</string>
+    <string name="security_page_language">言語</string>
+    <string name="security_page_export">レポート出力</string>
+
+    <string name="security_menu_personal_wallet">個人ウォレット</string>
+    <string name="security_menu_stored_on_device">端末内に保存</string>
+    <string name="security_menu_group_appearance">外観</string>
+    <string name="security_menu_dark_mode">ダークモード</string>
+    <string name="security_menu_dark_mode_subtitle">アプリ全体に適用</string>
+    <string name="security_menu_appearance_subtitle">システム設定とテーマカラー</string>
+    <string name="security_menu_language_subtitle">表示言語を選択（10言語）</string>
+    <string name="security_menu_category_subtitle">カテゴリの追加と色の編集</string>
+    <string name="security_menu_group_finance">財務</string>
+    <string name="security_menu_export_subtitle">取引レポートをダウンロード</string>
+    <string name="security_menu_currency_title">残高の表示通貨</string>
+    <string name="security_menu_currency_example">例：%1$s</string>
+    <string name="security_menu_audit_title">家計ログ</string>
+    <string name="security_menu_audit_subtitle">規律スコアとアクティビティ</string>
+    <string name="security_menu_group_security">セキュリティ &amp; 便利機能</string>
+    <string name="security_menu_lock_subtitle">6桁PINと生体認証</string>
+    <string name="security_menu_backup_subtitle">暗号化ウォレットファイル</string>
+    <string name="security_menu_widget_subtitle">ホーム画面で残高を確認</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">多言語対応</string>
+    <string name="security_language_hero_title">アプリの言語を選択</string>
+    <string name="security_language_hero_description">変更はアプリ全体と Widget に即座に反映されます。</string>
+    <string name="security_language_system_current">現在の端末言語：%1$s</string>
+    <string name="security_language_list_header">対応言語（%1$d）</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">パーソナライズ</string>
+    <string name="security_appearance_hero_title">自分好みのウォレットに</string>
+    <string name="security_appearance_hero_description">ライト、ダーク、またはシステム連動カラーを選択できます。</string>
+    <string name="security_theme_system">システム</string>
+    <string name="security_theme_light">ライト</string>
+    <string name="security_theme_dark">ダーク</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">Android 12+ の壁紙に合わせたカラーパレットを使用</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">個人レポート</string>
+    <string name="security_export_hero_description">期間を選択して、取引データを保存または共有できます。</string>
+    <string name="security_export_period_label">期間</string>
+    <string name="security_export_period_this_month">今月</string>
+    <string name="security_export_period_last_month">先月</string>
+    <string name="security_export_period_all_time">全期間</string>
+    <string name="security_export_stat_transactions">取引数</string>
+    <string name="security_export_stat_income">総収入</string>
+    <string name="security_export_stat_expense">総支出</string>
+    <string name="security_export_format_label">ファイル形式</string>
+    <string name="security_export_empty_hint">選択した期間に取引はありません。空のレポートを出力することもできます。</string>
+    <string name="security_widget_pin_unsupported">お使いのランチャーは自動固定に非対応です。ホーム画面を長押し → Widget → StudentWallet から追加してください。</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">端末セキュリティ</string>
+    <string name="security_lock_hero_title_on">PINロックが有効です</string>
+    <string name="security_lock_hero_title_off">PINでウォレットを保護</string>
+    <string name="security_lock_hero_desc_on">生体認証や自動ロック時間を管理できます。</string>
+    <string name="security_lock_hero_desc_off">6桁のPINを設定して、残高や取引履歴を保護しましょう。</string>
+    <string name="security_lock_pin_title">6桁PINでロック</string>
+    <string name="security_lock_pin_desc_on">PBKDF2 &amp; Android Keystore で保護済み</string>
+    <string name="security_lock_pin_desc_off">有効にすると残高と取引履歴を保護できます</string>
+    <string name="security_lock_biometric_title">生体認証でロック解除</string>
+    <string name="security_lock_biometric_available">BiometricPrompt による指紋または顔認証</string>
+    <string name="security_lock_biometric_not_enrolled">端末に指紋・顔が登録されていません</string>
+    <string name="security_lock_biometric_unavailable">この端末は生体認証ハードウェアに非対応です</string>
+    <string name="security_lock_biometric_enroll_action">端末で指紋を登録する</string>
+    <string name="security_lock_auto_label">アプリを閉じた際の自動ロック</string>
+    <string name="security_lock_timeout_immediate">即時</string>
+    <string name="security_lock_timeout_30s">30秒</string>
+    <string name="security_lock_timeout_1m">1分</string>
+    <string name="security_lock_change_pin">PINを変更</string>
+    <string name="security_lock_now">今すぐロック</string>
+
+    <string name="security_biometric_prompt_title">StudentWallet のロック解除</string>
+    <string name="security_biometric_prompt_subtitle">続行するには生体認証を行ってください</string>
+    <string name="security_biometric_prompt_negative">PINを使用</string>
+    <string name="security_lock_screen_title">ウォレットはロック中</string>
+    <string name="security_lock_screen_desc">6桁のPINを入力して続行してください。</string>
+    <string name="security_lock_pin_incorrect">PINが正しくありません（残り %1$d 回）</string>
+    <string name="security_lock_keystore_corrupted">端末のセキュリティキーが変更されました。PINロックを再設定してください。</string>
+    <string name="security_lock_retry_after">%1$d 秒後に再試行してください</string>
+    <string name="security_lock_verifying">PINを確認中…</string>
+    <string name="security_lock_reset_action">アプリロックをリセット</string>
+    <string name="security_pin_biometric_cd">指紋でロック解除</string>
+    <string name="security_pin_backspace_cd">1桁削除</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">6桁PINロックを解除</string>
+    <string name="security_pin_disable_subtitle">ロックをオフにするには現在のPINを入力してください</string>
+    <string name="security_pin_change_title">6桁PINを変更</string>
+    <string name="security_pin_change_step1">ステップ 1/3 · 現在のPINを入力</string>
+    <string name="security_pin_enter_new_title">新しいPINを設定</string>
+    <string name="security_pin_enter_new_step_change">ステップ 2/3 · 6桁の数字を入力</string>
+    <string name="security_pin_enter_new_step_create">ステップ 1/2 · 6桁の数字を入力</string>
+    <string name="security_pin_confirm_title">PINの確認</string>
+    <string name="security_pin_confirm_step_change">ステップ 3/3 · 新しいPINをもう一度入力</string>
+    <string name="security_pin_confirm_step_create">ステップ 2/2 · 設定したPINをもう一度入力</string>
+    <string name="security_pin_mismatch">PINが一致しません。もう一度お試しください。</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">ウォレットデータを保護</string>
+    <string name="security_backup_hero_desc">取引、設定、レシート画像を1つの暗号化ファイルにまとめて保存します。</string>
+    <string name="security_backup_wallet_data_title">ウォレット内データ</string>
+    <string name="security_backup_wallet_data_desc">%1$d 件の取引をバックアップ可能。復元時は .wallet ファイルのパスワードが必要です。</string>
+    <string name="security_backup_processing">処理中…</string>
+    <string name="security_backup_create_btn">バックアップを作成</string>
+    <string name="security_backup_restore_btn">.wallet ファイルから復元</string>
+    <string name="security_backup_pass_too_short">バックアップパスワードは %1$d 文字以上必要です。</string>
+    <string name="security_backup_pass_mismatch">確認用パスワードが一致しません。</string>
+    <string name="security_backup_create_hero_label">暗号化バックアップ</string>
+    <string name="security_backup_create_hero_title">.wallet のパスワードを設定</string>
+    <string name="security_backup_create_hero_desc">復元時にファイルを開くため、パスワードを忘れないよう保管してください。</string>
+    <string name="security_backup_pass_label">バックアップパスワード（&gt;= 6文字）</string>
+    <string name="security_backup_pass_confirm_label">パスワードを再入力</string>
+    <string name="security_backup_restore_step1_label">ステップ 1/2</string>
+    <string name="security_backup_restore_step1_title">バックアップを検証</string>
+    <string name="security_backup_restore_step1_desc">パスワードを入力して復号し、データをプレビューします。</string>
+    <string name="security_backup_selected_file">選択したファイル：%1$s</string>
+    <string name="security_backup_restore_pass_label">バックアップのパスワード</string>
+    <string name="security_backup_restore_pass_too_short">%1$d 文字以上のパスワードを入力してください。</string>
+    <string name="security_backup_inspect_btn">検証 &amp; プレビュー</string>
+    <string name="security_backup_unknown_time">作成日時不明</string>
+    <string name="security_backup_restore_step2_title">ステップ 2/2 · バックアップのプレビュー</string>
+    <string name="security_backup_verified_title">AES-256 &amp; SHA-256 検証済み</string>
+    <string name="security_backup_verified_checksum">チェックサム：%1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">ファイル</string>
+    <string name="security_backup_info_created">作成日</string>
+    <string name="security_backup_info_transactions">取引</string>
+    <string name="security_backup_info_transactions_val">%1$d 件</string>
+    <string name="security_backup_info_categories">カテゴリ</string>
+    <string name="security_backup_info_categories_val">%1$d 件</string>
+    <string name="security_backup_info_receipts">レシート画像</string>
+    <string name="security_backup_info_receipts_val">%1$d 枚</string>
+    <string name="security_backup_info_settings">含まれる設定</string>
+    <string name="security_backup_restore_warning">復元を実行すると、現在の取引、カテゴリ、レシート画像、外観・通貨設定がすべて上書きされます。端末のPINロックは変更されません。</string>
+    <string name="security_backup_confirm_restore_btn">復元を実行</string>
+    <string name="security_backup_hide_pass">パスワードを非表示</string>
+    <string name="security_backup_show_pass">パスワードを表示</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">ジェイド</string>
+    <string name="security_cat_swatch_blue">ブルー</string>
+    <string name="security_cat_swatch_amber">アンバー</string>
+    <string name="security_cat_swatch_clay">テラコッタ</string>
+    <string name="security_cat_add_btn">カテゴリを追加</string>
+    <string name="security_cat_save_error">カテゴリカラーを保存できませんでした。もう一度お試しください。</string>
+    <string name="security_cat_color_for">%1$s の色</string>
+    <string name="security_cat_name_label">カテゴリ名</string>
+    <string name="security_cat_type_expense">支出</string>
+    <string name="security_cat_type_income">収入</string>
+    <string name="security_cat_new_color_label">新しいカテゴリの色</string>
+    <string name="security_cat_create_error">カテゴリを作成できませんでした。もう一度お試しください。</string>
+    <string name="security_cat_save_btn">カテゴリを保存</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">Android ホーム画面</string>
+    <string name="security_widget_hero_title">Widget ですぐに確認</string>
+    <string name="security_widget_hero_desc">ホーム画面から残高の確認やクイック記帳ができます。</string>
+    <string name="security_widget_preview_title">サンプル残高でのプレビュー</string>
+    <string name="security_widget_balance_short">ウォレット残高</string>
+    <string name="security_widget_quick_add_cd">クイック記帳</string>
+    <string name="security_widget_spent_today_sample">今日の支出 · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">今月の予算 · 42%%</string>
+    <string name="security_widget_tap_plus_hint">+ ボタンをタップするとクイック記帳ダイアログが開きます。</string>
+    <string name="security_widget_pin_btn">ホーム画面に Widget を固定</string>
+    <string name="security_widget_today_prefix">今日：%1$s</string>
+    <string name="security_widget_add_short">+ 追加</string>
+    <string name="security_widget_available_balance">利用可能残高</string>
+    <string name="security_widget_quick_spend">+ クイック支出</string>
+    <string name="security_widget_spent_today_label">今日の支出</string>
+    <string name="security_widget_month_reference">月間支出 / 目安</string>
+    <string name="security_widget_month_limit">月間支出 / 上限</string>
+    <string name="security_widget_status_ok">安全</string>
+    <string name="security_widget_status_warn">上限間近</string>
+    <string name="security_widget_status_bad">予算超過</string>
+    <string name="security_quickadd_saved_toast">%1$s を保存しました · Widget を更新済み</string>
+    <string name="security_quickadd_header">ウォレットにクイック記帳</string>
+    <string name="security_quickadd_expense">支出</string>
+    <string name="security_quickadd_income">収入</string>
+    <string name="security_quickadd_amount_label">金額（%1$s）</string>
+    <string name="security_quickadd_amount_placeholder">例：35000</string>
+    <string name="security_quickadd_category">カテゴリ</string>
+    <string name="security_quickadd_note_label">メモ（任意）</string>
+    <string name="security_quickadd_save_btn">取引を保存</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">前月</string>
+    <string name="security_audit_next_month">翌月</string>
+    <string name="security_audit_month_format">%2$d年%1$s月</string>
+    <string name="security_audit_sample_toggle">サンプルデータを表示</string>
+    <string name="security_audit_score_label">規律スコア</string>
+    <string name="security_audit_breakdown_title">項目別スコア</string>
+    <string name="security_audit_score_savings">収支バランス</string>
+    <string name="security_audit_score_consistency">記帳の継続性</string>
+    <string name="security_audit_score_stability">支出の安定性</string>
+    <string name="security_audit_score_streak">連続記帳日数</string>
+    <string name="security_audit_points_format">%1$d / %2$d 点</string>
+    <string name="security_audit_heatmap_title">支出アクティビティ · 12週間</string>
+    <string name="security_audit_day_detail_header">%1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">支出：%1$s · 収入：%2$s（%3$d件）</string>
+    <string name="security_audit_day_hint">グラフ上の任意の日付マスをタップすると、その日の収支詳細を表示します。</string>
+    <string name="security_audit_metrics_title">今月の規律統計</string>
+    <string name="security_audit_no_spend_days">無買デー (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d 日</string>
+    <string name="security_audit_longest_streak">最長連続記帳</string>
+    <string name="security_audit_savings_rate">貯蓄率</string>
+    <string name="security_audit_avg_active_day">支出日の平均額</string>
+    <string name="security_audit_day_mon">月</string>
+    <string name="security_audit_day_tue">火</string>
+    <string name="security_audit_day_wed">水</string>
+    <string name="security_audit_day_thu">木</string>
+    <string name="security_audit_day_fri">金</string>
+    <string name="security_audit_day_sat">土</string>
+    <string name="security_audit_day_sun">日</string>
+    <string name="security_audit_heat_none">支出なし</string>
+    <string name="security_audit_heat_low">少なめ</string>
+    <string name="security_audit_heat_medium">普通</string>
+    <string name="security_audit_heat_high">多め</string>
+    <string name="security_audit_heat_peak">急増</string>
+    <string name="security_audit_grade_no_data">データなし</string>
+    <string name="security_audit_grade_excellent">非常に良好</string>
+    <string name="security_audit_grade_good">良好</string>
+    <string name="security_audit_grade_fair">要注意</string>
+    <string name="security_audit_grade_needs_improvement">支出警戒</string>
+</resources>

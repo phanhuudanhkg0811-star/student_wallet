@@ -40,11 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.components.WalletOrnaments
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.widget.QuickAddWidgetActivity
 import com.example.student_wallet.feature.security.widget.WalletWidgetReceiver
 
@@ -64,12 +66,12 @@ internal fun HomeWidgetCard(
     var size by rememberSaveable { mutableStateOf(WidgetPreviewSize.COMPACT) }
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
         WalletFeatureHero(
-            label = "Màn hình chính Android",
-            title = "Ví ngay trên widget",
-            description = "Xem số dư và ghi giao dịch nhanh từ màn hình chính.",
+            label = stringResource(R.string.security_widget_hero_label),
+            title = stringResource(R.string.security_widget_hero_title),
+            description = stringResource(R.string.security_widget_hero_desc),
         ) { WalletHeroIcon(Icons.Outlined.Widgets) }
         WalletSettingsCard {
-            Text("Xem trước với số dư minh họa", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.security_widget_preview_title), style = MaterialTheme.typography.titleMedium)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 WidgetPreviewSize.entries.forEachIndexed { index, option ->
                     SegmentedButton(
@@ -117,7 +119,11 @@ internal fun HomeWidgetCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        if (previewSize == WidgetPreviewSize.STRIP) "Số dư ví" else "Student Wallet",
+                                        if (previewSize == WidgetPreviewSize.STRIP) {
+                                            stringResource(R.string.security_widget_balance_short)
+                                        } else {
+                                            "Student Wallet"
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = WalletHeroMint,
                                     )
@@ -135,25 +141,35 @@ internal fun HomeWidgetCard(
                                         contentColor = WalletHeroStart,
                                     ),
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = "Ghi nhanh", modifier = Modifier.size(21.dp))
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = stringResource(R.string.security_widget_quick_add_cd),
+                                        modifier = Modifier.size(21.dp),
+                                    )
                                 }
                             }
                             if (previewSize != WidgetPreviewSize.STRIP) {
                                 Text(
-                                    "Chi hôm nay · ${MoneyFormatter.format(48_000L, currency)}",
+                                    stringResource(
+                                        R.string.security_widget_spent_today_sample,
+                                        MoneyFormatter.format(48_000L, currency),
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = WalletHeroMint,
                                 )
                             }
                             if (previewSize == WidgetPreviewSize.WIDE) {
-                                Text("Ngân sách tháng · 42%", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    stringResource(R.string.security_widget_monthly_budget_sample),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         }
                     }
                 }
             }
             Text(
-                "Chạm nút + để mở hộp thoại ghi nhanh.",
+                stringResource(R.string.security_widget_tap_plus_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -164,7 +180,7 @@ internal fun HomeWidgetCard(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Icon(Icons.Outlined.Widgets, null, Modifier.size(20.dp))
-            Box(Modifier.padding(start = 8.dp)) { Text("Ghim widget lên màn hình chính") }
+            Box(Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.security_widget_pin_btn)) }
         }
     }
 }

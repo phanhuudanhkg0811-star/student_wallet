@@ -29,6 +29,7 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.feature.transaction.R
 import java.time.Instant
@@ -60,6 +61,7 @@ internal fun TransactionDetails(
                 .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            val categoryDisplay = localizedCategoryName(transaction.categoryName)
             SheetHeading(stringResource(R.string.transaction_details), !busy, onDismiss)
             LedgerHero {
                 Row(
@@ -75,7 +77,7 @@ internal fun TransactionDetails(
                         color = LedgerColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                     )
                 }
-                Text(transaction.note.ifBlank { transaction.categoryName }, style = MaterialTheme.typography.titleMedium)
+                Text(transaction.note.ifBlank { categoryDisplay }, style = MaterialTheme.typography.titleMedium)
                 Text(MoneyFormatter.formatSigned(transaction.amount, transaction.type == TransactionType.INCOME, currency),
                     modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                     style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold,
@@ -83,7 +85,7 @@ internal fun TransactionDetails(
             }
             AnimatedEntrance(index = 1) {
                 LedgerPanel {
-                    DetailRow(Icons.Outlined.ShoppingBag, stringResource(R.string.transaction_category), transaction.categoryName)
+                    DetailRow(Icons.Outlined.ShoppingBag, stringResource(R.string.transaction_category), categoryDisplay)
                     HorizontalDivider()
                     val date = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(ZoneId.systemDefault())
                     DetailRow(Icons.Outlined.CalendarToday, stringResource(R.string.transaction_time),
