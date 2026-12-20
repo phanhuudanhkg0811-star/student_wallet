@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Lassen Sie das Offline-Mitglied den QR-Code scannen und bestätigen Sie sofort vor Ort (optional mit Gmail-Beleg).</string>
     <string name="group_sync_offline_settle_confirm_btn">Ausgleich vor Ort bestätigen</string>
     <string name="group_sync_waiting_online_payer">Wartet darauf, dass %1$s in der App bezahlt und den Beleg sendet.</string>
+    <string name="group_sync_signin_required_title">Für verknüpfte Gruppen anmelden</string>
+    <string name="group_sync_signin_required_desc">Gruppenleiter müssen sich in den Einstellungen anmelden, um Einladungscodes, QR-Sharing, Remote Push und Online-/Offline-Mitglieder zu verwalten. Lokale Gruppen funktionieren weiterhin offline.</string>
+    <string name="group_sync_go_to_settings_login">In Einstellungen anmelden &amp; Profil erstellen</string>
 </resources>

@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Let the offline member scan the QR below to pay right away, then tap confirm (optional Gmail receipt).</string>
     <string name="group_sync_offline_settle_confirm_btn">Confirm Settlement Now</string>
     <string name="group_sync_waiting_online_payer">Waiting for %1$s to pay and submit proof in the app.</string>
+    <string name="group_sync_signin_required_title">Sign in for Linked Groups</string>
+    <string name="group_sync_signin_required_desc">Group owners need to sign in via Settings to create invite codes, QR sharing, Remote Push, and manage Online/Offline members. Local (Offline) groups still work without an account.</string>
+    <string name="group_sync_go_to_settings_login">Sign in &amp; Create Profile in Settings</string>
 </resources>

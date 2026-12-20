@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">ให้สมาชิกออฟไลน์สแกน QR ด้านล่างเพื่อโอนทันที จากนั้นกดยืนยัน (เลือกส่งใบเสร็จทาง Gmail ได้)</string>
     <string name="group_sync_offline_settle_confirm_btn">ยืนยันการเคลียร์ยอดทันที</string>
     <string name="group_sync_waiting_online_payer">กำลังรอ %1$s ชำระเงินและส่งหลักฐานผ่านแอป</string>
+    <string name="group_sync_signin_required_title">เข้าสู่ระบบเพื่อใช้กลุ่มเชื่อมต่อ</string>
+    <string name="group_sync_signin_required_desc">เจ้าของกลุ่มต้องเข้าสู่ระบบในการตั้งค่าเพื่อสร้างรหัสเชิญ/QR เปิด Remote Push และจัดการสมาชิกออนไลน์/ออฟไลน์ กลุ่มในเครื่องยังใช้งานแบบออฟไลน์ได้ตามปกติ</string>
+    <string name="group_sync_go_to_settings_login">เข้าสู่ระบบและสร้างโปรไฟล์ในการตั้งค่า</string>
 </resources>

@@ -2,6 +2,10 @@ package com.example.student_wallet.feature.group.sync
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.account.AccountPushEventBus
+import com.example.student_wallet.core.account.AccountPushManager
+import com.example.student_wallet.core.account.AccountSessionStore
+import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -10,18 +14,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class GroupSyncUiState(
-    val session: LinkedSession = LinkedSession(),
+    val session: LinkedAccountSession = LinkedAccountSession(),
     val currency: CurrencyOption = CurrencyOption.VND,
     val isLoading: Boolean = false,
-    val serverOnline: Boolean? = null,
-    val authConfig: ServerAuthConfig = ServerAuthConfig(),
-    val isFirebaseConfigured: Boolean = false,
     val groups: List<LinkedGroupSummary> = emptyList(),
     val selectedDetail: LinkedGroupDetail? = null,
     val activeProof: LinkedSettlementProof? = null,
@@ -38,15 +41,13 @@ sealed interface GroupSyncEffect {
 }
 
 class GroupSyncViewModel(
-    private val sessionStore: GroupSyncSessionStore,
+    private val sessionStore: AccountSessionStore,
     private val api: GroupSyncApiClient,
-    private val pushManager: GroupPushManager,
+    private val pushManager: AccountPushManager,
     settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
-    private val localState = MutableStateFlow(
-        LocalSyncState(isFirebaseConfigured = pushManager.isFirebaseConfigured()),
-    )
+    private val localState = MutableStateFlow(LocalSyncState())
     private val _effects = Channel<GroupSyncEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
@@ -59,9 +60,6 @@ class GroupSyncViewModel(
             session = session,
             currency = settings.currency,
             isLoading = local.isLoading,
-            serverOnline = local.serverOnline,
-            authConfig = local.authConfig,
-            isFirebaseConfigured = local.isFirebaseConfigured,
             groups = local.groups,
             selectedDetail = local.selectedDetail,
             activeProof = local.activeProof,
@@ -70,23 +68,35 @@ class GroupSyncViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = GroupSyncUiState(
-            session = sessionStore.session.value,
-            isFirebaseConfigured = pushManager.isFirebaseConfigured(),
-        ),
+        initialValue = GroupSyncUiState(session = sessionStore.session.value),
     )
 
     init {
-        if (sessionStore.session.value.isLoggedIn) {
-            refreshGroups()
-            viewModelScope.launch { pushManager.syncDevicePushToken() }
-        } else {
-            loadServerConfig(sessionStore.session.value.serverUrl)
+        // React seamlessly whenever the user signs in or out from Settings -> Account!
+        viewModelScope.launch {
+            sessionStore.session
+                .map { it.token to it.serverUrl }
+                .distinctUntilChanged()
+                .collect { (token, _) ->
+                    if (!token.isNullOrBlank()) {
+                        refreshGroups()
+                        pushManager.syncDevicePushToken()
+                    } else {
+                        localState.update {
+                            it.copy(
+                                groups = emptyList(),
+                                selectedDetail = null,
+                                activeProof = null,
+                                errorMessage = null,
+                            )
+                        }
+                    }
+                }
         }
 
-        // Auto-refresh live whenever a Remote Push Notification arrives while the app is active.
+        // Auto-refresh live whenever a Remote Push arrives while the app is active.
         viewModelScope.launch {
-            GroupPushEventBus.events.collect { event ->
+            AccountPushEventBus.events.collect { event ->
                 if (!sessionStore.session.value.isLoggedIn) return@collect
                 val openGroupId = localState.value.selectedDetail?.group?.id
                 if (openGroupId != null && (event.groupId == openGroupId || event.groupId <= 0L)) {
@@ -98,151 +108,12 @@ class GroupSyncViewModel(
         }
     }
 
-    fun updateServerUrl(url: String) {
-        sessionStore.saveServerUrl(url)
-        localState.update { it.copy(serverOnline = null, errorMessage = null) }
-    }
-
-    fun loadServerConfig(serverUrl: String) {
-        val normalized = GroupSyncSessionStore.normalizeServerUrl(serverUrl)
-        viewModelScope.launch {
-            runCatching { api.getAuthConfig(normalized) }
-                .onSuccess { cfg ->
-                    localState.update { it.copy(authConfig = cfg, serverOnline = true) }
-                }
-        }
-    }
-
-    suspend fun resolveGoogleWebClientId(serverUrl: String): String? {
-        sessionStore.saveServerUrl(serverUrl)
-        val normalized = sessionStore.session.value.serverUrl
-        return runCatching {
-            val cfg = api.getAuthConfig(normalized)
-            localState.update { it.copy(authConfig = cfg, serverOnline = true, errorMessage = null) }
-            cfg.googleWebClientId.takeIf { it.isNotBlank() }
-        }.onFailure { err ->
-            localState.update {
-                it.copy(
-                    serverOnline = false,
-                    errorMessage = err.message ?: "Không thể kết nối server để lấy cấu hình Google OpenID.",
-                )
-            }
-        }.getOrNull()
-    }
-
-    fun testConnection(serverUrl: String) {
-        sessionStore.saveServerUrl(serverUrl)
-        runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val ok = api.checkHealth(normalized)
-            val cfg = if (ok) runCatching { api.getAuthConfig(normalized) }.getOrNull() else null
-            localState.update {
-                it.copy(
-                    serverOnline = ok,
-                    authConfig = cfg ?: it.authConfig,
-                )
-            }
-            if (ok) {
-                _effects.send(GroupSyncEffect.ShowMessage("Kết nối server thành công."))
-            } else {
-                localState.update { it.copy(errorMessage = "Server không phản hồi trạng thái sẵn sàng.") }
-            }
-        }
-    }
-
-    fun loginWithGoogle(serverUrl: String, idToken: String) {
-        sessionStore.saveServerUrl(serverUrl)
-        runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = api.loginWithGoogle(normalized, idToken)
-            sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            val groups = api.listGroups(normalized, auth.token)
-            localState.update { it.copy(groups = groups, serverOnline = true, errorMessage = null) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đăng nhập Google thành công: ${auth.user.displayName}"))
-        }
-    }
-
-    fun register(
-        serverUrl: String,
-        email: String,
-        password: String,
-        displayName: String,
-        bankProfile: BankProfile,
-    ) {
-        sessionStore.saveServerUrl(serverUrl)
-        runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = api.register(
-                serverUrl = normalized,
-                email = email,
-                password = password,
-                displayName = displayName,
-                bankProfile = bankProfile,
-            )
-            sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            val groups = api.listGroups(normalized, auth.token)
-            localState.update { it.copy(groups = groups, serverOnline = true, errorMessage = null) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đăng ký và liên kết tài khoản thành công."))
-        }
-    }
-
-    fun login(serverUrl: String, email: String, password: String) {
-        sessionStore.saveServerUrl(serverUrl)
-        runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = api.login(normalized, email, password)
-            sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            val groups = api.listGroups(normalized, auth.token)
-            localState.update { it.copy(groups = groups, serverOnline = true, errorMessage = null) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đăng nhập thành công: ${auth.user.displayName}"))
-        }
-    }
-
-    fun logout() {
-        viewModelScope.launch {
-            pushManager.unregisterDevicePushToken()
-            sessionStore.logout()
-            localState.update {
-                it.copy(groups = emptyList(), selectedDetail = null, activeProof = null, errorMessage = null)
-            }
-            loadServerConfig(sessionStore.session.value.serverUrl)
-        }
-    }
-
-    fun onNotificationPermissionGranted() {
-        viewModelScope.launch {
-            pushManager.syncDevicePushToken()
-            _effects.send(GroupSyncEffect.ShowMessage("Đã bật Remote Push Notification cho nhóm liên kết."))
-        }
-    }
-
-    fun reportUiError(message: String) {
-        localState.update { it.copy(errorMessage = message) }
-    }
-
-    fun updateBankProfile(displayName: String, bankProfile: BankProfile) {
-        val session = sessionStore.session.value
-        val token = session.token ?: return
-        runBusy {
-            val updated = api.updateBankProfile(session.serverUrl, token, displayName, bankProfile)
-            sessionStore.updateUser(updated)
-            localState.value.selectedDetail?.let { current ->
-                val refreshed = api.getGroupDetail(session.serverUrl, token, current.group.id)
-                localState.update { it.copy(selectedDetail = refreshed) }
-            }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã lưu hồ sơ nhận tiền VietQR."))
-        }
-    }
-
     fun refreshGroups() {
         val session = sessionStore.session.value
         val token = session.token ?: return
         runBusy {
             val groups = api.listGroups(session.serverUrl, token)
-            localState.update { it.copy(groups = groups, serverOnline = true) }
+            localState.update { it.copy(groups = groups) }
         }
     }
 
@@ -463,7 +334,6 @@ class GroupSyncViewModel(
 
     /**
      * Optional Gmail notice strictly for offline / unlinked local settlements (no account required).
-     * Attempts the sync server if reachable; otherwise opens the local Gmail/Email app with prefilled receipt.
      */
     fun notifyOfflineSettlementByEmail(
         recipientEmail: String,
@@ -489,7 +359,21 @@ class GroupSyncViewModel(
                     currency = currency.name,
                     note = note,
                 )
-                _effects.send(GroupSyncEffect.ShowMessage("${res.detail} (Mã ${res.verificationHash})"))
+                if (res.status == "SENT") {
+                    _effects.send(GroupSyncEffect.ShowMessage("${res.detail} (Mã ${res.verificationHash})"))
+                } else {
+                    val subject = "[Student Wallet] Biên nhận tất toán $groupName"
+                    val body = buildString {
+                        appendLine("Biên nhận tất toán từ Student Wallet:")
+                        appendLine("- Nhóm: $groupName")
+                        appendLine("- Người trả: $fromName")
+                        appendLine("- Người nhận: $toName")
+                        appendLine("- Số tiền: $amount ${currency.symbol}")
+                        if (note.isNotBlank()) appendLine("- Ghi chú: $note")
+                        appendLine("- Mã đối chiếu: #${res.verificationHash}")
+                    }
+                    _effects.send(GroupSyncEffect.OpenMailFallback(email, subject, body))
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -516,10 +400,7 @@ class GroupSyncViewModel(
                 throw cancelled
             } catch (e: Exception) {
                 localState.update {
-                    it.copy(
-                        serverOnline = if (e is GroupSyncApiException) it.serverOnline else false,
-                        errorMessage = e.message ?: "Không thể kết nối server.",
-                    )
+                    it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
                 }
             } finally {
                 localState.update { it.copy(isLoading = false) }
@@ -529,9 +410,6 @@ class GroupSyncViewModel(
 
     private data class LocalSyncState(
         val isLoading: Boolean = false,
-        val serverOnline: Boolean? = null,
-        val authConfig: ServerAuthConfig = ServerAuthConfig(),
-        val isFirebaseConfigured: Boolean = false,
         val groups: List<LinkedGroupSummary> = emptyList(),
         val selectedDetail: LinkedGroupDetail? = null,
         val activeProof: LinkedSettlementProof? = null,

@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Muestra el QR al miembro offline para transferir al momento y confirma la liquidación (recibo por Gmail opcional).</string>
     <string name="group_sync_offline_settle_confirm_btn">Confirmar liquidación ahora</string>
     <string name="group_sync_waiting_online_payer">Esperando que %1$s pague y envíe el comprobante en la app.</string>
+    <string name="group_sync_signin_required_title">Inicia sesión para grupos vinculados</string>
+    <string name="group_sync_signin_required_desc">El administrador debe iniciar sesión en Ajustes para crear códigos de invitación, QR, Remote Push y gestionar miembros Online/Offline. Los grupos locales siguen funcionando sin cuenta.</string>
+    <string name="group_sync_go_to_settings_login">Iniciar sesión y crear perfil en Ajustes</string>
 </resources>

@@ -66,6 +66,7 @@ fun GroupScreen(
     modifier: Modifier = Modifier,
     isAppLocked: Boolean = false,
     onOpenVietQrPayment: () -> Unit = {},
+    onOpenAccountSettings: () -> Unit = {},
     viewModel: GroupViewModel = koinViewModel(),
     syncViewModel: GroupSyncViewModel = koinViewModel(),
 ) {
@@ -160,6 +161,7 @@ fun GroupScreen(
                 uiState = syncUiState,
                 viewModel = syncViewModel,
                 isAppLocked = isAppLocked,
+                onOpenAccountSettings = onOpenAccountSettings,
                 onShowLocalMessage = { message ->
                     scope.launch { snackbarHostState.showSnackbar(message) }
                 },

@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">오프라인 멤버가 아래 QR을 스캔해 송금하면 바로 정산을 확정하고 선택적으로 Gmail 영수증을 보냅니다.</string>
     <string name="group_sync_offline_settle_confirm_btn">현장 정산 즉시 확정</string>
     <string name="group_sync_waiting_online_payer">%1$s님이 앱에서 송금하고 증빙을 제출하길 기다리는 중입니다.</string>
+    <string name="group_sync_signin_required_title">연동 그룹을 사용하려면 로그인하세요</string>
+    <string name="group_sync_signin_required_desc">초대 코드/QR 생성, 원격 푸시 알림, 온라인/오프라인 멤버 관리를 위해 설정에서 로그인해야 합니다. 로컬 그룹은 로그인 없이 오프라인으로 계속 이용할 수 있습니다.</string>
+    <string name="group_sync_go_to_settings_login">설정에서 로그인 및 프로필 만들기</string>
 </resources>

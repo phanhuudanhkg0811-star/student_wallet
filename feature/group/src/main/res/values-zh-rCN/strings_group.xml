@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">请让离线成员扫描下方二维码立即转账，然后点击当场确认（可选择发送 Gmail 回执）。</string>
     <string name="group_sync_offline_settle_confirm_btn">立即确认当场结算</string>
     <string name="group_sync_waiting_online_payer">正在等待 %1$s 在应用内转账并提交凭证。</string>
+    <string name="group_sync_signin_required_title">登录后使用互联群组</string>
+    <string name="group_sync_signin_required_desc">群主需在设置中登录账号以创建邀请码/二维码、启用远程推送并管理在线/离线成员。本地群组仍可完全离线使用。</string>
+    <string name="group_sync_go_to_settings_login">前往设置登录并创建个人资料</string>
 </resources>

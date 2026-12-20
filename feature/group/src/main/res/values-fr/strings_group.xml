@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Faites scanner le QR ci-dessous au membre hors ligne puis confirmez immédiatement (reçu Gmail optionnel).</string>
     <string name="group_sync_offline_settle_confirm_btn">Confirmer le règlement sur place</string>
     <string name="group_sync_waiting_online_payer">En attente du paiement et du justificatif de %1$s dans l\'app.</string>
+    <string name="group_sync_signin_required_title">Connectez-vous pour les groupes liés</string>
+    <string name="group_sync_signin_required_desc">Le créateur du groupe doit se connecter dans Paramètres pour créer un code/QR d\'invitation, activer le Remote Push et gérer les membres en ligne ou hors ligne. Les groupes locaux restent utilisables hors ligne.</string>
+    <string name="group_sync_go_to_settings_login">Se connecter &amp; créer un profil</string>
 </resources>

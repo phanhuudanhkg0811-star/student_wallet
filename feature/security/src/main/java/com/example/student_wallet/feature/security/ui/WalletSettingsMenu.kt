@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -58,6 +59,7 @@ import com.example.student_wallet.feature.security.R
 
 internal enum class WalletSettingsPage(val titleRes: Int) {
     OVERVIEW(R.string.security_page_overview),
+    ACCOUNT(R.string.security_page_account),
     CATEGORY_COLORS(R.string.security_page_category_colors),
     LOCK(R.string.security_page_lock),
     BACKUP(R.string.security_page_backup),
@@ -72,17 +74,21 @@ internal fun WalletSettingsMenu(
     darkTheme: Boolean,
     currency: CurrencyOption,
     language: AppLanguage,
+    accountSession: LinkedAccountSession = LinkedAccountSession(),
     onToggleDarkTheme: (Boolean) -> Unit,
     onSelectCurrency: (CurrencyOption) -> Unit,
     onOpenAuditJournal: () -> Unit,
     onOpen: (WalletSettingsPage) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val loggedInUser = accountSession.user
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
         WalletSettingsTitle(title = stringResource(WalletSettingsPage.OVERVIEW.titleRes))
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { onOpen(WalletSettingsPage.ACCOUNT) },
             shape = RoundedCornerShape(18.dp),
             color = colors.primaryContainer,
             contentColor = colors.onPrimaryContainer,
@@ -97,15 +103,29 @@ internal fun WalletSettingsMenu(
                 WalletLogo(Modifier.size(42.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        stringResource(R.string.security_menu_personal_wallet),
+                        text = loggedInUser?.displayName
+                            ?: stringResource(R.string.security_menu_personal_wallet),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        stringResource(R.string.security_menu_stored_on_device),
+                        text = if (loggedInUser != null) {
+                            val schoolOrEmail = loggedInUser.personalProfile.schoolName
+                                .takeIf { it.isNotBlank() }
+                                ?.let { "${loggedInUser.email} · $it" }
+                                ?: loggedInUser.email
+                            schoolOrEmail
+                        } else {
+                            stringResource(R.string.security_menu_account_signed_out_subtitle)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
 

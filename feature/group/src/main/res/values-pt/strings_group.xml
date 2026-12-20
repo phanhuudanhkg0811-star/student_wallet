@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Deixe o membro offline escanear o QR abaixo para transferir na hora e confirme (recibo por Gmail opcional).</string>
     <string name="group_sync_offline_settle_confirm_btn">Confirmar quitação agora</string>
     <string name="group_sync_waiting_online_payer">Aguardando %1$s pagar e enviar o comprovante no app.</string>
+    <string name="group_sync_signin_required_title">Entre para usar grupos vinculados</string>
+    <string name="group_sync_signin_required_desc">O dono do grupo precisa entrar em Configurações para gerar códigos/QR de convite, Remote Push e gerenciar membros Online/Offline. Grupos locais continuam funcionando sem conta.</string>
+    <string name="group_sync_go_to_settings_login">Entrar &amp; criar perfil em Configurações</string>
 </resources>

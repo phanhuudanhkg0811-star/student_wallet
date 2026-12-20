@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">วินัยดี</string>
     <string name="security_audit_grade_fair">ควรระวัง</string>
     <string name="security_audit_grade_needs_improvement">เตือนการใช้จ่าย</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">บัญชีและโปรไฟล์</string>
+    <string name="security_menu_account_signed_out_subtitle">ยังไม่เข้าสู่ระบบ · แตะเพื่อเข้าสู่ระบบและสร้างโปรไฟล์</string>
+    <string name="security_account_close">ปิด</string>
+    <string name="security_account_hero_label">บัญชีเชื่อมต่อ (ไม่บังคับ)</string>
+    <string name="security_account_hero_title">เข้าสู่ระบบและข้อมูลส่วนตัว</string>
+    <string name="security_account_hero_desc">เข้าสู่ระบบเพื่อสร้างโปรไฟล์นักศึกษา ตั้งค่าบัญชีรับเงิน VietQR และจัดการกลุ่มเชื่อมต่อ กระเป๋าส่วนตัวของคุณยังคงทำงานแบบออฟไลน์ได้ 100%</string>
+    <string name="security_account_google_btn">ดำเนินการต่อด้วย Google (OpenID)</string>
+    <string name="security_account_google_ready_hint">เข้าสู่ระบบแตะเดียวด้วยบัญชี Google (OpenID Connect)</string>
+    <string name="security_account_google_setup_hint">แตะเพื่อตรวจสอบการตั้งค่า Google OpenID ของเซิร์ฟเวอร์</string>
+    <string name="security_account_google_not_configured">ยังไม่ได้ตั้งค่า GOOGLE_WEB_CLIENT_ID ใน server/.env (ดู server/README.md)</string>
+    <string name="security_account_or_email">หรือใช้อีเมล</string>
+    <string name="security_account_login_tab">เข้าสู่ระบบ</string>
+    <string name="security_account_register_tab">สมัครสมาชิก</string>
+    <string name="security_account_display_name">ชื่อ-นามสกุล / ชื่อที่แสดง</string>
+    <string name="security_account_email_label">อีเมล (Gmail)</string>
+    <string name="security_account_password_label">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</string>
+    <string name="security_account_server_section">เซิร์ฟเวอร์ซิงก์กลุ่ม</string>
+    <string name="security_account_server_url_label">ที่อยู่เซิร์ฟเวอร์</string>
+    <string name="security_account_server_online">เซิร์ฟเวอร์พร้อมใช้งาน</string>
+    <string name="security_account_server_offline">เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</string>
+    <string name="security_account_server_hint">Emulator: http://10.0.2.2:3000 · มือถือจริง: IP Wi-Fi ของคอมพิวเตอร์</string>
+    <string name="security_account_test_server">ทดสอบ</string>
+    <string name="security_account_enable_push_prompt">เปิดการแจ้งเตือน Remote Push สำหรับกลุ่มเชื่อมต่อ</string>
+    <string name="security_account_enable_short">เปิด</string>
+    <string name="security_account_personal_info_title">ข้อมูลส่วนตัว</string>
+    <string name="security_account_phone_label">เบอร์โทรศัพท์ (ไม่บังคับ)</string>
+    <string name="security_account_school_label">มหาวิทยาลัย / คณะ (ไม่บังคับ)</string>
+    <string name="security_account_school_placeholder">เช่น HCMUS — วิทยาการคอมพิวเตอร์</string>
+    <string name="security_account_student_id_label">รหัสนักศึกษา (ไม่บังคับ)</string>
+    <string name="security_account_bio_label">แนะนำตัวสั้นๆ (ไม่บังคับ)</string>
+    <string name="security_account_bank_section_title">บัญชีธนาคาร VietQR</string>
+    <string name="security_account_bank_section_desc">ใช้สร้างรหัส VietQR อัตโนมัติเมื่อสมาชิกในกลุ่มเคลียร์ยอดให้คุณ</string>
+    <string name="security_account_bank_label">ธนาคาร (NAPAS)</string>
+    <string name="security_account_bank_number_label">เลขที่บัญชี</string>
+    <string name="security_account_bank_holder_label">ชื่อบัญชี (ภาษาอังกฤษ)</string>
+    <string name="security_account_save_profile_btn">บันทึกข้อมูลส่วนตัวและ VietQR</string>
+    <string name="security_account_logout_btn">ออกจากระบบ</string>
 </resources>

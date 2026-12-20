@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">オフラインメンバーに下のQRをスキャンして送金してもらい、その場で精算を確定します（任意のGmail領収書送信）。</string>
     <string name="group_sync_offline_settle_confirm_btn">その場で精算を確定</string>
     <string name="group_sync_waiting_online_payer">%1$sがアプリで送金・明細送信するのを待っています。</string>
+    <string name="group_sync_signin_required_title">連携グループを使うにはログイン</string>
+    <string name="group_sync_signin_required_desc">招待コード・QRの作成、リモートプッシュ通知、オンライン／オフラインメンバー管理には設定画面からのログインが必要です。ローカルグループは引き続きオフラインで利用できます。</string>
+    <string name="group_sync_go_to_settings_login">設定でログイン・プロフィール作成</string>
 </resources>

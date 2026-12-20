@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">Gute Disziplin</string>
     <string name="security_audit_grade_fair">Aufmerksamkeit nötig</string>
     <string name="security_audit_grade_needs_improvement">Ausgabenwarnung</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">Konto &amp; Profil</string>
+    <string name="security_menu_account_signed_out_subtitle">Nicht angemeldet · Tippen zum Anmelden &amp; Profil anlegen</string>
+    <string name="security_account_close">Schließen</string>
+    <string name="security_account_hero_label">Verknüpftes Konto (Optional)</string>
+    <string name="security_account_hero_title">Anmeldung &amp; Persönliches Profil</string>
+    <string name="security_account_hero_desc">Melden Sie sich an, um Ihr Studentenprofil, VietQR-Empfängerkonto und verknüpfte Gruppen zu verwalten. Ihre Geldbörse bleibt 100 % Offline-First.</string>
+    <string name="security_account_google_btn">Weiter mit Google (OpenID)</string>
+    <string name="security_account_google_ready_hint">Anmeldung mit einem Tipp über Google (OpenID Connect).</string>
+    <string name="security_account_google_setup_hint">Tippen, um die Google-OpenID-Konfiguration vom Server zu prüfen.</string>
+    <string name="security_account_google_not_configured">GOOGLE_WEB_CLIENT_ID fehlt noch in server/.env (siehe server/README.md).</string>
+    <string name="security_account_or_email">Oder mit E-Mail</string>
+    <string name="security_account_login_tab">Anmelden</string>
+    <string name="security_account_register_tab">Registrieren</string>
+    <string name="security_account_display_name">Vollständiger / Anzeigename</string>
+    <string name="security_account_email_label">E-Mail (Gmail)</string>
+    <string name="security_account_password_label">Passwort (mind. 6 Zeichen)</string>
+    <string name="security_account_server_section">Gruppen-Sync-Server</string>
+    <string name="security_account_server_url_label">Server-URL</string>
+    <string name="security_account_server_online">Server ist online</string>
+    <string name="security_account_server_offline">Server nicht erreichbar</string>
+    <string name="security_account_server_hint">Emulator: http://10.0.2.2:3000 · Handy: WLAN-IP des PCs</string>
+    <string name="security_account_test_server">Prüfen</string>
+    <string name="security_account_enable_push_prompt">Remote-Push-Meldungen für verknüpfte Gruppen aktivieren</string>
+    <string name="security_account_enable_short">Aktivieren</string>
+    <string name="security_account_personal_info_title">Persönliche Daten</string>
+    <string name="security_account_phone_label">Telefonnummer (optional)</string>
+    <string name="security_account_school_label">Universität / Fakultät (optional)</string>
+    <string name="security_account_school_placeholder">z. B. HCMUS — Informatik</string>
+    <string name="security_account_student_id_label">Matrikelnummer (optional)</string>
+    <string name="security_account_bio_label">Kurze Info (optional)</string>
+    <string name="security_account_bank_section_title">VietQR-Bankkonto</string>
+    <string name="security_account_bank_section_desc">Erzeugt automatisch Ihren VietQR-Code, wenn Gruppenmitglieder bei Ihnen begleichen.</string>
+    <string name="security_account_bank_label">Bank (NAPAS)</string>
+    <string name="security_account_bank_number_label">Kontonummer</string>
+    <string name="security_account_bank_holder_label">Kontoinhaber (ohne Akzente)</string>
+    <string name="security_account_save_profile_btn">Profil &amp; VietQR speichern</string>
+    <string name="security_account_logout_btn">Abmelden</string>
 </resources>

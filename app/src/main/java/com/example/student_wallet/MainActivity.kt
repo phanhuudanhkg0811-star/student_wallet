@@ -208,6 +208,7 @@ fun StudentWalletMainScreen(
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
+    var openSecurityAccountRequest by rememberSaveable { mutableIntStateOf(0) }
     var pendingTransactionDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -368,11 +369,17 @@ fun StudentWalletMainScreen(
                     onOpenVietQrPayment = {
                         navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }
                     },
+                    onOpenAccountSettings = {
+                        openSecurityAccountRequest++
+                        navigateToTab(AppRoutes.SECURITY)
+                    },
                 )
             }
             composable(AppRoutes.SECURITY) {
                 SecurityScreen(
                     isAppLocked = isAppLocked,
+                    openAccountPageRequest = openSecurityAccountRequest,
+                    onConsumeOpenAccountPage = { openSecurityAccountRequest = 0 },
                     onOpenAuditJournal = {
                         navController.navigate(AppRoutes.AUDIT_JOURNAL) { launchSingleTop = true }
                     },

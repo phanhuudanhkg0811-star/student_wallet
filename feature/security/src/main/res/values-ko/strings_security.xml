@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">양호한 습관</string>
     <string name="security_audit_grade_fair">관심 필요</string>
     <string name="security_audit_grade_needs_improvement">지출 주의</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">계정 및 프로필</string>
+    <string name="security_menu_account_signed_out_subtitle">로그인 안 됨 · 탭하여 로그인 및 개인 프로필 만들기</string>
+    <string name="security_account_close">닫기</string>
+    <string name="security_account_hero_label">연동 계정 (선택)</string>
+    <string name="security_account_hero_title">로그인 및 개인 프로필</string>
+    <string name="security_account_hero_desc">로그인하여 학생 프로필, VietQR 입금 계좌 및 연동 그룹을 관리하세요. 개인 지갑은 100% 오프라인 우선으로 작동합니다.</string>
+    <string name="security_account_google_btn">Google로 계속하기 (OpenID)</string>
+    <string name="security_account_google_ready_hint">Google 계정(OpenID Connect)으로 원탭 로그인합니다.</string>
+    <string name="security_account_google_setup_hint">탭하여 서버의 Google OpenID 설정을 확인합니다.</string>
+    <string name="security_account_google_not_configured">server/.env에 GOOGLE_WEB_CLIENT_ID가 설정되지 않았습니다 (server/README.md 참고).</string>
+    <string name="security_account_or_email">또는 이메일로 계속</string>
+    <string name="security_account_login_tab">로그인</string>
+    <string name="security_account_register_tab">회원가입</string>
+    <string name="security_account_display_name">이름 / 표시 이름</string>
+    <string name="security_account_email_label">이메일 (Gmail)</string>
+    <string name="security_account_password_label">비밀번호 (6자 이상)</string>
+    <string name="security_account_server_section">그룹 동기화 서버</string>
+    <string name="security_account_server_url_label">서버 주소</string>
+    <string name="security_account_server_online">서버 연결됨</string>
+    <string name="security_account_server_offline">서버에 연결할 수 없습니다</string>
+    <string name="security_account_server_hint">에뮬레이터: http://10.0.2.2:3000 · 실기기: PC Wi-Fi IP</string>
+    <string name="security_account_test_server">테스트</string>
+    <string name="security_account_enable_push_prompt">연동 그룹 원격 푸시 알림 켜기</string>
+    <string name="security_account_enable_short">켜기</string>
+    <string name="security_account_personal_info_title">개인 정보</string>
+    <string name="security_account_phone_label">전화번호 (선택)</string>
+    <string name="security_account_school_label">학교 / 학과 (선택)</string>
+    <string name="security_account_school_placeholder">예: HCMUS — 컴퓨터공학과</string>
+    <string name="security_account_student_id_label">학번 (선택)</string>
+    <string name="security_account_bio_label">간단한 소개 (선택)</string>
+    <string name="security_account_bank_section_title">VietQR 입금 은행 계좌</string>
+    <string name="security_account_bank_section_desc">다른 그룹 멤버가 정산할 때 자동으로 VietQR 코드를 생성합니다.</string>
+    <string name="security_account_bank_label">은행 (NAPAS)</string>
+    <string name="security_account_bank_number_label">계좌번호</string>
+    <string name="security_account_bank_holder_label">예금주명 (성조 없음)</string>
+    <string name="security_account_save_profile_btn">프로필 및 VietQR 저장</string>
+    <string name="security_account_logout_btn">로그아웃</string>
 </resources>

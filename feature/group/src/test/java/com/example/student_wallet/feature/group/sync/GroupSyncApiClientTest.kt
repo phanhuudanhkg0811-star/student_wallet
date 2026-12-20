@@ -1,5 +1,9 @@
 package com.example.student_wallet.feature.group.sync
 
+import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountSessionStore
+import com.example.student_wallet.core.account.BankProfile
+import com.example.student_wallet.core.account.LinkedAccountSession
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -27,16 +31,16 @@ class GroupSyncApiClientTest {
     @Test
     fun normalizeServerUrl_appliesDefaultsAndTrimsSlashes() {
         assertEquals(
-            LinkedSession.DEFAULT_SERVER_URL,
-            GroupSyncSessionStore.normalizeServerUrl("   "),
+            LinkedAccountSession.DEFAULT_SERVER_URL,
+            AccountSessionStore.normalizeServerUrl("   "),
         )
         assertEquals(
             "http://192.168.1.10:3000",
-            GroupSyncSessionStore.normalizeServerUrl("192.168.1.10:3000/"),
+            AccountSessionStore.normalizeServerUrl("192.168.1.10:3000/"),
         )
         assertEquals(
             "https://wallet-sync.onrender.com",
-            GroupSyncSessionStore.normalizeServerUrl("https://wallet-sync.onrender.com///"),
+            AccountSessionStore.normalizeServerUrl("https://wallet-sync.onrender.com///"),
         )
     }
 
@@ -262,7 +266,7 @@ class GroupSyncApiClientTest {
 
     @Test
     fun parseAuthConfigAndGoogleUserAndPushNotice_deserializeCorrectly() {
-        val cfg = GroupSyncApiClient.parseAuthConfig(
+        val cfg = AccountAuthApiClient.parseAuthConfig(
             JSONObject().apply {
                 put("googleOidcEnabled", true)
                 put("googleWebClientId", "12345.apps.googleusercontent.com")
@@ -273,18 +277,29 @@ class GroupSyncApiClientTest {
         assertEquals("12345.apps.googleusercontent.com", cfg.googleWebClientId)
         assertTrue(cfg.fcmEnabled)
 
-        val user = GroupSyncApiClient.parseUser(
+        val user = AccountAuthApiClient.parseUser(
             JSONObject().apply {
                 put("id", 9L)
                 put("email", "student@gmail.com")
                 put("displayName", "Student A")
                 put("authProvider", "google")
                 put("avatarUrl", "https://example.com/a.jpg")
+                put(
+                    "personalProfile",
+                    JSONObject().apply {
+                        put("phoneNumber", "0912345678")
+                        put("schoolName", "HCMUS")
+                        put("studentId", "24120224")
+                        put("bio", "Nam 2 CNTT")
+                    },
+                )
                 put("bankProfile", JSONObject())
             },
         )
         assertEquals("google", user.authProvider)
         assertEquals("https://example.com/a.jpg", user.avatarUrl)
+        assertEquals("HCMUS", user.personalProfile.schoolName)
+        assertEquals("24120224", user.personalProfile.studentId)
 
         val push = GroupSyncApiClient.parsePushNotice(
             JSONObject().apply {

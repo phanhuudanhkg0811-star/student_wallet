@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">Kỷ luật tốt</string>
     <string name="security_audit_grade_fair">Cần chú ý</string>
     <string name="security_audit_grade_needs_improvement">Cảnh báo chi tiêu</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">Tài khoản &amp; Hồ sơ</string>
+    <string name="security_menu_account_signed_out_subtitle">Chưa đăng nhập · Chạm để đăng nhập &amp; tạo hồ sơ cá nhân</string>
+    <string name="security_account_close">Đóng</string>
+    <string name="security_account_hero_label">Tài khoản liên kết (tùy chọn)</string>
+    <string name="security_account_hero_title">Đăng nhập &amp; Hồ sơ cá nhân</string>
+    <string name="security_account_hero_desc">Đăng nhập để tạo hồ sơ sinh viên, cài tài khoản nhận tiền VietQR và quản lý các nhóm liên kết. Ví cá nhân vẫn luôn hoạt động Offline-First.</string>
+    <string name="security_account_google_btn">Tiếp tục với Google (OpenID)</string>
+    <string name="security_account_google_ready_hint">Đăng nhập 1 chạm bằng tài khoản Google (OpenID Connect).</string>
+    <string name="security_account_google_setup_hint">Chạm để kết nối server và kiểm tra cấu hình Google OpenID Connect.</string>
+    <string name="security_account_google_not_configured">Server chưa cấu hình GOOGLE_WEB_CLIENT_ID trong server/.env (xem server/README.md).</string>
+    <string name="security_account_or_email">Hoặc dùng Email</string>
+    <string name="security_account_login_tab">Đăng nhập</string>
+    <string name="security_account_register_tab">Đăng ký</string>
+    <string name="security_account_display_name">Họ và tên hiển thị</string>
+    <string name="security_account_email_label">Email (Gmail)</string>
+    <string name="security_account_password_label">Mật khẩu (tối thiểu 6 ký tự)</string>
+    <string name="security_account_server_section">Server đồng bộ nhóm</string>
+    <string name="security_account_server_url_label">Địa chỉ Server</string>
+    <string name="security_account_server_online">Server đang hoạt động</string>
+    <string name="security_account_server_offline">Không kết nối được server</string>
+    <string name="security_account_server_hint">Emulator: http://10.0.2.2:3000 · Điện thoại thật: IP Wi-Fi máy tính</string>
+    <string name="security_account_test_server">Kiểm tra</string>
+    <string name="security_account_enable_push_prompt">Bật thông báo đẩy (Remote Push) cho nhóm liên kết</string>
+    <string name="security_account_enable_short">Bật</string>
+    <string name="security_account_personal_info_title">Thông tin cá nhân</string>
+    <string name="security_account_phone_label">Số điện thoại (tùy chọn)</string>
+    <string name="security_account_school_label">Trường / Khoa (tùy chọn)</string>
+    <string name="security_account_school_placeholder">VD: ĐH Khoa học Tự nhiên — CNTT</string>
+    <string name="security_account_student_id_label">Mã số sinh viên (tùy chọn)</string>
+    <string name="security_account_bio_label">Giới thiệu ngắn (tùy chọn)</string>
+    <string name="security_account_bank_section_title">Tài khoản ngân hàng VietQR</string>
+    <string name="security_account_bank_section_desc">Dùng để tự động sinh mã VietQR khi thành viên khác trong nhóm tất toán cho bạn.</string>
+    <string name="security_account_bank_label">Ngân hàng (NAPAS)</string>
+    <string name="security_account_bank_number_label">Số tài khoản</string>
+    <string name="security_account_bank_holder_label">Tên chủ tài khoản (không dấu)</string>
+    <string name="security_account_save_profile_btn">Lưu thông tin cá nhân &amp; VietQR</string>
+    <string name="security_account_logout_btn">Đăng xuất tài khoản</string>
 </resources>

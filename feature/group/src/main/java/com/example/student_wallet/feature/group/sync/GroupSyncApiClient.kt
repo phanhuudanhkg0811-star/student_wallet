@@ -1,5 +1,7 @@
 package com.example.student_wallet.feature.group.sync
 
+import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountSessionStore
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -15,116 +17,12 @@ class GroupSyncApiException(
 ) : IOException(message)
 
 /**
- * Lightweight zero-dependency REST client for the Student Wallet Node.js Linked Groups server.
+ * Lightweight zero-dependency REST client for Linked Groups, Hybrid Offline Guest members,
+ * 2-way VietQR settlements, and optional Offline Gmail receipts.
  */
 class GroupSyncApiClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-
-    suspend fun checkHealth(serverUrl: String): Boolean = withContext(ioDispatcher) {
-        val obj = requestJson(serverUrl, "GET", "/health")
-        obj.optString("status") == "ok"
-    }
-
-    suspend fun getAuthConfig(serverUrl: String): ServerAuthConfig = withContext(ioDispatcher) {
-        val obj = requestJson(serverUrl, "GET", "/api/auth/config")
-        parseAuthConfig(obj)
-    }
-
-    suspend fun loginWithGoogle(
-        serverUrl: String,
-        idToken: String,
-    ): AuthResponse = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            put("idToken", idToken.trim())
-        }
-        val obj = requestJson(serverUrl, "POST", "/api/auth/google", body = body)
-        AuthResponse(
-            token = obj.getString("token"),
-            user = parseUser(obj.getJSONObject("user")),
-        )
-    }
-
-    suspend fun registerPushToken(
-        serverUrl: String,
-        token: String,
-        fcmToken: String,
-        deviceLabel: String = "",
-    ) = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            put("fcmToken", fcmToken.trim())
-            put("platform", "android")
-            put("deviceLabel", deviceLabel.trim())
-        }
-        requestJson(serverUrl, "POST", "/api/auth/me/push-token", token = token, body = body)
-    }
-
-    suspend fun unregisterPushToken(
-        serverUrl: String,
-        token: String,
-        fcmToken: String,
-    ) = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            put("fcmToken", fcmToken.trim())
-        }
-        requestJson(serverUrl, "DELETE", "/api/auth/me/push-token", token = token, body = body)
-    }
-
-    suspend fun register(
-        serverUrl: String,
-        email: String,
-        password: String,
-        displayName: String,
-        bankProfile: BankProfile = BankProfile(),
-    ): AuthResponse = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            put("email", email.trim())
-            put("password", password)
-            put("displayName", displayName.trim())
-            put("bankBin", bankProfile.bankBin.trim())
-            put("bankName", bankProfile.bankName.trim())
-            put("accountNumber", bankProfile.accountNumber.trim())
-            put("accountName", bankProfile.accountName.trim())
-        }
-        val obj = requestJson(serverUrl, "POST", "/api/auth/register", body = body)
-        AuthResponse(
-            token = obj.getString("token"),
-            user = parseUser(obj.getJSONObject("user")),
-        )
-    }
-
-    suspend fun login(
-        serverUrl: String,
-        email: String,
-        password: String,
-    ): AuthResponse = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            put("email", email.trim())
-            put("password", password)
-        }
-        val obj = requestJson(serverUrl, "POST", "/api/auth/login", body = body)
-        AuthResponse(
-            token = obj.getString("token"),
-            user = parseUser(obj.getJSONObject("user")),
-        )
-    }
-
-    suspend fun updateBankProfile(
-        serverUrl: String,
-        token: String,
-        displayName: String,
-        bankProfile: BankProfile,
-    ): LinkedUser = withContext(ioDispatcher) {
-        val body = JSONObject().apply {
-            if (displayName.isNotBlank()) put("displayName", displayName.trim())
-            put("bankBin", bankProfile.bankBin.trim())
-            put("bankName", bankProfile.bankName.trim())
-            put("accountNumber", bankProfile.accountNumber.trim())
-            put("accountName", bankProfile.accountName.trim())
-        }
-        val obj = requestJson(serverUrl, "PUT", "/api/auth/me/bank-profile", token = token, body = body)
-        parseUser(obj.getJSONObject("user"))
-    }
 
     suspend fun listGroups(
         serverUrl: String,
@@ -371,7 +269,7 @@ class GroupSyncApiClient(
         token: String? = null,
         body: JSONObject? = null,
     ): JSONObject {
-        val base = GroupSyncSessionStore.normalizeServerUrl(serverUrl)
+        val base = AccountSessionStore.normalizeServerUrl(serverUrl)
         val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -417,36 +315,11 @@ class GroupSyncApiClient(
             return extracted.uppercase()
         }
 
-        internal fun parseBankProfile(obj: JSONObject?): BankProfile {
-            if (obj == null) return BankProfile()
-            return BankProfile(
-                bankBin = obj.optString("bankBin"),
-                bankName = obj.optString("bankName"),
-                accountNumber = obj.optString("accountNumber"),
-                accountName = obj.optString("accountName"),
-            )
-        }
-
-        internal fun parseAuthConfig(obj: JSONObject): ServerAuthConfig = ServerAuthConfig(
-            googleOidcEnabled = obj.optBoolean("googleOidcEnabled"),
-            googleWebClientId = obj.optString("googleWebClientId"),
-            fcmEnabled = obj.optBoolean("fcmEnabled"),
-        )
-
         internal fun parsePushNotice(obj: JSONObject): PushNoticeResult = PushNoticeResult(
             status = obj.optString("status"),
             targetedUsers = obj.optInt("targetedUsers"),
             deliveredTokens = obj.optInt("deliveredTokens"),
             detail = obj.optString("detail"),
-        )
-
-        internal fun parseUser(obj: JSONObject): LinkedUser = LinkedUser(
-            id = obj.getLong("id"),
-            email = obj.getString("email"),
-            displayName = obj.getString("displayName"),
-            bankProfile = parseBankProfile(obj.optJSONObject("bankProfile")),
-            authProvider = obj.optString("authProvider", "local"),
-            avatarUrl = obj.optString("avatarUrl"),
         )
 
         internal fun parseGroupSummary(obj: JSONObject): LinkedGroupSummary = LinkedGroupSummary(
@@ -476,7 +349,7 @@ class GroupSyncApiClient(
                     role = m.optString("role", "MEMBER"),
                     isCurrentUser = m.optBoolean("isCurrentUser"),
                     netBalance = m.optLong("netBalance"),
-                    bankProfile = parseBankProfile(m.optJSONObject("bankProfile")),
+                    bankProfile = AccountAuthApiClient.parseBankProfile(m.optJSONObject("bankProfile")),
                     isGuest = m.optBoolean("isGuest"),
                     contactEmail = m.optString("contactEmail"),
                 )
@@ -515,7 +388,7 @@ class GroupSyncApiClient(
                     toDisplayName = t.getString("toDisplayName"),
                     amount = t.getLong("amount"),
                     suggestedMemo = t.optString("suggestedMemo"),
-                    recipientBankProfile = parseBankProfile(t.optJSONObject("recipientBankProfile")),
+                    recipientBankProfile = AccountAuthApiClient.parseBankProfile(t.optJSONObject("recipientBankProfile")),
                     isCurrentUserDebtor = t.optBoolean("isCurrentUserDebtor"),
                     isCurrentUserCreditor = t.optBoolean("isCurrentUserCreditor"),
                     fromIsGuest = t.optBoolean("fromIsGuest"),

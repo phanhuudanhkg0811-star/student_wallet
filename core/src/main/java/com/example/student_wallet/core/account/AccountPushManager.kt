@@ -1,4 +1,4 @@
-package com.example.student_wallet.feature.group.sync
+package com.example.student_wallet.core.account
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -10,38 +10,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.example.student_wallet.feature.group.R
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlin.coroutines.resume
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * In-process event bus triggered by [GroupSyncFirebaseMessagingService] whenever a Remote Push arrives
- * so an active Linked Groups screen refreshes immediately without manual pull-to-refresh.
+ * Shared FCM Remote Push token sync & high-priority notification display manager.
+ * Safely degrades to a no-op when `google-services.json` is absent.
  */
-object GroupPushEventBus {
-    private val _events = MutableSharedFlow<GroupPushEvent>(extraBufferCapacity = 16)
-    val events: SharedFlow<GroupPushEvent> = _events.asSharedFlow()
-
-    fun emit(event: GroupPushEvent) {
-        _events.tryEmit(event)
-    }
-}
-
-/**
- * Manages Firebase Cloud Messaging (FCM) device token registration with the Student Wallet sync server
- * and displays high-priority Android notifications on channel [CHANNEL_ID].
- *
- * Safely degrades to a no-op when `google-services.json` is absent so offline/CI builds never crash.
- */
-class GroupPushManager(
-    private val context: Context,
-    private val sessionStore: GroupSyncSessionStore,
-    private val api: GroupSyncApiClient,
+class AccountPushManager(
+    context: Context,
+    private val sessionStore: AccountSessionStore,
+    private val authApi: AccountAuthApiClient,
 ) {
     private val appContext = context.applicationContext
 
@@ -57,7 +38,6 @@ class GroupPushManager(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    /** Fetches current FCM token (if Firebase is configured) and registers it for the logged-in account. */
     suspend fun syncDevicePushToken() {
         val session = sessionStore.session.value
         val authToken = session.token ?: return
@@ -65,7 +45,7 @@ class GroupPushManager(
 
         val fcmToken = fetchCurrentFcmToken() ?: return
         runCatching {
-            api.registerPushToken(
+            authApi.registerPushToken(
                 serverUrl = session.serverUrl,
                 token = authToken,
                 fcmToken = fcmToken,
@@ -75,7 +55,6 @@ class GroupPushManager(
         }
     }
 
-    /** Syncs a newly refreshed FCM token reported by [GroupSyncFirebaseMessagingService.onNewToken]. */
     suspend fun syncRefreshedToken(fcmToken: String) {
         val cleaned = fcmToken.trim()
         if (cleaned.isBlank()) return
@@ -83,7 +62,7 @@ class GroupPushManager(
         val session = sessionStore.session.value
         val authToken = session.token ?: return
         runCatching {
-            api.registerPushToken(
+            authApi.registerPushToken(
                 serverUrl = session.serverUrl,
                 token = authToken,
                 fcmToken = cleaned,
@@ -92,13 +71,12 @@ class GroupPushManager(
         }
     }
 
-    /** Removes the device FCM token on sign-out so the logged-out device stops receiving pushes. */
     suspend fun unregisterDevicePushToken() {
         val session = sessionStore.session.value
         val authToken = session.token ?: return
         val cached = sessionStore.getLastPushToken() ?: fetchCurrentFcmToken() ?: return
         runCatching {
-            api.unregisterPushToken(
+            authApi.unregisterPushToken(
                 serverUrl = session.serverUrl,
                 token = authToken,
                 fcmToken = cached,
@@ -110,10 +88,12 @@ class GroupPushManager(
         title: String,
         body: String,
         groupId: Long,
+        channelName: String,
+        channelDescription: String,
     ) {
         if (!hasNotificationPermission()) return
         val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
-        ensureChannel(manager)
+        ensureChannel(manager, channelName, channelDescription)
         if (!manager.areNotificationsEnabled()) return
 
         val launchIntent = appContext.packageManager
@@ -146,15 +126,18 @@ class GroupPushManager(
         manager.notify(notificationId, notification)
     }
 
-    private fun ensureChannel(manager: NotificationManager) {
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing != null) return
+    private fun ensureChannel(
+        manager: NotificationManager,
+        channelName: String,
+        channelDescription: String,
+    ) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            appContext.getString(R.string.group_sync_push_channel_name),
+            channelName,
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = appContext.getString(R.string.group_sync_push_channel_desc)
+            description = channelDescription
         }
         manager.createNotificationChannel(channel)
     }
@@ -163,6 +146,7 @@ class GroupPushManager(
         if (!isFirebaseConfigured()) return null
         return suspendCancellableCoroutine { cont ->
             runCatching {
+                @Suppress("DEPRECATION")
                 FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                     if (!cont.isActive) return@addOnCompleteListener
                     cont.resume(if (task.isSuccessful) task.result else null)

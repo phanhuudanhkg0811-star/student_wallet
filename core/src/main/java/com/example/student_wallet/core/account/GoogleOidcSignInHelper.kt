@@ -1,4 +1,4 @@
-package com.example.student_wallet.feature.group.sync
+package com.example.student_wallet.core.account
 
 import android.content.Context
 import androidx.credentials.CredentialManager

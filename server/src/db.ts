@@ -39,6 +39,10 @@ function initSchema(db: WalletDb): void {
       avatar_url TEXT NOT NULL DEFAULT '',
       is_guest INTEGER NOT NULL DEFAULT 0,
       contact_email TEXT NOT NULL DEFAULT '',
+      phone_number TEXT NOT NULL DEFAULT '',
+      school_name TEXT NOT NULL DEFAULT '',
+      student_id TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
       bank_bin TEXT NOT NULL DEFAULT '',
       bank_name TEXT NOT NULL DEFAULT '',
       account_number TEXT NOT NULL DEFAULT '',
@@ -173,6 +177,10 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "is_guest", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "users", "contact_email", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "phone_number", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "school_name", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "student_id", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "bio", "TEXT NOT NULL DEFAULT ''");
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL",
   );

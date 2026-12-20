@@ -1,31 +1,6 @@
 package com.example.student_wallet.feature.group.sync
 
-import com.example.student_wallet.core.domain.payment.VietQrBuilder
-
-data class BankProfile(
-    val bankBin: String = "",
-    val bankName: String = "",
-    val accountNumber: String = "",
-    val accountName: String = "",
-) {
-    val isConfigured: Boolean
-        get() = VietQrBuilder.isValidBankBin(bankBin) && VietQrBuilder.isValidAccountNumber(accountNumber)
-}
-
-data class LinkedUser(
-    val id: Long,
-    val email: String,
-    val displayName: String,
-    val bankProfile: BankProfile = BankProfile(),
-    val authProvider: String = "local",
-    val avatarUrl: String = "",
-)
-
-data class ServerAuthConfig(
-    val googleOidcEnabled: Boolean = false,
-    val googleWebClientId: String = "",
-    val fcmEnabled: Boolean = false,
-)
+import com.example.student_wallet.core.account.BankProfile
 
 data class PushNoticeResult(
     val status: String,
@@ -33,26 +8,6 @@ data class PushNoticeResult(
     val deliveredTokens: Int,
     val detail: String,
 )
-
-data class GroupPushEvent(
-    val groupId: Long,
-    val eventType: String,
-    val title: String,
-    val body: String,
-    val receivedAt: Long = System.currentTimeMillis(),
-)
-
-data class LinkedSession(
-    val serverUrl: String = DEFAULT_SERVER_URL,
-    val token: String? = null,
-    val user: LinkedUser? = null,
-) {
-    val isLoggedIn: Boolean get() = !token.isNullOrBlank() && user != null
-
-    companion object {
-        const val DEFAULT_SERVER_URL = "http://10.0.2.2:3000"
-    }
-}
 
 data class LinkedGroupSummary(
     val id: Long,
@@ -187,11 +142,6 @@ data class EmailNoticeResult(
     val recipient: String,
     val detail: String,
     val verificationHash: String = "",
-)
-
-data class AuthResponse(
-    val token: String,
-    val user: LinkedUser,
 )
 
 data class SettlementSubmitResponse(

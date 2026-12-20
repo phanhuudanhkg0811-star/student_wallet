@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">良好</string>
     <string name="security_audit_grade_fair">要注意</string>
     <string name="security_audit_grade_needs_improvement">支出警戒</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">アカウントとプロフィール</string>
+    <string name="security_menu_account_signed_out_subtitle">未ログイン · タップしてログイン・プロフィール作成</string>
+    <string name="security_account_close">閉じる</string>
+    <string name="security_account_hero_label">連携アカウント (任意)</string>
+    <string name="security_account_hero_title">ログインとプロフィール</string>
+    <string name="security_account_hero_desc">ログインすると学生プロフィールの作成、VietQR受取口座の登録、連携グループの管理ができます。個人ウォレットはオフライン優先のまま動作します。</string>
+    <string name="security_account_google_btn">Googleで続ける (OpenID)</string>
+    <string name="security_account_google_ready_hint">Googleアカウント (OpenID Connect) でワンタップログイン。</string>
+    <string name="security_account_google_setup_hint">タップしてサーバーのGoogle OpenID設定を確認します。</string>
+    <string name="security_account_google_not_configured">server/.env に GOOGLE_WEB_CLIENT_ID が未設定です (server/README.md を参照)。</string>
+    <string name="security_account_or_email">またはメールで続行</string>
+    <string name="security_account_login_tab">ログイン</string>
+    <string name="security_account_register_tab">新規登録</string>
+    <string name="security_account_display_name">氏名 / 表示名</string>
+    <string name="security_account_email_label">メール (Gmail)</string>
+    <string name="security_account_password_label">パスワード (6文字以上)</string>
+    <string name="security_account_server_section">グループ同期サーバー</string>
+    <string name="security_account_server_url_label">サーバーURL</string>
+    <string name="security_account_server_online">サーバー接続OK</string>
+    <string name="security_account_server_offline">サーバーに接続できません</string>
+    <string name="security_account_server_hint">エミュレータ: http://10.0.2.2:3000 · 実機: PCのWi-Fi IP</string>
+    <string name="security_account_test_server">テスト</string>
+    <string name="security_account_enable_push_prompt">連携グループのリモートプッシュ通知を有効にする</string>
+    <string name="security_account_enable_short">有効化</string>
+    <string name="security_account_personal_info_title">個人情報</string>
+    <string name="security_account_phone_label">電話番号 (任意)</string>
+    <string name="security_account_school_label">大学・学部 (任意)</string>
+    <string name="security_account_school_placeholder">例: HCMUS — 情報工学部</string>
+    <string name="security_account_student_id_label">学籍番号 (任意)</string>
+    <string name="security_account_bio_label">自己紹介 (任意)</string>
+    <string name="security_account_bank_section_title">VietQR受取銀行口座</string>
+    <string name="security_account_bank_section_desc">グループメンバーがあなたに精算するとき、自動でVietQRコードを生成します。</string>
+    <string name="security_account_bank_label">銀行 (NAPAS)</string>
+    <string name="security_account_bank_number_label">口座番号</string>
+    <string name="security_account_bank_holder_label">口座名義 (半角英字)</string>
+    <string name="security_account_save_profile_btn">プロフィールとVietQRを保存</string>
+    <string name="security_account_logout_btn">ログアウト</string>
 </resources>

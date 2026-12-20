@@ -268,4 +268,43 @@
     <string name="security_audit_grade_good">自律良好</string>
     <string name="security_audit_grade_fair">需留意</string>
     <string name="security_audit_grade_needs_improvement">消费预警</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">账号与个人资料</string>
+    <string name="security_menu_account_signed_out_subtitle">未登录 · 点击登录并创建个人资料</string>
+    <string name="security_account_close">关闭</string>
+    <string name="security_account_hero_label">互联账号（可选）</string>
+    <string name="security_account_hero_title">登录与个人资料</string>
+    <string name="security_account_hero_desc">登录后可完善学生个人资料、设置 VietQR 收款账户并管理互联群组。个人钱包始终保持离线优先。</string>
+    <string name="security_account_google_btn">使用 Google 继续 (OpenID)</string>
+    <string name="security_account_google_ready_hint">使用 Google 账号（OpenID Connect）一键登录。</string>
+    <string name="security_account_google_setup_hint">点击检测服务器的 Google OpenID Connect 配置。</string>
+    <string name="security_account_google_not_configured">server/.env 尚未配置 GOOGLE_WEB_CLIENT_ID（详见 server/README.md）。</string>
+    <string name="security_account_or_email">或使用邮箱</string>
+    <string name="security_account_login_tab">登录</string>
+    <string name="security_account_register_tab">注册</string>
+    <string name="security_account_display_name">姓名 / 显示名称</string>
+    <string name="security_account_email_label">邮箱 (Gmail)</string>
+    <string name="security_account_password_label">密码（至少 6 位）</string>
+    <string name="security_account_server_section">群组同步服务器</string>
+    <string name="security_account_server_url_label">服务器地址</string>
+    <string name="security_account_server_online">服务器在线</string>
+    <string name="security_account_server_offline">无法连接到服务器</string>
+    <string name="security_account_server_hint">模拟器：http://10.0.2.2:3000 · 真机：电脑局域网 Wi-Fi IP</string>
+    <string name="security_account_test_server">检测</string>
+    <string name="security_account_enable_push_prompt">开启互联群组远程推送通知 (Remote Push)</string>
+    <string name="security_account_enable_short">开启</string>
+    <string name="security_account_personal_info_title">个人信息</string>
+    <string name="security_account_phone_label">手机号（可选）</string>
+    <string name="security_account_school_label">学校 / 院系（可选）</string>
+    <string name="security_account_school_placeholder">例如：HCMUS — 计算机科学</string>
+    <string name="security_account_student_id_label">学号（可选）</string>
+    <string name="security_account_bio_label">个人简介（可选）</string>
+    <string name="security_account_bank_section_title">VietQR 收款银行账户</string>
+    <string name="security_account_bank_section_desc">群成员向您结算时，应用将自动生成您的 VietQR 二维码。</string>
+    <string name="security_account_bank_label">银行 (NAPAS)</string>
+    <string name="security_account_bank_number_label">银行账号</string>
+    <string name="security_account_bank_holder_label">开户名（无音调拼音/英文）</string>
+    <string name="security_account_save_profile_btn">保存个人资料与 VietQR</string>
+    <string name="security_account_logout_btn">退出登录</string>
 </resources>

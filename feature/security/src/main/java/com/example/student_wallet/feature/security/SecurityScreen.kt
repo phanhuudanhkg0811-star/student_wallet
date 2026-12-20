@@ -93,6 +93,9 @@ import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
+import com.example.student_wallet.feature.security.ui.AccountSettingsPage
+import com.example.student_wallet.feature.security.ui.AccountSettingsUiState
+import com.example.student_wallet.feature.security.ui.AccountSettingsViewModel
 import com.example.student_wallet.feature.security.ui.AppLockSettingsCard
 import com.example.student_wallet.feature.security.ui.BackupCreateSheet
 import com.example.student_wallet.feature.security.ui.BackupRestoreCard
@@ -123,10 +126,14 @@ import java.io.File
 fun SecurityScreen(
     modifier: Modifier = Modifier,
     onOpenAuditJournal: () -> Unit = {},
+    openAccountPageRequest: Int = 0,
+    onConsumeOpenAccountPage: () -> Unit = {},
     viewModel: SecurityViewModel = koinViewModel(),
+    accountViewModel: AccountSettingsViewModel = koinViewModel(),
     isAppLocked: Boolean = false,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val accountUiState by accountViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
@@ -215,8 +222,18 @@ fun SecurityScreen(
         }
     }
 
+    LaunchedEffect(accountViewModel) {
+        accountViewModel.messages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     SecurityContent(
         uiState = uiState,
+        accountUiState = accountUiState,
+        accountViewModel = accountViewModel,
+        openAccountPageRequest = openAccountPageRequest,
+        onConsumeOpenAccountPage = onConsumeOpenAccountPage,
         biometricAvailability = biometricAvailability,
         onIntent = viewModel::onIntent,
         onOpenAuditJournal = onOpenAuditJournal,
@@ -290,11 +307,21 @@ internal fun SecurityContent(
     onOpenAuditJournal: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    accountUiState: AccountSettingsUiState = AccountSettingsUiState(),
+    accountViewModel: AccountSettingsViewModel? = null,
+    openAccountPageRequest: Int = 0,
+    onConsumeOpenAccountPage: () -> Unit = {},
     onPinWidgetClick: () -> Unit = {},
     onQuickAddTestClick: () -> Unit = {},
     isAppLocked: Boolean = false,
 ) {
     var page by rememberSaveable { mutableStateOf(WalletSettingsPage.OVERVIEW) }
+    LaunchedEffect(openAccountPageRequest) {
+        if (openAccountPageRequest > 0) {
+            page = WalletSettingsPage.ACCOUNT
+            onConsumeOpenAccountPage()
+        }
+    }
     val darkTheme = when (uiState.settings.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -334,6 +361,7 @@ internal fun SecurityContent(
                                 darkTheme = darkTheme,
                                 currency = uiState.settings.currency,
                                 language = uiState.settings.language,
+                                accountSession = accountUiState.session,
                                 onToggleDarkTheme = { enabled ->
                                     onIntent(SecurityIntent.SelectTheme(if (enabled) ThemeMode.DARK else ThemeMode.LIGHT))
                                 },
@@ -341,6 +369,14 @@ internal fun SecurityContent(
                                 onOpenAuditJournal = onOpenAuditJournal,
                                 onOpen = { page = it },
                             )
+                        }
+                        WalletSettingsPage.ACCOUNT -> item {
+                            if (accountViewModel != null) {
+                                AccountSettingsPage(
+                                    uiState = accountUiState,
+                                    viewModel = accountViewModel,
+                                )
+                            }
                         }
                         WalletSettingsPage.LANGUAGE -> item {
                             LanguageSettingsPage(

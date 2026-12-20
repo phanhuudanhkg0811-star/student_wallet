@@ -1,12 +1,6 @@
 package com.example.student_wallet.feature.group.sync
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,39 +17,33 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,11 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.components.FinoraCard
@@ -75,18 +62,17 @@ import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.R
 import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTOM_CLEARANCE
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun LinkedGroupWorkspace(
     uiState: GroupSyncUiState,
     viewModel: GroupSyncViewModel,
     isAppLocked: Boolean,
+    onOpenAccountSettings: () -> Unit,
     onShowLocalMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var showBankSheet by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
     var showInviteQr by remember { mutableStateOf(false) }
@@ -128,36 +114,8 @@ internal fun LinkedGroupWorkspace(
         val detail = uiState.selectedDetail
         when {
             !uiState.session.isLoggedIn -> {
-                val scope = rememberCoroutineScope()
-                LinkedAuthScreen(
-                    serverUrl = uiState.session.serverUrl,
-                    serverOnline = uiState.serverOnline,
-                    authConfig = uiState.authConfig,
-                    isLoading = uiState.isLoading,
-                    onLoadServerConfig = viewModel::loadServerConfig,
-                    onTestConnection = viewModel::testConnection,
-                    onGoogleOidcClick = { url ->
-                        scope.launch {
-                            val webClientId = uiState.authConfig.googleWebClientId.ifBlank {
-                                viewModel.resolveGoogleWebClientId(url).orEmpty()
-                            }
-                            if (webClientId.isBlank()) {
-                                viewModel.reportUiError(
-                                    context.getString(R.string.group_sync_google_not_configured),
-                                )
-                                return@launch
-                            }
-                            when (val res = GoogleOidcSignInHelper.requestGoogleIdToken(context, webClientId)) {
-                                is GoogleOidcResult.Success -> viewModel.loginWithGoogle(url, res.idToken)
-                                GoogleOidcResult.Cancelled -> Unit
-                                is GoogleOidcResult.Error -> viewModel.reportUiError(res.message)
-                            }
-                        }
-                    },
-                    onLogin = viewModel::login,
-                    onRegister = { url, email, pass, name ->
-                        viewModel.register(url, email, pass, name, BankProfile())
-                    },
+                LinkedSignInRequiredContent(
+                    onOpenAccountSettings = onOpenAccountSettings,
                 )
             }
 
@@ -187,9 +145,7 @@ internal fun LinkedGroupWorkspace(
                     currency = uiState.currency,
                     isLoading = uiState.isLoading,
                     onRefresh = viewModel::refreshGroups,
-                    onEditBankProfile = { showBankSheet = true },
-                    onEnablePushNotifications = viewModel::onNotificationPermissionGranted,
-                    onLogout = viewModel::logout,
+                    onOpenAccountSettings = onOpenAccountSettings,
                     onCreateGroup = { showCreateDialog = true },
                     onJoinGroup = { showJoinDialog = true },
                     onOpenGroup = viewModel::openGroupDetail,
@@ -199,20 +155,6 @@ internal fun LinkedGroupWorkspace(
     }
 
     if (!isAppLocked) {
-        val currentUser = uiState.session.user
-        if (showBankSheet && currentUser != null) {
-            BankProfileSheet(
-                currentName = currentUser.displayName,
-                currentProfile = currentUser.bankProfile,
-                isBusy = uiState.isLoading,
-                onDismiss = { showBankSheet = false },
-                onSave = { name, profile ->
-                    showBankSheet = false
-                    viewModel.updateBankProfile(name, profile)
-                },
-            )
-        }
-
         if (showCreateDialog) {
             CreateLinkedGroupDialog(
                 isBusy = uiState.isLoading,
@@ -347,95 +289,57 @@ internal fun LinkedGroupWorkspace(
     }
 }
 
+/**
+ * Clean, single-action prompt when the user visits Linked (Online) groups without signing in yet.
+ * Sign-in and Personal Profile live centrally in Settings -> Account.
+ */
 @Composable
-private fun LinkedAuthScreen(
-    serverUrl: String,
-    serverOnline: Boolean?,
-    authConfig: ServerAuthConfig,
-    isLoading: Boolean,
-    onLoadServerConfig: (String) -> Unit,
-    onTestConnection: (String) -> Unit,
-    onGoogleOidcClick: (serverUrl: String) -> Unit,
-    onLogin: (serverUrl: String, email: String, password: String) -> Unit,
-    onRegister: (serverUrl: String, email: String, password: String, displayName: String) -> Unit,
+private fun LinkedSignInRequiredContent(
+    onOpenAccountSettings: () -> Unit,
 ) {
-    var urlInput by rememberSaveable(serverUrl) { mutableStateOf(serverUrl) }
-    var isRegister by rememberSaveable { mutableStateOf(false) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var displayName by rememberSaveable { mutableStateOf("") }
-
-    LaunchedEffect(serverUrl) {
-        onLoadServerConfig(serverUrl)
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = 12.dp,
             bottom = GROUP_SCROLL_BOTTOM_CLEARANCE,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.CloudDone, null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = stringResource(R.string.group_sync_auth_title),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            FinoraCard(cornerRadius = 22.dp, contentPadding = PaddingValues(20.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ManageAccounts,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .padding(14.dp)
+                                .size(34.dp),
                         )
                     }
                     Text(
-                        text = stringResource(R.string.group_sync_auth_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(R.string.group_sync_signin_required_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = stringResource(R.string.group_sync_signin_required_desc),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it },
-                        label = { Text(stringResource(R.string.group_sync_server_url_label)) },
-                        placeholder = { Text("http://192.168.1.x:3000") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = when (serverOnline) {
-                                true -> stringResource(R.string.group_sync_server_online)
-                                false -> stringResource(R.string.group_sync_server_offline)
-                                null -> stringResource(R.string.group_sync_server_hint)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when (serverOnline) {
-                                true -> MaterialTheme.colorScheme.primary
-                                false -> MaterialTheme.colorScheme.error
-                                null -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { onTestConnection(urlInput) }, enabled = !isLoading) {
-                            Text(stringResource(R.string.group_sync_test_server))
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { onGoogleOidcClick(urlInput) },
-                        enabled = !isLoading,
+                        onClick = onOpenAccountSettings,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -444,105 +348,8 @@ private fun LinkedAuthScreen(
                         Icon(Icons.Rounded.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.group_sync_google_oidc_btn),
+                            text = stringResource(R.string.group_sync_go_to_settings_login),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        )
-                    }
-                    Text(
-                        text = stringResource(
-                            if (authConfig.googleOidcEnabled) {
-                                R.string.group_sync_google_oidc_ready_hint
-                            } else {
-                                R.string.group_sync_google_oidc_setup_hint
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HorizontalDivider(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.group_sync_or_email_divider),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f))
-            }
-        }
-
-        item {
-            SlidingSegmentedPill(
-                items = listOf(false, true),
-                selectedItem = isRegister,
-                labelProvider = { registerTab ->
-                    stringResource(
-                        if (registerTab) R.string.group_sync_register_tab else R.string.group_sync_login_tab,
-                    )
-                },
-                onSelect = { isRegister = it },
-            )
-        }
-
-        item {
-            FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (isRegister) {
-                        OutlinedTextField(
-                            value = displayName,
-                            onValueChange = { displayName = it },
-                            label = { Text(stringResource(R.string.group_sync_display_name)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                        )
-                    }
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text(stringResource(R.string.group_sync_email_label)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.group_sync_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                    Button(
-                        onClick = {
-                            if (isRegister) {
-                                onRegister(urlInput, email, password, displayName)
-                            } else {
-                                onLogin(urlInput, email, password)
-                            }
-                        },
-                        enabled = !isLoading && email.isNotBlank() && password.length >= 6 &&
-                            (!isRegister || displayName.isNotBlank()),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isRegister) R.string.group_sync_register_tab else R.string.group_sync_login_tab,
-                            ),
                         )
                     }
                 }
@@ -553,38 +360,18 @@ private fun LinkedAuthScreen(
 
 @Composable
 private fun LinkedGroupsHubContent(
-    session: LinkedSession,
+    session: LinkedAccountSession,
     groups: List<LinkedGroupSummary>,
     currency: CurrencyOption,
     isLoading: Boolean,
     onRefresh: () -> Unit,
-    onEditBankProfile: () -> Unit,
-    onEnablePushNotifications: () -> Unit,
-    onLogout: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
     onCreateGroup: () -> Unit,
     onJoinGroup: () -> Unit,
     onOpenGroup: (Long) -> Unit,
 ) {
     val user = session.user ?: return
     val finColors = MaterialTheme.financeColors
-    val context = LocalContext.current
-    var pushGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    val pushPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        pushGranted = granted
-        if (granted) {
-            onEnablePushNotifications()
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -597,7 +384,11 @@ private fun LinkedGroupsHubContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
+            FinoraCard(
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(14.dp),
+                onClick = onOpenAccountSettings,
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -627,17 +418,24 @@ private fun LinkedGroupsHubContent(
                                 }
                             }
                             Text(
-                                text = user.email,
+                                text = user.personalProfile.schoolName
+                                    .takeIf { it.isNotBlank() }
+                                    ?.let { "${user.email} · $it" }
+                                    ?: user.email,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         IconButton(onClick = onRefresh, enabled = !isLoading) {
                             Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.group_sync_refresh))
                         }
-                        IconButton(onClick = onLogout) {
-                            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = stringResource(R.string.group_sync_logout))
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -648,7 +446,7 @@ private fun LinkedGroupsHubContent(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onEditBankProfile),
+                            .clickable(onClick = onOpenAccountSettings),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -670,35 +468,6 @@ private fun LinkedGroupsHubContent(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                        }
-                    }
-                    if (!pushGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = stringResource(R.string.group_sync_enable_push_prompt),
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                                Text(
-                                    text = stringResource(R.string.group_sync_enable_short),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
                         }
                     }
                 }
@@ -757,6 +526,7 @@ private fun LinkedGroupsHubContent(
                             text = stringResource(R.string.group_sync_empty_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }

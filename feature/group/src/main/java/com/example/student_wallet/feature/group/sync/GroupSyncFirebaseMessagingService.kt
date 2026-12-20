@@ -1,5 +1,9 @@
 package com.example.student_wallet.feature.group.sync
 
+import com.example.student_wallet.core.account.AccountPushEvent
+import com.example.student_wallet.core.account.AccountPushEventBus
+import com.example.student_wallet.core.account.AccountPushManager
+import com.example.student_wallet.feature.group.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
@@ -10,13 +14,13 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 /**
- * Receives Firebase Cloud Messaging (FCM) Remote Push notifications for Linked Online Groups:
- * new members, shared expenses, incoming settlement proof to confirm, and confirmation/rejection updates.
+ * Receives Firebase Cloud Messaging (FCM) Remote Push notifications for Linked Online Groups.
  */
 class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Deprecated("Overrides FirebaseMessagingService.onNewToken")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         val pushManager = resolvePushManager() ?: return
@@ -41,9 +45,11 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
             title = title,
             body = body,
             groupId = groupId,
+            channelName = getString(R.string.group_sync_push_channel_name),
+            channelDescription = getString(R.string.group_sync_push_channel_desc),
         )
-        GroupPushEventBus.emit(
-            GroupPushEvent(
+        AccountPushEventBus.emit(
+            AccountPushEvent(
                 groupId = groupId,
                 eventType = eventType,
                 title = title,
@@ -57,7 +63,7 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
         super.onDestroy()
     }
 
-    private fun resolvePushManager(): GroupPushManager? = runCatching {
-        GlobalContext.getOrNull()?.get<GroupPushManager>()
+    private fun resolvePushManager(): AccountPushManager? = runCatching {
+        GlobalContext.getOrNull()?.get<AccountPushManager>()
     }.getOrNull()
 }

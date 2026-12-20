@@ -90,19 +90,26 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     const anToken = anAuth.data.token as string;
     const anId = anAuth.data.user.id as number;
 
-    // 4. An sets VietQR bank profile & registers FCM push token
-    const bankUpdate = await apiJson(baseUrl, "/api/auth/me/bank-profile", {
+    // 4. An updates full personal profile & VietQR bank profile + registers FCM push token
+    const profileUpdate = await apiJson(baseUrl, "/api/auth/me/profile", {
       method: "PUT",
       token: anToken,
       body: {
+        displayName: "Nguyen Van An",
+        phoneNumber: "0912345678",
+        schoolName: "HCMUS - CNTT",
+        studentId: "24120224",
+        bio: "Sinh vien nam 2",
         bankBin: "970436",
         bankName: "Vietcombank",
         accountNumber: "1029384756",
         accountName: "NGUYEN VAN AN",
       },
     });
-    assert.equal(bankUpdate.status, 200);
-    assert.equal(bankUpdate.data.user.bankProfile.bankBin, "970436");
+    assert.equal(profileUpdate.status, 200);
+    assert.equal(profileUpdate.data.user.bankProfile.bankBin, "970436");
+    assert.equal(profileUpdate.data.user.personalProfile.schoolName, "HCMUS - CNTT");
+    assert.equal(profileUpdate.data.user.personalProfile.studentId, "24120224");
 
     const anPushReg = await apiJson(baseUrl, "/api/auth/me/push-token", {
       method: "POST",

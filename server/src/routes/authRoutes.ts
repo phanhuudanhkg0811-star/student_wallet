@@ -17,6 +17,10 @@ const registerSchema = z.object({
   email: z.string().trim().email("Email không hợp lệ.").max(120),
   password: z.string().min(6, "Mật khẩu cần tối thiểu 6 ký tự.").max(100),
   displayName: z.string().trim().min(1, "Vui lòng nhập tên hiển thị.").max(60),
+  phoneNumber: z.string().trim().max(30).optional().default(""),
+  schoolName: z.string().trim().max(120).optional().default(""),
+  studentId: z.string().trim().max(40).optional().default(""),
+  bio: z.string().trim().max(200).optional().default(""),
   bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số.").optional().default(""),
   bankName: z.string().trim().max(60).optional().default(""),
   accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ.").optional().default(""),
@@ -40,6 +44,18 @@ const bankProfileSchema = z.object({
   accountName: z.string().trim().max(60),
 });
 
+const fullProfileSchema = z.object({
+  displayName: z.string().trim().min(1, "Vui lòng nhập tên hiển thị.").max(60),
+  phoneNumber: z.string().trim().max(30).optional().default(""),
+  schoolName: z.string().trim().max(120).optional().default(""),
+  studentId: z.string().trim().max(40).optional().default(""),
+  bio: z.string().trim().max(200).optional().default(""),
+  bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số.").optional().default(""),
+  bankName: z.string().trim().max(60).optional().default(""),
+  accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ.").optional().default(""),
+  accountName: z.string().trim().max(60).optional().default(""),
+});
+
 const pushTokenSchema = z.object({
   fcmToken: z.string().trim().min(10, "FCM token không hợp lệ.").max(512),
   platform: z.enum(["android", "ios", "web"]).optional().default("android"),
@@ -58,6 +74,10 @@ export interface UserRow {
   auth_provider: string;
   google_sub: string | null;
   avatar_url: string;
+  phone_number: string;
+  school_name: string;
+  student_id: string;
+  bio: string;
   bank_bin: string;
   bank_name: string;
   account_number: string;
@@ -66,7 +86,7 @@ export interface UserRow {
 }
 
 const PUBLIC_USER_COLUMNS =
-  "id, email, display_name, auth_provider, google_sub, avatar_url, bank_bin, bank_name, account_number, account_name, created_at";
+  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at";
 
 export function toPublicUser(row: Omit<UserRow, "password_hash">) {
   return {
@@ -75,6 +95,12 @@ export function toPublicUser(row: Omit<UserRow, "password_hash">) {
     displayName: String(row.display_name),
     authProvider: String(row.auth_provider || "local"),
     avatarUrl: String(row.avatar_url || ""),
+    personalProfile: {
+      phoneNumber: String(row.phone_number || ""),
+      schoolName: String(row.school_name || ""),
+      studentId: String(row.student_id || ""),
+      bio: String(row.bio || ""),
+    },
     bankProfile: {
       bankBin: String(row.bank_bin || ""),
       bankName: String(row.bank_name || ""),
@@ -192,13 +218,18 @@ export function createAuthRouter(
     const now = Date.now();
     const result = db
       .prepare(
-        `INSERT INTO users (email, password_hash, display_name, auth_provider, bank_bin, bank_name, account_number, account_name, created_at)
-         VALUES (?, ?, ?, 'local', ?, ?, ?, ?, ?)`,
+        `INSERT INTO users
+         (email, password_hash, display_name, auth_provider, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at)
+         VALUES (?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         email,
         passwordHash,
         parsed.data.displayName,
+        parsed.data.phoneNumber,
+        parsed.data.schoolName,
+        parsed.data.studentId,
+        parsed.data.bio,
         parsed.data.bankBin,
         parsed.data.bankName,
         parsed.data.accountNumber,
@@ -246,6 +277,52 @@ export function createAuthRouter(
       return;
     }
     res.json({ user: toPublicUser(row) });
+  });
+
+  // Update complete personal profile + VietQR bank profile from Settings -> Account
+  router.put("/me/profile", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = fullProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin hồ sơ không hợp lệ." });
+      return;
+    }
+
+    const exists = db.prepare("SELECT 1 FROM users WHERE id = ?").get(req.auth!.userId);
+    if (!exists) {
+      res.status(404).json({ error: "Không tìm thấy tài khoản." });
+      return;
+    }
+
+    db.prepare(
+      `UPDATE users
+       SET display_name = ?,
+           phone_number = ?,
+           school_name = ?,
+           student_id = ?,
+           bio = ?,
+           bank_bin = ?,
+           bank_name = ?,
+           account_number = ?,
+           account_name = ?
+       WHERE id = ?`,
+    ).run(
+      parsed.data.displayName,
+      parsed.data.phoneNumber,
+      parsed.data.schoolName,
+      parsed.data.studentId,
+      parsed.data.bio,
+      parsed.data.bankBin,
+      parsed.data.bankName,
+      parsed.data.accountNumber,
+      parsed.data.accountName,
+      req.auth!.userId,
+    );
+
+    const updated = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+      .get(req.auth!.userId) as unknown as Omit<UserRow, "password_hash">;
+
+    res.json({ user: toPublicUser(updated) });
   });
 
   router.put("/me/bank-profile", requireAuth, (req: AuthenticatedRequest, res) => {

@@ -314,4 +314,7 @@
     <string name="group_sync_offline_settle_desc">Cho thành viên Offline quét mã QR bên dưới để chuyển ngay, sau đó bạn bấm xác nhận tại chỗ (có thể gửi biên nhận về Gmail tùy chọn).</string>
     <string name="group_sync_offline_settle_confirm_btn">Xác nhận tất toán tại chỗ</string>
     <string name="group_sync_waiting_online_payer">Đang chờ %1$s thanh toán &amp; gửi biên lai trên ứng dụng.</string>
+    <string name="group_sync_signin_required_title">Đăng nhập để dùng nhóm liên kết</string>
+    <string name="group_sync_signin_required_desc">Chủ nhóm cần đăng nhập trong Cài đặt để tạo mã mời, chia sẻ QR, bật Remote Push và thêm thành viên Online / Offline. Nhóm cục bộ (Offline) vẫn hoạt động độc lập không cần đăng nhập.</string>
+    <string name="group_sync_go_to_settings_login">Đăng nhập &amp; tạo hồ sơ trong Cài đặt</string>
 </resources>
