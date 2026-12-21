@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.group.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,6 +71,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -86,16 +90,19 @@ import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.motion.AnimatedMetricText
+import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.ArchiveGroupConfirmState
 import com.example.student_wallet.feature.group.DeleteGroupConfirmState
 import com.example.student_wallet.feature.group.GroupDetailTab
 import com.example.student_wallet.feature.group.GroupIntent
+import com.example.student_wallet.feature.group.RemoveMemberConfirmState
 import com.example.student_wallet.feature.group.GroupUiState
 import com.example.student_wallet.feature.group.R
 import com.example.student_wallet.feature.group.ui.components.GROUP_SCROLL_BOTTOM_CLEARANCE
 import com.example.student_wallet.feature.group.ui.components.GroupEmptyState
+import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.GroupSettlementDial
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
@@ -103,6 +110,7 @@ import com.example.student_wallet.feature.group.ui.components.formatMemberDispla
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
 import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
+import com.example.student_wallet.feature.group.ui.components.sortedByBalancePosition
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -129,7 +137,7 @@ fun GroupDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
@@ -197,11 +205,10 @@ fun GroupDetailScreen(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                if (group.isArchived) {
-                                    stringResource(R.string.group_menu_unarchive_group)
-                                } else {
-                                    stringResource(R.string.group_menu_archive_group)
-                                },
+                                stringResource(
+                                    if (group.isArchived) R.string.group_menu_unarchive_group
+                                    else R.string.group_menu_archive_group,
+                                ),
                             )
                         },
                         leadingIcon = {
@@ -264,7 +271,7 @@ fun GroupDetailScreen(
                     )
                     TextButton(
                         onClick = { onIntent(GroupIntent.RequestArchiveGroup(false)) },
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(stringResource(R.string.group_action_unarchive))
                     }
@@ -312,7 +319,14 @@ fun GroupDetailScreen(
             ArchiveGroupDialog(state = dialog, currency = uiState.currency, onIntent = onIntent)
         }
         uiState.deleteConfirm?.let { dialog ->
-            DeleteGroupDialog(state = dialog, onIntent = onIntent)
+            DeleteGroupDialog(state = dialog, currency = uiState.currency, onIntent = onIntent)
+        }
+        uiState.removeMemberConfirm?.let { dialog ->
+            RemoveMemberDialog(
+                state = dialog,
+                onIntent = onIntent,
+                currency = uiState.currency,
+            )
         }
     }
 }
@@ -324,8 +338,11 @@ private fun GroupOverviewTab(
 ) {
     val group = uiState.selectedGroup ?: return
     val finColors = MaterialTheme.financeColors
-    val maxAbsNetBalance = remember(uiState.memberBalances) {
-        uiState.memberBalances.maxOfOrNull { abs(it.netBalance) } ?: 0L
+    val orderedBalances = remember(uiState.memberBalances) {
+        uiState.memberBalances.sortedByBalancePosition()
+    }
+    val maxAbsNetBalance = remember(orderedBalances) {
+        orderedBalances.maxOfOrNull { abs(it.netBalance) } ?: 0L
     }
 
     LazyColumn(
@@ -336,7 +353,7 @@ private fun GroupOverviewTab(
             end = 16.dp,
             bottom = GROUP_SCROLL_BOTTOM_CLEARANCE,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "overview_hero") {
             AnimatedEntrance(index = 0) {
@@ -423,26 +440,27 @@ private fun GroupOverviewTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Button(
-                        onClick = { onIntent(GroupIntent.OpenExpenseComposer) },
-                        enabled = !group.isArchived,
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(
-                            horizontal = 10.dp,
-                            vertical = 8.dp,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.group_action_add_expense),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    if (!group.isArchived) {
+                        Button(
+                            onClick = { onIntent(GroupIntent.OpenExpenseComposer) },
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = 10.dp,
+                                vertical = 8.dp,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.group_action_add_expense),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { onIntent(GroupIntent.SelectDetailTab(GroupDetailTab.SETTLE)) },
@@ -497,6 +515,7 @@ private fun GroupOverviewTab(
                 text = stringResource(R.string.group_overview_member_balances_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
@@ -508,7 +527,7 @@ private fun GroupOverviewTab(
                 border = BorderStroke(1.dp, finColors.cardBorder),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    uiState.memberBalances.forEachIndexed { idx, summary ->
+                    orderedBalances.forEachIndexed { idx, summary ->
                         if (idx > 0) {
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -542,7 +561,9 @@ private fun GroupOverviewTab(
         } else {
             item(key = "overview_recent_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -553,7 +574,7 @@ private fun GroupOverviewTab(
                     )
                     TextButton(
                         onClick = { onIntent(GroupIntent.SelectDetailTab(GroupDetailTab.TIMELINE)) },
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(stringResource(R.string.group_action_view_all))
                     }
@@ -569,6 +590,7 @@ private fun GroupOverviewTab(
                 FinoraCard(
                     cornerRadius = 18.dp,
                     contentPadding = PaddingValues(14.dp),
+                    onClick = { onIntent(GroupIntent.OpenExpenseDetail(expense.id)) },
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -676,7 +698,7 @@ internal fun MemberNetBalanceRow(
             }
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = netFormatted,
@@ -688,23 +710,23 @@ internal fun MemberNetBalanceRow(
                     maxLines = 1,
                     softWrap = false,
                 )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (summary.netBalance == 0L) trackBg else statusColor.copy(alpha = 0.13f),
-                ) {
-                    Text(
-                        text = pillLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = statusColor,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    )
-                }
+                Text(
+                    text = pillLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = statusColor.copy(alpha = 0.88f),
+                    maxLines = 1,
+                )
             }
         }
 
         if (maxAbsNetBalance > 0L) {
-            val fraction = (abs(summary.netBalance).toFloat() / maxAbsNetBalance.toFloat()).coerceIn(0f, 1f)
+            val targetFraction = (abs(summary.netBalance).toFloat() / maxAbsNetBalance.toFloat()).coerceIn(0f, 1f)
+            val reducedMotion = rememberReducedMotionEnabled()
+            val fraction by animateFloatAsState(
+                targetValue = targetFraction,
+                animationSpec = if (reducedMotion) snap() else WalletMotion.SmoothSpring,
+                label = "memberBalanceFraction",
+            )
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -752,13 +774,13 @@ private fun GroupMembersTab(
     onIntent: (GroupIntent) -> Unit,
 ) {
     val group = uiState.selectedGroup ?: return
-    val balanceByMember = uiState.memberBalances.associateBy { it.member.id }
+    val balanceByMember = remember(uiState.memberBalances) { uiState.memberBalances.associateBy { it.member.id } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
-            top = 10.dp,
+            top = 12.dp,
             end = 16.dp,
             bottom = GROUP_SCROLL_BOTTOM_CLEARANCE,
         ),
@@ -769,86 +791,254 @@ private fun GroupMembersTab(
                 OutlinedButton(
                     onClick = { onIntent(GroupIntent.OpenAddMemberSheet) },
                     shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                 ) {
                     Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.group_members_add_or_link))
+                    Text(
+                        text = stringResource(R.string.group_members_add_or_link),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }
 
-        items(
-            items = group.members,
-            key = { "member_${it.member.id}" },
-        ) { membership ->
-            val net = balanceByMember[membership.member.id]?.netBalance ?: 0L
-            val isFormer = membership.status == GroupMemberStatus.FORMER
-            FinoraCard(
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(14.dp),
+        item(key = "members_list_card") {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    MemberAvatar(member = membership.member, size = 42.dp)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = formatMemberDisplayName(
-                                    membership.member.displayName,
-                                    membership.member.isCurrentUser,
-                                ),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    group.members.forEachIndexed { idx, membership ->
+                        if (idx > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
-                            if (membership.role == GroupMemberRole.ADMIN) {
-                                MemberTagBadge(
-                                    stringResource(R.string.group_member_role_admin),
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                            if (isFormer) {
-                                MemberTagBadge(
-                                    stringResource(R.string.group_member_status_former),
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                         }
-                        Text(
-                            text = stringResource(
-                                R.string.group_member_net_balance,
-                                formatNonBreakingMoney(net, uiState.currency),
-                            ),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!group.isArchived && !isFormer) {
-                        IconButton(
-                            onClick = { onIntent(GroupIntent.RemoveMemberFromGroup(membership.member.id)) },
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PersonRemove,
-                                contentDescription = stringResource(R.string.group_cd_remove_member),
-                                tint = if (net == 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline,
+                        val net = balanceByMember[membership.member.id]?.netBalance ?: 0L
+                        val isFormer = membership.status == GroupMemberStatus.FORMER
+                        val balanceLabel = when {
+                            net > 0L -> stringResource(
+                                R.string.group_members_balance_receivable,
+                                "+${formatNonBreakingMoney(net, uiState.currency)}",
                             )
+                            net < 0L -> stringResource(
+                                R.string.group_members_balance_payable,
+                                formatNonBreakingMoney(abs(net), uiState.currency),
+                            )
+                            else -> stringResource(R.string.group_members_balance_settled)
+                        }
+                        val netColor = when {
+                            net > 0L -> MaterialTheme.financeColors.income
+                            net < 0L -> MaterialTheme.financeColors.expense
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val adminRoleLabel = stringResource(R.string.group_members_role_admin)
+                        val formerStatusLabel = stringResource(R.string.group_members_status_former)
+                        val memberTitle = if (membership.member.isCurrentUser) {
+                            stringResource(R.string.group_member_you_suffix, membership.member.displayName)
+                        } else {
+                            membership.member.displayName
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            MemberAvatar(member = membership.member, size = 40.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = buildString {
+                                            append(memberTitle)
+                                            if (membership.role == GroupMemberRole.ADMIN) {
+                                                append(", ")
+                                                append(adminRoleLabel)
+                                            }
+                                            if (isFormer) {
+                                                append(", ")
+                                                append(formerStatusLabel)
+                                            }
+                                            append(", ")
+                                            append(balanceLabel)
+                                        }
+                                    },
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = memberTitle,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (membership.role == GroupMemberRole.ADMIN) {
+                                        MemberTagBadge(
+                                            adminRoleLabel,
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                    if (isFormer) {
+                                        MemberTagBadge(
+                                            formerStatusLabel,
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = balanceLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = if (net != 0L) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = netColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (net != 0L && !group.isArchived && !isFormer) {
+                                    Text(
+                                        text = stringResource(R.string.group_members_settle_before_remove),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (!group.isArchived && !isFormer) {
+                                val removeCd = if (net == 0L) {
+                                    stringResource(R.string.group_members_remove_cd, membership.member.displayName)
+                                } else {
+                                    stringResource(
+                                        R.string.group_members_remove_blocked_cd,
+                                        membership.member.displayName,
+                                        balanceLabel,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onIntent(GroupIntent.RequestRemoveMember(membership.member.id)) },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonRemove,
+                                        contentDescription = removeCd,
+                                        tint = if (net == 0L) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun RemoveMemberDialog(
+    state: RemoveMemberConfirmState,
+    onIntent: (GroupIntent) -> Unit,
+    currency: CurrencyOption = CurrencyOption.VND,
+) {
+    val blockedBalance = state.blockedUnsettledBalance
+    if (blockedBalance != null) {
+        val formattedBalance = formatNonBreakingMoney(kotlin.math.abs(blockedBalance), currency)
+        AlertDialog(
+            onDismissRequest = { onIntent(GroupIntent.DismissRemoveMemberConfirm) },
+            title = { Text(stringResource(R.string.group_remove_member_blocked_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (blockedBalance > 0L) {
+                            R.string.group_remove_member_blocked_receivable_message
+                        } else {
+                            R.string.group_remove_member_blocked_payable_message
+                        },
+                        state.displayName,
+                        formattedBalance,
+                    ),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onIntent(GroupIntent.DismissRemoveMemberConfirm)
+                        onIntent(GroupIntent.SelectDetailTab(GroupDetailTab.SETTLE))
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.group_remove_member_go_settle))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { onIntent(GroupIntent.DismissRemoveMemberConfirm) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.group_remove_member_blocked_dismiss))
+                }
+            },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = { if (!state.isSubmitting) onIntent(GroupIntent.DismissRemoveMemberConfirm) },
+        title = { Text(stringResource(R.string.group_remove_member_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.group_remove_member_message, state.displayName))
+                GroupErrorBanner(message = state.errorMessage)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onIntent(GroupIntent.ConfirmRemoveMember) },
+                enabled = !state.isSubmitting,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (state.isSubmitting) stringResource(R.string.group_remove_member_loading)
+                    else stringResource(R.string.group_remove_member_confirm),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { onIntent(GroupIntent.DismissRemoveMemberConfirm) },
+                enabled = !state.isSubmitting,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.group_action_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -878,48 +1068,52 @@ private fun ArchiveGroupDialog(
     onIntent: (GroupIntent) -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = { onIntent(GroupIntent.DismissArchiveConfirm) },
+        onDismissRequest = { if (!state.isSubmitting) onIntent(GroupIntent.DismissArchiveConfirm) },
         title = {
             Text(
-                if (state.targetArchived) {
-                    stringResource(R.string.group_archive_dialog_title)
-                } else {
-                    stringResource(R.string.group_unarchive_dialog_title)
-                },
+                stringResource(
+                    if (state.targetArchived) R.string.group_archive_dialog_title
+                    else R.string.group_unarchive_dialog_title,
+                ),
             )
         },
         text = {
-            val warning = if (state.targetArchived && state.remainingUnsettledDebt > 0L) {
-                stringResource(
+            val warning = when {
+                state.targetArchived && state.remainingUnsettledDebt > 0L -> stringResource(
                     R.string.group_archive_dialog_message_with_debt,
                     formatNonBreakingMoney(state.remainingUnsettledDebt, currency),
                 )
-            } else if (state.targetArchived) {
-                stringResource(R.string.group_archive_dialog_message)
-            } else {
-                stringResource(R.string.group_unarchive_dialog_message)
+                state.targetArchived -> stringResource(R.string.group_archive_dialog_message)
+                else -> stringResource(R.string.group_unarchive_dialog_message)
             }
-            Text(warning)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(warning)
+                GroupErrorBanner(message = state.errorMessage)
+            }
         },
         confirmButton = {
             Button(
                 onClick = { onIntent(GroupIntent.ConfirmArchiveGroup) },
                 enabled = !state.isSubmitting,
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(
-                    if (state.targetArchived) {
-                        stringResource(R.string.group_action_archive)
-                    } else {
-                        stringResource(R.string.group_action_unarchive)
-                    },
+                    stringResource(
+                        when {
+                            state.isSubmitting && state.targetArchived -> R.string.group_archive_loading
+                            state.isSubmitting -> R.string.group_unarchive_loading
+                            state.targetArchived -> R.string.group_action_archive
+                            else -> R.string.group_action_unarchive
+                        },
+                    ),
                 )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = { onIntent(GroupIntent.DismissArchiveConfirm) },
-                modifier = Modifier.height(48.dp),
+                enabled = !state.isSubmitting,
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.group_action_cancel))
             }
@@ -930,13 +1124,17 @@ private fun ArchiveGroupDialog(
 @Composable
 private fun DeleteGroupDialog(
     state: DeleteGroupConfirmState,
+    currency: CurrencyOption,
     onIntent: (GroupIntent) -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = { onIntent(GroupIntent.DismissDeleteConfirm) },
+        onDismissRequest = { if (!state.isDeleting) onIntent(GroupIntent.DismissDeleteConfirm) },
         title = { Text(stringResource(R.string.group_delete_dialog_title)) },
         text = {
-            Text(stringResource(R.string.group_delete_dialog_message, state.group.name))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.group_delete_dialog_message, state.group.name))
+                GroupErrorBanner(message = state.errorMessage)
+            }
         },
         confirmButton = {
             Button(
@@ -946,15 +1144,21 @@ private fun DeleteGroupDialog(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text(stringResource(R.string.group_action_delete_group))
+                Text(
+                    stringResource(
+                        if (state.isDeleting) R.string.group_delete_loading
+                        else R.string.group_action_delete_group,
+                    ),
+                )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = { onIntent(GroupIntent.DismissDeleteConfirm) },
-                modifier = Modifier.height(48.dp),
+                enabled = !state.isDeleting,
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.group_action_cancel))
             }

@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.group
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -17,24 +18,24 @@ import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
 import java.io.File
 
-enum class GroupHubFilter(val label: String) {
-    ACTIVE("Đang hoạt động"),
-    ARCHIVED("Đã lưu trữ"),
+enum class GroupHubFilter(@StringRes val labelRes: Int) {
+    ACTIVE(R.string.group_filter_active),
+    ARCHIVED(R.string.group_filter_archived),
 }
 
 /** Detail tabs with clean modular structure for future Feature 06 extension. */
-enum class GroupDetailTab(val label: String) {
-    OVERVIEW("Tổng quan"),
-    SETTLE("Tất toán"),
-    TIMELINE("Lịch sử"),
-    MEMBERS("Thành viên"),
+enum class GroupDetailTab(@StringRes val labelRes: Int) {
+    OVERVIEW(R.string.group_detail_tab_overview),
+    SETTLE(R.string.group_detail_tab_settle),
+    TIMELINE(R.string.group_detail_tab_timeline),
+    MEMBERS(R.string.group_detail_tab_members),
 }
 
-enum class TimelineTypeFilter(val label: String) {
-    ALL("Tất cả"),
-    EXPENSE("Chi tiêu"),
-    SETTLEMENT("Tất toán"),
-    REVERT("Hoàn tác"),
+enum class TimelineTypeFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.group_timeline_filter_all),
+    EXPENSE(R.string.group_timeline_filter_expense),
+    SETTLEMENT(R.string.group_timeline_filter_settlement),
+    REVERT(R.string.group_timeline_filter_revert),
 }
 
 @Immutable
@@ -70,7 +71,11 @@ data class GroupFormState(
     val validationError: String? = null,
     val errorTrigger: Int = 0,
     val isSaving: Boolean = false,
-)
+    val hasInteracted: Boolean = false,
+) {
+    val hasUnsavedChanges: Boolean
+        get() = hasInteracted
+}
 
 @Immutable
 data class ExpenseComposerState(
@@ -111,11 +116,15 @@ data class SettlementConfirmState(
     val fromMember: GroupMember,
     val toMember: GroupMember,
     val amountInput: String,
+    val initialAmountInput: String = amountInput,
     val note: String = "",
     val errorMessage: String? = null,
     val errorTrigger: Int = 0,
     val isSaving: Boolean = false,
-)
+) {
+    val hasUnsavedChanges: Boolean
+        get() = amountInput != initialAmountInput || note.isNotBlank()
+}
 
 @Immutable
 data class TimelineDetailState(
@@ -139,6 +148,7 @@ data class ExportSheetState(
     val selectedFormat: ExportFormat = ExportFormat.PDF,
     val isExporting: Boolean = false,
     val errorMessage: String? = null,
+    val errorTrigger: Int = 0,
 )
 
 @Immutable
@@ -150,6 +160,19 @@ data class AddMemberSheetState(
     val errorMessage: String? = null,
     val errorTrigger: Int = 0,
     val isSaving: Boolean = false,
+) {
+    val hasUnsavedChanges: Boolean
+        get() = newMemberName.isNotBlank()
+}
+
+@Immutable
+data class RemoveMemberConfirmState(
+    val groupId: Long,
+    val memberId: Long,
+    val displayName: String,
+    val blockedUnsettledBalance: Long? = null,
+    val isSubmitting: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 @Immutable
@@ -157,6 +180,7 @@ data class DeleteGroupConfirmState(
     val group: ExpenseGroup,
     val remainingUnsettledDebt: Long,
     val isDeleting: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 @Immutable
@@ -165,6 +189,7 @@ data class ArchiveGroupConfirmState(
     val targetArchived: Boolean,
     val remainingUnsettledDebt: Long,
     val isSubmitting: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 @Immutable
@@ -205,6 +230,7 @@ data class GroupUiState(
     val exportSheet: ExportSheetState? = null,
     val deleteConfirm: DeleteGroupConfirmState? = null,
     val archiveConfirm: ArchiveGroupConfirmState? = null,
+    val removeMemberConfirm: RemoveMemberConfirmState? = null,
 )
 
 sealed interface GroupIntent {
@@ -234,7 +260,9 @@ sealed interface GroupIntent {
     data class UpdateAddMemberColor(val colorHex: Long) : GroupIntent
     data class LinkExistingMemberToGroup(val memberId: Long) : GroupIntent
     data object SubmitNewMemberToGroup : GroupIntent
-    data class RemoveMemberFromGroup(val memberId: Long) : GroupIntent
+    data class RequestRemoveMember(val memberId: Long) : GroupIntent
+    data object DismissRemoveMemberConfirm : GroupIntent
+    data object ConfirmRemoveMember : GroupIntent
 
     data class RequestArchiveGroup(val archive: Boolean) : GroupIntent
     data object DismissArchiveConfirm : GroupIntent
@@ -275,6 +303,7 @@ sealed interface GroupIntent {
     // Timeline & Safe Revert (Feature 24)
     data class SelectTimelineMemberFilter(val memberId: Long?) : GroupIntent
     data class SelectTimelineTypeFilter(val filter: TimelineTypeFilter) : GroupIntent
+    data class OpenExpenseDetail(val expenseId: Long) : GroupIntent
     data class OpenTimelineDetail(val event: GroupActivityEvent) : GroupIntent
     data object DismissTimelineDetail : GroupIntent
     data class RequestSafeRevert(val event: GroupActivityEvent) : GroupIntent

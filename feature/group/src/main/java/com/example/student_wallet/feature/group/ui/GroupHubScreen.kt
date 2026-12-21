@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,13 +43,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,14 +96,16 @@ fun GroupHubScreen(
     onIntent: (GroupIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visibleGroups = uiState.hubGroups.filter { summary ->
-        when (uiState.hubFilter) {
-            GroupHubFilter.ACTIVE -> !summary.group.isArchived
-            GroupHubFilter.ARCHIVED -> summary.group.isArchived
+    val visibleGroups = remember(uiState.hubGroups, uiState.hubFilter) {
+        uiState.hubGroups.filter { summary ->
+            when (uiState.hubFilter) {
+                GroupHubFilter.ACTIVE -> !summary.group.isArchived
+                GroupHubFilter.ARCHIVED -> summary.group.isArchived
+            }
         }
     }
-    val activeCount = uiState.hubGroups.count { !it.group.isArchived }
-    val archivedCount = uiState.hubGroups.count { it.group.isArchived }
+    val activeCount = remember(uiState.hubGroups) { uiState.hubGroups.count { !it.group.isArchived } }
+    val archivedCount = remember(uiState.hubGroups) { uiState.hubGroups.count { it.group.isArchived } }
 
     LazyColumn(
         modifier = modifier
@@ -111,11 +113,11 @@ fun GroupHubScreen(
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(
             start = 16.dp,
-            top = 14.dp,
+            top = 16.dp,
             end = 16.dp,
             bottom = GROUP_SCROLL_BOTTOM_CLEARANCE,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "hub_header") {
             Row(
@@ -129,16 +131,11 @@ fun GroupHubScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
-                    Text(
-                        text = stringResource(R.string.group_hero_eyebrow),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 Button(
                     onClick = { onIntent(GroupIntent.OpenCreateGroupForm()) },
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -161,20 +158,25 @@ fun GroupHubScreen(
         }
 
         item(key = "hub_hero") {
-            AnimatedEntrance(index = 0) {
+            AnimatedEntrance(
+                index = 0,
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
                 GroupHubHeroCard(
                     totalActiveSpend = uiState.totalActiveSpend,
                     totalUserReceivable = uiState.totalUserReceivable,
                     totalUserPayable = uiState.totalUserPayable,
                     unsettledGroupCount = uiState.unsettledGroupCount,
-                    activeGroupCount = activeCount,
                     currency = uiState.currency,
                 )
             }
         }
 
         item(key = "hub_filter_row") {
-            AnimatedEntrance(index = 1) {
+            AnimatedEntrance(
+                index = 1,
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
                 val activeLabel = "${stringResource(R.string.group_filter_active)} ($activeCount)"
                 val archivedLabel = "${stringResource(R.string.group_filter_archived)} ($archivedCount)"
                 SlidingSegmentedPill(
@@ -245,7 +247,6 @@ private fun GroupHubHeroCard(
     totalUserReceivable: Long,
     totalUserPayable: Long,
     unsettledGroupCount: Int,
-    activeGroupCount: Int,
     currency: CurrencyOption,
 ) {
     val finColors = MaterialTheme.financeColors
@@ -265,22 +266,13 @@ private fun GroupHubHeroCard(
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val anchor = Offset(size.width * 0.88f, size.height * 0.16f)
-                val radii = listOf(46.dp.toPx(), 78.dp.toPx(), 112.dp.toPx(), 148.dp.toPx())
-                radii.forEachIndexed { idx, radius ->
-                    drawCircle(
-                        color = finColors.heroGlow.copy(alpha = 0.16f - idx * 0.03f),
-                        radius = radius,
-                        center = anchor,
-                        style = Stroke(width = 1.25.dp.toPx()),
-                    )
-                }
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(finColors.heroGlow.copy(alpha = 0.18f), Color.Transparent),
+                        colors = listOf(finColors.heroGlow.copy(alpha = 0.22f), Color.Transparent),
                         center = anchor,
-                        radius = 136.dp.toPx(),
+                        radius = 148.dp.toPx(),
                     ),
-                    radius = 136.dp.toPx(),
+                    radius = 148.dp.toPx(),
                     center = anchor,
                 )
             }
@@ -291,29 +283,11 @@ private fun GroupHubHeroCard(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.group_hero_active_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.86f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(finColors.heroPillBackground)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.group_hero_active_count, activeGroupCount),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.group_hero_active_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.86f),
+                )
 
                 AnimatedMetricText(
                     text = formatNonBreakingMoney(totalActiveSpend, currency),
@@ -358,18 +332,26 @@ private fun GroupHubHeroCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     HeroPositionPill(
                         label = stringResource(R.string.group_hero_receivable_label),
-                        amountText = "+${formatNonBreakingMoney(totalUserReceivable, currency)}",
+                        amountText = if (totalUserReceivable > 0L) {
+                            "+${formatNonBreakingMoney(totalUserReceivable, currency)}"
+                        } else {
+                            formatNonBreakingMoney(0L, currency)
+                        },
                         icon = Icons.Rounded.ArrowDownward,
                         accentColor = finColors.heroGlow,
                         modifier = Modifier.weight(1f),
                     )
                     HeroPositionPill(
                         label = stringResource(R.string.group_hero_payable_label),
-                        amountText = formatNonBreakingMoney(totalUserPayable, currency),
+                        amountText = if (totalUserPayable > 0L) {
+                            "−${formatNonBreakingMoney(totalUserPayable, currency)}"
+                        } else {
+                            formatNonBreakingMoney(0L, currency)
+                        },
                         icon = Icons.Rounded.ArrowUpward,
                         accentColor = finColors.budgetWarn,
                         modifier = Modifier.weight(1f),
@@ -393,15 +375,14 @@ private fun HeroPositionPill(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = finColors.heroPillBackground,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
                     imageVector = icon,
@@ -555,10 +536,7 @@ private fun GroupHubCard(
                         formatNonBreakingMoney(summary.remainingUnsettledDebt, currency),
                     )
                 } else {
-                    stringResource(
-                        R.string.group_hub_card_settled_zero,
-                        formatNonBreakingMoney(0L, currency),
-                    )
+                    stringResource(R.string.group_action_settled_balanced)
                 }
                 Text(
                     text = debtText,

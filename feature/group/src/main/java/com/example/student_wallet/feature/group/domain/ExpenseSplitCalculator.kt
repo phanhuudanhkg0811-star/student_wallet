@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.group.domain
 
+import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.AmountPolicy
+import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ExpenseLineItem
 import com.example.student_wallet.core.domain.model.ExpenseSplitShare
 import com.example.student_wallet.core.domain.model.SplitMode
@@ -40,13 +42,14 @@ object ExpenseSplitCalculator {
         totalAmount: Long,
         payerMemberId: Long,
         participantIds: List<Long>,
+        currency: CurrencyOption = CurrencyOption.VND,
     ): SplitCalculationResult {
-        validateTotalAmount(totalAmount)?.let { return it }
+        validateTotalAmount(totalAmount, currency)?.let { return it }
         val distinctParticipants = participantIds.distinct()
         if (distinctParticipants.isEmpty()) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
-                reason = "Chọn ít nhất 1 thành viên tham gia chia tiền",
+                reason = "Chọn ít nhất 1 thành viên để chia tiền",
             )
         }
 
@@ -72,13 +75,14 @@ object ExpenseSplitCalculator {
         totalAmount: Long,
         payerMemberId: Long,
         percentageBpsByMember: List<Pair<Long, Int>>,
+        currency: CurrencyOption = CurrencyOption.VND,
     ): SplitCalculationResult {
-        validateTotalAmount(totalAmount)?.let { return it }
+        validateTotalAmount(totalAmount, currency)?.let { return it }
         if (percentageBpsByMember.isEmpty()) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
                 remainingBps = TOTAL_PERCENTAGE_BPS,
-                reason = "Cần ít nhất 1 thành viên tham gia chia",
+                reason = "Chọn ít nhất 1 thành viên để chia tiền",
             )
         }
         if (percentageBpsByMember.any { it.second < 0 }) {
@@ -99,7 +103,7 @@ object ExpenseSplitCalculator {
                 reason = if (remainingBps > 0) {
                     "Còn thiếu ${formatBps(remainingBps)} để đủ 100%"
                 } else {
-                    "Vượt quá 100% (${formatBps(-remainingBps)})"
+                    "Đang thừa ${formatBps(-remainingBps)} so với 100%"
                 },
             )
         }
@@ -127,12 +131,13 @@ object ExpenseSplitCalculator {
     fun calculateFixed(
         totalAmount: Long,
         fixedAmountsByMember: List<Pair<Long, Long>>,
+        currency: CurrencyOption = CurrencyOption.VND,
     ): SplitCalculationResult {
-        validateTotalAmount(totalAmount)?.let { return it }
+        validateTotalAmount(totalAmount, currency)?.let { return it }
         if (fixedAmountsByMember.isEmpty()) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
-                reason = "Chọn ít nhất 1 thành viên tham gia",
+                reason = "Chọn ít nhất 1 thành viên để chia tiền",
             )
         }
         if (fixedAmountsByMember.any { it.second < 0L }) {
@@ -147,13 +152,17 @@ object ExpenseSplitCalculator {
         if (discrepancy != 0L) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = discrepancy,
-                reason = if (discrepancy > 0L) "Còn thiếu $discrepancy đ" else "Dư ${-discrepancy} đ",
+                reason = if (discrepancy > 0L) {
+                    "Còn thiếu ${MoneyFormatter.formatNonBreaking(discrepancy, currency)}"
+                } else {
+                    "Đang dư ${MoneyFormatter.formatNonBreaking(-discrepancy, currency)}"
+                },
             )
         }
         if (fixedAmountsByMember.none { it.second > 0L }) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
-                reason = "Ít nhất một thành viên phải có số tiền lớn hơn 0",
+                reason = "Nhập số tiền lớn hơn 0 cho ít nhất 1 thành viên",
             )
         }
 
@@ -173,12 +182,13 @@ object ExpenseSplitCalculator {
         payerMemberId: Long,
         items: List<LineItemDraftInput>,
         participantOrder: List<Long>,
+        currency: CurrencyOption = CurrencyOption.VND,
     ): SplitCalculationResult {
-        validateTotalAmount(totalAmount)?.let { return it }
+        validateTotalAmount(totalAmount, currency)?.let { return it }
         if (items.isEmpty()) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
-                reason = "Thêm ít nhất 1 món trong hóa đơn",
+                reason = "Thêm ít nhất 1 món để chia theo hóa đơn",
             )
         }
 
@@ -186,19 +196,19 @@ object ExpenseSplitCalculator {
             if (item.itemName.trim().isEmpty()) {
                 return SplitCalculationResult.Invalid(
                     discrepancyAmount = totalAmount,
-                    reason = "Tên món không được để trống",
+                    reason = "Nhập tên món trước khi tiếp tục",
                 )
             }
             if (item.itemAmount <= 0L) {
                 return SplitCalculationResult.Invalid(
                     discrepancyAmount = totalAmount,
-                    reason = "Giá món '${item.itemName.trim()}' phải lớn hơn 0",
+                    reason = "Giá món \"${item.itemName.trim()}\" phải lớn hơn 0",
                 )
             }
             if (item.assignedMemberIds.isEmpty()) {
                 return SplitCalculationResult.Invalid(
                     discrepancyAmount = totalAmount,
-                    reason = "Chọn ít nhất 1 người cho món '${item.itemName.trim()}'",
+                    reason = "Chọn ít nhất 1 người dùng món \"${item.itemName.trim()}\"",
                 )
             }
         }
@@ -209,9 +219,9 @@ object ExpenseSplitCalculator {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = discrepancy,
                 reason = if (discrepancy > 0L) {
-                    "Tổng các món còn thiếu $discrepancy đ"
+                    "Tổng các món còn thiếu ${MoneyFormatter.formatNonBreaking(discrepancy, currency)}"
                 } else {
-                    "Tổng các món đang dư ${-discrepancy} đ"
+                    "Tổng các món đang dư ${MoneyFormatter.formatNonBreaking(-discrepancy, currency)}"
                 },
             )
         }
@@ -231,6 +241,7 @@ object ExpenseSplitCalculator {
                 totalAmount = item.itemAmount,
                 payerMemberId = payerMemberId,
                 participantIds = orderedAssignees,
+                currency = currency,
             )
             when (itemEqual) {
                 is SplitCalculationResult.Invalid -> return itemEqual
@@ -263,11 +274,14 @@ object ExpenseSplitCalculator {
         return SplitCalculationResult.Valid(shares = shares, items = domainItems)
     }
 
-    private fun validateTotalAmount(totalAmount: Long): SplitCalculationResult.Invalid? {
+    private fun validateTotalAmount(
+        totalAmount: Long,
+        currency: CurrencyOption = CurrencyOption.VND,
+    ): SplitCalculationResult.Invalid? {
         if (totalAmount < MIN_AMOUNT || totalAmount > MAX_AMOUNT) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
-                reason = "Số tiền hợp lệ phải từ 1 đến 999.000.000 đ",
+                reason = "Nhập số tiền từ ${MoneyFormatter.formatNonBreaking(MIN_AMOUNT, currency)} đến ${MoneyFormatter.formatNonBreaking(MAX_AMOUNT, currency)}",
             )
         }
         return null

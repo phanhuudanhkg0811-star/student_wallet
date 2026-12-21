@@ -61,6 +61,15 @@ class GroupSettlementReportBuilderTest {
         assertTrue(doc.rows.any { row -> row.any { it.contains("Trần Văn Minh → Nguyễn Anh Thái") } })
         assertEquals(5, doc.summaryRows.size)
         assertEquals("TatToan_Phong_Tro_Nguyen_Van_Cu", GroupSettlementReportBuilder.suggestedFileNamePrefix(group.name))
+        assertEquals(4, doc.kpiCards.size)
+        assertEquals(listOf("Nguyễn Anh Thái", "Trần Văn Minh"), doc.chart?.items?.map { it.label })
+        assertEquals(3, doc.sections.size)
+        assertEquals(setOf(2, 3, 4), doc.sections[0].numericColumns)
+        assertEquals(5, doc.sections[1].headers.size)
+        assertEquals(1, doc.sections[1].rows.size)
+        assertTrue(doc.sections[1].rows.single()[1].contains("Tiền điện tháng 12"))
+        assertEquals(1, doc.sections[2].rows.size)
+        assertTrue(doc.rows.none { row -> row.any { it == "---" || it == "-" } })
     }
 
     @Test
@@ -78,5 +87,9 @@ class GroupSettlementReportBuilderTest {
 
         assertTrue(doc.rows.any { row -> row.any { it.contains("Chưa có khoản chi nào") } })
         assertEquals("0", doc.summaryRows.first().value)
+        assertEquals(4, doc.kpiCards.size)
+        assertEquals(listOf(0L), doc.chart?.items?.map { it.value })
+        assertEquals("Chưa có khoản chi nào", doc.sections[1].emptyMessage)
+        assertEquals("Chưa có khoản chi nào", doc.sections[2].emptyMessage)
     }
 }

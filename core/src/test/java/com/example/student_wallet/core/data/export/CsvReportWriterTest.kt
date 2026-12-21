@@ -2,7 +2,9 @@ package com.example.student_wallet.core.data.export
 
 import com.example.student_wallet.core.domain.export.ReportDocument
 import com.example.student_wallet.core.domain.export.ReportSummaryRow
+import com.example.student_wallet.core.domain.export.ReportTableSection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -36,5 +38,42 @@ class CsvReportWriterTest {
         assertTrue(text.contains("Báo cáo chi tiêu"))
         assertTrue(text.contains("\"Cơm tấm, \"\"trà đá\"\"\""))
         assertTrue(text.contains("Tổng chi,45.000 đ"))
+    }
+
+    @Test
+    fun `write emits summary before multi-section tables without placeholder rows`() {
+        val doc = ReportDocument(
+            title = "Bảng tất toán nhóm",
+            subtitle = "Đơn vị: VND",
+            headers = emptyList(),
+            rows = emptyList(),
+            summaryRows = listOf(ReportSummaryRow("Tổng đã tất toán", "150.000 đ")),
+            sections = listOf(
+                ReportTableSection(
+                    title = "Số dư thành viên",
+                    headers = listOf("Thành viên", "Số dư"),
+                    rows = listOf(listOf("An", "+150.000 đ")),
+                ),
+                ReportTableSection(
+                    title = "Gợi ý tất toán tối ưu",
+                    headers = listOf("Lượt", "Chuyển khoản", "Số tiền"),
+                    rows = emptyList(),
+                    emptyMessage = "Đã tất toán toàn bộ",
+                ),
+            ),
+        )
+        val out = ByteArrayOutputStream()
+
+        CsvReportWriter.write(doc, out)
+
+        val bytes = out.toByteArray()
+        assertEquals(0xEF.toByte(), bytes[0])
+        assertEquals(0xBB.toByte(), bytes[1])
+        assertEquals(0xBF.toByte(), bytes[2])
+        val text = String(bytes, 3, bytes.size - 3, StandardCharsets.UTF_8)
+        assertTrue(text.indexOf("Tóm tắt") < text.indexOf("Số dư thành viên"))
+        assertTrue(text.contains("Tổng đã tất toán,150.000 đ"))
+        assertTrue(text.contains("Đã tất toán toàn bộ"))
+        assertFalse(text.contains("---"))
     }
 }

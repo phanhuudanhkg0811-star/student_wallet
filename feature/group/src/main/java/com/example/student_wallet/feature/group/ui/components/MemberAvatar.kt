@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,10 +46,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.ui.components.FinoraCard
-import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.core.ui.motion.rememberReducedMotionEnabled
 import com.example.student_wallet.feature.group.R
+import com.example.student_wallet.core.ui.theme.financeColors
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import java.text.BreakIterator
+import java.util.Locale
 
 @Composable
 fun MemberAvatar(
@@ -79,7 +86,11 @@ fun MemberAvatar(
             style = if (size >= 40.dp) {
                 MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
             } else {
-                MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                    letterSpacing = (-0.2).sp,
+                )
             },
             maxLines = 1,
         )
@@ -91,20 +102,24 @@ fun MemberAvatarStack(
     members: List<GroupMember>,
     modifier: Modifier = Modifier,
     maxVisible: Int = 4,
-    avatarSize: Dp = 32.dp,
+    avatarSize: Dp = 34.dp,
 ) {
     val visible = members.take(maxVisible)
     val overflow = (members.size - visible.size).coerceAtLeast(0)
-    val step = avatarSize * 0.68f
+    val step = avatarSize * 0.74f
     val totalCount = visible.size + if (overflow > 0) 1 else 0
     val totalWidth = if (totalCount <= 1) avatarSize else avatarSize + step * (totalCount - 1)
     val ringColor = MaterialTheme.colorScheme.surface
     val currentUserDotColor = MaterialTheme.financeColors.income
 
+    val membersCd = stringResource(R.string.group_balance_count, members.size)
     Box(
         modifier = modifier
             .width(totalWidth)
-            .height(avatarSize),
+            .height(avatarSize)
+            .clearAndSetSemantics {
+                contentDescription = membersCd
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         visible.forEachIndexed { index, member ->
@@ -118,7 +133,7 @@ fun MemberAvatarStack(
                     size = avatarSize,
                     borderColor = ringColor,
                     showBorder = true,
-                    borderWidth = 2.5.dp,
+                    borderWidth = 2.dp,
                 )
             }
         }
@@ -147,12 +162,16 @@ fun MemberAvatarStack(
                     .size(avatarSize)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(2.5.dp, ringColor, CircleShape),
+                    .border(2.dp, ringColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "+$overflow",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp,
+                        letterSpacing = (-0.2).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -163,16 +182,22 @@ fun MemberAvatarStack(
 
 @Composable
 fun GroupShimmerCard(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "groupShimmer")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 900f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "shimmerShift",
-    )
+    val reducedMotion = rememberReducedMotionEnabled()
+    val shift = if (reducedMotion) {
+        0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "groupShimmer")
+        val animatedShift by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 900f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "shimmerShift",
+        )
+        animatedShift
+    }
     val base = MaterialTheme.colorScheme.surfaceVariant
     val highlight = MaterialTheme.colorScheme.surface
     val brush = Brush.linearGradient(
@@ -273,7 +298,7 @@ fun GroupEmptyState(
                 Button(
                     onClick = onAction,
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -317,7 +342,7 @@ fun GroupErrorState(
             Button(
                 onClick = onRetry,
                 shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
@@ -332,11 +357,24 @@ fun GroupErrorState(
     }
 }
 
-private fun memberInitials(displayName: String): String {
+internal fun memberInitials(displayName: String): String {
     val words = displayName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    fun graphemes(value: String): List<String> {
+        val iterator = BreakIterator.getCharacterInstance(Locale.getDefault())
+        iterator.setText(value)
+        val result = mutableListOf<String>()
+        var start = iterator.first()
+        var end = iterator.next()
+        while (end != BreakIterator.DONE) {
+            result += value.substring(start, end)
+            start = end
+            end = iterator.next()
+        }
+        return result
+    }
     return when {
         words.isEmpty() -> "?"
-        words.size == 1 -> words.first().take(2).uppercase()
-        else -> "${words.first().first()}${words.last().first()}".uppercase()
+        words.size == 1 -> graphemes(words.first()).take(2).joinToString("").uppercase()
+        else -> "${graphemes(words.first()).firstOrNull().orEmpty()}${graphemes(words.last()).firstOrNull().orEmpty()}".uppercase()
     }
 }

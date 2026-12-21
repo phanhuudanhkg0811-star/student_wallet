@@ -50,8 +50,8 @@ fun FinoraCard(
         shape = shape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        tonalElevation = if (isDark) 0.dp else 1.dp,
-        shadowElevation = if (isDark) 0.dp else 2.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),

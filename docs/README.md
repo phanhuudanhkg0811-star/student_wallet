@@ -1,6 +1,9 @@
 # Thư mục `docs/`
 
-Thư mục này lưu các tài liệu chung của nhóm về yêu cầu đồ án, danh sách tính năng và phân công thành viên.
+Thư mục này lưu các tài liệu chung của nhóm về yêu cầu đồ án, danh sách tính năng, phân công thành viên và hướng dẫn kiểm thử.
 
-- [FEATURES.md](FEATURES.md): Tổng hợp danh sách các tính năng từ bản Proposal (trừ 4 tính năng **02, 06, 08, 14** đang giữ chỗ `[TBD]` để nhóm thay đổi/nâng cấp) kèm danh sách thư viện tham khảo.
-- [TEAM_ALLOCATION.md](TEAM_ALLOCATION.md): Bảng phân công 30 vị trí tính năng cho 5 thành viên và mẫu để 4 thành viên tự điền 4 slot `[TBD]`.
+- [FEATURES.md](FEATURES.md): Tổng hợp danh sách 30 tính năng từ bản Proposal (các slot **02, 06, 08** đang là `[TBD]`; slot **14** đã triển khai thành `:feature:assistant`) kèm tech stack hiện tại.
+- [TEAM_ALLOCATION.md](TEAM_ALLOCATION.md): Bảng phân công 30 vị trí tính năng cho 5 thành viên và mẫu để 3 thành viên tự điền 3 slot `[TBD]`.
+- [assistant-manual-test.md](assistant-manual-test.md): Hướng dẫn kiểm thử thủ công cho Trợ lý tài chính AI (Feature 14, bản B+ ngày 17/12/2026).
+- [scanner-manual-test.md](scanner-manual-test.md): Hướng dẫn kiểm thử thủ công cho Scanner 2.1 (CameraX, OCR, VietQR/MoMo, thư viện ảnh).
+- [privacy-policy.html](privacy-policy.html): Chính sách quyền riêng tư của Student Wallet (tiếng Việt và tiếng Anh).
