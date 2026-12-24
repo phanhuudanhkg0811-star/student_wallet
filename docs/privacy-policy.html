@@ -128,8 +128,8 @@
   <div class="wrap">
     <header class="hero">
       <h1>Student Wallet — Chính sách Quyền riêng tư &amp; Privacy Policy</h1>
-      <p>Ứng dụng quản lý chi tiêu cá nhân hoạt động 100% ngoại tuyến (Offline-First) dành cho sinh viên.</p>
-      <span class="badge">Package ID: vn.studentwallet.app · Hiệu lực: 16/12/2026</span>
+      <p>Ứng dụng quản lý chi tiêu cá nhân dành cho sinh viên. Sổ chi tiêu nằm trên máy và dùng được khi không có mạng.</p>
+      <span class="badge">Package ID: vn.studentwallet.app · Hiệu lực: 24/12/2026</span>
     </header>
 
     <nav class="lang-nav">
@@ -140,14 +140,15 @@
     <section id="vi" class="card">
       <h2>1. Chính sách Quyền riêng tư (Tiếng Việt)</h2>
       <div class="highlight">
-        <strong>Cam kết cốt lõi:</strong> Student Wallet hoạt động hoàn toàn <strong>ngoại tuyến (offline) trên thiết bị của bạn</strong>. Ứng dụng <strong>không</strong> yêu cầu đăng ký tài khoản trực tuyến, <strong>không</strong> thu thập, tải lên, bán hay chia sẻ dữ liệu tài chính cá nhân của bạn tới bất kỳ máy chủ bên ngoài hoặc mạng quảng cáo nào.
+        <strong>Cam kết cốt lõi:</strong> Sổ chi tiêu của bạn được lưu <strong>trên thiết bị</strong> và dùng được khi không có mạng. Ứng dụng <strong>không</strong> yêu cầu đăng ký tài khoản trực tuyến, <strong>không</strong> bán dữ liệu và <strong>không</strong> dùng mạng quảng cáo. Một số tính năng cần kết nối mạng. Mục 1.3 nêu rõ dữ liệu nào rời khỏi máy và khi nào.
       </div>
 
       <h3>1.1. Dữ liệu được lưu trữ trên thiết bị</h3>
-      <p>Mọi dữ liệu bạn nhập vào ứng dụng chỉ được lưu cục bộ trong bộ nhớ riêng tư của ứng dụng trên điện thoại (Room SQLite &amp; DataStore), bao gồm:</p>
+      <p>Mọi dữ liệu bạn nhập vào ứng dụng được lưu trong bộ nhớ riêng tư của ứng dụng trên điện thoại (Room SQLite &amp; DataStore), bao gồm:</p>
       <ul>
         <li>Các khoản thu nhập, chi tiêu, danh mục, ngân sách tháng và hũ tiết kiệm.</li>
         <li>Nhóm chia tiền, danh sách thành viên nhóm và bản ghi thanh toán nợ nội bộ.</li>
+        <li>Yêu cầu thu tiền bằng QR: tên người trả, số tiền, ghi chú, tài khoản nhận tiền của bạn và ảnh biên lai đính kèm.</li>
         <li>Ảnh hóa đơn bạn tự chụp hoặc nhập từ thư viện.</li>
         <li>Cài đặt hiển thị (Sáng/Tối/Theo hệ thống, đơn vị tiền tệ) và cấu hình khóa PIN/sinh trắc học.</li>
       </ul>
@@ -155,35 +156,45 @@
       <h3>1.2. Mục đích sử dụng các quyền thiết bị</h3>
       <ul>
         <li><strong>Camera (<code>CAMERA</code>):</strong> Chỉ dùng khi bạn chủ động mở tính năng chụp hóa đơn (OCR nhận diện văn bản ngay trên thiết bị bằng Google ML Kit) hoặc quét mã VietQR / MoMo / EMVCo. Ảnh hóa đơn chỉ lưu nội bộ trên thiết bị của bạn.</li>
-        <li><strong>Quyền đọc thông báo (<code>Notification Access</code> — tùy chọn):</strong> Chỉ hoạt động khi bạn tự bật và chọn đích danh ứng dụng ngân hàng muốn theo dõi. Ứng dụng chỉ lọc nội dung biến động số dư VND cục bộ trên máy để gợi ý bản nháp giao dịch cho bạn tự xác nhận trước khi lưu; bỏ qua tin nhắn OTP/khuyến mãi và <strong>không bao giờ gửi nội dung thông báo ra ngoài thiết bị</strong>.</li>
+        <li><strong>Quyền đọc thông báo (<code>Notification Access</code> — tùy chọn):</strong> Chỉ hoạt động khi bạn tự bật và chọn đích danh ứng dụng ngân hàng muốn theo dõi. Ứng dụng chỉ lọc nội dung biến động số dư VND cục bộ trên máy để gợi ý bản nháp giao dịch hoặc đối chiếu yêu cầu thu tiền bằng QR, cho bạn tự xác nhận trước khi lưu; bỏ qua tin nhắn OTP/khuyến mãi và <strong>không bao giờ gửi nội dung thông báo ra ngoài thiết bị</strong>.</li>
         <li><strong>Thông báo (<code>POST_NOTIFICATIONS</code>):</strong> Chỉ dùng để hiển thị cảnh báo nội bộ khi chi tiêu gần đạt hoặc vượt hạn mức ngân sách bạn tự thiết lập.</li>
+        <li><strong>Mạng (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>):</strong> Chỉ dùng cho các kết nối nêu ở mục 1.3.</li>
         <li><strong>Sinh trắc học &amp; Khóa ứng dụng:</strong> Xác thực thông qua hệ thống <code>BiometricPrompt</code> và <code>AndroidKeyStore</code> của Android. Ứng dụng không bao giờ truy cập hay lưu trữ dữ liệu vân tay/khuôn mặt gốc.</li>
       </ul>
 
-      <h3>1.3. Sao lưu mã hóa &amp; Xuất báo cáo</h3>
-      <p>Bạn có thể chủ động xuất báo cáo (PDF, XLSX, CSV) hoặc tạo tệp sao lưu mã hóa <code>.wallet</code> (PBKDF2 + AES-256 + SHA-256) bằng mật khẩu do bạn tự đặt. Các tệp này chỉ được tạo và lưu/chia sẻ khi bạn trực tiếp thao tác qua trình chọn tệp của Android.</p>
+      <h3>1.3. Khi nào dữ liệu rời khỏi thiết bị</h3>
+      <ul>
+        <li><strong>Trợ lý AI dùng Gemini (tùy chọn):</strong> Ứng dụng hỏi ý bạn trước lần dùng đầu tiên. Nếu bạn đồng ý, câu hỏi mà máy chưa tự hiểu được sẽ gửi tới Google qua Firebase AI Logic. Ứng dụng không tự gửi lịch sử chat, sổ giao dịch hoặc danh mục riêng của bạn. Bạn có thể tắt trong <em>Thống kê nhanh</em> của trợ lý. Bộ lọc chỉ nhận ra một số dạng thông tin nhạy cảm, vì vậy đừng nhập số tài khoản, số điện thoại hoặc mật khẩu.</li>
+        <li><strong>Dịch vụ kỹ thuật của Google:</strong> Firebase Remote Config, Firebase App Check / Play Integrity và Google ML Kit có thể xử lý mã cài đặt ứng dụng, thông tin thiết bị và số liệu kỹ thuật để cấp cấu hình, chống lạm dụng và duy trì dịch vụ. Xem <a href="https://policies.google.com/privacy">Chính sách quyền riêng tư của Google</a>.</li>
+        <li><strong>Sao lưu của Android:</strong> Nếu bạn bật sao lưu trong Cài đặt Android, hệ thống có thể lưu dữ liệu ứng dụng vào tài khoản Google của bạn hoặc chuyển sang máy mới. Dữ liệu khóa ứng dụng không nằm trong bản sao lưu này.</li>
+        <li><strong>Kiểm tra tiền vào qua SePay (chỉ bản thử nghiệm):</strong> Bản phát hành không có tính năng này. Trong bản thử nghiệm, tính năng mặc định tắt và chỉ chạy khi bạn tự nhập địa chỉ máy chủ và mã kết nối. Khi đó ứng dụng gửi mã yêu cầu, mã đối chiếu SW, số tiền, ngân hàng và số tài khoản nhận tới máy chủ bạn chọn. Không gửi tên người trả, ghi chú, ảnh hay nội dung thông báo. Bấm <em>Ngắt kết nối</em> để dừng và xóa mã kết nối khỏi máy.</li>
+      </ul>
 
-      <h3>1.4. Xóa dữ liệu &amp; Quyền kiểm soát của bạn</h3>
-      <p>Vì toàn bộ dữ liệu chỉ nằm trên máy của bạn, bạn có toàn quyền sửa hoặc xóa từng giao dịch/ảnh hóa đơn trong ứng dụng, xóa dữ liệu ứng dụng trong Cài đặt Android, hoặc gỡ cài đặt ứng dụng để xóa vĩnh viễn toàn bộ dữ liệu.</p>
+      <h3>1.4. Sao lưu mã hóa, xuất báo cáo &amp; chia sẻ mã QR</h3>
+      <p>Bạn có thể chủ động xuất báo cáo (PDF, XLSX, CSV) hoặc tạo tệp sao lưu mã hóa <code>.wallet</code> (PBKDF2 + AES-256 + SHA-256) bằng mật khẩu do bạn tự đặt. Các tệp này chỉ được tạo và lưu/chia sẻ khi bạn trực tiếp thao tác. Ảnh QR thu tiền chứa đầy đủ số tài khoản nhận và chỉ rời ứng dụng khi bạn bấm <em>Chia sẻ QR</em> hoặc <em>Lưu ảnh QR</em>.</p>
 
-      <h3>1.5. Quyền riêng tư của trẻ em</h3>
+      <h3>1.5. Xóa dữ liệu &amp; Quyền kiểm soát của bạn</h3>
+      <p>Bạn có thể sửa hoặc xóa từng giao dịch, ảnh hóa đơn và yêu cầu thu tiền trong ứng dụng. Xóa dữ liệu ứng dụng trong Cài đặt Android hoặc gỡ cài đặt sẽ xóa dữ liệu trên máy. Tệp bạn đã xuất hoặc chia sẻ, bản sao lưu Android và dữ liệu đã gửi theo mục 1.3 không bị xóa theo. Bạn cần xóa chúng tại nơi lưu hoặc liên hệ bên quản lý. Bạn có thể thu hồi quyền camera và quyền đọc thông báo bất cứ lúc nào trong Cài đặt Android.</p>
+
+      <h3>1.6. Quyền riêng tư của trẻ em</h3>
       <p>Ứng dụng được thiết kế cho sinh viên và người dùng từ 13 tuổi trở lên, không chủ đích thu thập thông tin cá nhân của trẻ em dưới 13 tuổi.</p>
 
-      <h3>1.6. Liên hệ</h3>
+      <h3>1.7. Liên hệ</h3>
       <p>Mọi thắc mắc về quyền riêng tư hoặc hỗ trợ kỹ thuật, vui lòng liên hệ: <a href="mailto:phanhuudanhkg0811@gmail.com">phanhuudanhkg0811@gmail.com</a>.</p>
     </section>
 
     <section id="en" class="card">
       <h2>2. Privacy Policy (English)</h2>
       <div class="highlight">
-        <strong>Core Commitment:</strong> Student Wallet is a <strong>100% offline-first</strong> personal finance app. We do <strong>not</strong> require cloud account sign-in, and we do <strong>not</strong> collect, upload, sell, or share your financial data with any remote server, third-party analytics, or advertising SDK.
+        <strong>Core Commitment:</strong> Your ledger is stored <strong>on your device</strong> and works without a connection. We do <strong>not</strong> require cloud account sign-in, sell your data, or use advertising SDKs. Some features need a network connection. Section 2.3 explains what leaves your device and when.
       </div>
 
       <h3>2.1. Data Stored Locally on Your Device</h3>
-      <p>All information you enter is stored exclusively in private on-device app storage (Room SQLite and Android DataStore), including:</p>
+      <p>All information you enter is stored in private on-device app storage (Room SQLite and Android DataStore), including:</p>
       <ul>
         <li>Income and expense records, categories, monthly budgets, and saving goals.</li>
         <li>Group expense-sharing records, member names, and settlement calculations.</li>
+        <li>QR payment requests: payer name, amount, note, your receiving account, and any attached receipt.</li>
         <li>Receipt images captured or imported by you.</li>
         <li>Display preferences (Light/Dark/System theme, currency display) and app lock configuration.</li>
       </ul>
@@ -191,21 +202,30 @@
       <h3>2.2. Device Permissions &amp; How They Are Used</h3>
       <ul>
         <li><strong>Camera (<code>CAMERA</code>):</strong> Used strictly when you invoke receipt capture (on-device OCR via Google ML Kit) or scan VietQR / MoMo / EMVCo payment QR codes. Images remain solely on your device.</li>
-        <li><strong>Notification Access (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code> — optional):</strong> Disabled by default and only reads notifications from banking apps explicitly chosen by you. Notifications are parsed 100% locally on-device to create draft transactions pending your manual confirmation. OTP and promotional messages are ignored, and notification content never leaves your device.</li>
+        <li><strong>Notification Access (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code> — optional):</strong> Disabled by default and only reads notifications from banking apps explicitly chosen by you. Notifications are parsed 100% locally on-device to create draft transactions or match QR payment requests, pending your manual confirmation. OTP and promotional messages are ignored, and notification content never leaves your device.</li>
         <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used only to display local budget limit alerts on your device.</li>
+        <li><strong>Network (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>):</strong> Used only for the connections listed in section 2.3.</li>
         <li><strong>Biometrics &amp; App Lock:</strong> Powered by Android <code>BiometricPrompt</code> and <code>AndroidKeyStore</code>. Biometric credentials remain inside the Android OS security hardware and are never accessible to the app.</li>
       </ul>
 
-      <h3>2.3. Encrypted Backup &amp; Export</h3>
-      <p>You may manually export reports (PDF, XLSX, CSV) or create password-protected encrypted <code>.wallet</code> backups (PBKDF2 + AES-256 + SHA-256). Exported files are generated and shared only at your explicit direction.</p>
+      <h3>2.3. When Data Leaves Your Device</h3>
+      <ul>
+        <li><strong>AI assistant with Gemini (optional):</strong> The app asks for your consent before first use. If you agree, a question the app cannot understand on its own is sent to Google through Firebase AI Logic. The app does not automatically send your chat history, ledger, or custom categories. You can turn this off in the assistant's quick statistics. The filter only recognizes some kinds of sensitive information, so do not enter account numbers, phone numbers, or passwords.</li>
+        <li><strong>Google technical services:</strong> Firebase Remote Config, Firebase App Check / Play Integrity, and Google ML Kit may process app installation identifiers, device information, and technical metrics to deliver configuration, prevent abuse, and operate the services. See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
+        <li><strong>Android backup:</strong> If backup is enabled in Android Settings, the system may store app data in your Google account or transfer it to a new device. App lock data is excluded.</li>
+        <li><strong>SePay payment checks (test builds only):</strong> Release builds do not include this feature. In test builds it is off by default and runs only after you enter a server address and connection token. The app then sends the request ID, SW reference, amount, bank, and receiving account number to the server you chose. It does not send the payer name, note, images, or notification content. Choose <em>Ngắt kết nối</em> (Disconnect) to stop and remove the token from your device.</li>
+      </ul>
 
-      <h3>2.4. Data Deletion</h3>
-      <p>Because all data is stored strictly on your device, you can delete individual records inside the app, clear app storage in Android Settings, or uninstall Student Wallet to permanently remove all data.</p>
+      <h3>2.4. Encrypted Backup, Export &amp; QR Sharing</h3>
+      <p>You may manually export reports (PDF, XLSX, CSV) or create password-protected encrypted <code>.wallet</code> backups (PBKDF2 + AES-256 + SHA-256). Exported files are generated and shared only at your explicit direction. A payment QR image contains your full receiving account number and leaves the app only when you share or save it.</p>
 
-      <h3>2.5. Children's Privacy</h3>
+      <h3>2.5. Data Deletion</h3>
+      <p>You can delete individual records inside the app. Clearing app storage in Android Settings or uninstalling Student Wallet removes the data on your device. It does not remove files you exported or shared, Android backups, or data already sent as described in section 2.3. Delete those where they are stored, or contact the party that manages them. You can revoke camera and notification access at any time in Android Settings.</p>
+
+      <h3>2.6. Children's Privacy</h3>
       <p>Student Wallet is intended for students and users aged 13 and older. We do not knowingly collect personal information from children under 13.</p>
 
-      <h3>2.6. Contact</h3>
+      <h3>2.7. Contact</h3>
       <p>If you have any questions about this Privacy Policy, please contact: <a href="mailto:phanhuudanhkg0811@gmail.com">phanhuudanhkg0811@gmail.com</a>.</p>
     </section>
 
