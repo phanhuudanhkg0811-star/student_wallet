@@ -582,6 +582,8 @@ class DebtViewModelTest {
 private class FakePaymentServer : PaymentServer {
     override val available = true
     override val host = MutableStateFlow<String?>(null)
+    override val bankBin = MutableStateFlow<String?>(null)
+    override suspend fun expense(id: String, code: String, amount: Long, bankBin: String) = emptyList<ServerDebit>()
     var answer = ServerPayment(ServerStatus.PENDING, 1, false)
     var failure: ServerFailure? = null
     var time: () -> Long = { 0 }

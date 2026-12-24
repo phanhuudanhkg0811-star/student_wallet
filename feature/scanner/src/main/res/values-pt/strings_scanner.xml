@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">Passaram os 30 minutos de verificação. Veja o histórico no app do banco.</string>
     <string name="scanner_pay_offline_text">O pagamento continua salvo. Verifique novamente quando tiver conexão ou registre manualmente.</string>
     <string name="scanner_pay_found_sepay">A SePay informou que %1$s saíram da sua conta com o código deste pagamento.</string>
+    <string name="scanner_pay_found_notice">Uma notificação do banco corresponde ao código SX e a %1$s. Confira no app do banco antes de registrar.</string>
     <string name="scanner_pay_found_similar">%1$s acabaram de sair da sua conta sem código. Pode ser outro pagamento.</string>
     <string name="scanner_pay_review_several">Há várias transações iguais. Verifique cada uma no banco.</string>
     <string name="scanner_pay_review_amount">O código corresponde, mas o valor não. Verifique no banco.</string>

@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">30分の照合時間を過ぎました。銀行アプリの履歴を確認してください。</string>
     <string name="scanner_pay_offline_text">この支払いは保存されています。オンラインで再確認するか、手動で記録してください。</string>
     <string name="scanner_pay_found_sepay">この支払いのコードで%1$sが出金されたとSePayから連絡がありました。</string>
+    <string name="scanner_pay_found_notice">銀行の通知がSXコードと%1$sに一致しました。記録する前に銀行アプリで確認してください。</string>
     <string name="scanner_pay_found_similar">%1$sが出金されましたが、照合コードがありません。別の支払いの可能性があります。</string>
     <string name="scanner_pay_review_several">同じ内容の取引が複数あります。銀行で1件ずつ確認してください。</string>
     <string name="scanner_pay_review_amount">コードは一致しますが、金額が異なります。銀行で確認してください。</string>

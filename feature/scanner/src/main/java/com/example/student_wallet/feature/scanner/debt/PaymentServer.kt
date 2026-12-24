@@ -21,6 +21,9 @@ data class ServerPayment(
     val received: Long? = null,
 )
 
+/** One debit the server matched to the app's own code. [changed] means SePay later sent different data for it. */
+data class ServerDebit(val id: Long, val amount: Long, val at: Long, val changed: Boolean)
+
 enum class ServerFailure(val message: String, val retry: Boolean = false) {
     OFFLINE("Chưa kết nối được máy chủ.", retry = true),
     BUSY("Máy chủ đang bận.", retry = true),
@@ -39,6 +42,9 @@ interface PaymentServer {
     /** Host name of the paired server, or null when the app only works on the phone. */
     val host: Flow<String?>
 
+    /** BIN of the bank account linked to the server. Its money out can be checked too. */
+    val bankBin: Flow<String?>
+
     /** Saves the pairing only after the server accepts the token and the receiving account. */
     suspend fun connect(address: String, token: String, account: ReceivingAccount)
 
@@ -47,18 +53,24 @@ interface PaymentServer {
     /** Registers the request if needed and returns its latest state. Safe to repeat. */
     suspend fun check(request: RepaymentRequest): ServerPayment
 
+    /** Registers an expense code if needed and returns the debits seen so far. Safe to repeat. */
+    suspend fun expense(id: String, code: String, amount: Long, bankBin: String): List<ServerDebit>
+
     object Disabled : PaymentServer {
         override val available = false
         override val host = flowOf<String?>(null)
+        override val bankBin = flowOf<String?>(null)
         override suspend fun connect(address: String, token: String, account: ReceivingAccount) =
             throw ServerException(ServerFailure.UNSUPPORTED)
         override suspend fun disconnect() = Unit
         override suspend fun check(request: RepaymentRequest) = throw ServerException(ServerFailure.UNSUPPORTED)
+        override suspend fun expense(id: String, code: String, amount: Long, bankBin: String) =
+            throw ServerException(ServerFailure.UNSUPPORTED)
     }
 }
 
 /** A plain class, so the token cannot leak through a generated toString. */
-internal class ServerLink(val address: String, val token: String)
+internal class ServerLink(val address: String, val token: String, val bankBin: String?)
 
 internal interface ServerLinkStore {
     val link: Flow<ServerLink?>
@@ -96,10 +108,11 @@ internal class HttpPaymentServer(
 ) : PaymentServer {
     override val available = true
     override val host = links.link.map { it?.let { link -> URI(link.address).host } }
+    override val bankBin = links.link.map { it?.bankBin }
 
     override suspend fun connect(address: String, token: String, account: ReceivingAccount) {
         val origin = requireNotNull(ServerAddress.parse(address))
-        val link = ServerLink(origin, token.trim())
+        val link = ServerLink(origin, token.trim(), account.bankBin)
         post(link, "/v1/receiver/check", receiver(account))
         links.save(link)
     }
@@ -127,6 +140,31 @@ internal class HttpPaymentServer(
             if (sameRequest && consistent) return payment
         } catch (_: JSONException) {
         } catch (_: IllegalArgumentException) {
+        }
+        throw ServerException(ServerFailure.UNSUPPORTED)
+    }
+
+    override suspend fun expense(id: String, code: String, amount: Long, bankBin: String): List<ServerDebit> {
+        val link = links.link.first() ?: throw ServerException(ServerFailure.UNAUTHORIZED)
+        val reply = post(link, "/v1/expenses", JSONObject()
+            .put("requestId", id)
+            .put("paymentCode", code)
+            .put("amountVnd", amount)
+            .put("bankBin", bankBin))
+        try {
+            if (reply.getString("requestId") == id && reply.getString("paymentCode") == code && reply.getLong("amountVnd") == amount) {
+                val rows = reply.getJSONArray("transactions")
+                return List(rows.length()) { index ->
+                    val row = rows.getJSONObject(index)
+                    ServerDebit(
+                        id = row.getLong("transactionId"),
+                        amount = row.getLong("amountVnd"),
+                        at = row.getLong("occurredAt"),
+                        changed = row.getBoolean("changed"),
+                    )
+                }
+            }
+        } catch (_: JSONException) {
         }
         throw ServerException(ServerFailure.UNSUPPORTED)
     }

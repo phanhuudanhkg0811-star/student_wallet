@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,9 +62,9 @@ class ExpenseRecoveryTest {
         val payments = BankPayments(
             store, writer, VietQrLauncher(PayConfig(), { START }, { false }),
             object : ExpenseEvidence {
-                override val available = true
+                override val state = flowOf(EvidenceState(available = true, banks = setOf("mb")))
                 override suspend fun register(session: PaySession) = Unit
-                override suspend fun find(session: PaySession) = signals
+                override suspend fun find(session: PaySession) = Evidence(signals)
             },
             PayConfig(verifiedBanks = setOf("mb")), transactions, { START + 2_000 },
         )

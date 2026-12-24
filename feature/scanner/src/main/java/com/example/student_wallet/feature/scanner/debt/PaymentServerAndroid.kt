@@ -34,7 +34,7 @@ private class PrivateServerLinkStore(context: Context) : ServerLinkStore {
         .map { prefs ->
             val address = prefs[ADDRESS]
             val token = prefs[TOKEN]
-            if (address == null || token == null) null else ServerLink(address, token)
+            if (address == null || token == null) null else ServerLink(address, token, prefs[BANK])
         }
 
     override suspend fun save(link: ServerLink?) {
@@ -43,6 +43,7 @@ private class PrivateServerLinkStore(context: Context) : ServerLinkStore {
             if (link != null) {
                 prefs[ADDRESS] = link.address
                 prefs[TOKEN] = link.token
+                link.bankBin?.let { prefs[BANK] = it }
             }
         }
     }
@@ -50,6 +51,7 @@ private class PrivateServerLinkStore(context: Context) : ServerLinkStore {
     private companion object {
         val ADDRESS = stringPreferencesKey("address")
         val TOKEN = stringPreferencesKey("token")
+        val BANK = stringPreferencesKey("bank")
     }
 }
 

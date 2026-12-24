@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-/** No outside service is connected yet, so the user copies the details into the bank app. */
+/** VietQR.io and SePay stay off, so the user copies the details and notifications only give hints. */
 internal val payVariantModule = module {
     single { PayConfig() }
     single<BankLauncher> { VietQrLauncher(get(), System::currentTimeMillis, browser(androidContext())) }
-    single<ExpenseEvidence> { ExpenseEvidence.None }
+    single<ExpenseEvidence> { BankEvidence(get(), get()) }
 }
 
 @Composable

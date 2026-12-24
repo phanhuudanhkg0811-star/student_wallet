@@ -59,12 +59,13 @@ class PaymentServerTest {
         server.connect("https://f22.test/", " secret ", account)
         assertEquals("f22.test", server.host.first())
         assertEquals("https://f22.test/v1/receiver/check" to "secret", sent.last().let { it.first to it.second })
+        assertEquals("970422", server.bankBin.first())
         server.disconnect()
         assertEquals(ServerFailure.UNAUTHORIZED, failureOf { server.check(request) })
     }
 
     @Test fun sendsOnlyWhatMatchingNeeds() = runBlocking {
-        links.save(ServerLink("https://f22.test", "secret"))
+        links.save(ServerLink("https://f22.test", "secret", "970422"))
         reply = { ServerReply(200, state("MATCHED", 120_000).toString()) }
         assertEquals(ServerPayment(ServerStatus.MATCHED, 2, false, 120_000), server.check(request))
         val body = JSONObject(sent.single().third)
@@ -75,7 +76,7 @@ class PaymentServerTest {
     }
 
     @Test fun readsEveryStatus() = runBlocking {
-        links.save(ServerLink("https://f22.test", "secret"))
+        links.save(ServerLink("https://f22.test", "secret", "970422"))
         reply = { ServerReply(200, state("SHORT", 100_000, true).toString()) }
         assertEquals(ServerPayment(ServerStatus.SHORT, 2, true, 100_000), server.check(request))
         reply = { ServerReply(200, state("REVIEW", review = true).toString()) }
@@ -87,7 +88,7 @@ class PaymentServerTest {
     }
 
     @Test fun explainsFailures() = runBlocking {
-        links.save(ServerLink("https://f22.test", "secret"))
+        links.save(ServerLink("https://f22.test", "secret", "970422"))
         val other = state("PENDING").put("paymentCode", "SW00000001").toString()
         val cases = listOf(
             ServerReply(401, "{}") to ServerFailure.UNAUTHORIZED,
@@ -109,6 +110,30 @@ class PaymentServerTest {
         }
         reply = { throw IOException("no route") }
         assertEquals(ServerFailure.OFFLINE, failureOf { server.check(request) })
+    }
+
+    @Test fun expensesSendNoPersonalDetailsAndReturnEachDebit() = runBlocking {
+        links.save(ServerLink("https://f22.test", "secret", "970422"))
+        val answer = JSONObject().put("requestId", request.id).put("paymentCode", "SX12AB34CD").put("amountVnd", 35_000)
+        fun with(rows: String) = JSONObject(answer.toString()).put("transactions", org.json.JSONArray(rows)).toString()
+        suspend fun ask() = server.expense(request.id, "SX12AB34CD", 35_000, "970422")
+
+        reply = { ServerReply(200, with("[]")) }
+        assertTrue(ask().isEmpty())
+        assertEquals("https://f22.test/v1/expenses", sent.single().first)
+        assertEquals(setOf("requestId", "paymentCode", "amountVnd", "bankBin"),
+            JSONObject(sent.single().third).keys().asSequence().toSet())
+
+        reply = { ServerReply(200, with("""[{"transactionId":9,"amountVnd":35000,"occurredAt":77,"changed":true}]""")) }
+        assertEquals(listOf(ServerDebit(9, 35_000, 77, changed = true)), ask())
+        for (bad in listOf(answer.toString(), with("[{}]"), with("[]").replace("SX12AB34CD", "SX00000000"))) {
+            reply = { ServerReply(200, bad) }
+            assertEquals(bad, ServerFailure.UNSUPPORTED, failureOf { ask() })
+        }
+        reply = { ServerReply(409, """{"error":"account_mismatch"}""") }
+        assertEquals(ServerFailure.OTHER_ACCOUNT, failureOf { ask() })
+        server.disconnect()
+        assertEquals(ServerFailure.UNAUTHORIZED, failureOf { ask() })
     }
 
     /** Opt in with F22_SERVER_CONFIG, a JSON file holding url, CLIENT_TOKEN, BANK_BIN and ACCOUNT_NUMBER. */

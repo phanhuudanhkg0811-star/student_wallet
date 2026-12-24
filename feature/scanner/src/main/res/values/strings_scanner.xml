@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">Đã qua 30 phút đối chiếu. Hãy xem lịch sử trong ứng dụng ngân hàng.</string>
     <string name="scanner_pay_offline_text">Khoản này vẫn được lưu. Kiểm tra lại khi có mạng, hoặc ghi thủ công.</string>
     <string name="scanner_pay_found_sepay">SePay báo %1$s đã ra khỏi tài khoản, đúng mã của khoản này.</string>
+    <string name="scanner_pay_found_notice">Thông báo ngân hàng khớp mã SX và số tiền %1$s. Kiểm tra trong ngân hàng trước khi ghi.</string>
     <string name="scanner_pay_found_similar">Có %1$s vừa ra khỏi tài khoản nhưng không kèm mã đối chiếu. Có thể là khoản khác.</string>
     <string name="scanner_pay_review_several">Có nhiều giao dịch cùng thông tin. Kiểm tra từng giao dịch trong ngân hàng.</string>
     <string name="scanner_pay_review_amount">Đúng mã nhưng khác số tiền. Kiểm tra trong ngân hàng.</string>

@@ -166,6 +166,8 @@ private fun debitTitle(state: PayUiState, match: PayMatch) = stringResource(
 @Composable
 private fun debitText(state: PayUiState, session: PaySession, match: PayMatch): String = when {
     match is PayMatch.Found && match.sure -> stringResource(R.string.scanner_pay_found_sepay, MoneyFormatter.format(session.amount))
+    match is PayMatch.Found && match.signals.all { it.code != null } ->
+        stringResource(R.string.scanner_pay_found_notice, MoneyFormatter.format(session.amount))
     match is PayMatch.Found -> stringResource(R.string.scanner_pay_found_similar, MoneyFormatter.format(session.amount))
     match is PayMatch.Review -> stringResource(
         when (match.reason) {

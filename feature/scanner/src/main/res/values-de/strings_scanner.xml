@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">Das 30-Minuten-Fenster ist abgelaufen. Sieh im Verlauf deiner Bank-App nach.</string>
     <string name="scanner_pay_offline_text">Die Zahlung bleibt gespeichert. Prüfe erneut, wenn du online bist, oder erfasse sie manuell.</string>
     <string name="scanner_pay_found_sepay">SePay meldet, dass %1$s mit dem Code dieser Zahlung abgebucht wurden.</string>
+    <string name="scanner_pay_found_notice">Eine Bankbenachrichtigung stimmt mit dem SX-Code und %1$s überein. Prüfe vor dem Eintragen deine Bank-App.</string>
     <string name="scanner_pay_found_similar">%1$s wurden gerade ohne Abgleichcode abgebucht. Es kann eine andere Zahlung sein.</string>
     <string name="scanner_pay_review_several">Mehrere Transaktionen sehen gleich aus. Prüfe jede bei deiner Bank.</string>
     <string name="scanner_pay_review_amount">Der Code stimmt, der Betrag aber nicht. Prüfe das bei deiner Bank.</string>

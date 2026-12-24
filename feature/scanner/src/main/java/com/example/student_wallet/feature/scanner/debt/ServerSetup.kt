@@ -45,9 +45,9 @@ internal fun ServerSetup(host: String?, busy: Boolean, error: String?, onIntent:
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (host != null) {
-                    Text("Đã kết nối $host. Khi mở một khoản chờ nhận, ứng dụng sẽ hỏi máy chủ xem SePay đã báo tiền vào chưa. Bạn vẫn là người xác nhận.")
+                    Text("Đã kết nối $host. Khi mở một khoản chờ nhận, ứng dụng sẽ hỏi máy chủ xem SePay đã báo tiền vào chưa. Khoản trả từ cùng ngân hàng này cũng được kiểm tra tiền ra. Bạn vẫn là người xác nhận.")
                 } else {
-                    Text("Chỉ dùng máy chủ của bạn. Ứng dụng gửi mã yêu cầu, mã SW, số tiền và tài khoản nhận. Không gửi tên người trả hoặc ghi chú.")
+                    Text("Chỉ dùng máy chủ của bạn. Ứng dụng gửi mã yêu cầu, mã SW hoặc SX, số tiền, ngân hàng và tài khoản của bạn. Không gửi tên người trả, tài khoản người bạn trả hoặc ghi chú.")
                     OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = !busy,
                         label = { Text("Địa chỉ máy chủ") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))

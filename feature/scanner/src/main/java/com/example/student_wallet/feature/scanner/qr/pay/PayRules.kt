@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
+import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
@@ -8,14 +9,12 @@ import java.security.SecureRandom
 
 /** Reference the app adds to an empty transfer content, so one debit can be told from another. */
 internal object ExpenseCodes {
-    private val token = Regex("(?<![A-Z0-9])SX[A-F0-9]{8}(?![A-Z0-9])")
     private val random = SecureRandom()
 
     fun create(): String = "SX%08X".format(random.nextInt())
 
     /** Two different codes in one text identify nothing. */
-    fun extract(text: String): String? =
-        token.findAll(text.uppercase()).map { it.value }.distinct().singleOrNull()
+    fun extract(text: String): String? = PaymentCodes.extractExpense(text)
 }
 
 /** Why a scanned code cannot be handed to a bank app. Recording it by hand still works. */

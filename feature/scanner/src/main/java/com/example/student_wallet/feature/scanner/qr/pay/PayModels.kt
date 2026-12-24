@@ -71,6 +71,8 @@ internal data class DebitSignal(
     val at: Long,
     val code: String? = null,
     val bankId: String? = null,
+    /** The source later reported different data under the same key. */
+    val changed: Boolean = false,
 ) {
     /** Notifications keep the plain fingerprint, so the Budget import shares the same claim. */
     val claim: String get() = if (source == SignalSource.SEPAY) "sepay:$key" else key
@@ -80,20 +82,22 @@ internal class EvidenceException : IOException()
 
 /** Reports money leaving the user's own account. */
 internal interface ExpenseEvidence {
-    val available: Boolean
+    val state: Flow<EvidenceState>
 
     /** @throws EvidenceException when the code could not be registered. */
     suspend fun register(session: PaySession)
 
-    /** @throws EvidenceException when the source cannot be reached. */
-    suspend fun find(session: PaySession): List<DebitSignal>
+    suspend fun find(session: PaySession): Evidence
 
-    object None : ExpenseEvidence {
-        override val available = false
-        override suspend fun register(session: PaySession) = throw EvidenceException()
-        override suspend fun find(session: PaySession) = emptyList<DebitSignal>()
-    }
+    /** Clears notifications that belong to a finished payment from the shared inbox. */
+    suspend fun finish(signals: List<DebitSignal>) = Unit
 }
+
+/** [banks] are the ones whose debits can be tied to the app's code. */
+internal data class EvidenceState(val available: Boolean = false, val banks: Set<String> = emptySet())
+
+/** [offline] means one source did not answer. Signals from the others are still valid. */
+internal data class Evidence(val signals: List<DebitSignal> = emptyList(), val offline: Boolean = false)
 
 /** Opens a bank app. The result says how it was opened and nothing about the payment. */
 internal interface BankLauncher {

@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">已超过 30 分钟核对时间。请查看银行应用的交易记录。</string>
     <string name="scanner_pay_offline_text">这笔付款仍已保存。联网后再次检查，或手动记账。</string>
     <string name="scanner_pay_found_sepay">SePay 报告 %1$s 已从您的账户扣除，且与这笔付款的核对码一致。</string>
+    <string name="scanner_pay_found_notice">银行通知与 SX 码和 %1$s 一致。记录前请在银行应用中核对。</string>
     <string name="scanner_pay_found_similar">您的账户刚扣除 %1$s，但没有核对码。可能是另一笔付款。</string>
     <string name="scanner_pay_review_several">有多笔信息相同的交易。请在银行逐笔核对。</string>
     <string name="scanner_pay_review_amount">核对码一致，但金额不同。请在银行核对。</string>

@@ -21,7 +21,7 @@ internal object PayMatcher {
         val coded = if (session.code == null) emptyList() else known.filter { it.code == session.code }
         if (coded.isNotEmpty()) {
             val reason = when {
-                coded.groupBy { it.source }.any { it.value.size > 1 } -> ReviewReason.SEVERAL
+                coded.groupBy { it.source }.any { it.value.size > 1 } || coded.any { it.changed } -> ReviewReason.SEVERAL
                 coded.any { it.amount != session.amount } -> ReviewReason.AMOUNT
                 coded.any { !inWindow(session, it) } -> ReviewReason.TIME
                 coded.any { !sameBank(session, it) } -> ReviewReason.BANK

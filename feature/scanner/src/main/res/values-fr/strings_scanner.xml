@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">Le délai de 30 minutes est dépassé. Consulte l\'historique de ton appli bancaire.</string>
     <string name="scanner_pay_offline_text">Ce paiement reste enregistré. Revérifie une fois en ligne ou enregistre-le à la main.</string>
     <string name="scanner_pay_found_sepay">SePay signale que %1$s ont quitté ton compte avec le code de ce paiement.</string>
+    <string name="scanner_pay_found_notice">Une notification bancaire correspond au code SX et à %1$s. Vérifiez dans votre appli bancaire avant d\'enregistrer.</string>
     <string name="scanner_pay_found_similar">%1$s viennent de quitter ton compte sans code. Il peut s\'agir d\'un autre paiement.</string>
     <string name="scanner_pay_review_several">Plusieurs transactions sont identiques. Vérifie chacune auprès de ta banque.</string>
     <string name="scanner_pay_review_amount">Le code correspond, mais pas le montant. Vérifie auprès de ta banque.</string>

@@ -1,7 +1,8 @@
 package com.example.student_wallet.feature.scanner.debt
 
 import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
-import kotlinx.coroutines.flow.map
+import com.example.student_wallet.feature.scanner.qr.pay.PayStore
+import kotlinx.coroutines.flow.combine
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
@@ -13,9 +14,12 @@ val debtModule = module {
     single { paymentServer(androidContext()) }
     single { ReceiptDeletion(get(), get(), get()) }
     single<PaymentCodeDirectory> {
-        val store = get<DebtStore>()
+        val debts = get<DebtStore>()
+        val payments = get<PayStore>()
         PaymentCodeDirectory {
-            store.data.map { data -> data.requests.mapNotNullTo(mutableSetOf()) { it.paymentCode } }
+            combine(debts.data, payments.data) { debt, paid ->
+                (debt.requests.mapNotNull { it.paymentCode } + paid.sessions.mapNotNull { it.code }).toSet()
+            }
         }
     }
     single { DebtPayments(get(), RoomDebtWallet(get()), get(), get()) }

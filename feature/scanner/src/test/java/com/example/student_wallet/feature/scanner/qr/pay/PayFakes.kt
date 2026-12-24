@@ -69,7 +69,8 @@ internal class FakeWriter(private val transactions: FakeTransactions) : ExpenseW
 }
 
 internal class FakeEvidence : ExpenseEvidence {
-    override var available = true
+    override val state = MutableStateFlow(EvidenceState(available = true, banks = setOf("mb")))
+    val finished = mutableListOf<DebitSignal>()
     var offline = false
     var signals = emptyList<DebitSignal>()
     var questions = 0
@@ -80,10 +81,13 @@ internal class FakeEvidence : ExpenseEvidence {
         registered += session
     }
 
-    override suspend fun find(session: PaySession): List<DebitSignal> {
+    override suspend fun find(session: PaySession): Evidence {
         questions++
-        if (offline) throw EvidenceException()
-        return signals
+        return Evidence(signals, offline)
+    }
+
+    override suspend fun finish(signals: List<DebitSignal>) {
+        finished += signals
     }
 }
 

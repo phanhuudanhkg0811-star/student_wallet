@@ -274,4 +274,54 @@ class BankPaymentsTest {
         assertEquals(PayStatus.WAITING, session(waiting).status)
         assertNull(store.data.value.find(closed))
     }
+
+    @Test
+    fun `a notification still helps while the server is silent`() = runTest {
+        val id = started()
+        evidence.offline = true
+        evidence.signals = listOf(notice("SX12AB34CD"))
+        payments.check(id)
+        val check = payments.checks.value.getValue(id)
+        assertTrue(check.offline)
+        val found = check.match as PayMatch.Found
+        assertFalse(found.sure)
+        assertTrue(rows.isEmpty())
+        assertTrue(payments.record(id, found) is RecordResult.Done)
+        assertEquals(RecordSource.NOTICE, session(id).recordedBy)
+        assertEquals(found.signals, evidence.finished)
+    }
+
+    @Test
+    fun `a partial answer never hides a warning from SePay`() = runTest {
+        val id = started()
+        evidence.signals = listOf(sepay(), sepay(key = "102"))
+        payments.check(id)
+        evidence.offline = true
+        evidence.signals = listOf(notice("SX12AB34CD"))
+        payments.check(id)
+        val check = payments.checks.value.getValue(id)
+        assertTrue(check.offline)
+        assertTrue(check.match is PayMatch.Review)
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `without automatic recording the user confirms once`() = runTest {
+        val id = started(auto = false)
+        evidence.signals = listOf(sepay(), notice("SX12AB34CD"))
+        payments.check(id)
+        assertTrue(rows.isEmpty())
+        val seen = payments.checks.value.getValue(id).match as PayMatch.Found
+        repeat(2) { payments.record(id, seen) }
+        assertEquals(1, rows.size)
+        assertEquals(RecordSource.SEPAY, session(id).recordedBy)
+    }
+
+    @Test
+    fun `unpairing the server stops new codes from being tracked`() = runTest {
+        evidence.state.value = EvidenceState(available = true)
+        val id = started()
+        assertFalse(session(id).registered)
+        assertTrue(evidence.registered.isEmpty())
+    }
 }

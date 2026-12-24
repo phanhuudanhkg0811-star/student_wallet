@@ -93,9 +93,11 @@ internal class BankPayments(
     }
     override val waiting = data.map { all -> all.sessions.count { it.open } }
 
-    val hasEvidence: Boolean get() = evidence.available
+    val evidenceState: Flow<EvidenceState> = evidence.state.map { state ->
+        state.copy(banks = state.banks.filterTo(mutableSetOf(), config::canReconcile))
+    }
 
-    fun canReconcile(bankId: String?) = evidence.available && config.canReconcile(bankId)
+    private suspend fun canReconcile(bankId: String?) = evidenceState.first().let { it.available && bankId in it.banks }
 
     fun kind(session: PaySession, bank: PayBank) = launcher.kind(session, bank)
 
@@ -187,25 +189,31 @@ internal class BankPayments(
     /** Asks once. Records by itself only when every condition of [mayRecordAlone] holds. */
     suspend fun check(id: String) {
         val asked = mutex.withLock { store.data.first().find(id)?.let { sync(it) } } ?: return
-        if (!evidence.available || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
+        if (!evidence.state.first().available || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
         setCheck(id) { it.copy(running = true) }
         // Not under the lock, so a slow connection never blocks a manual entry.
-        val match = try {
-            PayMatcher.match(asked, evidence.find(asked))
-        } catch (_: EvidenceException) {
-            setCheck(id) { it.copy(offline = true) }
-            return
+        val found = try {
+            evidence.find(asked)
         } finally {
             setCheck(id) { it.copy(running = false) }
         }
-        setCheck(id) { PayCheck(match, now()) }
+        val match = PayMatcher.match(asked, found.signals)
+        if (found.offline && (match == PayMatch.None || _checks.value[id]?.match != PayMatch.None)) {
+            // A weaker answer never replaces what a complete check already showed.
+            setCheck(id) { it.copy(offline = true) }
+            return
+        }
+        setCheck(id) { PayCheck(match, now(), found.offline) }
         if (match !is PayMatch.Found) return
         mutex.withLock {
             val session = store.data.first().find(id) ?: return
             when {
                 // The debit reached us after a manual entry. Claim it so no other screen adds it again.
                 session.status == PayStatus.RECORDED ->
-                    if (match.signals.all { it.code != null }) writer.absorb(match.signals.map { it.claim })
+                    if (match.signals.all { it.code != null }) {
+                        writer.absorb(match.signals.map { it.claim })
+                        evidence.finish(match.signals)
+                    }
                 mayRecordAlone(session, match) && similar(session, match.signals) == null ->
                     write(session, match.signals, RecordSource.SEPAY_AUTO)
             }
@@ -263,7 +271,9 @@ internal class BankPayments(
             paymentMethod = PaymentMethod.BANK_TRANSFER,
             timestampEpochMillis = minOf(time, now()),
         )
-        return when (val result = writer.write(session.id, expense, source, signals.map { it.claim })) {
+        val result = writer.write(session.id, expense, source, signals.map { it.claim })
+        evidence.finish(signals)
+        return when (result) {
             is WriteResult.Saved -> {
                 try {
                     markRecorded(session.id, result.recorded)

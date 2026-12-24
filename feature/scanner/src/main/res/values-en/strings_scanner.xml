@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">The 30-minute matching window is over. Look at the history in your bank app.</string>
     <string name="scanner_pay_offline_text">This payment is still saved. Check again when you are online, or record it by hand.</string>
     <string name="scanner_pay_found_sepay">SePay reports that %1$s left your account with the code of this payment.</string>
+    <string name="scanner_pay_found_notice">A bank notification matches the SX code and %1$s. Check your bank app before recording.</string>
     <string name="scanner_pay_found_similar">%1$s just left your account without a matching code. It may be another payment.</string>
     <string name="scanner_pay_review_several">Several transactions look the same. Check each one with your bank.</string>
     <string name="scanner_pay_review_amount">The code matches but the amount differs. Check with your bank.</string>

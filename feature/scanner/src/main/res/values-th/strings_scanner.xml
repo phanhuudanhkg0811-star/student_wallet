@@ -382,6 +382,7 @@
     <string name="scanner_pay_window_over">เกินเวลาตรวจสอบ 30 นาทีแล้ว โปรดดูประวัติในแอปธนาคาร</string>
     <string name="scanner_pay_offline_text">รายการนี้ยังถูกเก็บไว้ ตรวจสอบอีกครั้งเมื่อออนไลน์ หรือบันทึกเอง</string>
     <string name="scanner_pay_found_sepay">SePay แจ้งว่า %1$s ออกจากบัญชีของคุณพร้อมรหัสของรายการนี้</string>
+    <string name="scanner_pay_found_notice">การแจ้งเตือนจากธนาคารตรงกับรหัส SX และ %1$s โปรดตรวจสอบในแอปธนาคารก่อนบันทึก</string>
     <string name="scanner_pay_found_similar">%1$s เพิ่งออกจากบัญชีโดยไม่มีรหัสตรวจสอบ อาจเป็นรายการอื่น</string>
     <string name="scanner_pay_review_several">มีหลายธุรกรรมที่ข้อมูลเหมือนกัน โปรดตรวจสอบทีละรายการกับธนาคาร</string>
     <string name="scanner_pay_review_amount">รหัสตรงกันแต่จำนวนเงินต่างกัน โปรดตรวจสอบกับธนาคาร</string>

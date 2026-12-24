@@ -88,9 +88,11 @@ internal class PayViewModel(
 
     init {
         viewModelScope.launch {
-            combine(payments.data, payments.checks) { data, checks -> data to checks[sessionId] }
+            combine(payments.data, payments.checks, payments.evidenceState) { data, checks, evidence ->
+                Triple(data, checks[sessionId], evidence)
+            }
                 .catch { if (it is IOException) _uiState.update { s -> s.copy(loading = false, failed = true) } else throw it }
-                .collect { (data, check) -> show(data, check ?: PayCheck()) }
+                .collect { (data, check, evidence) -> show(data, check ?: PayCheck(), evidence) }
         }
         viewModelScope.launch {
             combine(transactions.observeTransactions(), savings.observeTotalSavedAmount(), payments.data) { rows, saved, data ->
@@ -104,7 +106,7 @@ internal class PayViewModel(
         }
     }
 
-    private fun show(data: PayData, check: PayCheck) {
+    private fun show(data: PayData, check: PayCheck, evidence: EvidenceState) {
         val session = data.find(sessionId)
         _uiState.update { old ->
             val first = old.session == null && session != null
@@ -113,8 +115,8 @@ internal class PayViewModel(
                 session = session,
                 bank = PayBanks.find(session?.bankId) ?: if (first) PayBanks.find(data.lastBank) else old.bank,
                 kinds = if (first) kinds(session, codeAdded = false) else old.kinds,
-                reconcilable = if (first) PayBanks.all.map { it.id }.filterTo(mutableSetOf(), payments::canReconcile) else old.reconcilable,
-                hasEvidence = payments.hasEvidence,
+                reconcilable = if (evidence.available) evidence.banks else emptySet(),
+                hasEvidence = evidence.available,
                 autoRecord = data.autoRecord,
                 check = check,
                 windowOver = session != null && PayMatcher.windowOver(session, now()),
