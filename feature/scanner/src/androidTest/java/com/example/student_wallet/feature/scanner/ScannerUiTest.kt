@@ -23,12 +23,16 @@ import com.example.student_wallet.feature.scanner.library.ReceiptItem
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryContent
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryIntent
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryUiState
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 class ScannerUiTest {
     @get:Rule val rule = createComposeRule()
+
+    /** Labels follow the device language, so look them up instead of assuming Vietnamese. */
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @Test fun changingFieldsBeforeStoreRefreshKeepsEarlierInput() {
         var saved = RequestForm()
@@ -40,18 +44,18 @@ class ScannerUiTest {
                 )
             }
         }
-        rule.onNodeWithText("Tên người nợ").performTextReplacement("Gia Huy")
-        rule.onNodeWithText("Số tiền (đ)").performTextReplacement("95000")
-        rule.onNodeWithText("Nội dung chuyển khoản").performTextReplacement("Chia tiền mua sách")
+        rule.onNodeWithText(text(R.string.scanner_debt_debtor_name_label)).performTextReplacement("Gia Huy")
+        rule.onNodeWithText(text(R.string.scanner_debt_amount_label)).performTextReplacement("95000")
+        rule.onNodeWithText(text(R.string.scanner_debt_transfer_content_label)).performTextReplacement("Chia tiền mua sách")
         rule.runOnIdle { assertEquals(RequestForm("Gia Huy", "95000", "Chia tiền mua sách"), saved) }
     }
 
     @Test fun revealAndHideAccount() {
         rule.setContent { Student_walletTheme { PrivateAccount("DEMO1234") } }
         rule.onNodeWithText("DEMO1234").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Hiện số trong 10 giây").performClick()
+        rule.onNodeWithContentDescription(text(R.string.scanner_cd_show_account)).performClick()
         rule.onNodeWithText("DEMO1234").assertExists()
-        rule.onNodeWithContentDescription("Ẩn số").performClick()
+        rule.onNodeWithContentDescription(text(R.string.scanner_cd_hide_account)).performClick()
         rule.onNodeWithText("•••• 1234").assertExists()
     }
 
@@ -68,9 +72,9 @@ class ScannerUiTest {
             }
         }
         rule.onNodeWithText("Soi dòng tổng").performClick()
-        rule.onNodeWithContentDescription("Sửa số tiền").performClick()
-        rule.onNodeWithText("Số tiền ghi sổ").performTextReplacement("70000")
-        rule.onNodeWithText("Ảnh gốc", substring = true).performClick()
+        rule.onNodeWithContentDescription(text(R.string.scanner_form_cd_edit_amount)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_form_amount_label)).performTextReplacement("70000")
+        rule.onNodeWithText(text(R.string.scanner_form_original_image_amount).substringBefore(" ·"), substring = true).performClick()
         assertEquals(2, inspections)
     }
 
@@ -90,13 +94,13 @@ class ScannerUiTest {
                 )
             }
         }
-        rule.onNodeWithContentDescription("Xem dạng danh sách").performClick()
+        rule.onNodeWithContentDescription(text(R.string.scanner_library_cd_list_view)).performClick()
         for (q in listOf("c", "ca", "ca phe", "", "xyz")) {
             rule.onNode(hasSetTextAction()).performTextReplacement(q)
         }
-        rule.onNodeWithText("Không tìm thấy ảnh phù hợp").assertExists()
-        rule.onNodeWithText("Xem tất cả ảnh").performClick()
-        rule.onNodeWithContentDescription("Xem dạng lưới").performClick()
-        rule.onNodeWithText("36 ảnh  ·", substring = true).assertExists()
+        rule.onNodeWithText(text(R.string.scanner_library_empty_search)).assertExists()
+        rule.onNodeWithText(text(R.string.scanner_library_view_all)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.scanner_library_cd_grid_view)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_library_multi_hint).format(36), substring = true).assertExists()
     }
 }

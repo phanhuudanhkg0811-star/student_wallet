@@ -18,6 +18,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.scanner.R
 import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,6 +34,9 @@ import org.junit.Test
 class DebtWalletTest {
     @get:Rule val rule = createComposeRule()
 
+    /** Labels follow the device language, so look them up instead of assuming Vietnamese. */
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
     private val account = ReceivingAccount("970436", "DEMO0000", "MAU")
     private val request = RepaymentRequest("r", "An", 120_000L, "Chia tiền ăn tối", account, 10L)
 
@@ -43,9 +47,9 @@ class DebtWalletTest {
             Student_walletTheme { DebtStatusAction(request, null, { events.add(it) }, false, review) }
         }
         rule.onNodeWithText("Kiểm tra khoản thu").performClick()
-        rule.onNodeWithText("Xác nhận").assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).assertIsNotEnabled()
         rule.onNodeWithText("Tôi đã kiểm tra", substring = true).performClick()
-        rule.onNodeWithText("Xác nhận").assertIsEnabled().performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).assertIsEnabled().performClick()
         rule.runOnIdle { assertEquals(DebtIntent.SetPaid("r", true, true, manuallyReviewed = setOf("a")), events.single()) }
     }
 
@@ -62,14 +66,14 @@ class DebtWalletTest {
         rule.onNodeWithText("Đối chiếu và xác nhận").performClick()
         rule.onNodeWithText("SePay đã báo nhận", substring = true).assertExists()
         rule.runOnIdle { assertTrue(events.isEmpty()) }
-        rule.onNodeWithText("Xác nhận").performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).performClick()
         rule.runOnIdle { assertEquals(DebtIntent.SetPaid("r", true, true, seenServer = matched), events.single()) }
 
         rule.runOnIdle { shown.value = short }
         rule.onNodeWithText("Kiểm tra khoản thu").performClick()
-        rule.onNodeWithText("Xác nhận").assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).assertIsNotEnabled()
         rule.onNodeWithText("Tôi đã kiểm tra", substring = true).performClick()
-        rule.onNodeWithText("Xác nhận").assertIsEnabled()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).assertIsEnabled()
     }
 
     @Test fun tickIsDrawnOnceAfterSavingAndNotWhenReopened() {
@@ -158,13 +162,13 @@ class DebtWalletTest {
         rule.setContent {
             Student_walletTheme { DebtStatusAction(request, null, { events.add(it) }, false) }
         }
-        rule.onNodeWithText("Đánh dấu đã nhận tiền").performClick()
-        rule.onNodeWithText("Ghi vào Ví").assertIsOn().performClick()
-        rule.onNodeWithText("Xác nhận").performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_action_mark_paid)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_record_in_wallet)).assertIsOn().performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).performClick()
         rule.runOnIdle { assertEquals(listOf(DebtIntent.SetPaid("r", true)), events) }
-        rule.onNodeWithText("Đánh dấu đã nhận tiền").performClick()
-        rule.onNodeWithText("Ghi vào Ví").assertIsOn()
-        rule.onNodeWithText("Xác nhận").performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_action_mark_paid)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_record_in_wallet)).assertIsOn()
+        rule.onNodeWithText(text(R.string.scanner_action_confirm)).performClick()
         rule.runOnIdle { assertEquals(DebtIntent.SetPaid("r", true, recordInWallet = true), events.last()) }
     }
 
@@ -180,14 +184,14 @@ class DebtWalletTest {
                 }
             }
         }
-        rule.onNodeWithText("Xem giao dịch").performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_action_view_tx)).performClick()
         rule.onNodeWithText("An · Chia tiền ăn tối").assertExists()
-        rule.onNodeWithText("Đóng").performClick()
-        rule.onNodeWithText("Hoàn tác xác nhận").performClick()
-        rule.onNodeWithText("Hủy").performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_close)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_action_undo_confirm)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_cancel)).performClick()
         rule.runOnIdle { assertTrue(events.isEmpty()) }
-        rule.onNodeWithText("Hoàn tác xác nhận").performClick()
-        rule.onNodeWithText("Hoàn tác").performClick()
+        rule.onNodeWithText(text(R.string.scanner_debt_action_undo_confirm)).performClick()
+        rule.onNodeWithText(text(R.string.scanner_action_undo)).performClick()
         rule.runOnIdle {
             assertEquals(DebtIntent.SetPaid("r", false, expectedTransactionId = 17L), events.single())
         }

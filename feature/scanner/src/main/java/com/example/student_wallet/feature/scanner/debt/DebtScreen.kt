@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     // Saved with the screen: the app may be recreated while the photo picker is open.
     var pickingForId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,7 +104,7 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
                 .setPrimaryClip(ClipData.newPlainText(label, value))
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(context.getString(R.string.scanner_debt_copied, label))
+                snackbarHostState.showSnackbar(resources.getString(R.string.scanner_debt_copied, label))
             }
         },
     )
