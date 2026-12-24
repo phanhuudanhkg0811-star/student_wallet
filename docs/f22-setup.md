@@ -75,7 +75,8 @@ App chỉ gửi mã yêu cầu, mã SW, số tiền và tài khoản nhận. Mã
 
 **Trước khi phát hành công khai:**
 
-- [ ] Bản release không có mục **Kết nối SePay** và không cho phép HTTP thường.
+- [ ] Bản release không có mục **Kết nối SePay**.
+- [ ] `network_security_config.xml` của `:app` không còn cho phép HTTP tới mọi địa chỉ ở bản release. Riêng F22 luôn đòi HTTPS, trừ máy chủ chạy trên máy tính.
 - [ ] [Chính sách quyền riêng tư](privacy-policy.html) khớp với tính năng thật, kể cả Gemini, Firebase và sao lưu Android.
 - [ ] Mục Data safety trên Play Console khai đúng dữ liệu gửi cho Google khi dùng Gemini, Firebase và ML Kit.
 - [ ] Quyền đọc thông báo có giải thích trước khi mở Cài đặt, và app vẫn dùng được khi bị từ chối hoặc thu hồi.
