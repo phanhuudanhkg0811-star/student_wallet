@@ -13,6 +13,9 @@ interface BudgetDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun claimBankImport(entry: BankImportEntity): Long
 
+    @Query("SELECT fingerprint FROM bank_imports WHERE substr(fingerprint, 1, length(:prefix)) = :prefix")
+    suspend fun bankImportsStartingWith(prefix: String): List<String>
+
     @Query("SELECT * FROM budget_plans ORDER BY start DESC, end DESC")
     fun observePlans(): Flow<List<BudgetPlanEntity>>
     @Query("SELECT * FROM budgets ORDER BY categoryId")
