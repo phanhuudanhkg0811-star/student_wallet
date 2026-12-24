@@ -43,4 +43,12 @@ class BankNotificationParserTest {
         assertNull(parse("TK tang -50000 VND"))
         assertNull(parse("TK giam +50000 VND"))
     }
+
+    @Test fun qrDebitKeepsItsNoteAndReference() {
+        assertEquals("SX12AB34CD COM TRUA", parse("-35.000 VND ND: SX12AB34CD COM TRUA")!!.note)
+        assertEquals("SX12AB34CD", parse("TK -35.000 VND. So du 2,000,000 VND. Ref sx12ab34cd")!!.note)
+        assertEquals("SX12AB34CD com trua", parse("-35.000 VND Ref SX12AB34CD ND: com trua")!!.note)
+        assertEquals("com trua", parse("-35.000 VND Ref SX12AB34CD SX00000000 ND: com trua")!!.note)
+        assertEquals("", parse("+35.000 VND Ref SX12AB34CD")!!.note)
+    }
 }

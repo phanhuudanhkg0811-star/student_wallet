@@ -41,4 +41,33 @@ class BankInboxQrTest {
             listOf(credit, debit, other).forEach { inbox.finish(it.draft.fingerprint) }
         }
     }
+
+    @Test fun debitsFlowToQrPaymentsWithOrWithoutACode() = runBlocking {
+        val inbox = BankInbox(InstrumentationRegistry.getInstrumentation().targetContext)
+        val source = "test.bank." + UUID.randomUUID()
+        fun item(text: String) = BankInboxItem(
+            requireNotNull(BankNotificationParser.parse(source, text, setOf(source), "n")), source, 40,
+        )
+        val coded = item("-35.000 VND ND: SX12345678 COM TRUA")
+        val plain = item("-35.000 VND ND: COM TRUA")
+        val credit = item("+35.000 VND ND: SX12345678")
+        val ids = listOf(coded, plain, credit).map { it.draft.fingerprint }
+        suspend fun debits() = inbox.state.first().debits.filter { it.fingerprint in ids }
+        try {
+            inbox.select(source, true)
+            listOf(coded, plain, credit).forEach { inbox.add(it) }
+            assertEquals(
+                mapOf(ids[0] to "SX12345678", ids[1] to null),
+                debits().associate { it.fingerprint to it.code },
+            )
+            inbox.finish(ids[0])
+            inbox.add(coded)
+            assertEquals(listOf(ids[1]), debits().map { it.fingerprint })
+            inbox.select(source, false)
+            assertTrue(debits().isEmpty())
+        } finally {
+            inbox.select(source, false)
+            ids.forEach { inbox.finish(it) }
+        }
+    }
 }

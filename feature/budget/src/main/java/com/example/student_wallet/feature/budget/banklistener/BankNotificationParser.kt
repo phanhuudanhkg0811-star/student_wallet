@@ -40,6 +40,10 @@ object BankNotificationParser {
         // Keep just the reference for QR credits, including banks without an ND: label.
         val reference = if (direction == BankDirection.INCOME) PaymentCodes.extract(text) else null
         val safeNote = if (direction == BankDirection.INCOME && reference == null && PaymentCodes.extract(note) != null) "" else note
-        return BankDraft(amount, direction, reference ?: safeNote, hash)
+        // Money out keeps its note, and gains the reference when the bank printed it elsewhere.
+        val expenseReference = if (direction == BankDirection.EXPENSE) PaymentCodes.extractExpense(text) else null
+        val expenseNote = if (expenseReference == null || expenseReference in note.uppercase()) safeNote
+            else "$expenseReference $safeNote".trim()
+        return BankDraft(amount, direction, reference ?: expenseNote, hash)
     }
 }

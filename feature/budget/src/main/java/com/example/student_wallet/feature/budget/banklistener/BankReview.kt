@@ -37,7 +37,7 @@ internal fun BankReview(message: (String) -> Unit) {
     val pending by inbox.pending.collectAsStateWithLifecycle(emptyList())
     val directory: PaymentCodeDirectory = koinInject()
     val references by remember(directory) {
-        directory.observe().catch { message("Chưa đọc được danh sách thu tiền bằng QR.") }
+        directory.observe().catch { message("Chưa đọc được danh sách thu, trả bằng QR.") }
     }.collectAsStateWithLifecycle(null)
     val repository: TransactionRepository = koinInject()
     val writer: BankTransactionWriter = koinInject()
@@ -113,16 +113,16 @@ internal fun BankReview(message: (String) -> Unit) {
     }
     Text(stringResource(R.string.budget_bank_pending_count, pending.size), style = MaterialTheme.typography.titleMedium)
     if (pending.isEmpty()) Text(stringResource(R.string.budget_bank_no_pending))
-    val (qrCredits, otherItems) = pending.partition { item ->
-        val reference = PaymentCodes.extract(item.draft.note)
-        item.draft.direction == BankDirection.INCOME && reference != null &&
-            (references == null || reference in references.orEmpty())
+    val (qrItems, otherItems) = pending.partition { item ->
+        val reference = item.qrReference()
+        reference != null && (references == null || reference in references.orEmpty())
     }
-    qrCredits.forEach { item ->
+    qrItems.forEach { item ->
+        val screen = if (item.draft.direction == BankDirection.INCOME) "Thu tiền bằng QR" else "Trả qua ngân hàng"
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                Text("Thu tiền bằng QR · ${PaymentCodes.extract(item.draft.note)}", style = MaterialTheme.typography.titleMedium)
-                Text("Mở Scanner → Thu tiền bằng QR để kiểm tra. Chỉ ghi vào Ví một lần tại đó.")
+                Text("$screen · ${item.qrReference()}", style = MaterialTheme.typography.titleMedium)
+                Text("Mở Scanner → $screen để kiểm tra. Chỉ ghi vào Ví một lần tại đó.")
                 TextButton(onClick = { change { inbox.finish(item.draft.fingerprint) } }, enabled = !busy) {
                     Text("Bỏ qua thông báo")
                 }
@@ -229,4 +229,9 @@ internal fun BankReview(message: (String) -> Unit) {
             dismissButton = { TextButton(onClick = { confirmDuplicate = null }) { Text(stringResource(R.string.budget_bank_review_again)) } },
         )
     }
+}
+
+private fun BankInboxItem.qrReference() = when (draft.direction) {
+    BankDirection.INCOME -> PaymentCodes.extract(draft.note)
+    BankDirection.EXPENSE -> PaymentCodes.extractExpense(draft.note)
 }

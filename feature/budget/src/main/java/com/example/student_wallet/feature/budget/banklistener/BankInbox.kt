@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.budget.banklistener
 
+import com.example.student_wallet.core.domain.payment.DebitNotice
 import com.example.student_wallet.core.domain.payment.PaymentNotice
 import com.example.student_wallet.core.domain.payment.PaymentInboxState
 import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
@@ -26,12 +27,16 @@ internal class BankInbox(context: Context) : PaymentNoticeInbox {
 
     override val state = store.data.map { prefs ->
         val sources = prefs[enabledKey].orEmpty()
-        val credits = decode(prefs[pendingKey]).mapNotNull { item ->
-            if (item.source !in sources || item.draft.direction != BankDirection.INCOME) return@mapNotNull null
+        val (income, expenses) = decode(prefs[pendingKey]).filter { it.source in sources }
+            .partition { it.draft.direction == BankDirection.INCOME }
+        val credits = income.mapNotNull { item ->
             val code = PaymentCodes.extract(item.draft.note) ?: return@mapNotNull null
             PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint)
         }
-        PaymentInboxState(sources.isNotEmpty(), credits)
+        val debits = expenses.map { item ->
+            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint)
+        }
+        PaymentInboxState(sources.isNotEmpty(), credits, debits)
     }.catch { emit(PaymentInboxState(unavailable = true)) }
 
     suspend fun select(source: String, enabled: Boolean) {
