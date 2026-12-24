@@ -1,6 +1,11 @@
-# F22 · Máy chủ đối chiếu thu tiền (M3)
+# Máy chủ đối chiếu của F22 và F16
 
-Worker nhận webhook tiền vào của SePay, ghép theo mã `SW` + 8 ký tự hex và trả trạng thái cho app. Máy chủ không ghi Ví. `MATCHED` chỉ nói dữ liệu SePay khớp, người dùng vẫn phải xác nhận trong app.
+Worker nhận webhook của SePay và ghép theo mã riêng của từng chiều, rồi trả trạng thái cho app:
+
+- **Tiền vào (F22):** mã `SW` + 8 ký tự hex, dùng `/v1/requests`.
+- **Tiền ra (F16):** mã `SX` + 8 ký tự hex, dùng `/v1/expenses`.
+
+ Máy chủ không ghi Ví. `MATCHED` chỉ nói dữ liệu SePay khớp, người dùng vẫn phải xác nhận trong app.
 
 ## Chạy trên máy
 
@@ -28,6 +33,8 @@ Test chạy mã nguồn trong Node với D1 local của Wrangler và đồng h�
 | `POST /v1/requests` | Bearer | Nhận `requestId` (UUID), `paymentCode`, `amountVnd`, `bankBin`, `accountNumber`. Gọi lại với cùng dữ liệu trả trạng thái mới nhất. Trùng ID khác dữ liệu hoặc trùng mã: 409 `conflict` |
 | `GET /v1/requests/:id` | Bearer | Không tra được bằng mã SW |
 | `POST /v1/requests/:id/close` | Bearer | Gọi lại được |
+| `POST /v1/expenses` | Bearer | Nhận `requestId` (UUID), `paymentCode` dạng SX, `amountVnd`, `bankBin` của ngân hàng trả tiền. Không nhận tài khoản người nhận, danh mục hay ghi chú. Quy tắc gọi lại và lỗi 409 giống `/v1/requests` |
+| `GET /v1/expenses/:id`, `POST /v1/expenses/:id/close` | Bearer | Chỉ thấy khoản tiền ra. Kết quả có `transactions` gồm mã giao dịch, số tiền, thời điểm và `changed` |
 | `POST /webhooks/sepay` | HMAC của SePay | Xem dưới |
 
 Ngân hàng, tài khoản nhận và chủ sở hữu lấy từ cấu hình máy chủ. Tài khoản client gửi lên chỉ dùng để so sánh.
@@ -38,10 +45,12 @@ Ngân hàng, tài khoản nhận và chủ sở hữu lấy từ cấu hình má
 | `MATCHED` | Một giao dịch, đúng tiền, trong thời hạn |
 | `SHORT` / `OVER` | Một giao dịch, thiếu hoặc dư. `differenceVnd` là chênh lệch |
 | `REVIEW` | Nhiều giao dịch cùng mã, ngoài thời hạn, hoặc cùng ID nhưng dữ liệu đổi. Không cộng tiền |
-| `EXPIRED` | Quá 24 giờ mà chưa có giao dịch |
+| `EXPIRED` | Quá 24 giờ (tiền vào) hoặc 30 phút (tiền ra) mà chưa có giao dịch |
 | `CLOSED` | Người dùng đã đóng. `needsReview` bật nếu tiền đến sau đó |
 
-Trạng thái luôn được tính lại từ bảng `events`, nên gửi lại webhook không xóa được cảnh báo. Dữ liệu bị xóa 7 ngày sau khi hết hạn. Đổi hai mốc này bằng `REQUEST_TTL_HOURS` và `RETENTION_DAYS`.
+Trạng thái luôn được tính lại từ bảng `events`, nên gửi lại webhook không xóa được cảnh báo. Dữ liệu bị xóa 7 ngày sau khi hết hạn. Đổi các mốc này bằng `REQUEST_TTL_HOURS`, `EXPENSE_TTL_MINUTES` và `RETENTION_DAYS`.
+
+Hai chiều dùng chung bảng nên một mã giao dịch SePay chỉ được tính ở một chiều. Tiền ra không có mã SX do máy chủ này đăng ký thì không được lưu, vì đó có thể là khoản chi riêng.
 
 ## Hợp đồng webhook SePay
 
@@ -58,14 +67,17 @@ Trạng thái luôn được tính lại từ bảng `events`, nên gửi lại 
 ## Giới hạn
 
 - Một chủ, một tài khoản nhận, một `CLIENT_TOKEN`. Chỉ dành cho demo. Đổi `CLIENT_TOKEN` để thu hồi quyền. Không đưa token vào APK phát hành.
-- Nội dung có hai mã SW khác nhau, mã dính liền chữ khác hoặc bị ngân hàng cắt sẽ không khớp.
-- Giao dịch không có mã F22 đã đăng ký không được lưu.
+- Tiền ra khớp mã chỉ chứng minh tài khoản đã bị trừ, không chứng minh người nhận đã có tiền.
+- App chỉ gửi ngân hàng trả tiền, nên máy chủ không biết người dùng trả từ tài khoản khác cùng ngân hàng cho tới khi có giao dịch.
+- Nội dung có hai mã cùng loại khác nhau, mã dính liền chữ khác hoặc bị ngân hàng cắt sẽ không khớp.
+- Giao dịch không có mã đã đăng ký không được lưu.
 
 ## Bản đang chạy (Test mode)
 
-Triển khai ngày 24/12/2026 trên Cloudflare Workers Free: `https://student-wallet-f22.student-wallet-f22.workers.dev`. Worker chỉ nối với **Test mode** của SePay, trỏ vào tài khoản MBBank giả. Chưa liên kết ngân hàng thật.
+Triển khai ngày 24/12/2026 trên Cloudflare Workers Free: `https://student-wallet-f22.student-wallet-f22.workers.dev`. **Bản này chưa có phần tiền ra của F16.** Worker chỉ nối với **Test mode** của SePay, trỏ vào tài khoản MBBank giả. Chưa liên kết ngân hàng thật.
 
 - Khóa nằm trong kho bí mật của Worker. Bản sao trên máy là `.secrets.json`, đã bị Git bỏ qua. Không gửi file này cho ai.
+- Trước khi triển khai phần tiền ra: chạy `npx wrangler d1 migrations apply DB --remote`, rồi mới deploy. Sau đó thêm sự kiện **Tiền ra** và tiền tố mã `SX` trong SePay. Dữ liệu cũ mặc định là tiền vào.
 - Sửa code rồi triển khai lại: `npx wrangler deploy`. Đổi khóa hoặc tài khoản nhận: sửa `.secrets.json`, chạy `npx wrangler secret bulk .secrets.json`. Đổi `SEPAY_WEBHOOK_SECRET` thì phải đổi cả trong form webhook của SePay.
 - Ngừng nhận: tắt webhook trong SePay. Gỡ hẳn: `npx wrangler delete`.
 - Webhook: **Tiền vào**, JSON, HMAC-SHA256, chỉ gửi khi có mã thanh toán, bật tự động gửi lại. Cấu trúc mã: tiền tố `SW`, hậu tố đúng 8 ký tự, **Số và chữ**.

@@ -67,7 +67,7 @@ Cần máy chủ F22 đang chạy. Tài khoản nhận trong app phải trùng n
 | SePay chưa báo tiền vào | Có thể chưa trả, trễ, sai nội dung, hết hạn mức hoặc giao dịch đến trước khi app đăng ký mã. |
 | Chưa kết nối được máy chủ | Vẫn dùng được đối chiếu thông báo và xác nhận tay. |
 
-App chỉ gửi mã yêu cầu, mã SW, số tiền và tài khoản nhận. Mã kết nối lưu riêng trên máy và không vào bản sao lưu Android. Bấm **Ngắt kết nối** để xóa. Bản release không có tính năng này vì một mã dùng chung không an toàn cho nhiều người.
+App chỉ gửi mã yêu cầu, mã SW, số tiền và tài khoản nhận. Mã kết nối lưu riêng trên máy và không vào bản sao lưu Android. Khoản trả qua ngân hàng của F16 dùng chung kết nối này và chỉ gửi mã yêu cầu, mã SX, số tiền cùng ngân hàng trả. Bấm **Ngắt kết nối** để xóa. Bản release không có tính năng này vì một mã dùng chung không an toàn cho nhiều người.
 
 ## 7. Demo và chuẩn bị phát hành
 
