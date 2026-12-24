@@ -1,5 +1,10 @@
 package com.example.student_wallet.feature.budget.banklistener
 
+import com.example.student_wallet.core.domain.payment.PaymentNotice
+import com.example.student_wallet.core.domain.payment.PaymentInboxState
+import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
+import com.example.student_wallet.core.domain.payment.PaymentCodes
+import kotlinx.coroutines.flow.catch
 import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -11,13 +16,23 @@ private val Context.bankDataStore by preferencesDataStore("bank_notification_inb
 
 internal data class BankInboxItem(val draft: BankDraft, val source: String, val at: Long)
 
-internal class BankInbox(context: Context) {
+internal class BankInbox(context: Context) : PaymentNoticeInbox {
     private val store = context.applicationContext.bankDataStore
     private val enabledKey = stringSetPreferencesKey("enabled_packages")
     private val pendingKey = stringPreferencesKey("pending")
     private val reviewedKey = stringSetPreferencesKey("reviewed")
     val enabled = store.data.map { it[enabledKey].orEmpty() }
     val pending = store.data.map { decode(it[pendingKey]) }
+
+    override val state = store.data.map { prefs ->
+        val sources = prefs[enabledKey].orEmpty()
+        val credits = decode(prefs[pendingKey]).mapNotNull { item ->
+            if (item.source !in sources || item.draft.direction != BankDirection.INCOME) return@mapNotNull null
+            val code = PaymentCodes.extract(item.draft.note) ?: return@mapNotNull null
+            PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint)
+        }
+        PaymentInboxState(sources.isNotEmpty(), credits)
+    }.catch { emit(PaymentInboxState(unavailable = true)) }
 
     suspend fun select(source: String, enabled: Boolean) {
         store.edit { prefs ->
@@ -37,7 +52,8 @@ internal class BankInbox(context: Context) {
         }
     }
 
-    suspend fun finish(id: String) {
+    override suspend fun finish(fingerprint: String) {
+        val id = fingerprint
         store.edit { prefs ->
             prefs[pendingKey] = encode(decode(prefs[pendingKey]).filterNot { it.draft.fingerprint == id })
             prefs[reviewedKey] = (prefs[reviewedKey].orEmpty().take(499) + id).toSet()

@@ -1,5 +1,13 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietnamBank
 import com.example.student_wallet.core.domain.payment.VietnamBanks
 import com.example.student_wallet.feature.scanner.common.form.AmountTransformation
@@ -220,6 +227,16 @@ internal fun RequestFormPage(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(50, 100, 200, 500).forEach { thousands ->
+                val value = (thousands * 1000).toString()
+                FilterChip(
+                    selected = form.amountText == value,
+                    onClick = { edit(form.copy(amountText = value)) },
+                    label = { Text("${thousands}k") },
+                )
+            }
+        }
         OutlinedTextField(
             value = form.content,
             onValueChange = {
@@ -227,24 +244,27 @@ internal fun RequestFormPage(
             },
             label = { Text("Nội dung chuyển khoản") },
             supportingText = {
-                val qrContent = DebtForms.qrContent(form.content)
-                Text(
-                    when {
-                        qrContent.isEmpty() -> "Mã QR sẽ không kèm nội dung chuyển khoản."
-                        else -> {
-                            val cut = if (DebtForms.isContentShortened(form.content)) {
-                                ", đã cắt bớt"
-                            } else {
-                                ""
-                            }
-                            "Trong mã QR: $qrContent " +
-                                "(${qrContent.length}/${VietQrBuilder.MAX_CONTENT_LENGTH}$cut)"
-                        }
-                    },
-                )
+                val preview = DebtForms.notePreview(form.content)
+                Text(if (preview.isEmpty()) "QR tự thêm mã đối chiếu riêng."
+                    else "Trong QR gồm mã đối chiếu và “$preview”. Ví giữ nguyên ghi chú.")
             },
             modifier = Modifier.fillMaxWidth(),
         )
+        val eligible = (DebtForms.parseAmount(form.amountText) ?: 0L) <= TransactionDrafts.MAX_AMOUNT
+        val record = eligible && form.recordInWallet
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(record, enabled = eligible, role = Role.Switch) {
+                edit(form.copy(recordInWallet = it))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Ghi vào Ví", style = MaterialTheme.typography.titleMedium)
+                Text(if (eligible) "Chỉ ghi khi bạn xác nhận đã nhận tiền." else "Vượt hạn mức ghi vào Ví.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = record, enabled = eligible, onCheckedChange = null)
+        }
 
         error?.let { Text(it.message, color = MaterialTheme.colorScheme.error) }
 

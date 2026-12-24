@@ -82,7 +82,7 @@ fun ScannerScreen(
             if (onOpenDebt != null) {
                 ScannerEntry(
                     icon = Icons.Filled.QrCode2,
-                    title = "Thu nợ bằng QR",
+                    title = "Thu tiền bằng QR",
                     description = "Tạo VietQR và theo dõi tiền đã nhận.",
                     onClick = onOpenDebt,
                 )

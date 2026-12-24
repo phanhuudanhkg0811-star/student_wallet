@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -119,16 +122,17 @@ private fun DebtPaymentContent(
 
     ScannerScaffold(
         title = when (page) {
-            DebtPage.LIST -> "Thu nợ bằng QR"
+            DebtPage.LIST -> "Thu tiền bằng QR"
             DebtPage.ACCOUNT_FORM -> "Tài khoản nhận tiền"
-            DebtPage.REQUEST_FORM -> "Yêu cầu trả nợ mới"
+            DebtPage.REQUEST_FORM -> "Yêu cầu thu tiền mới"
             DebtPage.DETAIL -> if (state.selected?.isPaid == true) "Khoản đã nhận" else "Mã nhận tiền"
         },
         onBack = exit,
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (page == DebtPage.DETAIL && state.selected != null) {
-                DebtStatusAction(state.selected, state.linkedTransaction, onIntent, state.isSaving || state.isAttaching)
+                DebtStatusAction(state.selected, state.linkedTransaction, onIntent, state.isSaving || state.isAttaching,
+                    state.selected.review(state.inbox, state.serverCheck?.payment))
             }
         },
     ) { padding ->
@@ -161,7 +165,9 @@ private fun DebtPaymentContent(
             )
             state.selected != null -> DebtDetailPage(
                 request = state.selected,
+                review = state.selected.review(state.inbox, state.serverCheck?.payment),
                 transaction = state.linkedTransaction,
+                serverCheck = state.serverCheck,
                 isAttaching = state.isAttaching || state.isSaving,
                 onIntent = onIntent,
                 onPickReceipt = onPickReceipt,
@@ -224,9 +230,13 @@ private fun DebtListPage(
             }
         }
         item(key = "new") {
-            ScannerAction(if (state.account == null) "Thiết lập tài khoản nhận tiền" else "Tạo yêu cầu trả nợ") {
+            ScannerAction(if (state.account == null) "Thiết lập tài khoản nhận tiền" else "Tạo yêu cầu thu tiền") {
                 onIntent(if (state.account == null) DebtIntent.EditAccount else DebtIntent.NewRequest)
             }
+        }
+        item(key = "inbox") { NoticeSetup(state.inbox) }
+        if (state.serverAvailable && state.account != null) {
+            item(key = "server") { ServerSetup(state.serverHost, state.isSaving, state.serverError, onIntent) }
         }
         item(key = "tabs") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,6 +266,7 @@ private fun DebtListPage(
         items(requests, key = { "request_${it.id}" }) { request ->
             RequestCard(
                 request = request,
+                review = request.review(state.inbox),
                 onClick = { onIntent(DebtIntent.OpenRequest(request.id)) },
             )
         }
@@ -263,13 +274,18 @@ private fun DebtListPage(
 }
 
 @Composable
-private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
+private fun RequestCard(request: RepaymentRequest, review: DebtReview, onClick: () -> Unit) {
     ScannerCard(Modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    Text(request.debtorName.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = request.debtorName,
@@ -280,6 +296,11 @@ private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
                 if (request.content.isNotBlank()) {
                     Text(request.content, style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (!request.isPaid) {
+                    Text(listOfNotNull(review.label, request.paymentCode).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (review.requiresCheck) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
                 val paidAt = request.paidAtEpochMillis
                 val status = if (paidAt == null) {

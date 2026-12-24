@@ -39,7 +39,7 @@ import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 internal fun WalletEntry(request: RepaymentRequest, transaction: Transaction?) {
     var viewing by rememberSaveable(request.id) { mutableStateOf(false) }
     when {
-        request.walletTransactionId == null -> Text("Chỉ xác nhận đã nhận, không ghi vào Ví.")
+        request.walletTransactionId == null -> Text("Đã nhận, không ghi vào Ví.")
         transaction == null -> Text("Không tìm thấy giao dịch trong Ví. Kiểm tra sổ hoặc hoàn tác xác nhận để về Chờ nhận.")
         transaction.isDeleted -> Text("Giao dịch đang chờ xóa trong Ví. Hãy đợi quá trình xóa kết thúc.")
         else -> {
@@ -71,8 +71,9 @@ internal fun DebtStatusAction(
     transaction: Transaction?,
     onIntent: (DebtIntent) -> Unit,
     busy: Boolean,
+    review: DebtReview = DebtReview(emptyList(), request.amount),
 ) {
-    var confirming by rememberSaveable(request.id, request.isPaid, transaction) { mutableStateOf(false) }
+    var confirming by rememberSaveable(request.id, request.isPaid, transaction, review) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         if (request.isPaid) {
             OutlinedButton(
@@ -81,13 +82,18 @@ internal fun DebtStatusAction(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text("Hoàn tác xác nhận") }
         } else {
-            ScannerAction("Đánh dấu đã nhận tiền", !busy) { confirming = true }
+            ScannerAction(when {
+                review.requiresCheck -> "Kiểm tra khoản thu"
+                review.matched -> "Đối chiếu và xác nhận"
+                else -> "Đánh dấu đã nhận tiền"
+            }, !busy) { confirming = true }
         }
     }
     if (confirming) {
         DebtSheet(onDismiss = { confirming = false }) {
             val eligible = request.amount in 1..TransactionDrafts.MAX_AMOUNT
-            var record by rememberSaveable(request.id) { mutableStateOf(eligible) }
+            var record by rememberSaveable(request.id) { mutableStateOf(eligible && request.recordInWallet) }
+            var checked by rememberSaveable(request.id, review) { mutableStateOf(false) }
             val changed = transaction != null && !request.matchesIncome(transaction)
             Text(
                 if (request.isPaid) "Hoàn tác xác nhận?" else "Xác nhận đã nhận tiền?",
@@ -103,7 +109,16 @@ internal fun DebtStatusAction(
                     else -> "Chuyển yêu cầu về Chờ nhận. Số dư Ví không thay đổi."
                 })
             } else {
-                Text("Hãy kiểm tra tiền đã về tài khoản ngân hàng trước khi xác nhận.")
+                Text(if (review.hasEvidence) review.description()
+                    else "Hãy kiểm tra tiền đã về tài khoản ngân hàng trước khi xác nhận.")
+                if (review.requiresCheck) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(checked, role = Role.Checkbox) { checked = it },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, null)
+                        Text("Tôi đã kiểm tra và nhận đủ số tiền yêu cầu. Xác nhận thủ công.")
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         .toggleable(value = record, enabled = eligible, role = Role.Checkbox) { record = it },
@@ -119,13 +134,18 @@ internal fun DebtStatusAction(
                     else -> "Chỉ đổi trạng thái. Số dư Ví không thay đổi."
                 }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ScannerAction(if (request.isPaid) "Hoàn tác" else "Xác nhận", !busy && !changed) {
+            ScannerAction(if (request.isPaid) "Hoàn tác" else "Xác nhận", !busy && !changed && (!review.requiresCheck || checked)) {
                 confirming = false
                 onIntent(DebtIntent.SetPaid(
                     id = request.id,
                     paid = !request.isPaid,
                     recordInWallet = !request.isPaid && record,
                     expectedTransactionId = request.walletTransactionId,
+                    notificationId = review.exact?.fingerprint,
+                    manuallyReviewed = if (review.noticesNeedCheck && checked) {
+                        review.candidates.mapTo(mutableSetOf()) { it.fingerprint }
+                    } else emptySet(),
+                    seenServer = review.server.takeIf { !request.isPaid },
                 ))
             }
             TextButton(onClick = { confirming = false }, modifier = Modifier.fillMaxWidth()) { Text("Hủy") }

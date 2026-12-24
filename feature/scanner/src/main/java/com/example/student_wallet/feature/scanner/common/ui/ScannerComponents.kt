@@ -87,13 +87,13 @@ internal fun ScannerAction(label: String, enabled: Boolean = true, onClick: () -
 }
 
 @Composable
-internal fun SuccessIcon(color: Color = MaterialTheme.colorScheme.primary) {
-    val reveal = remember { Animatable(0f) }
+internal fun SuccessIcon(color: Color = MaterialTheme.colorScheme.primary, animate: Boolean = true) {
+    val reveal = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(450)) }
     Canvas(Modifier.size(30.dp)) {
         val p = reveal.value
         val w = size.width
-        drawCircle(color.copy(alpha = .16f))
+        drawCircle(color.copy(alpha = .16f), radius = w / 2 * (.6f + .4f * p))
         val start = Offset(.24f * w, .51f * w)
         val mid = Offset(.43f * w, .69f * w)
         val end = Offset(.76f * w, .33f * w)

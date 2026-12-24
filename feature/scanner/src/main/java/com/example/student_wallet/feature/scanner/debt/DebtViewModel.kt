@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,12 +48,35 @@ class DebtViewModel internal constructor(
         }
     }
 
-    private val requests = combine(snapshots, localState) { data, local ->
+    private val server = payments.server
+    private val serverChecks = ServerChecks(server, now)
+    private val recheck = MutableStateFlow(0)
+    private var recheckedAt = Long.MIN_VALUE
+
+    /** Runs only while the screen is visible, because [uiState] stops collecting in the background. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val serverCheck = combine(
+        snapshots, localState.map { it.selectedId }.distinctUntilChanged(), server.host, recheck,
+    ) { data, id, host, attempt ->
+        val open = data?.requests?.firstOrNull { it.id == id && !it.isPaid && it.paymentCode != null }
+        if (host == null || open == null) null else Triple(open.copy(receiptPath = null), host, attempt)
+    }.distinctUntilChanged().flatMapLatest { open ->
+        if (open == null) flowOf(null) else serverChecks.watch(open.first)
+    }
+
+    private val requests = combine(
+        snapshots, localState, payments.inbox.state, server.host, serverCheck,
+    ) { data, local, inbox, host, check ->
         if (data == null) return@combine DebtUiState(isLoading = false, loadFailed = true)
         fun find(id: String?) = data.requests.firstOrNull { it.id == id }
         val (paid, unpaid) = data.requests.partition { it.isPaid }
         DebtUiState(
             isLoading = false,
+            inbox = inbox,
+            serverAvailable = server.available,
+            serverHost = host,
+            serverError = local.serverError,
+            serverCheck = check?.takeIf { it.requestId == local.selectedId },
             account = data.account,
             unpaid = unpaid.sortedByDescending { it.createdAtEpochMillis },
             paid = paid.sortedByDescending { it.paidAtEpochMillis },
@@ -99,6 +123,9 @@ class DebtViewModel internal constructor(
             is DebtIntent.OpenRequest -> localState.update { it.copy(selectedId = intent.id) }
             DebtIntent.Close -> closePage()
             is DebtIntent.SetPaid -> setPaid(intent)
+            is DebtIntent.ConnectServer -> connectServer(intent)
+            DebtIntent.DisconnectServer -> disconnectServer()
+            DebtIntent.CheckServer -> checkServer()
             is DebtIntent.AttachReceipt -> attachReceipt(intent.requestId, intent.importCopy)
             is DebtIntent.AskRemoveReceipt -> localState.update {
                 it.copy(pendingReceiptRemovalId = intent.id)
@@ -174,7 +201,11 @@ class DebtViewModel internal constructor(
             try {
                 var created = false
                 store.update { data ->
+                    val codes = data.requests.mapNotNullTo(mutableSetOf()) { it.paymentCode }
+                    val code = generateSequence { "SW" + UUID.randomUUID().toString().take(8).uppercase() }
+                        .first { it !in codes }
                     val request = data.account?.let { DebtForms.toRequest(form, it, id, now()) }
+                        ?.copy(paymentCode = code, recordInWallet = form.recordInWallet)
                     created = request != null
                     if (request == null) data else data.copy(requests = data.requests + request)
                 }
@@ -204,7 +235,11 @@ class DebtViewModel internal constructor(
         viewModelScope.launch {
             try {
                 val changed = withContext(NonCancellable) { payments.setPaid(intent, now()) }
-                if (!changed) return@launch
+                if (!changed) {
+                    showMessage("Thông tin đã thay đổi. Hãy kiểm tra lại khoản thu.")
+                    recheck.update { it + 1 }
+                    return@launch
+                }
                 localState.update { it.copy(tab = if (intent.paid) DebtTab.PAID else DebtTab.UNPAID) }
                 showMessage(when {
                     !intent.paid -> "Đã chuyển về chờ nhận."
@@ -213,6 +248,8 @@ class DebtViewModel internal constructor(
                 })
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: AlreadyPosted) {
+                showMessage("Thông báo đã ghi vào Ví. Hãy kiểm tra giao dịch trước khi xác nhận.")
             } catch (_: IncomeChanged) {
                 showMessage("Giao dịch đã thay đổi. Hãy kiểm tra lại trong Ví.")
             } catch (_: Exception) {
@@ -221,6 +258,57 @@ class DebtViewModel internal constructor(
                 localState.update { it.copy(isSaving = false) }
             }
         }
+    }
+
+    private fun connectServer(intent: DebtIntent.ConnectServer) {
+        val account = uiState.value.account
+        val problem = when {
+            account == null -> "Hãy lưu tài khoản nhận tiền trước."
+            ServerAddress.parse(intent.address) == null -> "Địa chỉ phải bắt đầu bằng https:// và không kèm đường dẫn."
+            else -> null
+        }
+        if (account == null || problem != null) {
+            localState.update { it.copy(serverError = problem) }
+            return
+        }
+        localState.update { it.copy(isSaving = true, serverError = null) }
+        viewModelScope.launch {
+            try {
+                serverChecks.forget()
+                server.connect(intent.address, intent.token, account)
+                showMessage("Đã kết nối máy chủ SePay.")
+            } catch (e: ServerException) {
+                localState.update { it.copy(serverError = e.failure.message) }
+            } catch (e: IOException) {
+                localState.update { it.copy(serverError = "Không lưu được kết nối. Vui lòng thử lại.") }
+            } finally {
+                localState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun disconnectServer() {
+        localState.update { it.copy(isSaving = true, serverError = null) }
+        viewModelScope.launch {
+            try {
+                server.disconnect()
+                showMessage("Đã ngắt kết nối. Bạn vẫn có thể đối chiếu thông báo và tự xác nhận.")
+            } catch (e: IOException) {
+                showMessage("Không ngắt được kết nối. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun checkServer() {
+        val time = now()
+        if (recheckedAt != Long.MIN_VALUE && time - recheckedAt in 0 until RECHECK_GAP_MS) {
+            showMessage("Vừa kiểm tra xong. Hãy đợi vài giây.")
+            return
+        }
+        recheckedAt = time
+        recheck.update { it + 1 }
     }
 
     private fun attachReceipt(requestId: String, importCopy: suspend (ReceiptImageStore) -> File?) {
@@ -356,5 +444,10 @@ class DebtViewModel internal constructor(
         val attachingId: String? = null,
         val pendingDeleteId: String? = null,
         val pendingReceiptRemovalId: String? = null,
+        val serverError: String? = null,
     )
+
+    private companion object {
+        const val RECHECK_GAP_MS = 5_000L
+    }
 }

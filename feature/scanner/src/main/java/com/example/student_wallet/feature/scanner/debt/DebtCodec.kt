@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 
 /** Requests read from storage, plus the raw records that could not be understood. */
@@ -15,6 +16,8 @@ data class DecodedRequests(
 object DebtCodec {
 
     private const val VERSION = "1"
+    private const val CODE_VERSION = "3"
+    private const val SERVER_VERSION = "4"
     private const val LINKED_VERSION = "2"
     private const val FIELD_SEPARATOR = '|'
     private const val RECORD_SEPARATOR = '\n'
@@ -56,7 +59,12 @@ object DebtCodec {
 
     private fun encodeRequest(request: RepaymentRequest): String = encodeRecord(
         listOf(
-            if (request.walletTransactionId == null) VERSION else LINKED_VERSION,
+            when {
+                request.serverVersion != null -> SERVER_VERSION
+                request.paymentCode != null -> CODE_VERSION
+                request.walletTransactionId != null -> LINKED_VERSION
+                else -> VERSION
+            },
             request.id,
             request.debtorName,
             request.amount.toString(),
@@ -67,15 +75,26 @@ object DebtCodec {
             request.createdAtEpochMillis.toString(),
             request.paidAtEpochMillis?.toString().orEmpty(),
             request.receiptPath.orEmpty(),
-        ) + listOfNotNull(request.walletTransactionId?.toString()),
+        ) + if (request.paymentCode != null) {
+            listOfNotNull(
+                request.walletTransactionId?.toString().orEmpty(),
+                request.paymentCode,
+                request.recordInWallet.toString(),
+                request.notificationId.orEmpty(),
+                request.serverVersion?.toString(),
+            )
+        } else listOfNotNull(request.walletTransactionId?.toString()),
     )
 
     private fun decodeRequest(record: String): RepaymentRequest? {
         val linked = record.startsWith("$LINKED_VERSION$FIELD_SEPARATOR")
-        val fields = if (linked) {
-            decodeRecord(record, REQUEST_FIELD_COUNT + 1, LINKED_VERSION)
-        } else {
-            decodeRecord(record, REQUEST_FIELD_COUNT)
+        val served = record.startsWith("$SERVER_VERSION$FIELD_SEPARATOR")
+        val coded = served || record.startsWith("$CODE_VERSION$FIELD_SEPARATOR")
+        val fields = when {
+            served -> decodeRecord(record, REQUEST_FIELD_COUNT + 5, SERVER_VERSION)
+            coded -> decodeRecord(record, REQUEST_FIELD_COUNT + 4, CODE_VERSION)
+            linked -> decodeRecord(record, REQUEST_FIELD_COUNT + 1, LINKED_VERSION)
+            else -> decodeRecord(record, REQUEST_FIELD_COUNT)
         } ?: return null
         val id = fields[1].takeIf { it.isNotBlank() } ?: return null
         val amount = fields[3].toLongOrNull()
@@ -88,7 +107,12 @@ object DebtCodec {
         ) ?: return null
         val createdAt = fields[8].toLongOrNull() ?: return null
         val paidAt = if (fields[9].isEmpty()) null else fields[9].toLongOrNull() ?: return null
-        val transactionId = if (linked) {
+        val code = if (coded) fields[12].takeIf(PaymentCodes::valid) ?: return null else null
+        val recordInWallet = if (coded) fields[13].toBooleanStrictOrNull() ?: return null else true
+        val notificationId = if (coded) fields[14].ifBlank { null } else null
+        val serverVersion = if (served) fields[15].toIntOrNull()?.takeIf { it > 0 } ?: return null else null
+        if ((notificationId != null || serverVersion != null) && paidAt == null) return null
+        val transactionId = if (linked || (coded && fields[11].isNotEmpty())) {
             if (paidAt == null) return null
             fields[11].toLongOrNull()?.takeIf { it > 0 } ?: return null
         } else null
@@ -102,6 +126,10 @@ object DebtCodec {
             paidAtEpochMillis = paidAt,
             receiptPath = fields[10].ifEmpty { null },
             walletTransactionId = transactionId,
+            paymentCode = code,
+            recordInWallet = recordInWallet,
+            notificationId = notificationId,
+            serverVersion = serverVersion,
         )
     }
 

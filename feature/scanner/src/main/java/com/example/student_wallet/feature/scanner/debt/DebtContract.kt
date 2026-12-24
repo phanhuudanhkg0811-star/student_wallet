@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.domain.payment.PaymentInboxState
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import java.io.File
@@ -17,7 +18,13 @@ enum class DebtPage {
 }
 
 data class DebtUiState(
+    val inbox: PaymentInboxState = PaymentInboxState(),
     val loadFailed: Boolean = false,
+    val serverAvailable: Boolean = false,
+    val serverHost: String? = null,
+    val serverError: String? = null,
+    /** Only set while an unpaid request is open and a server is paired. */
+    val serverCheck: ServerCheck? = null,
     val isLoading: Boolean = true,
     val account: ReceivingAccount? = null,
     val unpaid: List<RepaymentRequest> = emptyList(),
@@ -71,7 +78,16 @@ sealed interface DebtIntent {
         val paid: Boolean,
         val recordInWallet: Boolean = false,
         val expectedTransactionId: Long? = null,
+        val notificationId: String? = null,
+        val manuallyReviewed: Set<String> = emptySet(),
+        /** The SePay result on screen when the user confirmed. */
+        val seenServer: ServerPayment? = null,
     ) : DebtIntent
+
+    /** A plain class, so the token cannot leak through a generated toString. */
+    class ConnectServer(val address: String, val token: String) : DebtIntent
+    data object DisconnectServer : DebtIntent
+    data object CheckServer : DebtIntent
 
     /** [importCopy] makes a temporary copy of the chosen picture, or returns null on failure. */
     data class AttachReceipt(
