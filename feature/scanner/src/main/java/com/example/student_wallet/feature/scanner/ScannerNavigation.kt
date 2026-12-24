@@ -27,6 +27,8 @@ import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.debt.DebtPaymentRoute
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryRoute
 import com.example.student_wallet.feature.scanner.qr.QrScanRoute
+import com.example.student_wallet.feature.scanner.qr.pay.PayListRoute
+import com.example.student_wallet.feature.scanner.qr.pay.PayRoute
 import com.example.student_wallet.feature.scanner.receipt.ReceiptImageViewer
 import com.example.student_wallet.feature.scanner.receipt.ReceiptReviewRoute
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,10 @@ object ScannerRoutes {
     const val QR = "scanner/qr"
     const val LIBRARY = "scanner/library"
     const val DEBT = "scanner/debt"
+    internal const val PAYMENTS = "scanner/pay"
+    internal const val PAYMENT = "scanner/pay/{id}"
+
+    internal fun payment(id: String): String = "$PAYMENTS/$id"
 
     private const val REVIEW_BASE = "scanner/review"
     private const val ARG_IMAGE_PATH = "imagePath"
@@ -108,7 +114,27 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
             },
         )
     }
-    composable(ScannerRoutes.QR) { QrScanRoute(onBack = back) }
+    composable(ScannerRoutes.QR) {
+        QrScanRoute(
+            onBack = back,
+            onOpenPayment = { open(ScannerRoutes.payment(it)) },
+            onOpenPayments = { open(ScannerRoutes.PAYMENTS) },
+        )
+    }
+    composable(ScannerRoutes.PAYMENTS) {
+        PayListRoute(onBack = back, onOpen = { open(ScannerRoutes.payment(it)) })
+    }
+    composable(ScannerRoutes.PAYMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+        PayRoute(
+            sessionId = entry.arguments?.getString("id").orEmpty(),
+            onBack = back,
+            onOpen = { id ->
+                navController.navigate(ScannerRoutes.payment(id)) {
+                    popUpTo(ScannerRoutes.PAYMENT) { inclusive = true }
+                }
+            },
+        )
+    }
     composable(ScannerRoutes.LIBRARY) { entry ->
         ReceiptLibraryRoute(
             onBack = back,

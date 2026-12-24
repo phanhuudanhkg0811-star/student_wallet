@@ -4,6 +4,8 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.feature.scanner.common.form.TransactionDraft
+import com.example.student_wallet.feature.scanner.qr.pay.TransferBlock
+import com.example.student_wallet.feature.scanner.qr.pay.transferBlock
 
 data class QrScanUiState(
     /** The accepted code; null while still scanning. */
@@ -22,8 +24,12 @@ data class QrScanUiState(
     val hasEdits: Boolean = false,
     val isSaving: Boolean = false,
     val savedTransaction: Transaction? = null,
+    val waitingPayments: Int = 0,
 ) {
     val isSaved: Boolean get() = savedTransaction != null
+
+    /** Null when the form can be handed to a bank app. */
+    val transferBlock: TransferBlock? get() = payment?.let(::transferBlock)
 }
 
 sealed interface QrScanIntent {
@@ -38,9 +44,11 @@ sealed interface QrScanIntent {
     data class ChangeDraft(val draft: TransactionDraft) : QrScanIntent
     data object CopyAccountNumber : QrScanIntent
     data object Save : QrScanIntent
+    data object PayWithBank : QrScanIntent
     data object ScanAnother : QrScanIntent
 }
 
 sealed interface QrScanEffect {
+    data class OpenPayment(val id: String) : QrScanEffect
     data class CopyToClipboard(val text: String, val label: String = "Số tài khoản") : QrScanEffect
 }

@@ -8,12 +8,15 @@ import com.example.student_wallet.core.domain.payment.PaymentQrParser
 import com.example.student_wallet.core.domain.payment.PaymentQrResult
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
+import com.example.student_wallet.feature.scanner.qr.pay.PaymentDrafts
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -22,6 +25,7 @@ class QrScanViewModel(
     private val transactionRepository: TransactionRepository,
     private val imageDecoder: QrImageDecoder,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val payments: PaymentDrafts = PaymentDrafts.Disabled,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QrScanUiState())
@@ -34,11 +38,23 @@ class QrScanViewModel(
     private var lastRejectedCode: String? = null
     private var imageDecodeJob: Job? = null
 
+    /** Review page opened from the current form. */
+    private var paymentId: String? = null
+
     init {
         viewModelScope.launch {
             transactionRepository.observeCategories().collect { categories ->
                 _uiState.update { it.copy(categories = categories) }
             }
+        }
+        viewModelScope.launch {
+            payments.waiting.catch { if (it !is IOException) throw it }
+                .collect { count -> _uiState.update { it.copy(waitingPayments = count) } }
+        }
+        viewModelScope.launch {
+            // Once the bank page takes over, saving this form as well would count the expense twice.
+            payments.started.catch { if (it !is IOException) throw it }
+                .collect { started -> if (paymentId in started) scanAnother() }
         }
     }
 
@@ -55,7 +71,8 @@ class QrScanViewModel(
             QrScanIntent.ReturnToChoices -> returnToChoices()
             is QrScanIntent.ChangeDraft -> changeDraft(intent)
             QrScanIntent.CopyAccountNumber -> copyAccountNumber()
-            QrScanIntent.Save -> save()
+            QrScanIntent.Save -> validated(::persist)
+            QrScanIntent.PayWithBank -> validated(::openPayment)
             QrScanIntent.ScanAnother -> scanAnother()
         }
     }
@@ -134,6 +151,7 @@ class QrScanViewModel(
         _uiState.update {
             QrScanUiState(
                 choices = it.choices,
+                waitingPayments = it.waitingPayments,
                 payment = payment,
                 draft = PaymentQrDraftMapper.toDraft(payment, clock()),
                 categories = it.categories,
@@ -145,7 +163,7 @@ class QrScanViewModel(
     private fun returnToChoices() {
         _uiState.update {
             if (it.payment == null || it.choices.isEmpty() || it.isSaving || it.isSaved) it
-            else QrScanUiState(choices = it.choices, categories = it.categories)
+            else QrScanUiState(choices = it.choices, categories = it.categories, waitingPayments = it.waitingPayments)
         }
     }
 
@@ -161,7 +179,7 @@ class QrScanViewModel(
         _effects.trySend(QrScanEffect.CopyToClipboard(accountNumber, PaymentQrDraftMapper.accountLabel(payment)))
     }
 
-    private fun save() {
+    private fun validated(next: (Transaction) -> Unit) {
         val state = _uiState.value
         if (state.payment == null || state.isSaving || state.isSaved) return
 
@@ -173,7 +191,27 @@ class QrScanViewModel(
         }
         // Flagged before launching so a second tap cannot start another insert.
         _uiState.update { it.copy(isSaving = true, formError = null) }
-        persist(transaction)
+        next(transaction)
+    }
+
+    private fun openPayment(transaction: Transaction) {
+        val payment = requireNotNull(_uiState.value.payment)
+        if (payment.amount != null && payment.amount != transaction.amount) {
+            _uiState.update { it.copy(isSaving = false, formError = AMOUNT_CHANGED_MESSAGE) }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val id = payments.create(payment, transaction)
+                paymentId = id
+                _uiState.update { it.copy(isSaving = false) }
+                _effects.send(QrScanEffect.OpenPayment(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSaving = false, formError = SAVE_FAILED_MESSAGE) }
+            }
+        }
     }
 
     private fun persist(transaction: Transaction) {
@@ -196,7 +234,8 @@ class QrScanViewModel(
         imageDecodeJob?.cancel()
         imageDecodeJob = null
         lastRejectedCode = null
-        _uiState.update { QrScanUiState(categories = it.categories) }
+        paymentId = null
+        _uiState.update { QrScanUiState(categories = it.categories, waitingPayments = it.waitingPayments) }
     }
 
     companion object {
@@ -206,6 +245,8 @@ class QrScanViewModel(
         const val UNSUPPORTED_MESSAGE =
             "Đây không phải mã thanh toán VietQR hoặc MoMo được hỗ trợ. Hãy quét mã khác."
         const val NO_CODE_IN_IMAGE_MESSAGE = "Không tìm thấy mã QR trong ảnh đã chọn."
+        const val AMOUNT_CHANGED_MESSAGE =
+            "Số tiền khác với mã QR. Hãy dùng đúng số tiền trong mã, hoặc chỉ ghi vào Ví."
         const val SAVE_FAILED_MESSAGE = "Không thể lưu giao dịch. Hãy thử lại."
     }
 }
