@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   REQUEST_TTL_HOURS: string;
+  /** Same window as PayMatcher.WINDOW_MS in the app. */
+  EXPENSE_TTL_MINUTES: string;
   RETENTION_DAYS: string;
   OWNER_ID?: string;
   /** Name SePay uses in webhooks, such as MBBank. */
@@ -12,7 +14,7 @@ export interface Env {
   SEPAY_WEBHOOK_SECRET?: string;
 }
 
-/** The receiving account is fixed on the server. Clients only send theirs to be compared. */
+/** The linked account is fixed on the server. Clients only send theirs to be compared. */
 export interface Binding {
   ownerId: string;
   bank: string;

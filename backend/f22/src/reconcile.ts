@@ -1,3 +1,6 @@
+/** "in" collects a repayment (F22). "out" tracks an expense the user pays (F16). */
+export type Direction = "in" | "out";
+
 export type Status = "PENDING" | "MATCHED" | "SHORT" | "OVER" | "REVIEW" | "EXPIRED" | "CLOSED";
 
 export interface PaymentRequest {
@@ -10,6 +13,7 @@ export interface PaymentRequest {
 }
 
 export interface PaymentEvent {
+  transactionId: number;
   amountVnd: number;
   occurredAt: number;
   receivedAt: number;
@@ -27,7 +31,8 @@ export interface Reconciliation {
 
 const CLOCK_SKEW_MS = 5 * 60_000;
 const VIETNAM_OFFSET_MS = 7 * 3_600_000;
-const TOKEN = /(?<![A-Z0-9])SW[A-F0-9]{8}(?![A-Z0-9])/g;
+const PREFIX = { in: "SW", out: "SX" } as const;
+const TOKEN = /(?<![A-Z0-9])S[WX][A-F0-9]{8}(?![A-Z0-9])/g;
 
 /** Same limit as VietQrBuilder.MAX_AMOUNT in :core. */
 export const MAX_AMOUNT_VND = 999_999_999_999;
@@ -35,11 +40,12 @@ export const MAX_AMOUNT_VND = 999_999_999_999;
 export const isAmount = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= MAX_AMOUNT_VND;
 
-export const isPaymentCode = (value: string) => /^SW[A-F0-9]{8}$/.test(value);
+export const isPaymentCode = (value: string, direction: Direction) =>
+  /^S[WX][A-F0-9]{8}$/.test(value) && value.startsWith(PREFIX[direction]);
 
-/** Same rule as PaymentCodes.extract in :core. Two different codes give no result. */
-export function extractCode(text: string): string | null {
-  const codes = new Set(text.toUpperCase().match(TOKEN) ?? []);
+/** Same rule as PaymentCodes in :core. Two different codes of the same kind give no result. */
+export function extractCode(text: string, direction: Direction): string | null {
+  const codes = new Set((text.toUpperCase().match(TOKEN) ?? []).filter((code) => code.startsWith(PREFIX[direction])));
   return codes.size === 1 ? [...codes][0]! : null;
 }
 

@@ -25,17 +25,18 @@ export async function receiveSepay(request: Request, env: Env, now: number): Pro
   }
 
   const transactionId = id as number;
-  const paymentCode = extractCode(content);
+  const paymentCode = extractCode(content, transferType);
   const bank = normalizeBank(gateway);
   const isVnd = currency === undefined || currency === "VND";
   const fingerprint = await sha256(JSON.stringify(
     [transferType, bank, accountNumber, transferAmount, occurredAt, paymentCode, isVnd],
   ));
 
-  if (transferType === "in" && isVnd && paymentCode !== null &&
+  // Money out without a code this server issued is never stored: it may be any private expense.
+  if (isVnd && paymentCode !== null &&
     bank === binding.bank && accountNumber === binding.accountNumber) {
     await recordEvent(env.DB, binding, {
-      transactionId, paymentCode, amountVnd: transferAmount, occurredAt, receivedAt: now, fingerprint,
+      direction: transferType, transactionId, paymentCode, amountVnd: transferAmount, occurredAt, receivedAt: now, fingerprint,
     });
   } else {
     await flagChangedEvent(env.DB, transactionId, fingerprint, now);

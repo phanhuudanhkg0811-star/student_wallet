@@ -13,7 +13,7 @@ describe("extractCode follows PaymentCodes.extract", () => {
     ["SW12AB34CD9", null],
     ["SW12AB34CG", null],
     ["", null],
-  ])("extracts", (text, expected) => expect(extractCode(text)).toBe(expected));
+  ])("extracts", (text, expected) => expect(extractCode(text, "in")).toBe(expected));
 });
 
 describe("parseVietnamTime", () => {
@@ -30,7 +30,7 @@ it("accepts whole VND only", () => {
 
 describe("reconcile", () => {
   const request = { requestId: "r", paymentCode: "SW12AB34CD", amountVnd: 120_000, createdAt: 10_500, expiresAt: 100_000, closedAt: null };
-  const event = { amountVnd: 120_000, occurredAt: 20_000, receivedAt: 21_000, conflictAt: null };
+  const event = { transactionId: 1, amountVnd: 120_000, occurredAt: 20_000, receivedAt: 21_000, conflictAt: null };
 
   it("accepts a bank time in the same second as the registration", () =>
     expect(reconcile(request, [{ ...event, occurredAt: 10_000 }], 30_000).status).toBe("MATCHED"));

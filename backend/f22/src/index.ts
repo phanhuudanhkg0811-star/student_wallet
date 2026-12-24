@@ -38,16 +38,14 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     await authorizeClient(request, env);
     return checkReceiver(request, env);
   }
-  if (pathname === "/v1/requests") {
-    allow(request, "POST");
-    await authorizeClient(request, env);
-    return registerRequest(request, env, now);
-  }
-  const match = /^\/v1\/requests\/([0-9a-f-]{36})(\/close)?$/.exec(pathname);
+  const match = /^\/v1\/(requests|expenses)(?:\/([0-9a-f-]{36})(\/close)?)?$/.exec(pathname);
   if (match) {
-    allow(request, match[2] ? "POST" : "GET");
+    const [, kind, id, close] = match;
+    const direction = kind === "requests" ? "in" : "out";
+    allow(request, id && !close ? "GET" : "POST");
     await authorizeClient(request, env);
-    return match[2] ? finishRequest(match[1]!, env, now) : readRequest(match[1]!, env, now);
+    if (!id) return registerRequest(request, env, direction, now);
+    return close ? finishRequest(id, env, direction, now) : readRequest(id, env, direction, now);
   }
   throw new HttpError(404, "not_found");
 }

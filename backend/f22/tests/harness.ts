@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";
 import { getPlatformProxy } from "wrangler";
@@ -9,7 +9,8 @@ import { createApp } from "../src/index.ts";
 const proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false, envFiles: [] });
 after(() => proxy.dispose());
 
-const schema = readFileSync(join(import.meta.dirname, "../migrations/0001_init.sql"), "utf8")
+const migrations = join(import.meta.dirname, "../migrations");
+const schema = readdirSync(migrations).sort().map((file) => readFileSync(join(migrations, file), "utf8")).join("\n")
   .replace(/--.*$/gm, "").split(";").map((statement) => statement.trim()).filter(Boolean);
 await proxy.env.DB.batch(schema.map((statement) => proxy.env.DB.prepare(statement)));
 
@@ -30,6 +31,7 @@ export const db = proxy.env.DB;
 export const env: Env = {
   DB: db,
   REQUEST_TTL_HOURS: "24",
+  EXPENSE_TTL_MINUTES: "30",
   RETENTION_DAYS: "7",
   OWNER_ID: "owner-a",
   BANK_GATEWAY: "Vietcombank",

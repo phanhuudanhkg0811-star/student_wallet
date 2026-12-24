@@ -9,7 +9,7 @@
   "observability": { "enabled": false },
   // Removes expired demo data once a day.
   "triggers": { "crons": ["17 19 * * *"] },
-  "vars": { "REQUEST_TTL_HOURS": "24", "RETENTION_DAYS": "7" },
+  "vars": { "REQUEST_TTL_HOURS": "24", "EXPENSE_TTL_MINUTES": "30", "RETENTION_DAYS": "7" },
   "d1_databases": [
     {
       "binding": "DB",
