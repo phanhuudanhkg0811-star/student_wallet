@@ -1,6 +1,9 @@
 package com.example.student_wallet.core.di
 
 import androidx.room.Room
+import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountPushManager
+import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.data.repository.RoomBankTransactionWriter
 import com.example.student_wallet.core.domain.repository.BankTransactionWriter
 import com.example.student_wallet.core.data.repository.RoomBudgetRepository
@@ -69,5 +72,15 @@ val coreModule = module {
 
     single<ReportExporter> {
         AndroidReportExporter(context = androidContext())
+    }
+
+    single { AccountSessionStore(context = androidContext()) }
+    single { AccountAuthApiClient() }
+    single {
+        AccountPushManager(
+            context = androidContext(),
+            sessionStore = get(),
+            authApi = get(),
+        )
     }
 }

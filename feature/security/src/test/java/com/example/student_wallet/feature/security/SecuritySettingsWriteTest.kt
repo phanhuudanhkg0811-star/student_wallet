@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.security
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.export.ReportDocument
 import com.example.student_wallet.core.domain.export.ReportExporter
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
@@ -79,6 +80,7 @@ class SecuritySettingsWriteTest {
             Triple(SecurityIntent.SelectTheme(ThemeMode.DARK), SecuritySetting.THEME) { settings.failNext = true },
             Triple(SecurityIntent.SelectCurrency(CurrencyOption.USD), SecuritySetting.CURRENCY) { settings.failNext = true },
             Triple(SecurityIntent.ToggleDynamicColor(true), SecuritySetting.DYNAMIC_COLOR) { settings.failNext = true },
+            Triple(SecurityIntent.SelectLanguage(AppLanguage.EN), SecuritySetting.LANGUAGE) { settings.failNext = true },
             Triple(SecurityIntent.ToggleBiometricLock(true), SecuritySetting.BIOMETRIC_LOCK) { locks.failBiometric = true },
             Triple(SecurityIntent.SelectAutoLockSeconds(60), SecuritySetting.AUTO_LOCK_DELAY) { locks.failAutoLock = true },
         )
@@ -97,6 +99,7 @@ class SecuritySettingsWriteTest {
                 is SecurityIntent.SelectTheme -> settings.failNext = false
                 is SecurityIntent.SelectCurrency -> settings.failNext = false
                 is SecurityIntent.ToggleDynamicColor -> settings.failNext = false
+                is SecurityIntent.SelectLanguage -> settings.failNext = false
                 is SecurityIntent.ToggleBiometricLock -> locks.failBiometric = false
                 is SecurityIntent.SelectAutoLockSeconds -> locks.failAutoLock = false
                 else -> error("Unexpected setting intent")
@@ -107,6 +110,7 @@ class SecuritySettingsWriteTest {
                 is SecurityIntent.SelectTheme -> assertEquals(intent.themeMode, settings.flow.value.themeMode)
                 is SecurityIntent.SelectCurrency -> assertEquals(intent.currency, settings.flow.value.currency)
                 is SecurityIntent.ToggleDynamicColor -> assertEquals(intent.enabled, settings.flow.value.dynamicColor)
+                is SecurityIntent.SelectLanguage -> assertEquals(intent.language, settings.flow.value.language)
                 is SecurityIntent.ToggleBiometricLock -> assertEquals(intent.enabled, locks.flow.value.isBiometricEnabled)
                 is SecurityIntent.SelectAutoLockSeconds -> assertEquals(intent.seconds, locks.flow.value.autoLockSeconds)
                 else -> error("Unexpected setting intent")
@@ -152,6 +156,7 @@ class SecuritySettingsWriteTest {
         override suspend fun setThemeMode(themeMode: ThemeMode) = write { it.copy(themeMode = themeMode) }
         override suspend fun setCurrency(currency: CurrencyOption) = write { it.copy(currency = currency) }
         override suspend fun setDynamicColor(enabled: Boolean) = write { it.copy(dynamicColor = enabled) }
+        override suspend fun setLanguage(language: AppLanguage) = write { it.copy(language = language) }
         private inline fun write(transform: (UserSettings) -> UserSettings) {
             if (cancelNext) { cancelNext = false; throw CancellationException("test cancellation") }
             if (failNext) { failNext = false; throw IllegalStateException("private injected failure") }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default category display names -->
+    <string name="core_category_food">Ăn uống</string>
+    <string name="core_category_housing">Tiền trọ &amp; điện nước</string>
+    <string name="core_category_transport">Di chuyển</string>
+    <string name="core_category_shopping">Đi chợ / Mua sắm</string>
+    <string name="core_category_entertainment">Giải trí</string>
+    <string name="core_category_study">Học tập</string>
+    <string name="core_category_allowance">Trợ cấp / Lương</string>
+    <string name="core_category_coffee">Cà phê</string>
+    <string name="core_category_income">Thu nhập</string>
+    <string name="core_category_uncategorized">Chưa phân loại</string>
+    <string name="core_category_other">Danh mục khác</string>
+
+    <!-- BalanceCard -->
+    <string name="core_balance_trend_saved">+%1$s · giữ được %2$d%% tháng này</string>
+    <string name="core_balance_trend_deficit">Chi vượt thu %1$s tháng này</string>
+    <string name="core_balance_trend_spent">Đã chi %1$s tháng này</string>
+    <string name="core_balance_show">Hiện số dư</string>
+    <string name="core_balance_hide">Ẩn số dư</string>
+    <string name="core_balance_hidden_trend">Đang ẩn chi tiết dòng tiền</string>
+    <string name="core_balance_income">Thu nhập</string>
+    <string name="core_balance_expense">Chi tiêu</string>
+
+    <!-- BudgetProgressBar & TransactionRow -->
+    <string name="core_budget_progress_exceeded">Vượt %1$d%%</string>
+    <string name="core_budget_progress_percent">%1$d%%</string>
+    <string name="core_tx_default_note">Không ghi chú</string>
+    <string name="core_payment_cash">Tiền mặt</string>
+    <string name="core_payment_bank_transfer">Chuyển khoản</string>
+    <string name="core_payment_momo">MoMo</string>
+    <string name="core_payment_other">Khác</string>
+    <string name="core_placeholder_features">Tính năng trong module này:</string>
+
+    <!-- App Language display names (in current UI language) -->
+    <string name="core_lang_system">Theo ngôn ngữ thiết bị</string>
+    <string name="core_lang_system_short">Theo máy</string>
+    <string name="core_lang_vi">Tiếng Việt</string>
+    <string name="core_lang_en">Tiếng Anh</string>
+    <string name="core_lang_ja">Tiếng Nhật</string>
+    <string name="core_lang_ko">Tiếng Hàn</string>
+    <string name="core_lang_zh_cn">Tiếng Trung (Giản thể)</string>
+    <string name="core_lang_th">Tiếng Thái</string>
+    <string name="core_lang_fr">Tiếng Pháp</string>
+    <string name="core_lang_de">Tiếng Đức</string>
+    <string name="core_lang_es">Tiếng Tây Ban Nha</string>
+    <string name="core_lang_pt">Tiếng Bồ Đào Nha</string>
+</resources>

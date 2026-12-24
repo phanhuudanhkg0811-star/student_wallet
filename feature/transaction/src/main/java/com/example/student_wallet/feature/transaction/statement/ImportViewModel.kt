@@ -22,6 +22,7 @@ internal data class ImportState(
     val waitingForUndo: Boolean = false,
     val keys: LedgerKeys? = null,
     val overrides: Set<Int> = emptySet(),
+    val categoryOverrides: Map<Int, Long> = emptyMap(),
     val busy: Boolean = false,
     val failure: StatementImportFailure? = null,
     val saved: Int? = null,
@@ -76,7 +77,7 @@ internal class ImportViewModel(
     }
 
     private fun ImportState.mapped(map: Mapping) = copy(
-        mapping = map, overrides = emptySet(),
+        mapping = map, overrides = emptySet(), categoryOverrides = emptyMap(),
         rows = requireNotNull(statement).preview(map, categories, requireNotNull(keys), zone),
     )
 
@@ -89,6 +90,22 @@ internal class ImportViewModel(
         }
     }
 
+    fun overrideCategory(number: Int, categoryId: Long) {
+        mutable.update { current ->
+            if (current.busy) return@update current
+            val row = current.rows.find { it.number == number } ?: return@update current
+            val type = row.transaction?.type ?: return@update current
+            if (current.categories.none { it.id == categoryId && it.type == type }) return@update current
+            val overrides = current.categoryOverrides + (number to categoryId)
+            current.copy(
+                categoryOverrides = overrides,
+                rows = requireNotNull(current.statement).preview(
+                    requireNotNull(current.mapping), current.categories, requireNotNull(current.keys), current.zone, overrides,
+                ),
+            )
+        }
+    }
+
     fun save() = run(state.value, StatementImportFailureKind.SAVE) { current ->
         val file = requireNotNull(current.statement)
         val map = requireNotNull(current.mapping)
@@ -96,7 +113,14 @@ internal class ImportViewModel(
             .associateBy { it.number }
         val count = store.atomic {
             if (!current.deletedAtOpen.containsAll(deletedTransactionIds())) return@atomic null
-            val rows = file.preview(map, categories(), transactions(), current.zone)
+            val latestCategories = categories()
+            val freshRows = file.preview(map, latestCategories, transactions(), current.zone, current.categoryOverrides)
+            if (current.categoryOverrides.keys.any { number ->
+                    freshRows.firstOrNull { it.number == number }?.issue == Issue.CATEGORY
+                }) {
+                throw UnavailableCategoryOverrideException(freshRows, latestCategories)
+            }
+            val rows = freshRows
                 .filter { row ->
                     val original = approved[row.number]
                     original != null && row.transaction == original.transaction &&
@@ -129,6 +153,8 @@ internal class ImportViewModel(
                     else -> operationFailure
                 }
                 before.copy(
+                    rows = (error as? UnavailableCategoryOverrideException)?.rows ?: before.rows,
+                    categories = (error as? UnavailableCategoryOverrideException)?.categories ?: before.categories,
                     failure = StatementImportFailure(
                         failureKind = kind,
                         retainedState = before.statement != null &&
@@ -145,6 +171,10 @@ internal class ImportViewModel(
 
     private class DocumentAccessException(cause: Throwable? = null) : Exception(cause)
     private class InvalidStatementException(cause: Throwable? = null) : Exception(cause)
+    private class UnavailableCategoryOverrideException(
+        val rows: List<PreviewRow>,
+        val categories: List<Category>,
+    ) : Exception()
     private class StreamAccessException(cause: IOException) : IOException(cause)
 
     private class AccessAwareInputStream(input: InputStream) : FilterInputStream(input) {

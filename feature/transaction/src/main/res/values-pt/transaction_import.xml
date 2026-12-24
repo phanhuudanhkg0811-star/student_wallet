@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_import">Importar extrato</string>
+    <string name="transaction_import_title">CSV (UTF-8) ou XLSX</string>
+    <string name="transaction_import_hint">A primeira linha deve conter os cabeçalhos.\nMáximo de 5 MB e 5.000 transações.\nOs dados são processados no dispositivo.</string>
+    <string name="transaction_import_pick">Escolher arquivo</string>
+    <string name="transaction_import_error">Não foi possível ler o extrato. Verifique formato, cabeçalhos e limites.</string>
+    <string name="transaction_import_access_failure">Não foi possível abrir o arquivo. Selecione novamente e conceda permissão de acesso.</string>
+    <string name="transaction_import_invalid_failure">Arquivo inválido ou não suportado. Verifique o conteúdo e tente outro.</string>
+    <string name="transaction_import_unexpected_failure">Ocorreu um erro ao processar o extrato. Selecione o arquivo novamente.</string>
+    <string name="transaction_import_date">Data</string>
+    <string name="transaction_import_skip">Ignorar</string>
+    <string name="transaction_import_choose">Escolher coluna</string>
+    <string name="transaction_import_mapping">Escolha colunas diferentes para data, valor e nota.</string>
+    <string name="transaction_import_signed">Por sinal</string>
+    <string name="transaction_import_sign">Valores negativos são despesas e positivos são receitas.</string>
+    <string name="transaction_import_rules">As transações são salvas como transferência. Se o extrato não tiver horário, revise possíveis duplicadas.</string>
+    <string name="transaction_import_summary">Válidas %1$d · Duplicadas %2$d · Erros %3$d</string>
+    <string name="transaction_import_totals">Resumo da importação</string>
+    <string name="transaction_import_file_rows">Arquivo inteiro · %1$d linhas</string>
+    <string name="transaction_import_replace">Trocar arquivo</string>
+    <string name="transaction_import_settings">Colunas e categorias</string>
+    <string name="transaction_import_suspects">Possíveis duplicadas</string>
+    <string name="transaction_import_errors">Erros</string>
+    <string name="transaction_import_no_rows">Nenhuma linha neste grupo.</string>
+    <string name="transaction_import_prev">Anterior</string>
+    <string name="transaction_import_next">Próxima</string>
+    <string name="transaction_import_page">Página %1$d / %2$d</string>
+    <string name="transaction_import_range">Número da página (1–%1$d)</string>
+    <string name="transaction_import_details">Detalhes da transação</string>
+    <string name="transaction_import_row">Linha %1$d</string>
+    <string name="transaction_import_bad_date">Data inválida (dd/MM/yyyy ou yyyy-MM-dd)</string>
+    <string name="transaction_import_duplicate">Possível transação duplicada</string>
+    <string name="transaction_import_save">Confirmar importação (%1$d)</string>
+    <string name="transaction_import_retry_save">Tentar salvar novamente (%1$d)</string>
+    <plurals name="transaction_import_done">
+        <item quantity="one">Importado com sucesso · %1$d transação</item>
+        <item quantity="other">Importado com sucesso · %1$d transações</item>
+    </plurals>
+    <string name="transaction_import_keep">Importar esta linha mesmo assim</string>
+    <string name="transaction_import_report">Relatório pessoal · Mantém categorias e métodos de pagamento originais.</string>
+    <string name="transaction_import_currency">A moeda do relatório difere da carteira. Verifique o arquivo e o ajuste de moeda.</string>
+    <string name="transaction_import_long_note">A nota excede 500 caracteres. Encurte no arquivo antes de importar.</string>
+    <string name="transaction_future">Transação futura · Ainda não conta nos gastos reais</string>
+    <string name="transaction_missing_receipt">Foto do recibo não encontrada no dispositivo.</string>
+    <string name="transaction_wait_undo">Aguarde o fim do prazo de desfazer para importar.</string>
+</resources>

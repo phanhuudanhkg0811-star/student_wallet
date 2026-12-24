@@ -1,0 +1,392 @@
+import crypto from "node:crypto";
+import { Router } from "express";
+import { z } from "zod";
+import type { WalletDb } from "../db.js";
+import type { ServerConfig } from "../config.js";
+import {
+  createAuthMiddleware,
+  hashPassword,
+  signToken,
+  verifyPassword,
+  type AuthenticatedRequest,
+} from "../auth.js";
+import type { GoogleOidcService } from "../googleOidc.js";
+import type { PushService } from "../pushService.js";
+
+const registerSchema = z.object({
+  email: z.string().trim().email("Email không hợp lệ.").max(120),
+  password: z.string().min(6, "Mật khẩu cần tối thiểu 6 ký tự.").max(100),
+  displayName: z.string().trim().min(1, "Vui lòng nhập tên hiển thị.").max(60),
+  phoneNumber: z.string().trim().max(30).optional().default(""),
+  schoolName: z.string().trim().max(120).optional().default(""),
+  studentId: z.string().trim().max(40).optional().default(""),
+  bio: z.string().trim().max(200).optional().default(""),
+  bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số.").optional().default(""),
+  bankName: z.string().trim().max(60).optional().default(""),
+  accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ.").optional().default(""),
+  accountName: z.string().trim().max(60).optional().default(""),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email("Email không hợp lệ."),
+  password: z.string().min(1, "Vui lòng nhập mật khẩu."),
+});
+
+const googleOidcSchema = z.object({
+  idToken: z.string().trim().min(20, "Google ID Token không hợp lệ."),
+});
+
+const bankProfileSchema = z.object({
+  displayName: z.string().trim().min(1).max(60).optional(),
+  bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số."),
+  bankName: z.string().trim().max(60),
+  accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ."),
+  accountName: z.string().trim().max(60),
+});
+
+const fullProfileSchema = z.object({
+  displayName: z.string().trim().min(1, "Vui lòng nhập tên hiển thị.").max(60),
+  phoneNumber: z.string().trim().max(30).optional().default(""),
+  schoolName: z.string().trim().max(120).optional().default(""),
+  studentId: z.string().trim().max(40).optional().default(""),
+  bio: z.string().trim().max(200).optional().default(""),
+  bankBin: z.string().trim().regex(/^$|^[0-9]{6}$/, "Mã BIN ngân hàng gồm 6 chữ số.").optional().default(""),
+  bankName: z.string().trim().max(60).optional().default(""),
+  accountNumber: z.string().trim().regex(/^$|^[0-9A-Za-z]{4,19}$/, "Số tài khoản không hợp lệ.").optional().default(""),
+  accountName: z.string().trim().max(60).optional().default(""),
+});
+
+const pushTokenSchema = z.object({
+  fcmToken: z.string().trim().min(10, "FCM token không hợp lệ.").max(512),
+  platform: z.enum(["android", "ios", "web"]).optional().default("android"),
+  deviceLabel: z.string().trim().max(80).optional().default(""),
+});
+
+const unregisterPushTokenSchema = z.object({
+  fcmToken: z.string().trim().min(1).max(512),
+});
+
+export interface UserRow {
+  id: number;
+  email: string;
+  password_hash: string;
+  display_name: string;
+  auth_provider: string;
+  google_sub: string | null;
+  avatar_url: string;
+  phone_number: string;
+  school_name: string;
+  student_id: string;
+  bio: string;
+  bank_bin: string;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  created_at: number;
+}
+
+const PUBLIC_USER_COLUMNS =
+  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at";
+
+export function toPublicUser(row: Omit<UserRow, "password_hash">) {
+  return {
+    id: Number(row.id),
+    email: String(row.email),
+    displayName: String(row.display_name),
+    authProvider: String(row.auth_provider || "local"),
+    avatarUrl: String(row.avatar_url || ""),
+    personalProfile: {
+      phoneNumber: String(row.phone_number || ""),
+      schoolName: String(row.school_name || ""),
+      studentId: String(row.student_id || ""),
+      bio: String(row.bio || ""),
+    },
+    bankProfile: {
+      bankBin: String(row.bank_bin || ""),
+      bankName: String(row.bank_name || ""),
+      accountNumber: String(row.account_number || ""),
+      accountName: String(row.account_name || ""),
+    },
+    createdAt: Number(row.created_at),
+  };
+}
+
+export function createAuthRouter(
+  db: WalletDb,
+  config: ServerConfig,
+  googleOidc: GoogleOidcService,
+  pushService: PushService,
+): Router {
+  const router = Router();
+  const requireAuth = createAuthMiddleware(config.jwtSecret);
+
+  // Public auth capabilities discovery for Android client (Google OIDC Web Client ID & FCM status)
+  router.get("/config", (_req, res) => {
+    res.json({
+      googleOidcEnabled: googleOidc.isConfigured,
+      googleWebClientId: googleOidc.primaryWebClientId,
+      fcmEnabled: pushService.isFcmConfigured,
+    });
+  });
+
+  // Google OpenID Connect sign-in (verifies Google ID Token from Android Credential Manager)
+  router.post("/google", async (req, res) => {
+    const parsed = googleOidcSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thiếu Google ID Token." });
+      return;
+    }
+
+    let identity;
+    try {
+      identity = await googleOidc.verifyIdToken(parsed.data.idToken);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Xác thực Google OpenID Connect thất bại.";
+      res.status(401).json({ error: msg });
+      return;
+    }
+
+    const existingBySub = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
+      .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
+
+    let userRow = existingBySub;
+    if (!userRow) {
+      const existingByEmail = db
+        .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE email = ?`)
+        .get(identity.email) as unknown as Omit<UserRow, "password_hash"> | undefined;
+
+      if (existingByEmail) {
+        db.prepare(
+          `UPDATE users
+           SET google_sub = ?, auth_provider = 'google', avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
+           WHERE id = ?`,
+        ).run(identity.sub, identity.avatarUrl, identity.avatarUrl, existingByEmail.id);
+
+        userRow = db
+          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+          .get(existingByEmail.id) as unknown as Omit<UserRow, "password_hash">;
+      } else {
+        // Generate an unguessable password hash so local password login cannot authenticate OIDC-only accounts.
+        const randomSecret = crypto.randomBytes(32).toString("hex");
+        const passwordHash = await hashPassword(randomSecret);
+        const now = Date.now();
+        const insert = db
+          .prepare(
+            `INSERT INTO users (email, password_hash, display_name, auth_provider, google_sub, avatar_url, created_at)
+             VALUES (?, ?, ?, 'google', ?, ?, ?)`,
+          )
+          .run(
+            identity.email,
+            passwordHash,
+            identity.displayName,
+            identity.sub,
+            identity.avatarUrl,
+            now,
+          );
+        const newUserId = Number(insert.lastInsertRowid);
+        userRow = db
+          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+          .get(newUserId) as unknown as Omit<UserRow, "password_hash">;
+      }
+    } else if (identity.avatarUrl && identity.avatarUrl !== userRow.avatar_url) {
+      db.prepare("UPDATE users SET avatar_url = ? WHERE id = ?").run(identity.avatarUrl, userRow.id);
+      userRow = { ...userRow, avatar_url: identity.avatarUrl };
+    }
+
+    const token = signToken({ userId: Number(userRow.id), email: userRow.email }, config.jwtSecret);
+    res.json({ token, user: toPublicUser(userRow) });
+  });
+
+  router.post("/register", async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." });
+      return;
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const existing = db
+      .prepare("SELECT id FROM users WHERE email = ?")
+      .get(email) as { id: number } | undefined;
+    if (existing) {
+      res.status(409).json({ error: "Email này đã được đăng ký." });
+      return;
+    }
+
+    const passwordHash = await hashPassword(parsed.data.password);
+    const now = Date.now();
+    const result = db
+      .prepare(
+        `INSERT INTO users
+         (email, password_hash, display_name, auth_provider, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at)
+         VALUES (?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        email,
+        passwordHash,
+        parsed.data.displayName,
+        parsed.data.phoneNumber,
+        parsed.data.schoolName,
+        parsed.data.studentId,
+        parsed.data.bio,
+        parsed.data.bankBin,
+        parsed.data.bankName,
+        parsed.data.accountNumber,
+        parsed.data.accountName,
+        now,
+      );
+
+    const userId = Number(result.lastInsertRowid);
+    const row = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+      .get(userId) as unknown as Omit<UserRow, "password_hash">;
+
+    const token = signToken({ userId, email }, config.jwtSecret);
+    res.status(201).json({ token, user: toPublicUser(row) });
+  });
+
+  router.post("/login", async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." });
+      return;
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const row = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS}, password_hash FROM users WHERE email = ?`)
+      .get(email) as unknown as UserRow | undefined;
+
+    if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
+      res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
+      return;
+    }
+
+    const token = signToken({ userId: Number(row.id), email: row.email }, config.jwtSecret);
+    res.json({ token, user: toPublicUser(row) });
+  });
+
+  router.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
+    const row = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+      .get(req.auth!.userId) as unknown as Omit<UserRow, "password_hash"> | undefined;
+
+    if (!row) {
+      res.status(404).json({ error: "Không tìm thấy tài khoản." });
+      return;
+    }
+    res.json({ user: toPublicUser(row) });
+  });
+
+  // Update complete personal profile + VietQR bank profile from Settings -> Account
+  router.put("/me/profile", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = fullProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin hồ sơ không hợp lệ." });
+      return;
+    }
+
+    const exists = db.prepare("SELECT 1 FROM users WHERE id = ?").get(req.auth!.userId);
+    if (!exists) {
+      res.status(404).json({ error: "Không tìm thấy tài khoản." });
+      return;
+    }
+
+    db.prepare(
+      `UPDATE users
+       SET display_name = ?,
+           phone_number = ?,
+           school_name = ?,
+           student_id = ?,
+           bio = ?,
+           bank_bin = ?,
+           bank_name = ?,
+           account_number = ?,
+           account_name = ?
+       WHERE id = ?`,
+    ).run(
+      parsed.data.displayName,
+      parsed.data.phoneNumber,
+      parsed.data.schoolName,
+      parsed.data.studentId,
+      parsed.data.bio,
+      parsed.data.bankBin,
+      parsed.data.bankName,
+      parsed.data.accountNumber,
+      parsed.data.accountName,
+      req.auth!.userId,
+    );
+
+    const updated = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+      .get(req.auth!.userId) as unknown as Omit<UserRow, "password_hash">;
+
+    res.json({ user: toPublicUser(updated) });
+  });
+
+  router.put("/me/bank-profile", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = bankProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin ngân hàng không hợp lệ." });
+      return;
+    }
+
+    const current = db
+      .prepare("SELECT display_name FROM users WHERE id = ?")
+      .get(req.auth!.userId) as { display_name: string } | undefined;
+    if (!current) {
+      res.status(404).json({ error: "Không tìm thấy tài khoản." });
+      return;
+    }
+
+    const nextDisplayName = parsed.data.displayName || current.display_name;
+    db.prepare(
+      `UPDATE users
+       SET display_name = ?, bank_bin = ?, bank_name = ?, account_number = ?, account_name = ?
+       WHERE id = ?`,
+    ).run(
+      nextDisplayName,
+      parsed.data.bankBin,
+      parsed.data.bankName,
+      parsed.data.accountNumber,
+      parsed.data.accountName,
+      req.auth!.userId,
+    );
+
+    const updated = db
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+      .get(req.auth!.userId) as unknown as Omit<UserRow, "password_hash">;
+
+    res.json({ user: toPublicUser(updated) });
+  });
+
+  // Register/refresh FCM Remote Push token for the authenticated device
+  router.post("/me/push-token", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = pushTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "FCM token không hợp lệ." });
+      return;
+    }
+    pushService.registerToken(
+      req.auth!.userId,
+      parsed.data.fcmToken,
+      parsed.data.platform,
+      parsed.data.deviceLabel,
+    );
+    res.json({ ok: true, fcmEnabled: pushService.isFcmConfigured });
+  });
+
+  // Remove device FCM token on sign-out
+  router.delete("/me/push-token", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = unregisterPushTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Thiếu FCM token cần gỡ." });
+      return;
+    }
+    pushService.unregisterToken(req.auth!.userId, parsed.data.fcmToken);
+    res.json({ ok: true });
+  });
+
+  return router;
+}

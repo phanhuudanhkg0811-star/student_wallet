@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">Trợ lý AI</string>
+    <string name="assistant_back">Quay lại</string>
+    <string name="assistant_quick_stats_title">Thống kê nhanh</string>
+    <string name="assistant_voice_prompt">Nói câu hỏi hoặc khoản chi của bạn</string>
+    <string name="assistant_voice_not_supported">Thiết bị không hỗ trợ nhập giọng nói</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">Có cảnh báo ngân sách</string>
+    <string name="assistant_launcher_view_budget">Xem ngân sách →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">Chào bạn mới! 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">Nhấn mình để ghi thu chi nhanh</string>
+    <string name="assistant_mascot_greeting_morning_title">Chào buổi sáng! ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">Ghi ly cà phê sáng hông?</string>
+    <string name="assistant_mascot_greeting_lunch_title">Trưa rồi nè! 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">Hôm nay mình ăn gì?</string>
+    <string name="assistant_mascot_greeting_afternoon_title">Chiều vui vẻ nhé! ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">Cập nhật chi tiêu cùng mình</string>
+    <string name="assistant_mascot_greeting_evening_title">Tối nay ăn gì nè? 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">Gợi ý món hợp túi tiền</string>
+    <string name="assistant_mascot_greeting_night_title">Còn thức hả bạn? 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">Tổng kết ví hôm nay nhé</string>
+    <string name="assistant_mascot_checkin_bought_title">Ê, mới mua gì hông? 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">Kể mình ghi giúp cho</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">Ví hôm nay ổn áp chứ? 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">Hỏi mình xem chi tiêu nè</string>
+    <string name="assistant_mascot_checkin_meal_title">Bụng đói chưa nè? 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">Gợi ý món vừa túi tiền</string>
+    <string name="assistant_mascot_checkin_streak_title">Giữ chuỗi ghi chép nha! 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">Chat ghi nhanh 3 giây</string>
+    <string name="assistant_mascot_checkin_plan_title">Muốn cân đối ví tháng này?</string>
+    <string name="assistant_mascot_checkin_plan_action">Nhờ mình tính giúp nè ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">Tới giờ ăn rồi đó! 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">Gợi ý món ngon tiết kiệm</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">Ăn xong nhớ ghi lại nha! ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">Nói mình nhập giúp liền</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">Hôm nay chi bao nhiêu rồi?</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">Hỏi mình kiểm tra ví ngay</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">Hạn mức tháng này ổn hông?</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">Hỏi mình mẹo tiết kiệm 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">Cần mình gợi ý chia ngân sách?</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">Chat lập kế hoạch nhanh ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">Chào bạn!</string>
+    <string name="assistant_welcome_subtitle">Hôm nay mình giúp gì cho bạn?</string>
+    <string name="assistant_welcome_quick_title">Bạn vừa chi gì?</string>
+    <string name="assistant_welcome_quick_example">Ví dụ “Bún bò 35k”</string>
+    <string name="assistant_welcome_manual_entry">Nhập thủ công</string>
+    <string name="assistant_welcome_action_record">Ghi khoản chi</string>
+    <string name="assistant_welcome_action_spending">Chi tháng này</string>
+    <string name="assistant_welcome_action_plan">Lập ngân sách</string>
+    <string name="assistant_welcome_action_meals">Gợi ý món ăn</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">Tối đa %1$d ký tự · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">Tên khoản và số tiền</string>
+    <string name="assistant_input_placeholder">Nhắn cho trợ lý…</string>
+    <string name="assistant_input_voice_desc">Nói để nhập</string>
+    <string name="assistant_input_send_desc">Gửi</string>
+    <string name="assistant_chip_undo">Hoàn tác sửa</string>
+    <string name="assistant_chip_meal_suggestions">Gợi ý món</string>
+    <string name="assistant_chip_restart">Bắt đầu lại</string>
+    <string name="assistant_suggestion_spending_this_month">Chi tiêu tháng này</string>
+    <string name="assistant_suggestion_compare_last_month">So với tháng trước</string>
+    <string name="assistant_suggestion_lunch_35k">Ăn trưa 35k</string>
+    <string name="assistant_suggestion_top_spending">Tiêu nhiều nhất vào gì</string>
+    <string name="assistant_suggestion_what_about_last_month">Còn tháng trước?</string>
+    <string name="assistant_suggestion_what_about_this_month">Còn tháng này?</string>
+    <string name="assistant_suggestion_why_increased">Vì sao tăng?</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">Nếu giảm 20%?</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">Báo cáo câu trả lời</string>
+    <string name="assistant_message_options">Tùy chọn</string>
+    <string name="assistant_source_on_device">Trên máy</string>
+    <string name="assistant_source_cloud">Gemini · Tính trên máy</string>
+    <string name="assistant_source_detail_action">Xem cách xử lý câu hỏi</string>
+    <string name="assistant_source_on_device_default_detail">Câu này được xử lý trên thiết bị.</string>
+    <string name="assistant_action_understood">Đã hiểu</string>
+    <string name="assistant_thinking_cloud">Gemini đang phân tích…</string>
+    <string name="assistant_thinking_local">Mình đang xem…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">Ghi khoản đầu tiên</string>
+    <string name="assistant_summary_total_expense">Tổng chi</string>
+    <string name="assistant_summary_total_income">Tổng thu</string>
+    <string name="assistant_card_summary_period_count">%1$s · %2$d giao dịch</string>
+    <string name="assistant_card_no_data">Chưa có dữ liệu.</string>
+    <string name="assistant_card_no_transactions">Chưa có giao dịch nào.</string>
+    <string name="assistant_card_open_transaction">Mở giao dịch</string>
+    <string name="assistant_card_comparison_no_previous">Chưa có dữ liệu kỳ trước</string>
+    <string name="assistant_card_comparison_unchanged">Không đổi</string>
+    <string name="assistant_card_comparison_increased">Tăng %1$s</string>
+    <string name="assistant_card_comparison_decreased">Giảm %1$s</string>
+    <string name="assistant_draft_card_saved">Đã ghi vào sổ</string>
+    <string name="assistant_draft_card_pending_income">Khoản thu chờ xác nhận</string>
+    <string name="assistant_draft_card_pending_expense">Khoản chi chờ xác nhận</string>
+    <string name="assistant_draft_card_missing_amount">Chưa nhập số tiền</string>
+    <string name="assistant_draft_card_missing_category">Chưa chọn danh mục</string>
+    <string name="assistant_draft_card_review_and_save">Kiểm tra &amp; lưu</string>
+    <string name="assistant_payment_cash">Tiền mặt</string>
+    <string name="assistant_payment_bank_transfer">Chuyển khoản</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">Khác</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">Thu %1$s</string>
+    <string name="assistant_batch_summary_expense">Chi %1$s</string>
+    <string name="assistant_batch_remove_row_desc">Bỏ dòng %1$d</string>
+    <string name="assistant_batch_complete_row">Bổ sung dòng %1$d</string>
+    <string name="assistant_batch_review_and_save">Kiểm tra &amp; lưu %1$d khoản</string>
+    <string name="assistant_batch_confirm_title">Ghi %1$d khoản vào sổ?</string>
+    <string name="assistant_batch_save_all">Lưu tất cả</string>
+    <string name="assistant_batch_review_again">Xem lại</string>
+    <string name="assistant_action_collapse">Thu gọn</string>
+    <string name="assistant_evidence_compare_count">Đối chiếu %1$d giao dịch</string>
+    <string name="assistant_evidence_showing_count">Đang hiện %1$d / %2$d khoản.</string>
+    <string name="assistant_plan_month_year">Tháng %1$d/%2$d</string>
+    <string name="assistant_plan_income_saving">Thu %1$s · Để dành %2$s</string>
+    <string name="assistant_plan_daily_flexible">Linh hoạt mỗi ngày</string>
+    <string name="assistant_plan_free_in_days">%1$s trong %2$d ngày</string>
+    <string name="assistant_plan_dominant_warning">%1$s chiếm hơn nửa ngân sách. Nếu có khoản mua một lần, bạn có thể chia đều khi điều chỉnh.</string>
+    <string name="assistant_plan_locked_fixed">Đã khóa · Chi cố định</string>
+    <string name="assistant_plan_recurring_3_months">Mức chi ổn định 3 tháng</string>
+    <string name="assistant_plan_applied">Đã áp dụng</string>
+    <string name="assistant_plan_existing">Đã có kế hoạch cho kỳ này. Vào Ngân sách để điều chỉnh.</string>
+    <string name="assistant_plan_adjust_and_apply">Điều chỉnh &amp; áp dụng</string>
+    <string name="assistant_plan_dialog_title">Ngân sách tháng tới</string>
+    <string name="assistant_plan_over_budget">Vượt %1$s</string>
+    <string name="assistant_plan_remaining">Còn phân bổ %1$s</string>
+    <string name="assistant_plan_split_evenly">Chia đều</string>
+    <string name="assistant_plan_reset">Đặt lại</string>
+    <string name="assistant_plan_field_fixed">%1$s · Cố định</string>
+    <string name="assistant_plan_field_amount">%1$s (đ)</string>
+    <string name="assistant_action_apply">Áp dụng</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">Dùng Gemini cho câu khó?</string>
+    <string name="assistant_consent_message">Khi cần Gemini, ứng dụng chỉ gửi nội dung câu hỏi đang xét. Lịch sử chat, danh sách danh mục và giao dịch của bạn được giữ trên máy. Bộ lọc chỉ nhận biết được một số dạng thông tin nhạy cảm, nên hãy bỏ số tài khoản, số điện thoại và thông tin riêng tư khỏi câu hỏi.</string>
+    <string name="assistant_consent_confirm">Đồng ý</string>
+    <string name="assistant_consent_decline">Chỉ dùng trên máy</string>
+    <string name="assistant_draft_title_confirm">Xác nhận giao dịch</string>
+    <string name="assistant_draft_title_edit">Sửa giao dịch</string>
+    <string name="assistant_type_expense">Chi</string>
+    <string name="assistant_type_income">Thu</string>
+    <string name="assistant_draft_amount_label">Số tiền</string>
+    <string name="assistant_draft_amount_error_empty">Vui lòng nhập số tiền.</string>
+    <string name="assistant_draft_amount_error_format">Nhập số tiền nguyên bằng đồng, ví dụ 68000 hoặc 68.000 đ.</string>
+    <string name="assistant_draft_amount_error_max_digits">Số tiền được nhập tối đa %1$d chữ số.</string>
+    <string name="assistant_draft_amount_error_range">Số tiền phải lớn hơn 0 và không quá %1$s.</string>
+    <string name="assistant_draft_category_required">Vui lòng chọn danh mục.</string>
+    <string name="assistant_draft_error_not_found">Giao dịch không còn trong sổ.</string>
+    <string name="assistant_draft_error_save_failed">Không lưu được giao dịch, vui lòng thử lại.</string>
+    <string name="assistant_draft_select_category">Chọn danh mục</string>
+    <string name="assistant_draft_category_label">Danh mục</string>
+    <string name="assistant_draft_no_categories">Chưa có danh mục</string>
+    <string name="assistant_draft_note_label">Ghi chú</string>
+    <string name="assistant_draft_payment_method_label">Phương thức thanh toán</string>
+    <string name="assistant_draft_date_label">Ngày: %1$s</string>
+    <string name="assistant_action_cancel">Hủy</string>
+    <string name="assistant_action_saving">Đang lưu…</string>
+    <string name="assistant_action_update">Cập nhật</string>
+    <string name="assistant_action_save">Lưu</string>
+    <string name="assistant_action_save_changes">Lưu thay đổi</string>
+    <string name="assistant_discard_title">Bỏ thay đổi?</string>
+    <string name="assistant_discard_message">Những thay đổi trong giao dịch này chưa được lưu.</string>
+    <string name="assistant_discard_confirm">Bỏ thay đổi</string>
+    <string name="assistant_discard_keep_editing">Tiếp tục chỉnh sửa</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">Xôi mặn</string>
+    <string name="assistant_meal_banh_mi_trung">Bánh mì trứng</string>
+    <string name="assistant_meal_banh_cuon">Bánh cuốn</string>
+    <string name="assistant_meal_bun_thit_nuong">Bún thịt nướng</string>
+    <string name="assistant_meal_com_ga">Cơm gà</string>
+    <string name="assistant_meal_bun_bo">Bún bò</string>
+    <string name="assistant_meal_com_suon_trung">Cơm sườn trứng</string>
+    <string name="assistant_meals_title">Hôm nay ăn gì?</string>
+    <string name="assistant_meals_subtitle">Trong mức %1$s mỗi bữa</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">Chưa có món trong mức này. Bạn thử chọn mức cao hơn nhé.</string>
+    <string name="assistant_meals_eaten_before">%1$s · Đã ăn</string>
+    <string name="assistant_meals_price_disclaimer">Giá tham khảo, có thể thay đổi tùy quán.</string>
+    <string name="assistant_meals_record_action">Ghi khoản này</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">Tính từ giao dịch trong sổ trên máy</string>
+    <string name="assistant_quick_stats_section_statistics">Thống kê</string>
+    <string name="assistant_quick_stats_section_comparison">So sánh</string>
+    <string name="assistant_quick_stats_section_history">Lịch sử</string>
+    <string name="assistant_quick_stats_today_spending">Hôm nay tiêu bao nhiêu?</string>
+    <string name="assistant_quick_stats_monthly_income">Tháng này thu được bao nhiêu?</string>
+    <string name="assistant_quick_stats_monthly_food_spending">Tháng này ăn uống hết bao nhiêu?</string>
+    <string name="assistant_quick_stats_top_categories">Top 3 danh mục chi tiêu tháng này</string>
+    <string name="assistant_quick_stats_month_comparison">Tháng này so với tháng trước</string>
+    <string name="assistant_quick_stats_recent_transactions">5 giao dịch gần đây</string>
+    <string name="assistant_quick_stats_week_spending">Chi tiêu 7 ngày qua</string>
+    <string name="assistant_quick_stats_section_analysis_plan">Phân tích &amp; kế hoạch</string>
+    <string name="assistant_quick_stats_net_cashflow">Dòng tiền ròng tháng này</string>
+    <string name="assistant_quick_stats_period_analysis">Phân tích chi tiêu cùng kỳ</string>
+    <string name="assistant_quick_stats_unusual_spending">Khoản chi bất thường</string>
+    <string name="assistant_quick_stats_month_forecast">Dự báo cuối tháng</string>
+    <string name="assistant_quick_stats_recurring_spending">Khoản chi định kỳ</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">Nếu giảm 20% tiền ăn tháng này?</string>
+    <string name="assistant_quick_stats_plan_next_month">Lập kế hoạch tháng tới</string>
+    <string name="assistant_quick_stats_cloud_usage">Gemini hôm nay · %1$d/%2$d lượt</string>
+    <string name="assistant_quick_stats_cloud_remaining">Còn %1$d lượt trên máy · Gồm cả lượt lỗi</string>
+    <string name="assistant_quick_stats_tokens_recorded">Đã ghi nhận %1$d token hôm nay</string>
+    <string name="assistant_quick_stats_tokens_none">Chưa có số liệu token hôm nay</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">Dùng Gemini cho câu khó</string>
+    <string name="assistant_quick_stats_share_label_toggle">Gửi nhãn tác vụ trước trong phiên này</string>
+    <string name="assistant_quick_stats_share_label_desc">Tùy chọn này chỉ bổ sung nhãn như “chi tiêu” hoặc “lập ngân sách”. Không gửi lại tin nhắn cũ hay số liệu trong sổ.</string>
+    <string name="assistant_quick_stats_use_cloud_desc">Khi bật, câu hỏi khó được gửi đến Gemini để phân loại. Hãy bỏ thông tin riêng tư trước khi gửi.</string>
+</resources>

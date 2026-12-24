@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">ผู้ช่วย AI</string>
+    <string name="assistant_back">ย้อนกลับ</string>
+    <string name="assistant_quick_stats_title">สถิติด่วน</string>
+    <string name="assistant_voice_prompt">พูดคำถามหรือรายจ่ายที่คุณต้องการจด</string>
+    <string name="assistant_voice_not_supported">อุปกรณ์นี้ไม่รองรับการป้อนด้วยเสียง</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">มีการแจ้งเตือนงบประมาณ</string>
+    <string name="assistant_launcher_view_budget">ดูงบประมาณ →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">ยินดีต้อนรับนะ! 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">แตะเราเพื่อจดรายรับรายจ่ายเร็วๆ</string>
+    <string name="assistant_mascot_greeting_morning_title">อรุณสวัสดิ์! ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">จดค่ากาแฟเช้านี้ไหม?</string>
+    <string name="assistant_mascot_greeting_lunch_title">เที่ยงแล้วนะ! 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">วันนี้กินอะไรดี?</string>
+    <string name="assistant_mascot_greeting_afternoon_title">บ่ายนี้สดใสนะ! ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">มาอัปเดตรายจ่ายด้วยกัน</string>
+    <string name="assistant_mascot_greeting_evening_title">เย็นนี้กินอะไรดี? 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">แนะนำเมนูสบายกระเป๋า</string>
+    <string name="assistant_mascot_greeting_night_title">ยังไม่นอนเหรอ? 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">สรุปยอดกระเป๋าวันนี้กัน</string>
+    <string name="assistant_mascot_checkin_bought_title">เพิ่งซื้ออะไรมาหรือเปล่า? 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">บอกเรามา เดี๋ยวช่วยจดให้</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">วันนี้กระเป๋าโอเคไหม? 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">ถามเช็กรายจ่ายกับเราได้เลย</string>
+    <string name="assistant_mascot_checkin_meal_title">เริ่มหิวหรือยัง? 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">แนะนำเมนูพอดีงบ</string>
+    <string name="assistant_mascot_checkin_streak_title">รักษาสถิติการจดไว้นะ! 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">แชตจดไวใน 3 วิ</string>
+    <string name="assistant_mascot_checkin_plan_title">อยากจัดสมดุลงบเดือนนี้ไหม?</string>
+    <string name="assistant_mascot_checkin_plan_action">ให้เราช่วยคำนวณให้นะ ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">ได้เวลากินข้าวแล้ว! 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">แนะนำเมนูอร่อยประหยัด</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">กินเสร็จอย่าลืมจดนะ! ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">บอกเรา เดี๋ยวบันทึกให้ทันที</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">วันนี้ใช้ไปเท่าไรแล้ว?</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">ถามเราเช็กกระเป๋าเลย</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">งบเดือนนี้ยังไหวอยู่ไหม?</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">ขอเคล็ดลับประหยัดจากเรา 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">ให้ช่วยแนะนำแบ่งงบไหม?</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">แชตวางแผนเร็วๆ เลย ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">สวัสดี!</string>
+    <string name="assistant_welcome_subtitle">วันนี้ให้เราช่วยอะไรดี?</string>
+    <string name="assistant_welcome_quick_title">เพิ่งจ่ายอะไรไป?</string>
+    <string name="assistant_welcome_quick_example">เช่น “ข้าวกลางวัน 35k”</string>
+    <string name="assistant_welcome_manual_entry">กรอกเอง</string>
+    <string name="assistant_welcome_action_record">จดรายจ่าย</string>
+    <string name="assistant_welcome_action_spending">รายจ่ายเดือนนี้</string>
+    <string name="assistant_welcome_action_plan">วางแผนงบ</string>
+    <string name="assistant_welcome_action_meals">แนะนำเมนู</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">สูงสุด %1$d ตัวอักษร · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">ชื่อรายการและจำนวนเงิน</string>
+    <string name="assistant_input_placeholder">พิมพ์หาผู้ช่วย…</string>
+    <string name="assistant_input_voice_desc">พูดเพื่อพิมพ์</string>
+    <string name="assistant_input_send_desc">ส่ง</string>
+    <string name="assistant_chip_undo">เลิกทำการแก้ไข</string>
+    <string name="assistant_chip_meal_suggestions">แนะนำเมนู</string>
+    <string name="assistant_chip_restart">เริ่มใหม่</string>
+    <string name="assistant_suggestion_spending_this_month">รายจ่ายเดือนนี้</string>
+    <string name="assistant_suggestion_compare_last_month">เทียบกับเดือนที่แล้ว</string>
+    <string name="assistant_suggestion_lunch_35k">ข้าวกลางวัน 35k</string>
+    <string name="assistant_suggestion_top_spending">หมดเงินกับอะไรมากสุด</string>
+    <string name="assistant_suggestion_what_about_last_month">แล้วเดือนที่แล้วล่ะ?</string>
+    <string name="assistant_suggestion_what_about_this_month">แล้วเดือนนี้ล่ะ?</string>
+    <string name="assistant_suggestion_why_increased">ทำไมถึงเพิ่มขึ้น?</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">ถ้าลดลง 20% ล่ะ?</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">รายงานคำตอบ</string>
+    <string name="assistant_message_options">ตัวเลือก</string>
+    <string name="assistant_source_on_device">บนเครื่อง</string>
+    <string name="assistant_source_cloud">Gemini · คำนวณบนเครื่อง</string>
+    <string name="assistant_source_detail_action">ดูวิธีประมวลผลคำถาม</string>
+    <string name="assistant_source_on_device_default_detail">คำถามนี้ประมวลผลบนอุปกรณ์ของคุณโดยตรง</string>
+    <string name="assistant_action_understood">เข้าใจแล้ว</string>
+    <string name="assistant_thinking_cloud">Gemini กำลังวิเคราะห์…</string>
+    <string name="assistant_thinking_local">กำลังตรวจสอบ…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">จดรายการแรก</string>
+    <string name="assistant_summary_total_expense">รายจ่ายรวม</string>
+    <string name="assistant_summary_total_income">รายรับรวม</string>
+    <string name="assistant_card_summary_period_count">%1$s · %2$d รายการ</string>
+    <string name="assistant_card_no_data">ยังไม่มีข้อมูล</string>
+    <string name="assistant_card_no_transactions">ยังไม่มีรายการ</string>
+    <string name="assistant_card_open_transaction">เปิดรายการ</string>
+    <string name="assistant_card_comparison_no_previous">ไม่มีข้อมูลรอบก่อนหน้า</string>
+    <string name="assistant_card_comparison_unchanged">ไม่เปลี่ยนแปลง</string>
+    <string name="assistant_card_comparison_increased">เพิ่มขึ้น %1$s</string>
+    <string name="assistant_card_comparison_decreased">ลดลง %1$s</string>
+    <string name="assistant_draft_card_saved">บันทึกลงสมุดแล้ว</string>
+    <string name="assistant_draft_card_pending_income">รายรับรอยืนยัน</string>
+    <string name="assistant_draft_card_pending_expense">รายจ่ายรอยืนยัน</string>
+    <string name="assistant_draft_card_missing_amount">ยังไม่ได้กรอกจำนวนเงิน</string>
+    <string name="assistant_draft_card_missing_category">ยังไม่ได้เลือกหมวดหมู่</string>
+    <string name="assistant_draft_card_review_and_save">ตรวจสอบ &amp; บันทึก</string>
+    <string name="assistant_payment_cash">เงินสด</string>
+    <string name="assistant_payment_bank_transfer">โอนเงิน</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">อื่นๆ</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">รับ %1$s</string>
+    <string name="assistant_batch_summary_expense">จ่าย %1$s</string>
+    <string name="assistant_batch_remove_row_desc">ลบแถว %1$d</string>
+    <string name="assistant_batch_complete_row">กรอกข้อมูลแถว %1$d</string>
+    <string name="assistant_batch_review_and_save">ตรวจสอบ &amp; บันทึก %1$d รายการ</string>
+    <string name="assistant_batch_confirm_title">บันทึก %1$d รายการลงสมุด?</string>
+    <string name="assistant_batch_save_all">บันทึกทั้งหมด</string>
+    <string name="assistant_batch_review_again">ตรวจสอบอีกครั้ง</string>
+    <string name="assistant_action_collapse">ย่อ</string>
+    <string name="assistant_evidence_compare_count">เทียบ %1$d รายการ</string>
+    <string name="assistant_evidence_showing_count">กำลังแสดง %1$d / %2$d รายการ</string>
+    <string name="assistant_plan_month_year">เดือน %1$d/%2$d</string>
+    <string name="assistant_plan_income_saving">รับ %1$s · ออม %2$s</string>
+    <string name="assistant_plan_daily_flexible">ยืดหยุ่นรายวัน</string>
+    <string name="assistant_plan_free_in_days">%1$s ใน %2$d วัน</string>
+    <string name="assistant_plan_dominant_warning">%1$s กินสัดส่วนเกินครึ่งของงบประมาณ หากเป็นรายจ่ายครั้งเดียว คุณสามารถแบ่งเฉลี่ยเมื่อปรับแผนได้</string>
+    <string name="assistant_plan_locked_fixed">ล็อกแล้ว · รายจ่ายคงที่</string>
+    <string name="assistant_plan_recurring_3_months">รายจ่ายคงที่ 3 เดือน</string>
+    <string name="assistant_plan_applied">นำไปใช้แล้ว</string>
+    <string name="assistant_plan_existing">มีแผนสำหรับรอบนี้แล้ว ไปที่งบประมาณเพื่อปรับแก้</string>
+    <string name="assistant_plan_adjust_and_apply">ปรับแต่ง &amp; ใช้งาน</string>
+    <string name="assistant_plan_dialog_title">งบประมาณเดือนถัดไป</string>
+    <string name="assistant_plan_over_budget">เกินงบ %1$s</string>
+    <string name="assistant_plan_remaining">เหลือจัดสรร %1$s</string>
+    <string name="assistant_plan_split_evenly">แบ่งเท่าๆ กัน</string>
+    <string name="assistant_plan_reset">รีเซ็ต</string>
+    <string name="assistant_plan_field_fixed">%1$s · คงที่</string>
+    <string name="assistant_plan_field_amount">%1$s (VND)</string>
+    <string name="assistant_action_apply">ใช้งาน</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">ใช้ Gemini สำหรับคำถามซับซ้อน?</string>
+    <string name="assistant_consent_message">เมื่อต้องใช้ Gemini แอปจะส่งเฉพาะข้อความคำถามปัจจุบันเท่านั้น ประวัติแชต หมวดหมู่ และรายการของคุณยังอยู่บนเครื่อง ตัวกรองตรวจจับข้อมูลอ่อนไหวได้เพียงบางส่วน โปรดหลีกเลี่ยงการใส่เลขบัญชี เบอร์โทร หรือข้อมูลส่วนตัว</string>
+    <string name="assistant_consent_confirm">ตกลง</string>
+    <string name="assistant_consent_decline">ใช้บนเครื่องเท่านั้น</string>
+    <string name="assistant_draft_title_confirm">ยืนยันรายการ</string>
+    <string name="assistant_draft_title_edit">แก้ไขรายการ</string>
+    <string name="assistant_type_expense">จ่าย</string>
+    <string name="assistant_type_income">รับ</string>
+    <string name="assistant_draft_amount_label">จำนวนเงิน</string>
+    <string name="assistant_draft_amount_error_empty">โปรดกรอกจำนวนเงิน</string>
+    <string name="assistant_draft_amount_error_format">กรอกจำนวนเงินเป็นจำนวนเต็ม (VND) เช่น 68000 หรือ 68,000</string>
+    <string name="assistant_draft_amount_error_max_digits">จำนวนเงินใส่ได้สูงสุด %1$d หลัก</string>
+    <string name="assistant_draft_amount_error_range">จำนวนเงินต้องมากกว่า 0 และไม่เกิน %1$s</string>
+    <string name="assistant_draft_category_required">โปรดเลือกหมวดหมู่</string>
+    <string name="assistant_draft_error_not_found">ไม่พบรายการนี้ในสมุดแล้ว</string>
+    <string name="assistant_draft_error_save_failed">ไม่สามารถบันทึกรายการได้ โปรดลองอีกครั้ง</string>
+    <string name="assistant_draft_select_category">เลือกหมวดหมู่</string>
+    <string name="assistant_draft_category_label">หมวดหมู่</string>
+    <string name="assistant_draft_no_categories">ยังไม่มีหมวดหมู่</string>
+    <string name="assistant_draft_note_label">บันทึก</string>
+    <string name="assistant_draft_payment_method_label">วิธีชำระเงิน</string>
+    <string name="assistant_draft_date_label">วันที่: %1$s</string>
+    <string name="assistant_action_cancel">ยกเลิก</string>
+    <string name="assistant_action_saving">กำลังบันทึก…</string>
+    <string name="assistant_action_update">อัปเดต</string>
+    <string name="assistant_action_save">บันทึก</string>
+    <string name="assistant_action_save_changes">บันทึกการเปลี่ยนแปลง</string>
+    <string name="assistant_discard_title">ละทิ้งการเปลี่ยนแปลง?</string>
+    <string name="assistant_discard_message">การเปลี่ยนแปลงในรายการนี้ยังไม่ได้รับการบันทึก</string>
+    <string name="assistant_discard_confirm">ละทิ้ง</string>
+    <string name="assistant_discard_keep_editing">แก้ไขต่อ</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">ข้าวเหนียวหน้าเค็ม</string>
+    <string name="assistant_meal_banh_mi_trung">บั๋นหมี่ไข่</string>
+    <string name="assistant_meal_banh_cuon">ปากหม้อเวียดนาม</string>
+    <string name="assistant_meal_bun_thit_nuong">ขนมจีนหมูย่าง</string>
+    <string name="assistant_meal_com_ga">ข้าวหน้าไก่</string>
+    <string name="assistant_meal_bun_bo">ก๋วยเตี๋ยวเนื้อเวียดนาม</string>
+    <string name="assistant_meal_com_suon_trung">ข้าวซี่โครงหมูไข่ดาว</string>
+    <string name="assistant_meals_title">วันนี้กินอะไรดี?</string>
+    <string name="assistant_meals_subtitle">ภายใต้งบ %1$s ต่อมื้อ</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">ยังไม่มีเมนูในงบนี้ ลองเลือกงบที่สูงขึ้นนะ</string>
+    <string name="assistant_meals_eaten_before">%1$s · เคยกินแล้ว</string>
+    <string name="assistant_meals_price_disclaimer">ราคาอ้างอิง อาจเปลี่ยนแปลงตามแต่ละร้าน</string>
+    <string name="assistant_meals_record_action">จดรายการนี้</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">คำนวณจากรายการในสมุดบนเครื่อง</string>
+    <string name="assistant_quick_stats_section_statistics">สถิติ</string>
+    <string name="assistant_quick_stats_section_comparison">เปรียบเทียบ</string>
+    <string name="assistant_quick_stats_section_history">ประวัติ</string>
+    <string name="assistant_quick_stats_today_spending">วันนี้ใช้จ่ายไปเท่าไร?</string>
+    <string name="assistant_quick_stats_monthly_income">เดือนนี้มีรายรับเท่าไร?</string>
+    <string name="assistant_quick_stats_monthly_food_spending">เดือนนี้ค่าอาหารเท่าไรแล้ว?</string>
+    <string name="assistant_quick_stats_top_categories">3 หมวดหมู่ที่ใช้จ่ายมากสุดเดือนนี้</string>
+    <string name="assistant_quick_stats_month_comparison">เดือนนี้เทียบกับเดือนที่แล้ว</string>
+    <string name="assistant_quick_stats_recent_transactions">5 รายการล่าสุด</string>
+    <string name="assistant_quick_stats_week_spending">รายจ่าย 7 วันที่ผ่านมา</string>
+    <string name="assistant_quick_stats_section_analysis_plan">วิเคราะห์ &amp; แผน</string>
+    <string name="assistant_quick_stats_net_cashflow">กระแสเงินสดสุทธิเดือนนี้</string>
+    <string name="assistant_quick_stats_period_analysis">วิเคราะห์รายจ่ายช่วงเดียวกัน</string>
+    <string name="assistant_quick_stats_unusual_spending">รายจ่ายที่ผิดปกติ</string>
+    <string name="assistant_quick_stats_month_forecast">คาดการณ์สิ้นเดือน</string>
+    <string name="assistant_quick_stats_recurring_spending">รายจ่ายประจำ</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">ถ้าลดค่าอาหารเดือนนี้ 20% ล่ะ?</string>
+    <string name="assistant_quick_stats_plan_next_month">วางแผนเดือนถัดไป</string>
+    <string name="assistant_quick_stats_cloud_usage">Gemini วันนี้ · %1$d/%2$d ครั้ง</string>
+    <string name="assistant_quick_stats_cloud_remaining">เหลือ %1$d ครั้งบนเครื่อง · รวมครั้งที่ผิดพลาด</string>
+    <string name="assistant_quick_stats_tokens_recorded">บันทึกแล้ว %1$d โทเคนวันนี้</string>
+    <string name="assistant_quick_stats_tokens_none">ยังไม่มีข้อมูลโทเคนวันนี้</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">ใช้ Gemini สำหรับคำถามซับซ้อน</string>
+    <string name="assistant_quick_stats_share_label_toggle">ส่งป้ายกำกับงานก่อนหน้าในเซสชันนี้</string>
+    <string name="assistant_quick_stats_share_label_desc">ตัวเลือกนี้เพิ่มเฉพาะป้ายกำกับเช่น “รายจ่าย” หรือ “วางแผนงบ” ไม่ส่งข้อความเก่าหรือข้อมูลในสมุด</string>
+    <string name="assistant_quick_stats_use_cloud_desc">เมื่อเปิด คำถามซับซ้อนจะถูกส่งไปให้ Gemini ช่วยจำแนก โปรดลบข้อมูลส่วนตัวก่อนส่ง</string>
+</resources>

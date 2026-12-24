@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.example.student_wallet.feature.scanner.R
 import java.io.File
 
 class ReceiptShareProvider : FileProvider()
@@ -27,12 +28,16 @@ internal fun shareReceipts(context: Context, paths: Set<String>): Boolean {
                 action = Intent.ACTION_SEND_MULTIPLE
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             }
-            clipData = ClipData.newUri(context.contentResolver, "Ảnh đã chọn", uris.first()).apply {
+            clipData = ClipData.newUri(
+                context.contentResolver,
+                context.getString(R.string.scanner_library_share_clip_label),
+                uris.first(),
+            ).apply {
                 uris.drop(1).forEach { addItem(ClipData.Item(it)) }
             }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(share, "Chia sẻ ảnh"))
+        context.startActivity(Intent.createChooser(share, context.getString(R.string.scanner_library_cd_share)))
         true
     } catch (_: ActivityNotFoundException) {
         false

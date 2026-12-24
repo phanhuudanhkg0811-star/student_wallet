@@ -15,6 +15,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
+import com.example.student_wallet.core.data.locale.AppLocaleManager
 import com.example.student_wallet.feature.transaction.R
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
@@ -71,13 +72,14 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
             PackageManager.PERMISSION_GRANTED
         ) return
         val channel = "transaction.recurring"
-        val title = context.getString(R.string.transaction_recurring_title)
+        val localizedContext = AppLocaleManager.wrapContext(context)
+        val title = localizedContext.getString(R.string.transaction_recurring_title)
         try {
             manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
             val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.transaction_repeat)
                 .setContentTitle(title)
-                .setContentText(context.resources.getQuantityString(R.plurals.transaction_recurring_posted, count, count))
+                .setContentText(localizedContext.resources.getQuantityString(R.plurals.transaction_recurring_posted, count, count))
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setContentIntent(context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { intent ->
                     PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)

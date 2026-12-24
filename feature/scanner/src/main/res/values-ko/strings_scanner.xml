@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">뒤로</string>
+    <string name="scanner_cd_collapse">접기</string>
+    <string name="scanner_cd_expand">펼치기</string>
+    <string name="scanner_cd_selected">선택됨</string>
+    <string name="scanner_cd_hide_account">번호 숨기기</string>
+    <string name="scanner_cd_show_account">10초간 번호 표시</string>
+    <string name="scanner_cd_copy_field">%1$s 복사</string>
+    <string name="scanner_action_close">닫기</string>
+    <string name="scanner_action_cancel">취소</string>
+    <string name="scanner_action_select">선택</string>
+    <string name="scanner_action_confirm">확인</string>
+    <string name="scanner_action_done">완료</string>
+    <string name="scanner_action_edit">수정</string>
+    <string name="scanner_action_delete">삭제</string>
+    <string name="scanner_action_retry">다시 시도</string>
+    <string name="scanner_action_undo">실행 취소</string>
+    <string name="scanner_action_view_image">이미지 보기</string>
+    <string name="scanner_action_view_original_image">원본 이미지 보기</string>
+    <string name="scanner_action_pick_image">이미지 선택</string>
+    <string name="scanner_action_pick_existing_image">기존 이미지 선택</string>
+    <string name="scanner_action_save_transaction">거래 저장</string>
+    <string name="scanner_action_saving">저장 중…</string>
+    <string name="scanner_label_value">%1$s: %2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">임시 저장본을 버릴까요?</string>
+    <string name="scanner_discard_draft_message">방금 입력한 변경사항이 모두 사라집니다.</string>
+    <string name="scanner_discard_draft_confirm">버리기</string>
+    <string name="scanner_discard_draft_keep">계속 편집</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">장부에 기록되었습니다\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">카메라 권한 허용</string>
+    <string name="scanner_camera_open_settings">앱 설정 열기</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">영수증 &amp; QR 스캔</string>
+    <string name="scanner_hub_qr_desc">VietQR 또는 MoMo 코드로 빠르게 기록하세요.</string>
+    <string name="scanner_hub_library_count">기기에 저장된 이미지 %1$d장</string>
+    <string name="scanner_hub_library_desc">영수증과 이체 확인증을 다시 확인하세요.</string>
+    <string name="scanner_hub_debt_desc">VietQR을 만들고 입금 내역을 추적하세요.</string>
+    <string name="scanner_hero_title">영수증에서\n바로 거래 기록까지</string>
+    <string name="scanner_hero_subtitle">촬영하고 확인한 뒤 바로 기록하세요.</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">영수증 촬영</string>
+    <string name="scanner_capture_camera_rationale">영수증을 촬영하려면 카메라 권한이 필요합니다. 갤러리에서 기존 이미지를 선택할 수도 있습니다.</string>
+    <string name="scanner_capture_camera_unavailable">이 기기에서 카메라를 시작할 수 없습니다. 갤러리에서 영수증 이미지를 선택해 주세요.</string>
+    <string name="scanner_capture_capturing">촬영 중…</string>
+    <string name="scanner_capture_importing">이미지 여는 중…</string>
+    <string name="scanner_capture_cd_gallery">갤러리에서 이미지 선택</string>
+    <string name="scanner_capture_gallery_short">갤러리</string>
+    <string name="scanner_capture_cd_shutter">촬영</string>
+    <string name="scanner_capture_cd_auto_capture">선명할 때 자동 촬영</string>
+    <string name="scanner_capture_auto_short">자동 촬영</string>
+    <string name="scanner_capture_guide_frame">영수증을 프레임 안에 맞춰 주세요</string>
+    <string name="scanner_capture_guide_sharp">이미지가 선명합니다</string>
+    <string name="scanner_capture_guide_tap_focus">영수증을 탭해 초점을 맞추세요</string>
+    <string name="scanner_capture_guide_paused">자동 촬영이 일시 중지되었습니다</string>
+    <string name="scanner_capture_guide_show_text">글자가 있는 부분을 프레임에 맞추거나 직접 촬영하세요</string>
+    <string name="scanner_capture_guide_blurry">기기를 고정하거나 화면을 탭해 초점을 맞추세요</string>
+    <string name="scanner_capture_guide_stabilizing">잠시 기기를 움직이지 마세요…</string>
+    <string name="scanner_capture_guide_ready">충분히 선명합니다</string>
+    <string name="scanner_capture_rearm_auto">자동 촬영 다시 켜기</string>
+    <string name="scanner_capture_flash_off">플래시: 끄기</string>
+    <string name="scanner_capture_flash_auto">플래시: 자동</string>
+    <string name="scanner_capture_flash_on">플래시: 켜기</string>
+    <string name="scanner_capture_torch">손전등</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">기록 금액</string>
+    <string name="scanner_form_amount_placeholder">금액 입력 (VND)</string>
+    <string name="scanner_form_cd_edit_amount">금액 수정</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">원본 이미지 · %1$s</string>
+    <string name="scanner_form_reading_amount">금액 읽는 중…</string>
+    <string name="scanner_form_type_expense">지출</string>
+    <string name="scanner_form_type_income">수입</string>
+    <string name="scanner_form_category">카테고리</string>
+    <string name="scanner_form_category_required">카테고리 (필수)</string>
+    <string name="scanner_form_category_placeholder">카테고리 선택</string>
+    <string name="scanner_form_no_categories">이 거래 유형에 등록된 카테고리가 없습니다.</string>
+    <string name="scanner_form_note">메모</string>
+    <string name="scanner_form_date">날짜</string>
+    <string name="scanner_form_payment">결제</string>
+    <string name="scanner_form_payment_method_title">결제 수단</string>
+    <string name="scanner_payment_cash">현금</string>
+    <string name="scanner_payment_bank_transfer">계좌이체</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">기타</string>
+    <string name="scanner_error_invalid_amount">1~999,000,000 VND 사이의 정수를 입력해 주세요. 천 단위 구분 기호를 사용할 수 있습니다.</string>
+    <string name="scanner_error_missing_category">카테고리를 선택해 주세요.</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">은행</string>
+    <string name="scanner_field_account_number">계좌번호</string>
+    <string name="scanner_field_account_holder">예금주</string>
+    <string name="scanner_field_amount">금액</string>
+    <string name="scanner_field_content">이체 내용</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">QR로 받을 돈 요청</string>
+    <string name="scanner_debt_account_title">입금 계좌</string>
+    <string name="scanner_debt_new_request_title">새 송금 요청</string>
+    <string name="scanner_debt_detail_paid_title">수령 완료 항목</string>
+    <string name="scanner_debt_detail_unpaid_title">입금용 코드</string>
+    <string name="scanner_debt_copied">복사됨: %1$s</string>
+    <string name="scanner_debt_load_failed">수금 목록을 불러오지 못했습니다.</string>
+    <string name="scanner_debt_unpaid_heading">받을 잔액</string>
+    <string name="scanner_debt_paid_total">수령 완료 %1$s</string>
+    <string name="scanner_debt_account_unset">미설정</string>
+    <string name="scanner_debt_unknown_bank">%1$s 은행</string>
+    <string name="scanner_debt_action_setup">설정</string>
+    <string name="scanner_debt_action_setup_account">입금 계좌 설정</string>
+    <string name="scanner_debt_action_new_request">송금 요청 만들기</string>
+    <string name="scanner_debt_tab_unpaid">대기 중 (%1$d)</string>
+    <string name="scanner_debt_tab_paid">수령 완료 (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">입금 대기 중인 항목이 없습니다.</string>
+    <string name="scanner_debt_empty_paid">수령 완료된 항목이 아직 없습니다.</string>
+    <string name="scanner_debt_created_date">%1$s 생성</string>
+    <string name="scanner_debt_paid_date">%1$s 수령</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · 확인증 있음</string>
+    <string name="scanner_debt_recovery_category">대여금 회수</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">수령 완료</string>
+    <string name="scanner_debt_status_unpaid">입금 대기</string>
+    <string name="scanner_debt_cd_options">요청 옵션</string>
+    <string name="scanner_debt_action_change_receipt">이미지 변경</string>
+    <string name="scanner_debt_action_remove_receipt">이미지 제거</string>
+    <string name="scanner_debt_action_delete_request">요청 삭제</string>
+    <string name="scanner_debt_qr_error">저장된 정보로 QR 코드를 생성할 수 없습니다.</string>
+    <string name="scanner_debt_cd_enlarge_qr">QR 코드 확대</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">%1$s님의 입금용 코드</string>
+    <string name="scanner_debt_cd_vietqr_receive">입금용 VietQR 코드</string>
+    <string name="scanner_debt_transfer_details">계좌이체 정보</string>
+    <string name="scanner_debt_no_qr_content">QR 코드에 이체 내용이 포함되어 있지 않습니다.</string>
+    <string name="scanner_debt_receipt_section_title">이체 확인증</string>
+    <string name="scanner_debt_receipt_load_error">이체 확인증 이미지를 열 수 없습니다.</string>
+    <string name="scanner_debt_cd_receipt_image">이체 확인증 이미지</string>
+    <string name="scanner_debt_action_view_receipt">확인증 보기</string>
+    <string name="scanner_debt_action_attach_receipt">이체 확인증 첨부</string>
+    <string name="scanner_debt_cd_receipt_enlarged">확대된 이체 확인증 이미지</string>
+    <string name="scanner_debt_delete_title">요청을 삭제할까요?</string>
+    <string name="scanner_debt_delete_message_base">%2$s님의 %1$s 항목을 삭제합니다. 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="scanner_debt_delete_message_picture">첨부된 이체 확인증 이미지도 함께 삭제됩니다.</string>
+    <string name="scanner_debt_delete_message_wallet">지갑에 기록된 거래는 그대로 유지됩니다.</string>
+    <string name="scanner_debt_remove_receipt_title">이체 확인증 이미지를 제거할까요?</string>
+    <string name="scanner_debt_remove_receipt_message">앱에서 이미지가 삭제됩니다. 갤러리의 원본 이미지는 유지됩니다.</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">은행: %1$s</string>
+    <string name="scanner_debt_choose_bank">은행 선택</string>
+    <string name="scanner_debt_account_max_length">최대 %1$d자</string>
+    <string name="scanner_debt_holder_name_label">예금주 이름</string>
+    <string name="scanner_debt_in_qr_preview">QR 코드 내용: %1$s</string>
+    <string name="scanner_debt_account_edit_note">이미 생성된 요청은 생성 당시의 계좌 정보를 그대로 유지합니다.</string>
+    <string name="scanner_debt_save_account">계좌 저장</string>
+    <string name="scanner_debt_search_bank">은행 검색</string>
+    <string name="scanner_debt_bank_not_found">은행을 찾을 수 없습니다.</string>
+    <string name="scanner_debt_receiving_into">입금 계좌: %1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">보내는 사람 이름</string>
+    <string name="scanner_debt_amount_label">금액 (VND)</string>
+    <string name="scanner_debt_transfer_content_label">이체 내용</string>
+    <string name="scanner_debt_qr_content_empty_hint">QR 코드에 이체 내용이 포함되지 않습니다.</string>
+    <string name="scanner_debt_qr_content_preview">QR 코드 내용: %1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">QR 코드 내용: %1$s (%2$d/%3$d, 축약됨)</string>
+    <string name="scanner_debt_create_qr">VietQR 코드 생성</string>
+    <string name="scanner_debt_error_missing_bank">은행을 선택해 주세요.</string>
+    <string name="scanner_debt_error_invalid_account">계좌번호는 4~19자의 숫자 또는 영문자로 입력해 주세요.</string>
+    <string name="scanner_debt_error_missing_holder">예금주 이름을 입력해 주세요.</string>
+    <string name="scanner_debt_error_missing_debtor">보내는 사람 이름을 입력해 주세요.</string>
+    <string name="scanner_debt_error_invalid_amount">금액은 0보다 크고 999,999,999,999 VND 이하여야 합니다.</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">수령 완료만 표시하며 지갑에는 기록하지 않습니다.</string>
+    <string name="scanner_debt_wallet_tx_missing">지갑에서 거래를 찾을 수 없습니다. 장부를 확인하거나 수령 확인을 취소해 입금 대기로 되돌리세요.</string>
+    <string name="scanner_debt_wallet_tx_deleting">지갑에서 거래 삭제가 진행 중입니다. 삭제가 완료될 때까지 기다려 주세요.</string>
+    <string name="scanner_debt_wallet_recorded_with_category">지갑에 기록됨 · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">지갑에서 거래가 수정되었습니다.</string>
+    <string name="scanner_debt_action_view_tx">거래 보기</string>
+    <string name="scanner_debt_wallet_tx_title">지갑 거래 내역</string>
+    <string name="scanner_debt_action_undo_confirm">수령 확인 취소</string>
+    <string name="scanner_debt_action_mark_paid">수령 완료로 표시</string>
+    <string name="scanner_debt_undo_confirm_title">수령 확인을 취소할까요?</string>
+    <string name="scanner_debt_mark_paid_title">입금을 확인하셨나요?</string>
+    <string name="scanner_debt_undo_blocked_changed">거래가 수정되었거나 삭제 대기 중입니다. 취소하기 전에 지갑에서 먼저 확인하고 처리해 주세요.</string>
+    <string name="scanner_debt_undo_with_wallet">이 수입 거래를 지갑에서 삭제하고 요청을 입금 대기로 되돌립니다. 확인증 이미지는 유지됩니다.</string>
+    <string name="scanner_debt_undo_without_wallet">요청을 입금 대기로 되돌립니다. 지갑 잔액은 변경되지 않습니다.</string>
+    <string name="scanner_debt_confirm_check_bank">확인하기 전에 은행 계좌에 실제로 입금되었는지 확인해 주세요.</string>
+    <string name="scanner_debt_record_in_wallet">지갑에 기록</string>
+    <string name="scanner_debt_over_limit_note">거래당 한도(%1$s)를 초과했습니다. 수령 확인만 처리됩니다.</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s. 이 금액은 총 수입에 포함됩니다.</string>
+    <string name="scanner_debt_status_only_note">상태만 변경됩니다. 지갑 잔액은 변하지 않습니다.</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">영수증 보관함</string>
+    <string name="scanner_library_selected_count">%1$d개 선택됨</string>
+    <string name="scanner_library_cd_select_all">전체 선택</string>
+    <string name="scanner_library_cd_share">이미지 공유</string>
+    <string name="scanner_library_share_clip_label">선택한 이미지</string>
+    <string name="scanner_library_share_failed">선택한 이미지를 공유할 수 없습니다.</string>
+    <string name="scanner_library_cd_delete_selected">선택한 이미지 삭제</string>
+    <string name="scanner_library_cd_add">영수증 추가</string>
+    <string name="scanner_library_cd_search">이미지 검색</string>
+    <string name="scanner_library_search_placeholder">매장명, 송금인, 메모…</string>
+    <string name="scanner_library_cd_search_field">보관함 검색</string>
+    <string name="scanner_library_cd_clear_search">검색어 지우기</string>
+    <string name="scanner_library_filter_all">전체</string>
+    <string name="scanner_library_filter_purchases">영수증</string>
+    <string name="scanner_library_filter_repayments">이체 확인증</string>
+    <string name="scanner_library_empty_search">일치하는 이미지가 없습니다</string>
+    <string name="scanner_library_empty_repayments">아직 이체 확인증이 없습니다</string>
+    <string name="scanner_library_empty_purchases">아직 영수증이 없습니다</string>
+    <string name="scanner_library_view_all">모든 이미지 보기</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d장\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1장\u0020\u0020·\u0020\u0020길게 눌러 공유 또는 삭제</string>
+    <string name="scanner_library_multi_hint">%1$d장\u0020\u0020·\u0020\u0020길게 눌러 여러 장 선택</string>
+    <string name="scanner_library_cd_grid_view">그리드 보기</string>
+    <string name="scanner_library_cd_list_view">목록 보기</string>
+    <string name="scanner_library_month_header">%2$d년 %1$d월\u0020\u0020·\u0020\u0020%3$d장</string>
+    <string name="scanner_library_cd_deselect_image">이미지 선택 해제</string>
+    <string name="scanner_library_cd_image_date">%2$s %1$s</string>
+    <string name="scanner_library_cd_broken_image">이미지를 열 수 없음</string>
+    <string name="scanner_library_receipt_photo">영수증 사진</string>
+    <string name="scanner_library_repayment_receipt">이체 확인증</string>
+    <string name="scanner_library_no_amount">금액 없음</string>
+    <string name="scanner_library_request_count">%1$d건</string>
+    <string name="scanner_library_unlinked">거래 미연결</string>
+    <string name="scanner_library_awaiting_payment">입금 대기</string>
+    <string name="scanner_library_load_failed_title">이미지 보관함을 불러올 수 없습니다</string>
+    <string name="scanner_library_empty_title">저장된 영수증 이미지가 없습니다</string>
+    <string name="scanner_library_empty_desc">저장한 영수증과 이체 확인증 이미지가 여기에 표시됩니다.</string>
+    <string name="scanner_library_empty_action">첫 영수증 촬영하기</string>
+    <string name="scanner_library_delete_linked_tx">거래 %1$d건</string>
+    <string name="scanner_library_delete_linked_debt">송금 요청 %1$d건</string>
+    <string name="scanner_library_delete_linked_both">%1$s 및 %2$s</string>
+    <string name="scanner_library_delete_keep_linked">%1$s은(는) 유지되지만 첨부 이미지는 삭제됩니다.\n\n</string>
+    <string name="scanner_library_delete_freed">%1$s의 공간이 확보됩니다. 되돌릴 수 없습니다.</string>
+    <string name="scanner_library_delete_one_title">이 이미지를 삭제할까요?</string>
+    <string name="scanner_library_delete_many_title">이미지 %1$d장을 삭제할까요?</string>
+    <string name="scanner_library_viewer_title">이미지 %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">이전 이미지</string>
+    <string name="scanner_library_cd_rotate">90도 회전</string>
+    <string name="scanner_library_cd_delete_image">이미지 삭제</string>
+    <string name="scanner_library_cd_next">다음 이미지</string>
+    <string name="scanner_library_recorded_amount">기록됨 · %1$s</string>
+    <string name="scanner_library_image_load_error">이 이미지를 열 수 없습니다.</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">QR 코드 스캔</string>
+    <string name="scanner_qr_record_title">QR로 거래 기록</string>
+    <string name="scanner_qr_no_transfer_notice">장부에만 기록되며 실제 송금은 이루어지지 않습니다.</string>
+    <string name="scanner_qr_copied">%1$s 복사됨</string>
+    <string name="scanner_qr_choose_recipient_title">받는 사람 선택</string>
+    <string name="scanner_qr_multiple_codes_desc">결제 코드가 %1$d개 있습니다. 금액과 계좌를 확인해 주세요.</string>
+    <string name="scanner_qr_enter_amount_later">나중에 금액 입력</string>
+    <string name="scanner_qr_select_code">이 코드 선택</string>
+    <string name="scanner_qr_rescan">다시 스캔</string>
+    <string name="scanner_qr_cd_picked_image">선택한 QR 코드 이미지</string>
+    <string name="scanner_qr_decoding_image">코드 읽는 중…</string>
+    <string name="scanner_qr_scan_with_camera">카메라로 스캔</string>
+    <string name="scanner_qr_camera_rationale">결제 QR 코드를 스캔하려면 카메라 권한이 필요합니다. 카메라 없이 기존 QR 이미지를 선택할 수도 있습니다.</string>
+    <string name="scanner_qr_camera_unavailable">카메라를 열 수 없습니다. 갤러리에서 QR 코드 이미지를 선택할 수 있습니다.</string>
+    <string name="scanner_qr_camera_error">카메라에 문제가 발생했거나 다른 앱에서 사용 중입니다.</string>
+    <string name="scanner_qr_cd_torch_off">손전등 끄기</string>
+    <string name="scanner_qr_cd_torch_on">손전등 켜기</string>
+    <string name="scanner_qr_guide_frame">VietQR 또는 MoMo 코드를 프레임 안에 맞춰 주세요</string>
+    <string name="scanner_qr_pick_from_gallery">갤러리에서 QR 이미지 선택</string>
+    <string name="scanner_qr_scan_more">계속 스캔</string>
+    <string name="scanner_qr_raw_details">원본 코드 내용</string>
+    <string name="scanner_qr_raw_amount">금액: %1$s</string>
+    <string name="scanner_qr_raw_no_amount">코드에 금액 없음</string>
+    <string name="scanner_qr_raw_content">내용: %1$s</string>
+    <string name="scanner_qr_change_recipient">받는 사람 변경</string>
+    <string name="scanner_qr_scan_another">다른 코드 스캔</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">기타 결제 QR (EMVCo)</string>
+    <string name="scanner_qr_other_bank">기타 은행 (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">MoMo 전화번호</string>
+    <string name="scanner_qr_notice_no_currency">코드에 통화 단위가 없습니다. 실제 금액을 VND로 입력해 주세요.</string>
+    <string name="scanner_qr_notice_foreign_currency">외화 결제 코드입니다. 실제 금액을 VND로 입력해 주세요.</string>
+    <string name="scanner_qr_notice_invalid_amount">코드의 금액이 올바르지 않습니다. 확인 후 VND로 입력해 주세요.</string>
+    <string name="scanner_qr_notice_no_amount">이 코드에 금액이 포함되어 있지 않습니다. 실제 결제 금액을 입력해 주세요.</string>
+    <string name="scanner_qr_notice_over_limit">코드 금액(%1$s)이 1회 거래 한도(%2$s)를 초과하여 자동 입력되지 않았습니다.</string>
+    <string name="scanner_qr_error_checksum">QR 코드 체크섬이 올바르지 않아 신뢰할 수 없습니다. 받는 사람에게 새 코드를 요청하거나 다른 코드를 스캔해 주세요.</string>
+    <string name="scanner_qr_error_unsupported">지원하는 VietQR 또는 MoMo 결제 코드가 아닙니다. 다른 코드를 스캔해 주세요.</string>
+    <string name="scanner_qr_error_no_code_in_image">선택한 이미지에서 QR 코드를 찾지 못했습니다.</string>
+    <string name="scanner_qr_error_save_failed">거래를 저장할 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="scanner_qr_error_model_not_ready">Google Play에서 QR 코드 인식 모듈을 다운로드하고 있습니다. 네트워크에 연결한 뒤 잠시 후 다시 시도해 주세요.</string>
+    <string name="scanner_qr_error_unreadable_image">선택한 이미지를 읽을 수 없습니다.</string>
+    <string name="scanner_qr_error_scanner">QR 코드를 인식하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="scanner_qr_saved_income">%2$s 카테고리에 수입 %1$s을(를) 기록했습니다.</string>
+    <string name="scanner_qr_saved_expense">%2$s 카테고리에 지출 %1$s을(를) 기록했습니다.</string>
+    <string name="scanner_qr_saved_expense_with_recipient">%2$s에게 보낸 지출 %1$s을(를) %3$s 카테고리에 기록했습니다.</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">영수증 확인</string>
+    <string name="scanner_receipt_status_scanning">이미지 읽는 중…</string>
+    <string name="scanner_receipt_status_failed">이미지를 읽지 못했습니다</string>
+    <string name="scanner_receipt_status_empty">인식된 내용이 없습니다</string>
+    <string name="scanner_receipt_status_completed">이미지에서 읽기 완료</string>
+    <string name="scanner_receipt_empty_hint">직접 입력하거나 이미지를 다시 읽어 보세요.</string>
+    <string name="scanner_receipt_missing_amount">금액</string>
+    <string name="scanner_receipt_missing_store">매장</string>
+    <string name="scanner_receipt_missing_date">날짜</string>
+    <string name="scanner_receipt_missing_category">카테고리</string>
+    <string name="scanner_receipt_check_more">추가 확인 필요: %1$s.</string>
+    <string name="scanner_receipt_check_before_save">저장 전 확인</string>
+    <string name="scanner_receipt_estimated_warning">합계 행을 찾지 못했습니다. 저장하기 전에 추천 금액을 이미지와 대조해 확인하세요.</string>
+    <string name="scanner_receipt_inspect_suggested">추천 금액 확인</string>
+    <string name="scanner_receipt_inspect_total">합계 행 확인</string>
+    <string name="scanner_receipt_note_label">매장 / 메모</string>
+    <string name="scanner_receipt_detection_title">이미지 인식 결과</string>
+    <string name="scanner_receipt_suggested_amount">추천 금액</string>
+    <string name="scanner_receipt_total_amount">총 금액</string>
+    <string name="scanner_receipt_store">매장</string>
+    <string name="scanner_receipt_suggested_category">추천 카테고리</string>
+    <string name="scanner_receipt_not_detected">인식되지 않음</string>
+    <string name="scanner_receipt_cd_enlarged">확대된 영수증 이미지</string>
+    <string name="scanner_receipt_error_model_unavailable">Google Play에서 문자 인식(OCR) 모듈을 다운로드하고 있습니다. 네트워크를 확인한 뒤 다시 시도하거나 직접 입력해 주세요.</string>
+    <string name="scanner_receipt_error_scan_failed">이미지의 글자를 읽지 못했습니다. 다시 시도하거나 직접 입력해 주세요.</string>
+    <string name="scanner_receipt_error_image_save">영수증 이미지를 저장하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="scanner_receipt_error_save_failed">거래를 저장하지 못했습니다. 다시 시도해 주세요.</string>
+</resources>

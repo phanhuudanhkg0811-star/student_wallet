@@ -24,41 +24,53 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.form.label
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
+import com.example.student_wallet.feature.scanner.common.ui.localizedScannerCategoryName
 
 @Composable
 internal fun WalletEntry(request: RepaymentRequest, transaction: Transaction?) {
     var viewing by rememberSaveable(request.id) { mutableStateOf(false) }
     when {
-        request.walletTransactionId == null -> Text("Đã nhận, không ghi vào Ví.")
-        transaction == null -> Text("Không tìm thấy giao dịch trong Ví. Kiểm tra sổ hoặc hoàn tác xác nhận để về Chờ nhận.")
-        transaction.isDeleted -> Text("Giao dịch đang chờ xóa trong Ví. Hãy đợi quá trình xóa kết thúc.")
+        request.walletTransactionId == null -> Text(stringResource(R.string.scanner_debt_wallet_not_recorded))
+        transaction == null -> Text(stringResource(R.string.scanner_debt_wallet_tx_missing))
+        transaction.isDeleted -> Text(stringResource(R.string.scanner_debt_wallet_tx_deleting))
         else -> {
             val unchanged = request.matchesIncome(transaction)
-            Text(if (unchanged) "Đã ghi vào Ví · $RECOVERY_CATEGORY" else "Giao dịch đã được sửa trong Ví.")
-            TextButton(onClick = { viewing = true }) { Text("Xem giao dịch") }
+            Text(
+                if (unchanged) {
+                    stringResource(
+                        R.string.scanner_debt_wallet_recorded_with_category,
+                        stringResource(R.string.scanner_debt_recovery_category),
+                    )
+                } else {
+                    stringResource(R.string.scanner_debt_wallet_tx_edited)
+                },
+            )
+            TextButton(onClick = { viewing = true }) { Text(stringResource(R.string.scanner_debt_action_view_tx)) }
             if (viewing) {
                 DebtSheet(onDismiss = { viewing = false }) {
-                    Text("Giao dịch trong Ví", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.scanner_debt_wallet_tx_title), style = MaterialTheme.typography.titleLarge)
                     Text(
                         MoneyFormatter.formatSigned(transaction.amount, transaction.type == TransactionType.INCOME),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Text("${transaction.categoryEmoji} ${transaction.categoryName}")
+                    Text("${transaction.categoryEmoji} ${localizedScannerCategoryName(transaction.categoryName)}")
                     if (transaction.note.isNotBlank()) Text(transaction.note)
                     Text(DraftDates.format(transaction.timestampEpochMillis))
                     Text(transaction.paymentMethod.label())
-                    ScannerAction("Đóng") { viewing = false }
+                    ScannerAction(stringResource(R.string.scanner_action_close)) { viewing = false }
                 }
             }
         }
@@ -80,12 +92,12 @@ internal fun DebtStatusAction(
                 enabled = !busy,
                 onClick = { confirming = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Hoàn tác xác nhận") }
+            ) { Text(stringResource(R.string.scanner_debt_action_undo_confirm)) }
         } else {
             ScannerAction(when {
                 review.requiresCheck -> "Kiểm tra khoản thu"
                 review.matched -> "Đối chiếu và xác nhận"
-                else -> "Đánh dấu đã nhận tiền"
+                else -> stringResource(R.string.scanner_debt_action_mark_paid)
             }, !busy) { confirming = true }
         }
     }
@@ -96,7 +108,13 @@ internal fun DebtStatusAction(
             var checked by rememberSaveable(request.id, review) { mutableStateOf(false) }
             val changed = transaction != null && !request.matchesIncome(transaction)
             Text(
-                if (request.isPaid) "Hoàn tác xác nhận?" else "Xác nhận đã nhận tiền?",
+                stringResource(
+                    if (request.isPaid) {
+                        R.string.scanner_debt_undo_confirm_title
+                    } else {
+                        R.string.scanner_debt_mark_paid_title
+                    },
+                ),
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(MoneyFormatter.format(request.amount), style = MaterialTheme.typography.headlineMedium,
@@ -104,13 +122,13 @@ internal fun DebtStatusAction(
             Text(listOf(request.debtorName, request.content).filter { it.isNotBlank() }.joinToString(" · "))
             if (request.isPaid) {
                 Text(when {
-                    changed -> "Giao dịch đã sửa hoặc đang chờ xóa. Hãy kiểm tra và xử lý trong Ví trước khi hoàn tác."
-                    transaction != null -> "Xóa khoản thu này khỏi Ví và chuyển yêu cầu về Chờ nhận. Biên lai vẫn được giữ."
-                    else -> "Chuyển yêu cầu về Chờ nhận. Số dư Ví không thay đổi."
+                    changed -> stringResource(R.string.scanner_debt_undo_blocked_changed)
+                    transaction != null -> stringResource(R.string.scanner_debt_undo_with_wallet)
+                    else -> stringResource(R.string.scanner_debt_undo_without_wallet)
                 })
             } else {
                 Text(if (review.hasEvidence) review.description()
-                    else "Hãy kiểm tra tiền đã về tài khoản ngân hàng trước khi xác nhận.")
+                    else stringResource(R.string.scanner_debt_confirm_check_bank))
                 if (review.requiresCheck) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .toggleable(checked, role = Role.Checkbox) { checked = it },
@@ -126,15 +144,25 @@ internal fun DebtStatusAction(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Checkbox(checked = record, onCheckedChange = null, enabled = eligible)
-                    Text("Ghi vào Ví", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.scanner_debt_record_in_wallet), style = MaterialTheme.typography.titleMedium)
                 }
                 Text(when {
-                    !eligible -> "Vượt mức ${MoneyFormatter.format(TransactionDrafts.MAX_AMOUNT)} mỗi giao dịch. Chỉ xác nhận đã nhận."
-                    record -> "$RECOVERY_CATEGORY · Chuyển khoản. Khoản này được tính vào tổng thu."
-                    else -> "Chỉ đổi trạng thái. Số dư Ví không thay đổi."
+                    !eligible -> stringResource(
+                        R.string.scanner_debt_over_limit_note,
+                        MoneyFormatter.format(TransactionDrafts.MAX_AMOUNT),
+                    )
+                    record -> stringResource(
+                        R.string.scanner_debt_record_wallet_note,
+                        stringResource(R.string.scanner_debt_recovery_category),
+                        stringResource(R.string.scanner_payment_bank_transfer),
+                    )
+                    else -> stringResource(R.string.scanner_debt_status_only_note)
                 }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ScannerAction(if (request.isPaid) "Hoàn tác" else "Xác nhận", !busy && !changed && (!review.requiresCheck || checked)) {
+            ScannerAction(
+                stringResource(if (request.isPaid) R.string.scanner_action_undo else R.string.scanner_action_confirm),
+                !busy && !changed && (!review.requiresCheck || checked),
+            ) {
                 confirming = false
                 onIntent(DebtIntent.SetPaid(
                     id = request.id,
@@ -148,7 +176,9 @@ internal fun DebtStatusAction(
                     seenServer = review.server.takeIf { !request.isPaid },
                 ))
             }
-            TextButton(onClick = { confirming = false }, modifier = Modifier.fillMaxWidth()) { Text("Hủy") }
+            TextButton(onClick = { confirming = false }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.scanner_action_cancel))
+            }
         }
     }
 }

@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">Quay lại</string>
+    <string name="scanner_cd_collapse">Thu gọn</string>
+    <string name="scanner_cd_expand">Mở rộng</string>
+    <string name="scanner_cd_selected">Đã chọn</string>
+    <string name="scanner_cd_hide_account">Ẩn số</string>
+    <string name="scanner_cd_show_account">Hiện số trong 10 giây</string>
+    <string name="scanner_cd_copy_field">Sao chép %1$s</string>
+    <string name="scanner_action_close">Đóng</string>
+    <string name="scanner_action_cancel">Hủy</string>
+    <string name="scanner_action_select">Chọn</string>
+    <string name="scanner_action_confirm">Xác nhận</string>
+    <string name="scanner_action_done">Xong</string>
+    <string name="scanner_action_edit">Sửa</string>
+    <string name="scanner_action_delete">Xóa</string>
+    <string name="scanner_action_retry">Thử lại</string>
+    <string name="scanner_action_undo">Hoàn tác</string>
+    <string name="scanner_action_view_image">Xem ảnh</string>
+    <string name="scanner_action_view_original_image">Xem ảnh gốc</string>
+    <string name="scanner_action_pick_image">Chọn ảnh</string>
+    <string name="scanner_action_pick_existing_image">Chọn ảnh có sẵn</string>
+    <string name="scanner_action_save_transaction">Lưu giao dịch</string>
+    <string name="scanner_action_saving">Đang lưu…</string>
+    <string name="scanner_label_value">%1$s: %2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">Bỏ bản nháp?</string>
+    <string name="scanner_discard_draft_message">Các thay đổi bạn vừa nhập sẽ bị mất.</string>
+    <string name="scanner_discard_draft_confirm">Bỏ bản nháp</string>
+    <string name="scanner_discard_draft_keep">Tiếp tục sửa</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">Đã ghi vào sổ\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">Cấp quyền camera</string>
+    <string name="scanner_camera_open_settings">Mở cài đặt ứng dụng</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">Quét hóa đơn &amp; QR</string>
+    <string name="scanner_hub_qr_desc">Ghi sổ từ mã VietQR hoặc MoMo.</string>
+    <string name="scanner_hub_library_count">%1$d ảnh đã lưu trên thiết bị</string>
+    <string name="scanner_hub_library_desc">Xem lại hóa đơn và biên lai.</string>
+    <string name="scanner_hub_debt_desc">Tạo VietQR và theo dõi tiền đã nhận.</string>
+    <string name="scanner_hero_title">Từ hóa đơn\nđến giao dịch</string>
+    <string name="scanner_hero_subtitle">Chụp, kiểm tra và ghi sổ.</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">Chụp hóa đơn</string>
+    <string name="scanner_capture_camera_rationale">Ứng dụng cần quyền camera để chụp hóa đơn. Bạn vẫn có thể chọn ảnh có sẵn trong thư viện.</string>
+    <string name="scanner_capture_camera_unavailable">Không khởi động được camera trên thiết bị này. Hãy chọn ảnh hóa đơn từ thư viện.</string>
+    <string name="scanner_capture_capturing">Đang chụp…</string>
+    <string name="scanner_capture_importing">Đang mở ảnh…</string>
+    <string name="scanner_capture_cd_gallery">Chọn ảnh từ thư viện</string>
+    <string name="scanner_capture_gallery_short">Thư viện</string>
+    <string name="scanner_capture_cd_shutter">Chụp</string>
+    <string name="scanner_capture_cd_auto_capture">Tự chụp khi ảnh nét</string>
+    <string name="scanner_capture_auto_short">Tự chụp</string>
+    <string name="scanner_capture_guide_frame">Đưa hóa đơn vào khung</string>
+    <string name="scanner_capture_guide_sharp">Ảnh đã rõ</string>
+    <string name="scanner_capture_guide_tap_focus">Chạm vào hóa đơn để lấy nét</string>
+    <string name="scanner_capture_guide_paused">Tự động chụp đang tạm dừng</string>
+    <string name="scanner_capture_guide_show_text">Đưa phần có chữ vào khung hoặc chụp tay</string>
+    <string name="scanner_capture_guide_blurry">Giữ máy ổn định hoặc chạm để lấy nét</string>
+    <string name="scanner_capture_guide_stabilizing">Giữ yên máy…</string>
+    <string name="scanner_capture_guide_ready">Đã đủ nét</string>
+    <string name="scanner_capture_rearm_auto">Bật lại tự động chụp</string>
+    <string name="scanner_capture_flash_off">Flash: tắt</string>
+    <string name="scanner_capture_flash_auto">Flash: tự động</string>
+    <string name="scanner_capture_flash_on">Flash: bật</string>
+    <string name="scanner_capture_torch">Đèn pin</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">Số tiền ghi sổ</string>
+    <string name="scanner_form_amount_placeholder">Nhập số tiền (đ)</string>
+    <string name="scanner_form_cd_edit_amount">Sửa số tiền</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">Ảnh gốc · %1$s</string>
+    <string name="scanner_form_reading_amount">Đang đọc số tiền…</string>
+    <string name="scanner_form_type_expense">Chi</string>
+    <string name="scanner_form_type_income">Thu</string>
+    <string name="scanner_form_category">Danh mục</string>
+    <string name="scanner_form_category_required">Danh mục (bắt buộc)</string>
+    <string name="scanner_form_category_placeholder">Chọn danh mục</string>
+    <string name="scanner_form_no_categories">Chưa có danh mục cho loại giao dịch này.</string>
+    <string name="scanner_form_note">Ghi chú</string>
+    <string name="scanner_form_date">Ngày</string>
+    <string name="scanner_form_payment">Thanh toán</string>
+    <string name="scanner_form_payment_method_title">Phương thức thanh toán</string>
+    <string name="scanner_payment_cash">Tiền mặt</string>
+    <string name="scanner_payment_bank_transfer">Chuyển khoản</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">Khác</string>
+    <string name="scanner_error_invalid_amount">Nhập số tiền nguyên từ 1 đến 999.000.000 đ. Có thể dùng dấu phân cách hàng nghìn.</string>
+    <string name="scanner_error_missing_category">Hãy chọn danh mục.</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">Ngân hàng</string>
+    <string name="scanner_field_account_number">Số tài khoản</string>
+    <string name="scanner_field_account_holder">Chủ tài khoản</string>
+    <string name="scanner_field_amount">Số tiền</string>
+    <string name="scanner_field_content">Nội dung</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">Thu tiền bằng QR</string>
+    <string name="scanner_debt_account_title">Tài khoản nhận tiền</string>
+    <string name="scanner_debt_new_request_title">Yêu cầu thu tiền mới</string>
+    <string name="scanner_debt_detail_paid_title">Khoản đã nhận</string>
+    <string name="scanner_debt_detail_unpaid_title">Mã nhận tiền</string>
+    <string name="scanner_debt_copied">Đã sao chép: %1$s</string>
+    <string name="scanner_debt_load_failed">Không đọc được danh sách thu nợ.</string>
+    <string name="scanner_debt_unpaid_heading">Còn phải thu</string>
+    <string name="scanner_debt_paid_total">Đã nhận %1$s</string>
+    <string name="scanner_debt_account_unset">Chưa thiết lập</string>
+    <string name="scanner_debt_unknown_bank">Ngân hàng %1$s</string>
+    <string name="scanner_debt_action_setup">Thiết lập</string>
+    <string name="scanner_debt_action_setup_account">Thiết lập tài khoản nhận tiền</string>
+    <string name="scanner_debt_action_new_request">Tạo yêu cầu thu tiền</string>
+    <string name="scanner_debt_tab_unpaid">Chờ nhận (%1$d)</string>
+    <string name="scanner_debt_tab_paid">Đã nhận (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">Không có khoản nào đang chờ nhận.</string>
+    <string name="scanner_debt_empty_paid">Chưa có khoản nào đã nhận.</string>
+    <string name="scanner_debt_created_date">Tạo ngày %1$s</string>
+    <string name="scanner_debt_paid_date">Đã nhận ngày %1$s</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · Có biên lai</string>
+    <string name="scanner_debt_recovery_category">Thu hồi nợ</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">Đã nhận</string>
+    <string name="scanner_debt_status_unpaid">Chờ nhận</string>
+    <string name="scanner_debt_cd_options">Tùy chọn yêu cầu</string>
+    <string name="scanner_debt_action_change_receipt">Đổi ảnh</string>
+    <string name="scanner_debt_action_remove_receipt">Gỡ ảnh</string>
+    <string name="scanner_debt_action_delete_request">Xóa yêu cầu</string>
+    <string name="scanner_debt_qr_error">Không tạo được mã QR từ thông tin đã lưu.</string>
+    <string name="scanner_debt_cd_enlarge_qr">Phóng to mã QR</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">Mã nhận tiền từ %1$s</string>
+    <string name="scanner_debt_cd_vietqr_receive">Mã VietQR nhận tiền</string>
+    <string name="scanner_debt_transfer_details">Thông tin chuyển khoản</string>
+    <string name="scanner_debt_no_qr_content">Mã QR không kèm nội dung chuyển khoản.</string>
+    <string name="scanner_debt_receipt_section_title">Biên lai chuyển khoản</string>
+    <string name="scanner_debt_receipt_load_error">Không mở được ảnh biên lai.</string>
+    <string name="scanner_debt_cd_receipt_image">Ảnh biên lai chuyển khoản</string>
+    <string name="scanner_debt_action_view_receipt">Xem biên lai</string>
+    <string name="scanner_debt_action_attach_receipt">Đính kèm ảnh biên lai</string>
+    <string name="scanner_debt_cd_receipt_enlarged">Ảnh biên lai phóng to</string>
+    <string name="scanner_debt_delete_title">Xóa yêu cầu?</string>
+    <string name="scanner_debt_delete_message_base">Xóa khoản %1$s của %2$s. Không thể hoàn tác.</string>
+    <string name="scanner_debt_delete_message_picture">Ảnh biên lai đính kèm cũng sẽ bị xóa.</string>
+    <string name="scanner_debt_delete_message_wallet">Giao dịch trong Ví vẫn được giữ.</string>
+    <string name="scanner_debt_remove_receipt_title">Gỡ ảnh biên lai?</string>
+    <string name="scanner_debt_remove_receipt_message">Ảnh sẽ bị xóa khỏi ứng dụng. Ảnh gốc trong thư viện vẫn còn.</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">Ngân hàng: %1$s</string>
+    <string name="scanner_debt_choose_bank">Chọn ngân hàng</string>
+    <string name="scanner_debt_account_max_length">Tối đa %1$d ký tự</string>
+    <string name="scanner_debt_holder_name_label">Tên chủ tài khoản</string>
+    <string name="scanner_debt_in_qr_preview">Trong mã QR: %1$s</string>
+    <string name="scanner_debt_account_edit_note">Các yêu cầu đã tạo vẫn giữ thông tin tài khoản tại thời điểm tạo.</string>
+    <string name="scanner_debt_save_account">Lưu tài khoản</string>
+    <string name="scanner_debt_search_bank">Tìm ngân hàng</string>
+    <string name="scanner_debt_bank_not_found">Không tìm thấy ngân hàng.</string>
+    <string name="scanner_debt_receiving_into">Nhận vào %1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">Tên người nợ</string>
+    <string name="scanner_debt_amount_label">Số tiền (đ)</string>
+    <string name="scanner_debt_transfer_content_label">Nội dung chuyển khoản</string>
+    <string name="scanner_debt_qr_content_empty_hint">Mã QR sẽ không kèm nội dung chuyển khoản.</string>
+    <string name="scanner_debt_qr_content_preview">Trong mã QR: %1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">Trong mã QR: %1$s (%2$d/%3$d, đã cắt bớt)</string>
+    <string name="scanner_debt_create_qr">Tạo mã VietQR</string>
+    <string name="scanner_debt_error_missing_bank">Hãy chọn ngân hàng.</string>
+    <string name="scanner_debt_error_invalid_account">Số tài khoản gồm 4 đến 19 chữ số hoặc chữ cái không dấu.</string>
+    <string name="scanner_debt_error_missing_holder">Hãy nhập tên chủ tài khoản.</string>
+    <string name="scanner_debt_error_missing_debtor">Hãy nhập tên người nợ.</string>
+    <string name="scanner_debt_error_invalid_amount">Số tiền phải lớn hơn 0 và không quá 999.999.999.999 đ.</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">Đã nhận, không ghi vào Ví.</string>
+    <string name="scanner_debt_wallet_tx_missing">Không tìm thấy giao dịch trong Ví. Kiểm tra sổ hoặc hoàn tác xác nhận để về Chờ nhận.</string>
+    <string name="scanner_debt_wallet_tx_deleting">Giao dịch đang chờ xóa trong Ví. Hãy đợi quá trình xóa kết thúc.</string>
+    <string name="scanner_debt_wallet_recorded_with_category">Đã ghi vào Ví · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">Giao dịch đã được sửa trong Ví.</string>
+    <string name="scanner_debt_action_view_tx">Xem giao dịch</string>
+    <string name="scanner_debt_wallet_tx_title">Giao dịch trong Ví</string>
+    <string name="scanner_debt_action_undo_confirm">Hoàn tác xác nhận</string>
+    <string name="scanner_debt_action_mark_paid">Đánh dấu đã nhận tiền</string>
+    <string name="scanner_debt_undo_confirm_title">Hoàn tác xác nhận?</string>
+    <string name="scanner_debt_mark_paid_title">Xác nhận đã nhận tiền?</string>
+    <string name="scanner_debt_undo_blocked_changed">Giao dịch đã sửa hoặc đang chờ xóa. Hãy kiểm tra và xử lý trong Ví trước khi hoàn tác.</string>
+    <string name="scanner_debt_undo_with_wallet">Xóa khoản thu này khỏi Ví và chuyển yêu cầu về Chờ nhận. Biên lai vẫn được giữ.</string>
+    <string name="scanner_debt_undo_without_wallet">Chuyển yêu cầu về Chờ nhận. Số dư Ví không thay đổi.</string>
+    <string name="scanner_debt_confirm_check_bank">Hãy kiểm tra tiền đã về tài khoản ngân hàng trước khi xác nhận.</string>
+    <string name="scanner_debt_record_in_wallet">Ghi vào Ví</string>
+    <string name="scanner_debt_over_limit_note">Vượt mức %1$s mỗi giao dịch. Chỉ xác nhận đã nhận.</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s. Khoản này được tính vào tổng thu.</string>
+    <string name="scanner_debt_status_only_note">Chỉ đổi trạng thái. Số dư Ví không thay đổi.</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">Thư viện hóa đơn</string>
+    <string name="scanner_library_selected_count">Đã chọn %1$d</string>
+    <string name="scanner_library_cd_select_all">Chọn tất cả</string>
+    <string name="scanner_library_cd_share">Chia sẻ ảnh</string>
+    <string name="scanner_library_share_clip_label">Ảnh đã chọn</string>
+    <string name="scanner_library_share_failed">Không thể chia sẻ ảnh đã chọn.</string>
+    <string name="scanner_library_cd_delete_selected">Xóa ảnh đã chọn</string>
+    <string name="scanner_library_cd_add">Thêm hóa đơn</string>
+    <string name="scanner_library_cd_search">Tìm ảnh</string>
+    <string name="scanner_library_search_placeholder">Tên quán, người trả, ghi chú…</string>
+    <string name="scanner_library_cd_search_field">Tìm trong thư viện</string>
+    <string name="scanner_library_cd_clear_search">Xóa từ khóa</string>
+    <string name="scanner_library_filter_all">Tất cả</string>
+    <string name="scanner_library_filter_purchases">Hóa đơn</string>
+    <string name="scanner_library_filter_repayments">Biên lai</string>
+    <string name="scanner_library_empty_search">Không tìm thấy ảnh phù hợp</string>
+    <string name="scanner_library_empty_repayments">Chưa có biên lai trả nợ</string>
+    <string name="scanner_library_empty_purchases">Chưa có hóa đơn</string>
+    <string name="scanner_library_view_all">Xem tất cả ảnh</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d ảnh\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1 ảnh\u0020\u0020·\u0020\u0020Nhấn giữ để chia sẻ hoặc xóa</string>
+    <string name="scanner_library_multi_hint">%1$d ảnh\u0020\u0020·\u0020\u0020Nhấn giữ để chọn nhiều ảnh</string>
+    <string name="scanner_library_cd_grid_view">Xem dạng lưới</string>
+    <string name="scanner_library_cd_list_view">Xem dạng danh sách</string>
+    <string name="scanner_library_month_header">Tháng %1$d/%2$d\u0020\u0020·\u0020\u0020%3$d ảnh</string>
+    <string name="scanner_library_cd_deselect_image">Bỏ chọn ảnh</string>
+    <string name="scanner_library_cd_image_date">%1$s ngày %2$s</string>
+    <string name="scanner_library_cd_broken_image">Không mở được ảnh</string>
+    <string name="scanner_library_receipt_photo">Ảnh hóa đơn</string>
+    <string name="scanner_library_repayment_receipt">Biên lai trả nợ</string>
+    <string name="scanner_library_no_amount">Chưa có số tiền</string>
+    <string name="scanner_library_request_count">%1$d khoản</string>
+    <string name="scanner_library_unlinked">Chưa gắn giao dịch</string>
+    <string name="scanner_library_awaiting_payment">Chờ nhận tiền</string>
+    <string name="scanner_library_load_failed_title">Không đọc được thư viện ảnh</string>
+    <string name="scanner_library_empty_title">Chưa có ảnh hóa đơn</string>
+    <string name="scanner_library_empty_desc">Ảnh hóa đơn và biên lai đã lưu sẽ xuất hiện ở đây.</string>
+    <string name="scanner_library_empty_action">Chụp hóa đơn đầu tiên</string>
+    <string name="scanner_library_delete_linked_tx">%1$d giao dịch</string>
+    <string name="scanner_library_delete_linked_debt">%1$d yêu cầu trả nợ</string>
+    <string name="scanner_library_delete_linked_both">%1$s và %2$s</string>
+    <string name="scanner_library_delete_keep_linked">Vẫn giữ %1$s, nhưng ảnh đính kèm sẽ bị xóa.\n\n</string>
+    <string name="scanner_library_delete_freed">Giải phóng %1$s. Không thể hoàn tác.</string>
+    <string name="scanner_library_delete_one_title">Xóa ảnh này?</string>
+    <string name="scanner_library_delete_many_title">Xóa %1$d ảnh?</string>
+    <string name="scanner_library_viewer_title">Ảnh %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">Ảnh trước</string>
+    <string name="scanner_library_cd_rotate">Xoay 90 độ</string>
+    <string name="scanner_library_cd_delete_image">Xóa ảnh</string>
+    <string name="scanner_library_cd_next">Ảnh sau</string>
+    <string name="scanner_library_recorded_amount">Đã ghi sổ · %1$s</string>
+    <string name="scanner_library_image_load_error">Không mở được ảnh này.</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">Quét mã QR</string>
+    <string name="scanner_qr_record_title">Ghi giao dịch từ QR</string>
+    <string name="scanner_qr_no_transfer_notice">Chỉ ghi vào sổ, không chuyển tiền.</string>
+    <string name="scanner_qr_copied">Đã sao chép %1$s</string>
+    <string name="scanner_qr_choose_recipient_title">Chọn người nhận</string>
+    <string name="scanner_qr_multiple_codes_desc">Có %1$d mã thanh toán. Hãy kiểm tra số tiền và tài khoản.</string>
+    <string name="scanner_qr_enter_amount_later">Nhập số tiền sau</string>
+    <string name="scanner_qr_select_code">Chọn mã này</string>
+    <string name="scanner_qr_rescan">Quét lại</string>
+    <string name="scanner_qr_cd_picked_image">Ảnh mã QR đã chọn</string>
+    <string name="scanner_qr_decoding_image">Đang đọc mã…</string>
+    <string name="scanner_qr_scan_with_camera">Quét bằng camera</string>
+    <string name="scanner_qr_camera_rationale">Cần quyền camera để quét mã QR thanh toán. Bạn cũng có thể chọn ảnh mã QR có sẵn mà không cần camera.</string>
+    <string name="scanner_qr_camera_unavailable">Không mở được camera. Bạn vẫn có thể chọn ảnh mã QR từ thư viện.</string>
+    <string name="scanner_qr_camera_error">Camera đang gặp sự cố hoặc được ứng dụng khác sử dụng.</string>
+    <string name="scanner_qr_cd_torch_off">Tắt đèn pin</string>
+    <string name="scanner_qr_cd_torch_on">Bật đèn pin</string>
+    <string name="scanner_qr_guide_frame">Đưa mã VietQR hoặc MoMo vào khung</string>
+    <string name="scanner_qr_pick_from_gallery">Chọn ảnh mã QR từ thư viện</string>
+    <string name="scanner_qr_scan_more">Quét tiếp</string>
+    <string name="scanner_qr_raw_details">Nội dung mã gốc</string>
+    <string name="scanner_qr_raw_amount">Số tiền: %1$s</string>
+    <string name="scanner_qr_raw_no_amount">Mã không kèm số tiền</string>
+    <string name="scanner_qr_raw_content">Nội dung: %1$s</string>
+    <string name="scanner_qr_change_recipient">Đổi người nhận</string>
+    <string name="scanner_qr_scan_another">Quét mã khác</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">QR thanh toán khác (EMVCo)</string>
+    <string name="scanner_qr_other_bank">Ngân hàng khác (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">Số điện thoại MoMo</string>
+    <string name="scanner_qr_notice_no_currency">Mã không ghi đơn vị tiền. Hãy nhập số tiền thực tế bằng đồng.</string>
+    <string name="scanner_qr_notice_foreign_currency">Mã dùng ngoại tệ. Hãy nhập số tiền thực tế bằng đồng.</string>
+    <string name="scanner_qr_notice_invalid_amount">Số tiền trong mã không hợp lệ. Hãy kiểm tra và nhập số tiền bằng đồng.</string>
+    <string name="scanner_qr_notice_no_amount">Mã này chưa có số tiền. Nhập số thực trả.</string>
+    <string name="scanner_qr_notice_over_limit">Số tiền trong mã (%1$s) vượt giới hạn %2$s của một giao dịch nên không được điền sẵn.</string>
+    <string name="scanner_qr_error_checksum">Mã QR sai mã kiểm tra nên không đáng tin cậy. Hãy xin lại mã từ người nhận hoặc quét mã khác.</string>
+    <string name="scanner_qr_error_unsupported">Đây không phải mã thanh toán VietQR hoặc MoMo được hỗ trợ. Hãy quét mã khác.</string>
+    <string name="scanner_qr_error_no_code_in_image">Không tìm thấy mã QR trong ảnh đã chọn.</string>
+    <string name="scanner_qr_error_save_failed">Không thể lưu giao dịch. Hãy thử lại.</string>
+    <string name="scanner_qr_error_model_not_ready">Bộ nhận diện mã QR đang được tải từ Google Play. Hãy kết nối mạng, đợi một lát rồi thử lại.</string>
+    <string name="scanner_qr_error_unreadable_image">Không đọc được ảnh đã chọn.</string>
+    <string name="scanner_qr_error_scanner">Không nhận diện được mã QR. Hãy thử lại.</string>
+    <string name="scanner_qr_saved_income">Đã ghi khoản thu %1$s vào danh mục %2$s.</string>
+    <string name="scanner_qr_saved_expense">Đã ghi khoản chi %1$s vào danh mục %2$s.</string>
+    <string name="scanner_qr_saved_expense_with_recipient">Đã ghi khoản chi %1$s cho %2$s vào danh mục %3$s.</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">Đối chiếu hóa đơn</string>
+    <string name="scanner_receipt_status_scanning">Đang đọc ảnh…</string>
+    <string name="scanner_receipt_status_failed">Không đọc được ảnh</string>
+    <string name="scanner_receipt_status_empty">Chưa nhận diện được</string>
+    <string name="scanner_receipt_status_completed">Đã đọc từ ảnh</string>
+    <string name="scanner_receipt_empty_hint">Hãy nhập tay hoặc thử đọc lại ảnh.</string>
+    <string name="scanner_receipt_missing_amount">số tiền</string>
+    <string name="scanner_receipt_missing_store">cửa hàng</string>
+    <string name="scanner_receipt_missing_date">ngày</string>
+    <string name="scanner_receipt_missing_category">danh mục</string>
+    <string name="scanner_receipt_check_more">Cần kiểm tra thêm: %1$s.</string>
+    <string name="scanner_receipt_check_before_save">Kiểm tra trước khi lưu</string>
+    <string name="scanner_receipt_estimated_warning">Chưa xác định được dòng tổng. Hãy đối chiếu số tiền gợi ý với ảnh trước khi lưu.</string>
+    <string name="scanner_receipt_inspect_suggested">Soi số gợi ý</string>
+    <string name="scanner_receipt_inspect_total">Soi dòng tổng</string>
+    <string name="scanner_receipt_note_label">Cửa hàng / ghi chú</string>
+    <string name="scanner_receipt_detection_title">Kết quả đọc từ ảnh</string>
+    <string name="scanner_receipt_suggested_amount">Số tiền gợi ý</string>
+    <string name="scanner_receipt_total_amount">Tổng tiền</string>
+    <string name="scanner_receipt_store">Cửa hàng</string>
+    <string name="scanner_receipt_suggested_category">Danh mục gợi ý</string>
+    <string name="scanner_receipt_not_detected">chưa nhận diện được</string>
+    <string name="scanner_receipt_cd_enlarged">Ảnh hóa đơn phóng to</string>
+    <string name="scanner_receipt_error_model_unavailable">Bộ nhận dạng chữ đang được Google Play tải về. Hãy kiểm tra mạng rồi thử lại, hoặc nhập tay.</string>
+    <string name="scanner_receipt_error_scan_failed">Không đọc được chữ trên ảnh. Hãy thử lại hoặc nhập tay.</string>
+    <string name="scanner_receipt_error_image_save">Không lưu được ảnh hóa đơn. Hãy thử lại.</string>
+    <string name="scanner_receipt_error_save_failed">Không lưu được giao dịch. Hãy thử lại.</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transaction_recurring_tab">รายการประจำ</string>
+    <string name="transaction_recurring_title">รายการประจำ</string>
+    <string name="transaction_recurring_total">รายจ่ายคงที่ต่อเดือน</string>
+    <string name="transaction_recurring_empty">ยังไม่มีรายจ่ายประจำ</string>
+    <string name="transaction_recurring_day">วันที่ของทุกเดือน</string>
+    <string name="transaction_recurring_date">วันที่ %1$02d ของทุกเดือน</string>
+    <string name="transaction_recurring_next">รอบถัดไป · %1$s</string>
+    <string name="transaction_recurring_timing">บันทึกอัตโนมัติเวลา 00:01 หากเครื่องทำงานช้า แอปจะบันทึกย้อนหลังให้ตรงวัน</string>
+    <string name="transaction_recurring_short_month">เดือนที่ไม่มีวันนี้จะใช้วันสุดท้ายของเดือนแทน</string>
+    <string name="transaction_recurring_new">เพิ่มรอบใหม่</string>
+    <string name="transaction_recurring_name">ชื่อรายจ่าย</string>
+    <string name="transaction_recurring_add">เพิ่มรายการประจำ</string>
+    <string name="transaction_recurring_remove">ลบรายการประจำ</string>
+    <string name="transaction_recurring_remove_name">ลบ %1$s</string>
+    <string name="transaction_recurring_question">หยุดบันทึกอัตโนมัติสำหรับ “%1$s” หรือไม่? รายการที่บันทึกไปแล้วจะยังคงอยู่</string>
+    <plurals name="transaction_recurring_posted">
+        <item quantity="one">บันทึกรายจ่ายประจำ %1$d รายการแล้ว</item>
+        <item quantity="other">บันทึกรายจ่ายประจำ %1$d รายการแล้ว</item>
+    </plurals>
+    <string name="transaction_recurring_enable">แจ้งเตือนเมื่อบันทึกอัตโนมัติ</string>
+    <string name="transaction_recurring_missing">ไม่พบหมวดหมู่รายจ่าย โปรดลบรอบนี้แล้วสร้างใหม่</string>
+</resources>

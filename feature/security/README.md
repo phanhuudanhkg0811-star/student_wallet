@@ -7,6 +7,13 @@ Chứa giao diện & logic xử lý cho cụm **Bảo mật, Sao lưu, Cài đ�
 - **Feature 27:** Glance AppWidget for Balance & Daily Spending (`2x2`, `4x1`, `4x2`)
 - **Feature 28:** Biometric & 6-Digit PIN App Lock (PBKDF2, Auto-lock 30s)
 - **Feature 29:** AES-256 Encrypted Backup & Restore (`.wallet` + SHA-256)
-- **Feature 30:** Currency (`VND/USD/EUR`), Dark/Light Theme & Personal Report Export (PDF / `.xlsx` / CSV)
+- **Feature 30:** 10-Language Switcher (`AppLanguage`), Currency (`VND/USD/EUR`), Dark/Light Theme & Personal Report Export (PDF / `.xlsx` / CSV)
 
-Gợi ý chia file bên trong package: `SecurityContract.kt`, `SecurityViewModel.kt`, `SecurityScreen.kt`.
+## Cấu trúc gói (`com.example.student_wallet.feature.security`)
+
+- Gốc: `SecurityContract.kt`, `SecurityViewModel.kt`, `SecurityScreen.kt`, `PersonalReportBuilder.kt`, `di/SecurityModule.kt`
+- `audit/`: `AuditJournalScreen.kt`, `AuditJournalViewModel.kt`, `AuditJournalAnalyzer.kt`, `AuditModels.kt`
+- `backup/`: `WalletBackupManager.kt`, `WalletBackupArchive.kt`, `WalletCrypto.kt`, `WalletRestoreOperations.kt`
+- `biometric/`, `crypto/`, `data/`, `lock/`: `BiometricPromptHelper.kt`, `PinHasher.kt`, `KeystoreSecretProtector.kt`, `SecurityLockStore.kt`, `AppLockManager.kt`
+- `ui/`: `AppLockScreen.kt`, `LanguageSettingsPage.kt`, `CategoryColorsPage.kt`, `WalletSettingsMenu.kt`, `BackupRestoreCard.kt`, `HomeWidgetCard.kt`, ...
+- `widget/`: `WalletGlanceWidget.kt`, `QuickAddWidgetActivity.kt`, `WalletWidgetAutoSync.kt`, `WalletWidgetUpdater.kt`

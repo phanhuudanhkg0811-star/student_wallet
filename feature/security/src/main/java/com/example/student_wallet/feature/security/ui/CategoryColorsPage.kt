@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.entity.CategoryEntity
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
+import com.example.student_wallet.feature.security.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -99,11 +102,11 @@ internal class CategoryColorsViewModel(private val categoryDao: CategoryDao) : V
     }
 }
 
-private enum class CategorySwatch(val label: String, val colorHex: Long) {
-    JADE("Xanh ngọc", 0xFF00654CL),
-    BLUE("Xanh lam", 0xFF3A7495L),
-    AMBER("Hổ phách", 0xFF9B731FL),
-    CLAY("Đất nung", 0xFFA35E48L),
+private enum class CategorySwatch(val labelRes: Int, val colorHex: Long) {
+    JADE(R.string.security_cat_swatch_jade, 0xFF00654CL),
+    BLUE(R.string.security_cat_swatch_blue, 0xFF3A7495L),
+    AMBER(R.string.security_cat_swatch_amber, 0xFF9B731FL),
+    CLAY(R.string.security_cat_swatch_clay, 0xFFA35E48L),
 }
 
 @Composable
@@ -121,17 +124,18 @@ internal fun CategoryColorsPage(viewModel: CategoryColorsViewModel = koinViewMod
                 showCreateForm = true
             }) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                Text("Thêm danh mục")
+                Text(stringResource(R.string.security_cat_add_btn))
             }
         }
         if (hasSaveError) {
-            Text("Không lưu được màu danh mục. Hãy thử lại.", color = colors.error)
+            Text(stringResource(R.string.security_cat_save_error), color = colors.error)
         }
         if (categories.isNotEmpty()) {
             WalletSettingsPanel {
                 Column {
                     categories.forEachIndexed { index, category ->
                         if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                        val displayName = localizedCategoryName(category.name)
                         FlowRow(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -152,14 +156,14 @@ internal fun CategoryColorsPage(viewModel: CategoryColorsViewModel = koinViewMod
                                     )
                                 }
                                 Text(
-                                    text = category.name,
+                                    text = displayName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
                             CategorySwatches(
                                 colorHex = category.colorHex,
-                                label = "Màu cho ${category.name}",
+                                label = stringResource(R.string.security_cat_color_for, displayName),
                                 modifier = Modifier.align(Alignment.CenterVertically),
                             ) { colorHex ->
                                 viewModel.selectColor(category.id, colorHex)
@@ -186,27 +190,27 @@ private fun CategoryCreateForm(viewModel: CategoryColorsViewModel, onClose: () -
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Tên danh mục") },
+                label = { Text(stringResource(R.string.security_cat_name_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = enabled,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE },
-                    label = { Text("Khoản chi") }, enabled = enabled)
+                    label = { Text(stringResource(R.string.security_cat_type_expense)) }, enabled = enabled)
                 FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
-                    label = { Text("Khoản thu") }, enabled = enabled)
+                    label = { Text(stringResource(R.string.security_cat_type_income)) }, enabled = enabled)
             }
-            CategorySwatches(colorHex, "Màu danh mục mới", enabled = enabled) { colorHex = it }
+            CategorySwatches(colorHex, stringResource(R.string.security_cat_new_color_label), enabled = enabled) { colorHex = it }
             if (viewModel.hasCreateError) {
-                Text("Không tạo được danh mục. Hãy thử lại.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.security_cat_create_error), color = MaterialTheme.colorScheme.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { viewModel.createCategory(name, type, colorHex, onClose) },
                     enabled = enabled && name.isNotBlank(),
-                ) { Text("Lưu danh mục") }
-                TextButton(onClick = onClose, enabled = enabled) { Text("Hủy") }
+                ) { Text(stringResource(R.string.security_cat_save_btn)) }
+                TextButton(onClick = onClose, enabled = enabled) { Text(stringResource(R.string.security_cancel)) }
             }
         }
     }
@@ -223,9 +227,10 @@ private fun CategorySwatches(
     Row(modifier.selectableGroup().semantics { contentDescription = label }) {
         CategorySwatch.entries.forEach { swatch ->
             val selected = colorHex == swatch.colorHex
+            val swatchLabel = stringResource(swatch.labelRes)
             Box(
                 modifier = Modifier.size(48.dp).clip(CircleShape)
-                    .semantics { contentDescription = swatch.label }
+                    .semantics { contentDescription = swatchLabel }
                     .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(swatch.colorHex) },
                 contentAlignment = Alignment.Center,
             ) {

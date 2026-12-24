@@ -2,6 +2,8 @@ package com.example.student_wallet.feature.group.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,10 +24,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -72,7 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,6 +87,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
@@ -90,8 +95,8 @@ import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.ui.components.FinoraCard
 import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
-import com.example.student_wallet.core.ui.motion.shakeOnTrigger
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.ExpenseComposerState
@@ -100,15 +105,40 @@ import com.example.student_wallet.feature.group.R
 import com.example.student_wallet.feature.group.domain.ExpenseSplitCalculator
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
+import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 import com.example.student_wallet.feature.group.ui.components.MemberAvatar
 import com.example.student_wallet.feature.group.ui.components.SlidingSegmentedPill
+import com.example.student_wallet.feature.group.ui.components.formatMemberDisplayName
 import com.example.student_wallet.feature.group.ui.components.formatNonBreakingMoney
+import com.example.student_wallet.feature.group.ui.components.localizedLabel
 import com.example.student_wallet.feature.group.ui.components.rememberReducedMotionEnabled
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+
+/** Whole-unit quick-select amount presets tailored to the active display currency. */
+internal fun quickAmountPresetsFor(currency: CurrencyOption): List<Pair<Long, String>> = when (currency) {
+    CurrencyOption.VND -> listOf(
+        50_000L to "50k",
+        100_000L to "100k",
+        200_000L to "200k",
+        500_000L to "500k",
+    )
+    CurrencyOption.USD -> listOf(
+        5L to "$5",
+        10L to "$10",
+        20L to "$20",
+        50L to "$50",
+    )
+    CurrencyOption.EUR -> listOf(
+        5L to "€5",
+        10L to "€10",
+        20L to "€20",
+        50L to "€50",
+    )
+}
 
 /**
  * 4-mode expense composer modal bottom sheet (Feature 20):
@@ -128,11 +158,13 @@ fun AddGroupExpenseSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
-            if (target == SheetValue.Hidden && hasUnsaved && !isSaving) {
-                showDiscardDialog = true
-                false
-            } else {
-                true
+            when {
+                target == SheetValue.Hidden && isSaving -> false
+                target == SheetValue.Hidden && hasUnsaved -> {
+                    showDiscardDialog = true
+                    false
+                }
+                else -> true
             }
         },
     )
@@ -140,14 +172,14 @@ fun AddGroupExpenseSheet(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Bỏ thay đổi chưa lưu?") },
-            text = { Text("Các thông tin bạn đã nhập sẽ bị mất nếu đóng biểu mẫu này.") },
+            title = { Text(stringResource(R.string.group_composer_discard_title)) },
+            text = { Text(stringResource(R.string.group_composer_discard_message)) },
             dismissButton = {
                 TextButton(
                     onClick = { showDiscardDialog = false },
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Tiếp tục sửa")
+                    Text(stringResource(R.string.group_composer_discard_keep_editing))
                 }
             },
             confirmButton = {
@@ -157,9 +189,9 @@ fun AddGroupExpenseSheet(
                         onIntent(GroupIntent.DismissExpenseComposer)
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Bỏ thay đổi")
+                    Text(stringResource(R.string.group_composer_discard_confirm))
                 }
             },
         )
@@ -167,10 +199,10 @@ fun AddGroupExpenseSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            if (state.hasUnsavedChanges && !state.isSaving) {
-                showDiscardDialog = true
-            } else {
-                onIntent(GroupIntent.DismissExpenseComposer)
+            when {
+                state.isSaving -> Unit
+                state.hasUnsavedChanges -> showDiscardDialog = true
+                else -> onIntent(GroupIntent.DismissExpenseComposer)
             }
         },
         sheetState = sheetState,
@@ -198,9 +230,10 @@ internal fun ExpenseComposerContent(
     val finColors = MaterialTheme.financeColors
     val validResult = state.validation as? SplitCalculationResult.Valid
     val invalidResult = state.validation as? SplitCalculationResult.Invalid
+    val appLocale = LocalAppLocale.current
     val reducedMotion = rememberReducedMotionEnabled()
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+    val dateFormatter = remember(appLocale) { DateTimeFormatter.ofPattern("dd/MM/yyyy", appLocale) }
     val selectedLocalDate = remember(state.expenseAtMillis) {
         Instant.ofEpochMilli(state.expenseAtMillis)
             .atZone(ZoneId.systemDefault())
@@ -215,14 +248,7 @@ internal fun ExpenseComposerContent(
         state.submitError == null &&
         ((state.splitMode != SplitMode.BY_ITEM && state.amountInput.isBlank()) ||
             (state.splitMode == SplitMode.BY_ITEM && state.lineItems.isEmpty()))
-    val presetAmounts = remember {
-        listOf(
-            50_000L to "50k",
-            100_000L to "100k",
-            200_000L to "200k",
-            500_000L to "500k",
-        )
-    }
+    val presetAmounts = remember(currency) { quickAmountPresetsFor(currency) }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = state.expenseAtMillis)
@@ -234,17 +260,17 @@ internal fun ExpenseComposerContent(
                         datePickerState.selectedDateMillis?.let { onIntent(GroupIntent.UpdateExpenseDate(it)) }
                         showDatePicker = false
                     },
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Chọn")
+                    Text(stringResource(R.string.group_action_select))
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showDatePicker = false },
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.group_action_cancel))
                 }
             },
         ) {
@@ -255,43 +281,45 @@ internal fun ExpenseComposerContent(
     val isSplitBalanced = validResult != null && state.submitError == null
     val isReadyToSave = isSplitBalanced && state.title.isNotBlank()
     val needsTitleToSave = isSplitBalanced && state.title.isBlank()
+    val activeErrorMessage = when {
+        state.submitError != null -> state.submitError
+        !isUntouchedBlank && invalidResult != null -> invalidResult.reason
+        else -> null
+    }
     val neutralPrompt = if (state.splitMode == SplitMode.BY_ITEM) {
         stringResource(R.string.group_composer_by_item_neutral_prompt)
     } else {
         stringResource(R.string.group_composer_neutral_prompt)
     }
+    val zeroMoney = formatNonBreakingMoney(0L, currency)
+    val readyStatusText = stringResource(R.string.group_composer_ready_to_save, zeroMoney)
+    val needsTitleStatusText = stringResource(R.string.group_composer_needs_title, zeroMoney)
     val validationAnnouncement = when {
-        state.submitError != null -> state.submitError
+        activeErrorMessage != null -> activeErrorMessage
         isUntouchedBlank -> null
-        invalidResult != null -> buildString {
-            append(invalidResult.reason)
-            if (invalidResult.discrepancyAmount != 0L) {
-                append(". Đang lệch: ")
-                append(formatNonBreakingMoney(invalidResult.discrepancyAmount, currency))
-            } else if (invalidResult.remainingBps != 0) {
-                append(". Phần trăm còn lệch: ")
-                append(String.format("%.2f%%", invalidResult.remainingBps / 100.0))
-            }
-        }
-        isReadyToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
-        needsTitleToSave && state.hasInteracted -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
+        isReadyToSave && state.hasInteracted -> readyStatusText
+        needsTitleToSave && state.hasInteracted -> needsTitleStatusText
         else -> null
     }
     var settledValidationAnnouncement by remember { mutableStateOf<String?>(null) }
-    val view = LocalView.current
     LaunchedEffect(validationAnnouncement) {
         delay(500)
         settledValidationAnnouncement = validationAnnouncement
-        validationAnnouncement?.let(view::announceForAccessibility)
     }
 
-    Box(modifier = modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .imePadding()
+            .navigationBarsPadding(),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .weight(1f, fill = false)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
+            .padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -300,88 +328,72 @@ internal fun ExpenseComposerContent(
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        // Calm 3-state live reconciliation banner
-        val bannerContainerColor = when {
-            isReadyToSave -> finColors.income.copy(alpha = 0.12f)
-            isUntouchedBlank || needsTitleToSave -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-            else -> finColors.expense.copy(alpha = 0.12f)
-        }
-        val bannerBorderColor = when {
-            isReadyToSave -> finColors.income.copy(alpha = 0.35f)
-            isUntouchedBlank || needsTitleToSave -> finColors.cardBorder
-            else -> finColors.expense.copy(alpha = 0.35f)
-        }
-        val bannerTint = when {
-            isReadyToSave -> finColors.income
-            isUntouchedBlank || needsTitleToSave -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> finColors.expense
-        }
-        val bannerIcon = when {
-            isReadyToSave -> Icons.Rounded.CheckCircle
-            isUntouchedBlank || needsTitleToSave -> Icons.Rounded.Info
-            else -> Icons.Rounded.ErrorOutline
-        }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shakeOnTrigger(state.errorTrigger),
-            shape = RoundedCornerShape(16.dp),
-            color = bannerContainerColor,
-            border = BorderStroke(1.dp, bannerBorderColor),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Unified top error banner on errors; calm neutral/ready banner otherwise
+        if (activeErrorMessage != null) {
+            GroupErrorBanner(
+                message = activeErrorMessage,
+                errorTrigger = state.errorTrigger,
+            )
+        } else {
+            val bannerContainerColor = if (isReadyToSave) {
+                finColors.income.copy(alpha = 0.12f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            }
+            val bannerBorderColor = if (isReadyToSave) {
+                finColors.income.copy(alpha = 0.35f)
+            } else {
+                finColors.cardBorder
+            }
+            val bannerTint = if (isReadyToSave) {
+                finColors.income
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val bannerIcon = if (isReadyToSave) Icons.Rounded.CheckCircle else Icons.Rounded.Info
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = bannerContainerColor,
+                border = BorderStroke(1.dp, bannerBorderColor),
             ) {
-                Icon(
-                    imageVector = bannerIcon,
-                    contentDescription = null,
-                    tint = bannerTint,
-                    modifier = Modifier.size(18.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics {
-                            contentDescription = settledValidationAnnouncement ?: neutralPrompt
-                            if (settledValidationAnnouncement != null) {
-                                liveRegion = LiveRegionMode.Polite
-                            }
-                        },
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Icon(
+                        imageVector = bannerIcon,
+                        contentDescription = null,
+                        tint = bannerTint,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
                         text = when {
-                            isReadyToSave -> "Khớp 0\u00A0đ · Sẵn sàng lưu"
-                            needsTitleToSave -> "Khớp 0\u00A0đ · Nhập tiêu đề để lưu"
-                            isUntouchedBlank -> neutralPrompt
-                            else -> state.submitError ?: invalidResult?.reason ?: neutralPrompt
+                            isReadyToSave -> readyStatusText
+                            needsTitleToSave -> needsTitleStatusText
+                            else -> neutralPrompt
                         },
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (isUntouchedBlank || needsTitleToSave) FontWeight.Medium else FontWeight.Bold,
                         ),
                         color = bannerTint,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics {
+                                contentDescription = settledValidationAnnouncement ?: neutralPrompt
+                                if (settledValidationAnnouncement != null) {
+                                    liveRegion = LiveRegionMode.Polite
+                                }
+                            },
                     )
-                    if (!isUntouchedBlank && invalidResult != null && invalidResult.discrepancyAmount != 0L) {
-                        Text(
-                            text = "Đang lệch: ${formatNonBreakingMoney(invalidResult.discrepancyAmount, currency)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = finColors.expense,
-                        )
-                    } else if (!isUntouchedBlank && invalidResult != null && invalidResult.remainingBps != 0) {
-                        val remainingPct = invalidResult.remainingBps / 100.0
-                        Text(
-                            text = "Phần trăm còn lệch: ${String.format("%.2f%%", remainingPct)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = finColors.expense,
-                        )
-                    }
                 }
             }
         }
 
         if (state.splitMode != SplitMode.BY_ITEM) {
             val typedAmount = state.amountInput.toLongOrNull()
+            val totalAmountCd = stringResource(R.string.group_composer_cd_total_amount)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -416,7 +428,10 @@ internal fun ExpenseComposerContent(
                             modifier = Modifier
                                 .widthIn(min = 48.dp)
                                 .weight(1f, fill = false)
-                                .semantics { contentDescription = "Tổng số tiền khoản chi" },
+                                .semantics {
+                                    contentDescription = totalAmountCd
+                                    stateDescription = formatNonBreakingMoney(typedAmount ?: 0L, currency)
+                                },
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.Center) {
                                     if (state.amountInput.isEmpty()) {
@@ -445,29 +460,45 @@ internal fun ExpenseComposerContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val colorSpec = if (reducedMotion) snap() else tween<androidx.compose.ui.graphics.Color>(180)
                         presetAmounts.forEach { (presetValue, presetLabel) ->
                             val selected = typedAmount == presetValue
+                            val chipBg by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                animationSpec = colorSpec,
+                                label = "presetChipBg",
+                            )
+                            val chipBorder by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else finColors.cardBorder,
+                                animationSpec = colorSpec,
+                                label = "presetChipBorder",
+                            )
+                            val chipText by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                animationSpec = colorSpec,
+                                label = "presetChipText",
+                            )
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .pressScaleClickable(onClick = { onIntent(GroupIntent.ApplyExpenseAmountPreset(presetValue)) }),
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else finColors.cardBorder,
-                                ),
+                                color = chipBg,
+                                border = BorderStroke(1.dp, chipBorder),
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                                ) {
                                     Text(
                                         text = presetLabel,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                             fontFeatureSettings = "tnum",
                                         ),
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        color = chipText,
                                         maxLines = 1,
                                     )
                                 }
@@ -488,7 +519,7 @@ internal fun ExpenseComposerContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Tổng từ ${state.lineItems.size} món",
+                        text = stringResource(R.string.group_composer_by_item_total_label, state.lineItems.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -507,8 +538,14 @@ internal fun ExpenseComposerContent(
         OutlinedTextField(
             value = state.title,
             onValueChange = { onIntent(GroupIntent.UpdateExpenseTitle(it)) },
-            label = { Text("Tiêu đề khoản chi") },
-            placeholder = { Text("Ví dụ: Tiền điện tháng 12, Lẩu tối") },
+            label = { Text(stringResource(R.string.group_composer_title_label)) },
+            placeholder = { Text(stringResource(R.string.group_composer_title_placeholder)) },
+            isError = state.title.length > 80,
+            supportingText = if (state.title.length > 60) {
+                { Text("${state.title.length}/80") }
+            } else {
+                null
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -522,7 +559,7 @@ internal fun ExpenseComposerContent(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .pressScaleClickable(onClick = { showDatePicker = true }),
                 shape = RoundedCornerShape(14.dp),
@@ -554,7 +591,7 @@ internal fun ExpenseComposerContent(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .pressScaleClickable(onClick = { onIntent(GroupIntent.ToggleExpenseNoteExpanded) }),
                 shape = RoundedCornerShape(14.dp),
@@ -598,7 +635,9 @@ internal fun ExpenseComposerContent(
             OutlinedTextField(
                 value = state.note,
                 onValueChange = { onIntent(GroupIntent.UpdateExpenseNote(it)) },
-                label = { Text("Ghi chú (tùy chọn)") },
+                label = { Text(stringResource(R.string.group_composer_note_label)) },
+                supportingText = { Text("${state.note.length}/160") },
+                isError = state.note.length > 160,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -608,7 +647,10 @@ internal fun ExpenseComposerContent(
         // Payer selector
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Người trả trước (+1\u00A0đ làm tròn)",
+                text = stringResource(
+                    R.string.group_composer_payer_label,
+                    formatNonBreakingMoney(1L, currency),
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -622,7 +664,7 @@ internal fun ExpenseComposerContent(
                     val isPayer = member.id == state.payerMemberId
                     Surface(
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .pressScaleClickable(onClick = { onIntent(GroupIntent.SelectExpensePayer(member.id)) }),
                         shape = RoundedCornerShape(18.dp),
@@ -639,7 +681,7 @@ internal fun ExpenseComposerContent(
                         ) {
                             MemberAvatar(member = member, size = 26.dp)
                             Text(
-                                text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                                text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (isPayer) FontWeight.Bold else FontWeight.Medium,
                                 ),
@@ -656,14 +698,7 @@ internal fun ExpenseComposerContent(
         SlidingSegmentedPill(
             items = SplitMode.entries,
             selectedItem = state.splitMode,
-            labelProvider = { mode ->
-                when (mode) {
-                    SplitMode.EQUAL -> stringResource(R.string.group_split_equal)
-                    SplitMode.PERCENTAGE -> stringResource(R.string.group_split_percentage)
-                    SplitMode.FIXED -> stringResource(R.string.group_split_fixed_short)
-                    SplitMode.BY_ITEM -> stringResource(R.string.group_split_by_item)
-                }
-            },
+            labelProvider = { mode -> mode.localizedLabel() },
             onSelect = { onIntent(GroupIntent.SelectExpenseSplitMode(it)) },
         )
 
@@ -712,32 +747,64 @@ internal fun ExpenseComposerContent(
             }
         }
 
-        AnimatedVisibility(visible = state.submitError != null) {
-            state.submitError?.let { errorText ->
-                Text(
-                    text = errorText,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-
-        Button(
-            onClick = { onIntent(GroupIntent.SubmitExpenseComposer) },
-            enabled = !state.isSaving && validResult != null && state.title.isNotBlank(),
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = if (state.isSaving) "Đang lưu…" else "Lưu khoản chi",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            val footerStatus = when {
+                activeErrorMessage != null -> activeErrorMessage
+                needsTitleToSave -> stringResource(R.string.group_composer_missing_title_hint)
+                isReadyToSave -> readyStatusText
+                else -> null
+            }
+            if (footerStatus != null) {
+                Text(
+                    text = footerStatus,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (activeErrorMessage != null || isReadyToSave) {
+                            FontWeight.SemiBold
+                        } else {
+                            FontWeight.Medium
+                        },
+                    ),
+                    color = when {
+                        activeErrorMessage != null -> finColors.expense
+                        isReadyToSave -> finColors.income
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = { onIntent(GroupIntent.SubmitExpenseComposer) },
+                enabled = !state.isSaving && validResult != null && state.title.isNotBlank(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (state.isSaving) R.string.group_action_saving
+                        else R.string.group_composer_save,
+                    ),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
+            }
         }
     }
     }
@@ -771,13 +838,16 @@ private fun EqualSplitSection(
                 MemberAvatar(member = member, size = 32.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                        text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (share != null && share.remainderDelta > 0L) {
                         Text(
-                            text = "+${share.remainderDelta}\u00A0đ làm tròn ưu tiên",
+                            text = stringResource(
+                                R.string.group_composer_remainder_priority,
+                                formatNonBreakingMoney(share.remainderDelta, currency),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -818,6 +888,7 @@ private fun PercentageSplitSection(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             members.forEachIndexed { idx, member ->
                 val share = shareByMember[member.id]
+                val pctFieldCd = stringResource(R.string.group_composer_percentage_input_cd, member.displayName)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -826,11 +897,21 @@ private fun PercentageSplitSection(
                     MemberAvatar(member = member, size = 32.dp)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = member.displayName,
+                            text = if (member.isCurrentUser) {
+                                stringResource(R.string.group_member_you_suffix, member.displayName)
+                            } else {
+                                member.displayName
+                            },
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         if (share != null) {
-                            val remainderSuffix = if (share.remainderDelta > 0L) " (+${share.remainderDelta}\u00A0đ)" else ""
+                            val remainderSuffix = if (share.remainderDelta > 0L) {
+                                " (${stringResource(R.string.group_composer_remainder_priority, formatNonBreakingMoney(share.remainderDelta, currency))})"
+                            } else {
+                                ""
+                            }
                             Text(
                                 text = formatNonBreakingMoney(share.shareAmount, currency) + remainderSuffix,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -840,6 +921,10 @@ private fun PercentageSplitSection(
                             )
                         }
                     }
+                    val pctContentDesc = stringResource(
+                        R.string.group_composer_cd_member_percentage,
+                        member.displayName,
+                    )
                     OutlinedTextField(
                         value = state.percentageInputs[member.id].orEmpty(),
                         onValueChange = { onIntent(GroupIntent.UpdatePercentageInput(member.id, it)) },
@@ -850,7 +935,7 @@ private fun PercentageSplitSection(
                         modifier = Modifier
                             .width(108.dp)
                             .semantics {
-                                contentDescription = "Phần trăm phải trả của ${member.displayName}"
+                                contentDescription = pctContentDesc
                             },
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -873,6 +958,7 @@ private fun FixedSplitSection(
     FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             members.forEachIndexed { idx, member ->
+                val fixedFieldCd = stringResource(R.string.group_composer_fixed_input_cd, member.displayName)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -880,9 +966,15 @@ private fun FixedSplitSection(
                 ) {
                     MemberAvatar(member = member, size = 32.dp)
                     Text(
-                        text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+                        text = formatMemberDisplayName(member.displayName, member.isCurrentUser),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
+                    )
+                    val fixedContentDesc = stringResource(
+                        R.string.group_composer_cd_member_amount,
+                        member.displayName,
                     )
                     OutlinedTextField(
                         value = state.fixedInputs[member.id].orEmpty(),
@@ -891,10 +983,11 @@ private fun FixedSplitSection(
                         suffix = { Text(currency.symbol) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = ThousandsGroupingVisualTransformation(currency),
                         modifier = Modifier
                             .width(140.dp)
                             .semantics {
-                                contentDescription = "Số tiền phải trả của ${member.displayName}"
+                                contentDescription = fixedContentDesc
                             },
                         shape = RoundedCornerShape(14.dp),
                     )
@@ -916,13 +1009,13 @@ private fun ByItemSplitSection(
     currency: CurrencyOption,
     onIntent: (GroupIntent) -> Unit,
 ) {
-    val memberById = members.associateBy { it.id }
+    val memberById = remember(members) { members.associateBy { it.id } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Thêm món mới",
+                    text = stringResource(R.string.group_composer_by_item_add_title),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -930,8 +1023,10 @@ private fun ByItemSplitSection(
                     OutlinedTextField(
                         value = state.newItemName,
                         onValueChange = { onIntent(GroupIntent.UpdateNewLineItemName(it)) },
-                        label = { Text("Tên món") },
-                        placeholder = { Text("Lẩu bò") },
+                        label = { Text(stringResource(R.string.group_composer_by_item_name_label)) },
+                        placeholder = { Text(stringResource(R.string.group_composer_by_item_name_placeholder)) },
+                        supportingText = { Text("${state.newItemName.length}/60") },
+                        isError = state.newItemName.length > 60,
                         singleLine = true,
                         modifier = Modifier.weight(1.2f),
                         shape = RoundedCornerShape(14.dp),
@@ -939,16 +1034,17 @@ private fun ByItemSplitSection(
                     OutlinedTextField(
                         value = state.newItemAmountInput,
                         onValueChange = { onIntent(GroupIntent.UpdateNewLineItemAmount(it)) },
-                        label = { Text("Giá") },
-                        placeholder = { Text("240000") },
+                        label = { Text(stringResource(R.string.group_composer_item_price_label, currency.symbol)) },
+                        placeholder = { Text(if (currency == CurrencyOption.VND) "50.000" else "20") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = ThousandsGroupingVisualTransformation(currency),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                     )
                 }
                 Text(
-                    text = "Ai dùng món này?",
+                    text = stringResource(R.string.group_composer_by_item_assignees_prompt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -961,7 +1057,18 @@ private fun ByItemSplitSection(
                         FilterChip(
                             selected = selected,
                             onClick = { onIntent(GroupIntent.ToggleNewLineItemAssignee(member.id)) },
-                            label = { Text(member.displayName) },
+                            label = {
+                                Text(
+                                    text = if (member.isCurrentUser) {
+                                        stringResource(R.string.group_member_you_suffix, member.displayName)
+                                    } else {
+                                        member.displayName
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -973,12 +1080,12 @@ private fun ByItemSplitSection(
                     onClick = { onIntent(GroupIntent.AddLineItemToComposer) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Thêm món vào hóa đơn")
+                    Text(stringResource(R.string.group_composer_by_item_add_button))
                 }
             }
         }
@@ -987,7 +1094,7 @@ private fun ByItemSplitSection(
             FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Danh sách món (${state.lineItems.size})",
+                        text = stringResource(R.string.group_composer_by_item_list_title, state.lineItems.size),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     state.lineItems.forEachIndexed { index, item ->
@@ -1016,7 +1123,7 @@ private fun ByItemSplitSection(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Xóa món",
+                                    contentDescription = stringResource(R.string.group_composer_delete_item_cd, item.itemName),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -1033,7 +1140,7 @@ private fun ByItemSplitSection(
             FinoraCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Tổng hợp phần chia theo món",
+                        text = stringResource(R.string.group_composer_by_item_summary_title),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     validResult.shares.forEach { share ->
@@ -1046,12 +1153,19 @@ private fun ByItemSplitSection(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = member.displayName,
+                                        text = if (member.isCurrentUser) {
+                                            stringResource(R.string.group_member_you_suffix, member.displayName)
+                                        } else {
+                                            member.displayName
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     if (share.remainderDelta > 0L) {
                                         Text(
-                                            text = "+${share.remainderDelta}\u00A0đ làm tròn ưu tiên",
+                                            text = stringResource(
+                                                R.string.group_composer_remainder_priority,
+                                                formatNonBreakingMoney(share.remainderDelta, currency),
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                         )

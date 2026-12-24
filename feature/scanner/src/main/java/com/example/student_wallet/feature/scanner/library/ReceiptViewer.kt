@@ -39,6 +39,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
 import java.io.File
@@ -65,7 +67,11 @@ internal fun ReceiptViewer(
     var rotation by rememberSaveable(item.path) { mutableIntStateOf(0) }
 
     ScannerScaffold(
-        title = if (count == 1) item.imageLabel else "Ảnh ${position + 1}/$count",
+        title = if (count == 1) {
+            item.localizedImageLabel()
+        } else {
+            stringResource(R.string.scanner_library_viewer_title, position + 1, count)
+        },
         onBack = { onIntent(ReceiptLibraryIntent.CloseViewer) },
         snackbarHostState = snackbarHostState,
     ) { padding ->
@@ -85,7 +91,11 @@ internal fun ReceiptViewer(
                     ZoomableReceiptImage(
                         path = item.path,
                         rotationDegrees = rotation,
-                        contentDescription = "${item.imageLabel} ngày ${DraftDates.format(item.displayDate)}",
+                        contentDescription = stringResource(
+                            R.string.scanner_library_cd_image_date,
+                            item.localizedImageLabel(),
+                            DraftDates.format(item.displayDate),
+                        ),
                         onSwipe = { next ->
                             onIntent(if (next) ReceiptLibraryIntent.ShowNext else ReceiptLibraryIntent.ShowPrevious)
                         },
@@ -103,12 +113,15 @@ internal fun ReceiptViewer(
                     onClick = { onIntent(ReceiptLibraryIntent.ShowPrevious) },
                     enabled = position > 0,
                 ) {
-                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Ảnh trước")
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = stringResource(R.string.scanner_library_cd_prev))
                 }
                 IconButton(
                     onClick = { rotation = ZoomMath.normalizeRotation(rotation + 90) },
                 ) {
-                    Icon(Icons.Filled.Rotate90DegreesCw, contentDescription = "Xoay 90 độ")
+                    Icon(
+                        Icons.Filled.Rotate90DegreesCw,
+                        contentDescription = stringResource(R.string.scanner_library_cd_rotate),
+                    )
                 }
                 IconButton(
                     onClick = { onIntent(ReceiptLibraryIntent.RequestDelete(item.path)) },
@@ -116,7 +129,7 @@ internal fun ReceiptViewer(
                 ) {
                     Icon(
                         Icons.Filled.Delete,
-                        contentDescription = "Xóa ảnh",
+                        contentDescription = stringResource(R.string.scanner_library_cd_delete_image),
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -124,7 +137,7 @@ internal fun ReceiptViewer(
                     onClick = { onIntent(ReceiptLibraryIntent.ShowNext) },
                     enabled = position < count - 1,
                 ) {
-                    Icon(Icons.Filled.ChevronRight, contentDescription = "Ảnh sau")
+                    Icon(Icons.Filled.ChevronRight, contentDescription = stringResource(R.string.scanner_library_cd_next))
                 }
             }
         }
@@ -139,13 +152,19 @@ private fun ReceiptDetails(item: ReceiptItem) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val amountLabel = item.localizedAmountLabel()
         Text(
-            text = if (item.transactions.isNotEmpty()) "Đã ghi sổ · ${item.amountLabel}" else item.amountLabel,
+            text = if (item.transactions.isNotEmpty()) {
+                stringResource(R.string.scanner_library_recorded_amount, amountLabel)
+            } else {
+                amountLabel
+            },
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
+        val description = item.localizedDescription()
         val title = item.repayments.singleOrNull()?.takeIf { item.transactions.isEmpty() }
-            ?.let { "${item.description} · ${it.name}" } ?: item.description
+            ?.let { "$description · ${it.name}" } ?: description
         Text(
             text = "${DraftDates.format(item.displayDate)} · $title",
             style = MaterialTheme.typography.bodyMedium,
@@ -268,7 +287,7 @@ private fun ZoomableReceiptImage(
             onError = { failed = true },
         )
         if (failed) {
-            Text("Không mở được ảnh này.", color = Color.White)
+            Text(stringResource(R.string.scanner_library_image_load_error), color = Color.White)
         }
     }
 }

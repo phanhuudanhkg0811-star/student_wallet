@@ -1,16 +1,19 @@
 package com.example.student_wallet.feature.group.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -25,14 +28,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -43,6 +51,7 @@ import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.ExportSheetState
 import com.example.student_wallet.feature.group.GroupIntent
 import com.example.student_wallet.feature.group.R
+import com.example.student_wallet.feature.group.ui.components.GroupErrorBanner
 
 /**
  * Offline settlement report export sheet (Feature 23):
@@ -54,9 +63,15 @@ fun GroupExportSheet(
     state: ExportSheetState,
     onIntent: (GroupIntent) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isExporting by rememberUpdatedState(state.isExporting)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            !(target == SheetValue.Hidden && isExporting)
+        },
+    )
     ModalBottomSheet(
-        onDismissRequest = { onIntent(GroupIntent.DismissExportSheet) },
+        onDismissRequest = { if (!state.isExporting) onIntent(GroupIntent.DismissExportSheet) },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -74,6 +89,9 @@ internal fun GroupExportSheetContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -85,11 +103,16 @@ internal fun GroupExportSheetContent(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Tạo tệp ngoại tuyến ngay trên thiết bị, bao gồm số dư từng thành viên và đề xuất trả nợ tối ưu.",
+                text = stringResource(R.string.group_export_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        GroupErrorBanner(
+            message = state.errorMessage,
+            errorTrigger = state.errorTrigger,
+        )
 
         ExportFormat.entries.forEach { format ->
             val selected = format == state.selectedFormat
@@ -98,18 +121,19 @@ internal fun GroupExportSheetContent(
             when (format) {
                 ExportFormat.PDF -> {
                     icon = Icons.Rounded.PictureAsPdf
-                    subtitle = "Trình bày đẹp, sẵn sàng in hoặc gửi Zalo / Messenger"
+                    subtitle = stringResource(R.string.group_export_pdf_subtitle)
                 }
                 ExportFormat.XLSX -> {
                     icon = Icons.Rounded.TableChart
-                    subtitle = "Bảng tính Excel chuẩn để đối soát chi tiết từng khoản"
+                    subtitle = stringResource(R.string.group_export_xlsx_subtitle)
                 }
                 ExportFormat.CSV -> {
                     icon = Icons.Rounded.Description
-                    subtitle = "Tệp văn bản UTF-8 nhẹ, tương thích mọi ứng dụng"
+                    subtitle = stringResource(R.string.group_export_csv_subtitle)
                 }
             }
             FinoraCard(
+                modifier = Modifier.semantics { this.selected = selected },
                 cornerRadius = 20.dp,
                 contentPadding = PaddingValues(14.dp),
                 borderColor = if (selected) {
@@ -117,7 +141,9 @@ internal fun GroupExportSheetContent(
                 } else {
                     MaterialTheme.financeColors.cardBorder
                 },
-                onClick = { onIntent(GroupIntent.SelectExportFormat(format)) },
+                onClick = if (state.isExporting) null else {
+                    { onIntent(GroupIntent.SelectExportFormat(format)) }
+                },
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -153,22 +179,12 @@ internal fun GroupExportSheetContent(
             }
         }
 
-        AnimatedVisibility(visible = state.errorMessage != null) {
-            state.errorMessage?.let { err ->
-                Text(
-                    text = err,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-
         Button(
             onClick = { onIntent(GroupIntent.TriggerExportReport) },
             enabled = !state.isExporting,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .heightIn(min = 50.dp),
             shape = RoundedCornerShape(22.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -182,12 +198,12 @@ internal fun GroupExportSheetContent(
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Đang xuất báo cáo…")
+                Text(stringResource(R.string.group_export_in_progress))
             } else {
                 Icon(Icons.Rounded.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Xuất & Chia sẻ ${state.selectedFormat.displayLabel}",
+                    text = stringResource(R.string.group_export_share_action, state.selectedFormat.displayLabel),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }

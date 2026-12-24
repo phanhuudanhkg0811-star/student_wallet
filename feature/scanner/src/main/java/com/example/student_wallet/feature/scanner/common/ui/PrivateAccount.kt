@@ -17,9 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.student_wallet.feature.scanner.R
 import kotlinx.coroutines.delay
 
 internal fun maskedAccount(number: String): String =
@@ -39,8 +41,10 @@ internal fun PrivateAccount(number: String) {
         Text(if (visible) number else maskedAccount(number), Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.bodyMedium)
         IconButton(onClick = { visible = !visible }) {
-            Icon(if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                if (visible) "Ẩn số" else "Hiện số trong 10 giây")
+            Icon(
+                if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                stringResource(if (visible) R.string.scanner_cd_hide_account else R.string.scanner_cd_show_account),
+            )
         }
     }
 }

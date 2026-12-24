@@ -22,17 +22,44 @@ object CsvReportWriter {
         }
         writer.append(CRLF)
 
-        if (document.headers.isNotEmpty()) {
-            writer.appendRow(document.headers)
-        }
-        document.rows.forEach { row ->
-            writer.appendRow(row)
-        }
+        if (document.sections.isNotEmpty()) {
+            if (document.summaryRows.isNotEmpty()) {
+                writer.appendRow(listOf("Tóm tắt"))
+                document.summaryRows.forEach { summary ->
+                    writer.appendRow(listOf(summary.label, summary.value))
+                }
+                writer.append(CRLF)
+            }
 
-        if (document.summaryRows.isNotEmpty()) {
-            writer.append(CRLF)
-            document.summaryRows.forEach { summary ->
-                writer.appendRow(listOf(summary.label, summary.value))
+            document.sections.forEachIndexed { index, section ->
+                writer.appendRow(listOf(section.title))
+                if (section.headers.isNotEmpty()) {
+                    writer.appendRow(section.headers)
+                }
+                if (section.rows.isNotEmpty()) {
+                    section.rows.forEach { row ->
+                        writer.appendRow(row)
+                    }
+                } else if (!section.emptyMessage.isNullOrBlank()) {
+                    writer.appendRow(listOf(section.emptyMessage))
+                }
+                if (index < document.sections.lastIndex) {
+                    writer.append(CRLF)
+                }
+            }
+        } else {
+            if (document.headers.isNotEmpty()) {
+                writer.appendRow(document.headers)
+            }
+            document.rows.forEach { row ->
+                writer.appendRow(row)
+            }
+
+            if (document.summaryRows.isNotEmpty()) {
+                writer.append(CRLF)
+                document.summaryRows.forEach { summary ->
+                    writer.appendRow(listOf(summary.label, summary.value))
+                }
             }
         }
         writer.flush()

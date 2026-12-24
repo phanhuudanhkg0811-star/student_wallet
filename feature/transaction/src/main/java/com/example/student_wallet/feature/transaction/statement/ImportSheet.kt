@@ -16,11 +16,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.*
 import org.koin.compose.viewmodel.koinViewModel
@@ -30,17 +35,18 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: ImportViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
+    val isBusy by rememberUpdatedState(state.busy)
     val close = { if (!state.busy) { vm.reset(); onDismiss() } }
     ModalBottomSheet(
         onDismissRequest = close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
-            confirmValueChange = { it != SheetValue.Hidden || !state.busy }),
+            confirmValueChange = { it != SheetValue.Hidden || !isBusy }),
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         ImportContent(state, currency, close, {
             picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-        }, vm::change, vm::save, vm::toggleDuplicate)
+        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory)
     }
 }
 
@@ -48,10 +54,15 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
 internal fun ImportContent(
     state: ImportState, currency: CurrencyOption, close: () -> Unit, pick: () -> Unit,
     change: (Mapping) -> Unit, save: () -> Unit, toggle: (Int) -> Unit = {},
+    chooseCategory: (Int, Long) -> Unit = { _, _ -> },
 ) {
     val rows = state.rows
-    val valid = remember(rows) { rows.count { it.issue == null } } + state.overrides.size
-    val duplicates = remember(rows) { rows.count { it.issue == Issue.DUPLICATE } } - state.overrides.size
+    val valid = remember(rows, state.overrides) {
+        rows.count { it.issue == null || (it.issue == Issue.DUPLICATE && it.number in state.overrides) }
+    }
+    val duplicates = remember(rows, state.overrides) {
+        rows.count { it.issue == Issue.DUPLICATE && it.number !in state.overrides }
+    }
     val map = state.mapping
     val file = state.statement
     val mismatch = file?.reportCurrency?.let { it != currency.name } == true
@@ -68,7 +79,8 @@ internal fun ImportContent(
         }
     }
     val pages = (filtered.size + PAGE_SIZE - 1) / PAGE_SIZE
-    val offset = page * PAGE_SIZE
+    val safePage = if (pages == 0) 0 else page.coerceIn(0, pages - 1)
+    val offset = safePage * PAGE_SIZE
     val visibleRows = filtered.subList(offset, minOf(offset + PAGE_SIZE, filtered.size))
     Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
         SheetHeading(stringResource(R.string.transaction_import), !state.busy, close)
@@ -83,6 +95,7 @@ internal fun ImportContent(
                     StatementImportFailureKind.UNEXPECTED -> R.string.transaction_import_unexpected_failure
                 }),
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -113,7 +126,12 @@ internal fun ImportContent(
                     } else {
                         FilledTonalButton(onClick = { settings = !settings }, enabled = map.valid && !state.busy,
                             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-                            Text(stringResource(R.string.transaction_import_settings), Modifier.weight(1f))
+                            Text(
+                                text = stringResource(R.string.transaction_import_settings),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Icon(if (settings || !map.valid) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                         }
                         if (settings || !map.valid) ImportMapping(file, map, state, change)
@@ -130,7 +148,10 @@ internal fun ImportContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(visibleRows, key = { it.number }) { row ->
-                        StatementRow(row, currency, state.zone, row.number in state.overrides, !state.busy, toggle)
+                        StatementRow(
+                            row, currency, state.zone, row.number in state.overrides, !state.busy,
+                            state.categories, toggle, chooseCategory,
+                        )
                     }
                 }
             }
@@ -163,7 +184,7 @@ internal fun ImportContent(
 private fun ImportMapping(file: Statement, map: Mapping, state: ImportState, change: (Mapping) -> Unit) {
     LedgerPanel {
         val columns = file.headers.indices.toList()
-        @Composable fun label(i: Int) = if (i < 0) stringResource(R.string.transaction_import_choose)
+        @Composable fun label(i: Int) = if (i !in file.headers.indices) stringResource(R.string.transaction_import_choose)
             else "${i + 1} · ${file.headers[i].take(50)}"
         val detected = remember(file) { file.mapping(emptyList()) }
         val columnIcon: @Composable (Int) -> Unit = { column ->
@@ -198,8 +219,8 @@ private fun ImportMapping(file: Statement, map: Mapping, state: ImportState, cha
             val options = state.categories.filter { it.type == type }
             val id = if (expense) map.expenseId else map.incomeId
             val category = options.find { it.id == id }
-            LedgerPicker(type.label(), category?.name
-                ?: stringResource(R.string.transaction_confirm), options, { it.name },
+            LedgerPicker(type.label(), category?.let { localizedCategoryName(it.name) }
+                ?: stringResource(R.string.transaction_confirm), options, { localizedCategoryName(it.name) },
                 selected = category, selectedColorHex = category?.colorHex,
                 optionIcon = { CategoryOptionIcon(it) },
                 enabled = !state.busy) {

@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.group.domain
 
+import com.example.student_wallet.core.domain.model.CurrencyOption
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,5 +113,56 @@ class ExpenseSplitCalculatorTest {
             ExpenseSplitCalculator.calculateEqual(999_000_001L, 1L, listOf(1L, 2L)) is SplitCalculationResult.Invalid,
         )
         assertTrue(ExpenseSplitCalculator.calculateEqual(999_000_000L, 1L, listOf(1L, 2L)) is SplitCalculationResult.Valid)
+    }
+
+    @Test
+    fun invalidMessages_formatSelectedCurrencyWithoutHardcodedVndSymbol() {
+        val vndUnit = Regex("[\\s\\u00A0]đ(?![\\p{L}])")
+
+        val fixedMismatch = ExpenseSplitCalculator.calculateFixed(
+            totalAmount = 250_000L,
+            fixedAmountsByMember = listOf(1L to 100_000L, 2L to 140_000L),
+            currency = CurrencyOption.USD,
+        ) as SplitCalculationResult.Invalid
+        assertTrue(fixedMismatch.reason.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(fixedMismatch.reason))
+
+        val byItemMismatch = ExpenseSplitCalculator.calculateByItem(
+            totalAmount = 150_000L,
+            payerMemberId = 1L,
+            items = listOf(LineItemDraftInput(itemName = "Lunch", itemAmount = 100_000L, assignedMemberIds = listOf(1L))),
+            participantOrder = listOf(1L),
+            currency = CurrencyOption.USD,
+        ) as SplitCalculationResult.Invalid
+        assertTrue(byItemMismatch.reason.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(byItemMismatch.reason))
+
+        val outOfRange = ExpenseSplitCalculator.calculateEqual(
+            totalAmount = 999_000_001L,
+            payerMemberId = 1L,
+            participantIds = listOf(1L, 2L),
+            currency = CurrencyOption.USD,
+        ) as SplitCalculationResult.Invalid
+        assertTrue(outOfRange.reason.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(outOfRange.reason))
+
+        val eurByItemMismatch = ExpenseSplitCalculator.calculateByItem(
+            totalAmount = 50L,
+            payerMemberId = 1L,
+            items = listOf(LineItemDraftInput(itemName = "Coffee", itemAmount = 35L, assignedMemberIds = listOf(1L))),
+            participantOrder = listOf(1L),
+            currency = CurrencyOption.EUR,
+        ) as SplitCalculationResult.Invalid
+        assertTrue(eurByItemMismatch.reason.contains("€"))
+        assertFalse(vndUnit.containsMatchIn(eurByItemMismatch.reason))
+
+        val vndByItemMismatch = ExpenseSplitCalculator.calculateByItem(
+            totalAmount = 150_000L,
+            payerMemberId = 1L,
+            items = listOf(LineItemDraftInput(itemName = "Cơm", itemAmount = 100_000L, assignedMemberIds = listOf(1L))),
+            participantOrder = listOf(1L),
+            currency = CurrencyOption.VND,
+        ) as SplitCalculationResult.Invalid
+        assertTrue(vndUnit.containsMatchIn(vndByItemMismatch.reason))
     }
 }

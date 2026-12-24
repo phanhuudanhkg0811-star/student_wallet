@@ -52,6 +52,33 @@ class StatementTest {
         assertEquals(TransactionType.EXPENSE, tx.type)
     }
 
+    @Test fun rowCategoryOverrideMustExistAndMatchTransactionType() {
+        val available = categories + Category(3, "Đồ ăn", "🍜", TransactionType.EXPENSE, 0)
+        val file = parse("Date,Amount,Note\n2026-01-01,-12000,Lunch")
+        val map = file.mapping(available)
+        val default = file.preview(map, available, emptyList(), zone).single()
+        val changed = file.preview(map, available, emptyList(), zone, mapOf(2 to 3)).single()
+        val mismatch = file.preview(map, available, emptyList(), zone, mapOf(2 to 2)).single()
+
+        assertEquals(1L, default.transaction?.categoryId)
+        assertEquals(3L, changed.transaction?.categoryId)
+        assertNull(changed.issue)
+        assertEquals(Issue.CATEGORY, mismatch.issue)
+        assertEquals(default.transaction, mismatch.transaction)
+    }
+
+    @Test fun duplicateIdentityDoesNotDependOnSelectedCategory() {
+        val available = categories + Category(3, "Đồ ăn", "🍜", TransactionType.EXPENSE, 0)
+        val file = parse("Date,Amount,Note\n2026-01-01,-12000,Lunch")
+        val map = file.mapping(available)
+        val existing = file.preview(map, available, emptyList(), zone).single().transaction!!
+
+        val row = file.preview(map, available, listOf(existing), zone, mapOf(2 to 3)).single()
+
+        assertEquals(3L, row.transaction?.categoryId)
+        assertEquals(Issue.DUPLICATE, row.issue)
+    }
+
     private fun workbook(sheet: String): Statement {
         val buffer = ByteArrayOutputStream()
         ZipOutputStream(buffer).use { zip ->

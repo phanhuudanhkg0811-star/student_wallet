@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
@@ -33,20 +34,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.feature.assistant.R
 
+private data class BuiltInMeal(@StringRes val nameRes: Int, val price: Long)
 private data class MealIdea(val name: String, val price: Long)
 
-private val mealIdeas = listOf(
-    MealIdea("Xôi mặn", 18_000),
-    MealIdea("Bánh mì trứng", 22_000),
-    MealIdea("Bánh cuốn", 25_000),
-    MealIdea("Bún thịt nướng", 30_000),
-    MealIdea("Cơm gà", 35_000),
-    MealIdea("Bún bò", 42_000),
-    MealIdea("Cơm sườn trứng", 48_000),
+private val builtInMeals = listOf(
+    BuiltInMeal(R.string.assistant_meal_xoi_man, 18_000),
+    BuiltInMeal(R.string.assistant_meal_banh_mi_trung, 22_000),
+    BuiltInMeal(R.string.assistant_meal_banh_cuon, 25_000),
+    BuiltInMeal(R.string.assistant_meal_bun_thit_nuong, 30_000),
+    BuiltInMeal(R.string.assistant_meal_com_ga, 35_000),
+    BuiltInMeal(R.string.assistant_meal_bun_bo, 42_000),
+    BuiltInMeal(R.string.assistant_meal_com_suon_trung, 48_000),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +64,7 @@ internal fun MealSuggestionsSheet(
 ) {
     var budget by rememberSaveable(initialBudget) { mutableLongStateOf(initialBudget) }
     var selectedName by rememberSaveable(initialBudget) { mutableStateOf<String?>(null) }
+    val mealIdeas = builtInMeals.map { MealIdea(stringResource(it.nameRes), it.price) }
     val favorites = recentMeals.filter { it.second <= budget }.take(2).map { MealIdea(it.first, it.second) }
     val options = (favorites + mealIdeas.filter { it.price <= budget }.asReversed())
         .distinctBy { it.name.lowercase() }.take(3)
@@ -83,8 +88,11 @@ internal fun MealSuggestionsSheet(
             ) {
                 CelebratingMascot(motionEnabled, Modifier.size(62.dp))
                 Column {
-                    Text("Hôm nay ăn gì?", style = MaterialTheme.typography.headlineSmall)
-                    Text("Trong mức ${MoneyFormatter.format(budget)} mỗi bữa", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.assistant_meals_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        stringResource(R.string.assistant_meals_subtitle, MoneyFormatter.format(budget)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -95,12 +103,12 @@ internal fun MealSuggestionsSheet(
                             budget = amount
                             selectedName = null
                         },
-                        label = { Text("${amount / 1_000}k") },
+                        label = { Text(stringResource(R.string.assistant_meals_budget_chip_k, amount / 1_000)) },
                     )
                 }
             }
             if (options.isEmpty()) {
-                Text("Chưa có món trong mức này. Bạn thử chọn mức cao hơn nhé.")
+                Text(stringResource(R.string.assistant_meals_empty))
             }
             options.forEach { meal ->
                 val selected = meal == selection
@@ -126,13 +134,21 @@ internal fun MealSuggestionsSheet(
                             },
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(if (meal in favorites) "${meal.name} · Đã ăn" else meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (meal in favorites) {
+                                stringResource(R.string.assistant_meals_eaten_before, meal.name)
+                            } else {
+                                meal.name
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         Text(MoneyFormatter.format(meal.price), color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             Text(
-                "Giá tham khảo, có thể thay đổi tùy quán.",
+                stringResource(R.string.assistant_meals_price_disclaimer),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -141,7 +157,7 @@ internal fun MealSuggestionsSheet(
                     onClick = { selection?.let { onRecord(it.name) } },
                     enabled = selection != null,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Ghi khoản này") }
+                ) { Text(stringResource(R.string.assistant_meals_record_action)) }
             }
         }
     }

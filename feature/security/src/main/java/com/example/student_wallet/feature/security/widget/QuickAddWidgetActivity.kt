@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.widget
 
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -54,11 +55,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.student_wallet.core.R as CoreR
+import com.example.student_wallet.core.data.locale.AppLocaleManager
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.ThemeMode
@@ -66,10 +71,13 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.components.WalletOrnaments
+import com.example.student_wallet.core.ui.locale.ProvideAppLanguage
+import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.AnimatedMetricText
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.ui.WalletHeroEnd
 import com.example.student_wallet.feature.security.ui.WalletHeroMint
 import com.example.student_wallet.feature.security.ui.WalletHeroStart
@@ -89,20 +97,25 @@ private val presetAmounts = listOf(
 )
 
 private val paymentOptions = listOf(
-    PaymentMethod.CASH to "Tiền mặt",
-    PaymentMethod.MOMO to "MoMo",
-    PaymentMethod.BANK_TRANSFER to "Ngân hàng",
+    PaymentMethod.CASH to CoreR.string.core_payment_cash,
+    PaymentMethod.MOMO to CoreR.string.core_payment_momo,
+    PaymentMethod.BANK_TRANSFER to CoreR.string.core_payment_bank_transfer,
 )
 
 /** Translucent floating dialog launched from the Home Screen Glance Widget Quick Add button. */
 class QuickAddWidgetActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
             val settingsRepository: SettingsRepository = koinInject()
             val settings by settingsRepository.observeSettings()
-                .collectAsStateWithLifecycle(initialValue = UserSettings())
+                .collectAsStateWithLifecycle(initialValue = UserSettings(language = initialLanguage))
             val viewModel: QuickAddWidgetViewModel = koinViewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -112,33 +125,39 @@ class QuickAddWidgetActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
-            Student_walletTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings.dynamicColor,
-            ) {
-                QuickAddDialogContent(
-                    uiState = uiState,
-                    onDismiss = ::finish,
-                    onAmountChange = viewModel::onAmountInputChange,
-                    onAddPreset = viewModel::onAddQuickPreset,
-                    onTypeChange = viewModel::onTypeChange,
-                    onCategorySelect = viewModel::onCategorySelected,
-                    onNoteChange = viewModel::onNoteChange,
-                    onPaymentSelect = viewModel::onPaymentMethodSelected,
-                    onSubmit = {
-                        viewModel.submit { savedAmount, currency ->
-                            withContext(NonCancellable) {
-                                WalletWidgetUpdater.refreshAll(applicationContext)
+            ProvideAppLanguage(language = settings.language) {
+                val localizedContext = LocalContext.current
+                Student_walletTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = settings.dynamicColor,
+                ) {
+                    QuickAddDialogContent(
+                        uiState = uiState,
+                        onDismiss = ::finish,
+                        onAmountChange = viewModel::onAmountInputChange,
+                        onAddPreset = viewModel::onAddQuickPreset,
+                        onTypeChange = viewModel::onTypeChange,
+                        onCategorySelect = viewModel::onCategorySelected,
+                        onNoteChange = viewModel::onNoteChange,
+                        onPaymentSelect = viewModel::onPaymentMethodSelected,
+                        onSubmit = {
+                            viewModel.submit { savedAmount, currency ->
+                                withContext(NonCancellable) {
+                                    WalletWidgetUpdater.refreshAll(applicationContext)
+                                }
+                                Toast.makeText(
+                                    applicationContext,
+                                    localizedContext.getString(
+                                        R.string.security_quickadd_saved_toast,
+                                        MoneyFormatter.format(savedAmount, currency),
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                finish()
                             }
-                            Toast.makeText(
-                                applicationContext,
-                                "Đã lưu ${MoneyFormatter.format(savedAmount, currency)} · Đã cập nhật Widget",
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                            finish()
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
     }
@@ -230,7 +249,7 @@ private fun QuickAddDialogContent(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Ghi nhanh vào ví",
+                                text = stringResource(R.string.security_quickadd_header),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = WalletHeroMint,
                             )
@@ -244,7 +263,7 @@ private fun QuickAddDialogContent(
                             onClick = onDismiss,
                             colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
                         ) {
-                            Icon(imageVector = Icons.Filled.Close, contentDescription = "Đóng")
+                            Icon(imageVector = Icons.Filled.Close, contentDescription = stringResource(R.string.security_close))
                         }
                     }
                 }
@@ -254,13 +273,13 @@ private fun QuickAddDialogContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     QuickChip(
-                        label = "Chi tiêu",
+                        label = stringResource(R.string.security_quickadd_expense),
                         selected = uiState.type == TransactionType.EXPENSE,
                         onClick = { onTypeChange(TransactionType.EXPENSE) },
                         modifier = Modifier.weight(1f),
                     )
                     QuickChip(
-                        label = "Thu nhập",
+                        label = stringResource(R.string.security_quickadd_income),
                         selected = uiState.type == TransactionType.INCOME,
                         onClick = { onTypeChange(TransactionType.INCOME) },
                         modifier = Modifier.weight(1f),
@@ -270,8 +289,8 @@ private fun QuickAddDialogContent(
                 OutlinedTextField(
                     value = uiState.amountDigits,
                     onValueChange = onAmountChange,
-                    label = { Text("Số tiền (${uiState.currency.symbol})") },
-                    placeholder = { Text("Ví dụ: 35000") },
+                    label = { Text(stringResource(R.string.security_quickadd_amount_label, uiState.currency.symbol)) },
+                    placeholder = { Text(stringResource(R.string.security_quickadd_amount_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = WalletSettingsControlShape,
@@ -294,7 +313,7 @@ private fun QuickAddDialogContent(
 
                 if (uiState.availableCategories.isNotEmpty()) {
                     Text(
-                        text = "Danh mục",
+                        text = stringResource(R.string.security_quickadd_category),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -304,7 +323,7 @@ private fun QuickAddDialogContent(
                     ) {
                         uiState.availableCategories.forEach { category ->
                             QuickChip(
-                                label = "${category.emoji} ${category.name}",
+                                label = "${category.emoji} ${localizedCategoryName(category.name)}",
                                 selected = uiState.selectedCategoryId == category.id,
                                 onClick = { onCategorySelect(category.id) },
                                 categoryColorHex = category.colorHex,
@@ -317,9 +336,9 @@ private fun QuickAddDialogContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    paymentOptions.forEach { (method, label) ->
+                    paymentOptions.forEach { (method, labelRes) ->
                         QuickChip(
-                            label = label,
+                            label = stringResource(labelRes),
                             selected = uiState.paymentMethod == method,
                             onClick = { onPaymentSelect(method) },
                             modifier = Modifier.weight(1f),
@@ -330,7 +349,7 @@ private fun QuickAddDialogContent(
                 OutlinedTextField(
                     value = uiState.note,
                     onValueChange = onNoteChange,
-                    label = { Text("Ghi chú ngắn (tùy chọn)") },
+                    label = { Text(stringResource(R.string.security_quickadd_note_label)) },
                     singleLine = true,
                     shape = WalletSettingsControlShape,
                     modifier = Modifier.fillMaxWidth(),
@@ -358,7 +377,7 @@ private fun QuickAddDialogContent(
                         )
                     } else {
                         Spacer(modifier = Modifier.width(2.dp))
-                        Text("Lưu giao dịch")
+                        Text(stringResource(R.string.security_quickadd_save_btn))
                     }
                 }
             }

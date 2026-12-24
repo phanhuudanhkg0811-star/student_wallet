@@ -18,3 +18,9 @@ keystore.properties
 *.jks
 *.keystore
 *.p12
+out/
+*.class
+*.jar
+*.log
+.env*
+.vscode/

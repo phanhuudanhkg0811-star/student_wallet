@@ -24,6 +24,7 @@ import com.example.student_wallet.core.domain.model.MemberRemovalResult
 import com.example.student_wallet.core.domain.model.SafeRevertResult
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
@@ -51,6 +52,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -213,6 +215,32 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun recentExpense_opensExistingTimelineBreakdown_andMissingExpenseReportsError() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        val expenseId = viewModel.uiState.value.activeExpenses.single().id
+        viewModel.onIntent(GroupIntent.OpenExpenseDetail(expenseId))
+        assertEquals(expenseId, viewModel.uiState.value.timelineDetail?.expense?.id)
+
+        viewModel.onIntent(GroupIntent.DismissTimelineDetail)
+        viewModel.onIntent(GroupIntent.OpenExpenseDetail(999L))
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.timelineDetail)
+    }
+
+    @Test
     fun safeRevertFailureKeepsConfirmationRetryable() = runTest {
         val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
         repository.recordExpense(
@@ -278,6 +306,65 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun memberRemoval_requiresConfirmation_andPreventsDuplicateSubmission() = runTest {
+        val (groupId, _, memberId) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(memberId))
+        val pending = viewModel.uiState.value.removeMemberConfirm
+        assertEquals(memberId, pending?.memberId)
+        assertEquals("Minh", pending?.displayName)
+        assertEquals(0, repository.removeMemberCalls)
+
+        repository.removeMemberGate = CompletableDeferred()
+        repository.removeMemberEntered = CompletableDeferred()
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
+        runCurrent()
+        assertEquals(1, repository.removeMemberCalls)
+        assertTrue(viewModel.uiState.value.removeMemberConfirm?.isSubmitting == true)
+
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
+        runCurrent()
+        assertEquals(1, repository.removeMemberCalls)
+
+        repository.removeMemberGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.removeMemberConfirm)
+    }
+
+    @Test
+    fun memberRemoval_dismissalDoesNotMutateMembership() = runTest {
+        val (groupId, _, memberId) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(memberId))
+        viewModel.onIntent(GroupIntent.DismissRemoveMemberConfirm)
+        advanceUntilIdle()
+
+        assertEquals(0, repository.removeMemberCalls)
+        assertTrue(viewModel.uiState.value.selectedGroup!!.members.any { it.member.id == memberId })
+        assertNull(viewModel.uiState.value.removeMemberConfirm)
+    }
+
+    @Test
+    fun memberRemoval_failureKeepsConfirmationOpenForRetry() = runTest {
+        val (groupId, _, memberId) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        repository.removeMemberFailure = IllegalStateException("Removal unavailable")
+
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(memberId))
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
+        advanceUntilIdle()
+
+        val confirm = viewModel.uiState.value.removeMemberConfirm
+        assertEquals("Removal unavailable", confirm?.errorMessage)
+        assertFalse(confirm?.isSubmitting == true)
+    }
+
+    @Test
     fun removeMember_deleteAndArchiveGuards_enforceZeroDebtRules() = runTest {
         val (groupId, thaiId, minhId) = repository.seedTwoMemberGroup()
         viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
@@ -291,10 +378,14 @@ class GroupViewModelTest {
         viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
         advanceUntilIdle()
 
-        // Removing Minh while owing 50k is blocked
-        viewModel.onIntent(GroupIntent.RemoveMemberFromGroup(minhId))
+        // Removing Minh while owing 50k is pre-blocked before destructive confirmation
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(minhId))
+        assertEquals(-50_000L, viewModel.uiState.value.removeMemberConfirm?.blockedUnsettledBalance)
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
         advanceUntilIdle()
+        assertEquals(0, repository.removeMemberCalls)
         assertEquals(2, viewModel.uiState.value.selectedGroup?.members?.count { it.status == GroupMemberStatus.ACTIVE })
+        viewModel.onIntent(GroupIntent.DismissRemoveMemberConfirm)
 
         // Deleting group while unsettled is blocked (no deleteConfirm opens)
         viewModel.onIntent(GroupIntent.RequestDeleteGroup)
@@ -318,7 +409,8 @@ class GroupViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.optimizedTransfers.isEmpty())
 
-        viewModel.onIntent(GroupIntent.RemoveMemberFromGroup(minhId))
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(minhId))
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
         advanceUntilIdle()
         val minhMembership = viewModel.uiState.value.selectedGroup?.members?.first { it.member.id == minhId }
         assertEquals(GroupMemberStatus.FORMER, minhMembership?.status)
@@ -528,49 +620,101 @@ class GroupViewModelTest {
     }
 
     @Test
-    fun removeLineItem_keepsManualTotalEvenWhenItMatchedItems() = runTest {
+    fun byItemMode_ignoresPriorManualAmountAndDerivesTotalFromLineItems() = runTest {
         openItemizedExpense()
         addLineItem("Cơm", 50_000L)
         addLineItem("Nước", 30_000L)
         viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
-        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("80000"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("120000"))
         viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
-        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
 
-        val composer = viewModel.uiState.value.expenseComposer!!
-        assertEquals("80000", composer.amountInput)
-        assertEquals(30_000L, (composer.validation as SplitCalculationResult.Invalid).discrepancyAmount)
-    }
-
-    @Test
-    fun removeLineItem_clearedManualAmountResumesAutomaticTotals() = runTest {
-        openItemizedExpense()
-        addLineItem("Cơm", 50_000L)
-        addLineItem("Nước", 30_000L)
-        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
-        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("100000"))
-        viewModel.onIntent(GroupIntent.UpdateExpenseAmount(""))
-        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
         assertEquals("80000", viewModel.uiState.value.expenseComposer!!.amountInput)
+        assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Valid)
 
-        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(0))
+        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
         val composer = viewModel.uiState.value.expenseComposer!!
-        assertEquals("30000", composer.amountInput)
+        assertEquals("50000", composer.amountInput)
         assertTrue(composer.validation is SplitCalculationResult.Valid)
     }
 
     @Test
-    fun removeLineItem_preservesPresetAcrossFurtherItemEdits() = runTest {
+    fun byItemMode_ignoresPriorPresetAcrossFurtherItemEdits() = runTest {
         openItemizedExpense()
         addLineItem("Cơm", 50_000L)
         viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.EQUAL))
-        viewModel.onIntent(GroupIntent.ApplyExpenseAmountPreset(50_000L))
+        viewModel.onIntent(GroupIntent.ApplyExpenseAmountPreset(100_000L))
         viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.BY_ITEM))
-        addLineItem("Nước", 30_000L)
         assertEquals("50000", viewModel.uiState.value.expenseComposer!!.amountInput)
 
-        viewModel.onIntent(GroupIntent.RemoveLineItemFromComposer(1))
+        addLineItem("Nước", 30_000L)
+        assertEquals("80000", viewModel.uiState.value.expenseComposer!!.amountInput)
         assertTrue(viewModel.uiState.value.expenseComposer!!.validation is SplitCalculationResult.Valid)
+    }
+
+    @Test
+    fun percentageAndFixedModes_evaluateActiveMembersEvenIfUncheckedInEqualMode() = runTest {
+        val (groupId, thaiId, minhId) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Tiền phòng"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("100000"))
+        // Uncheck Minh while in EQUAL mode
+        viewModel.onIntent(GroupIntent.ToggleExpenseParticipant(minhId))
+
+        // Switch to PERCENTAGE and type values for both members (including duplicate decimal separator)
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.PERCENTAGE))
+        viewModel.onIntent(GroupIntent.UpdatePercentageInput(thaiId, "40.5.9"))
+        assertEquals("40.59", viewModel.uiState.value.expenseComposer!!.percentageInputs[thaiId])
+        viewModel.onIntent(GroupIntent.UpdatePercentageInput(thaiId, "40"))
+        viewModel.onIntent(GroupIntent.UpdatePercentageInput(minhId, "60"))
+        val pctResult = viewModel.uiState.value.expenseComposer!!.validation as SplitCalculationResult.Valid
+        assertEquals(mapOf(thaiId to 40_000L, minhId to 60_000L), pctResult.shares.associate { it.memberId to it.shareAmount })
+
+        // Switch to FIXED and verify Minh's typed amount is honored
+        viewModel.onIntent(GroupIntent.SelectExpenseSplitMode(SplitMode.FIXED))
+        viewModel.onIntent(GroupIntent.UpdateFixedAmountInput(thaiId, "30000"))
+        viewModel.onIntent(GroupIntent.UpdateFixedAmountInput(minhId, "70000"))
+        val fixedResult = viewModel.uiState.value.expenseComposer!!.validation as SplitCalculationResult.Valid
+        assertEquals(mapOf(thaiId to 30_000L, minhId to 70_000L), fixedResult.shares.associate { it.memberId to it.shareAmount })
+    }
+
+    @Test
+    fun inFlightMutations_ignoreDismissIntentsUntilCompleted() = runTest {
+        val (groupId, _, memberId) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        // Guard RemoveMemberConfirm while submitting
+        viewModel.onIntent(GroupIntent.RequestRemoveMember(memberId))
+        repository.removeMemberGate = CompletableDeferred()
+        repository.removeMemberEntered = CompletableDeferred()
+        viewModel.onIntent(GroupIntent.ConfirmRemoveMember)
+        runCurrent()
+        viewModel.onIntent(GroupIntent.DismissRemoveMemberConfirm)
+        assertNotNull(viewModel.uiState.value.removeMemberConfirm)
+        repository.removeMemberGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.removeMemberConfirm)
+
+        // Guard ExpenseComposer while saving
+        val (groupId2, thaiId2, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId2))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Tiền điện"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("100000"))
+        viewModel.onIntent(GroupIntent.SelectExpensePayer(thaiId2))
+        repository.expenseGate = CompletableDeferred()
+        repository.expenseEntered = CompletableDeferred()
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        runCurrent()
+        viewModel.onIntent(GroupIntent.DismissExpenseComposer)
+        assertNotNull(viewModel.uiState.value.expenseComposer)
+        repository.expenseGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.expenseComposer)
     }
 
     @Test
@@ -621,6 +765,40 @@ class GroupViewModelTest {
         assertNotNull(sheet)
         assertFalse(sheet?.isExporting ?: true)
         assertEquals("Lỗi xuất tệp giả lập", sheet?.errorMessage)
+        assertEquals(1, sheet?.errorTrigger)
+
+        // Repeated failure increments errorTrigger monotonically
+        viewModel.onIntent(GroupIntent.TriggerExportReport)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.exportSheet?.errorTrigger)
+
+        // Changing format clears errorMessage while preserving sheet
+        viewModel.onIntent(GroupIntent.SelectExportFormat(ExportFormat.CSV))
+        assertNull(viewModel.uiState.value.exportSheet?.errorMessage)
+
+        // Dismiss resets exportSheet state to null
+        viewModel.onIntent(GroupIntent.DismissExportSheet)
+        assertNull(viewModel.uiState.value.exportSheet)
+    }
+
+    @Test
+    fun navigateBackToHub_exitsDetailAndIsNoOpWhenAlreadyAtHub() = runTest {
+        val (groupId, _, _) = repository.seedTwoMemberGroup()
+        advanceUntilIdle()
+
+        // No-op when already at Hub
+        assertNull(viewModel.uiState.value.selectedGroupId)
+        viewModel.onIntent(GroupIntent.NavigateBackToHub)
+        assertNull(viewModel.uiState.value.selectedGroupId)
+
+        // Exits Group Detail back to Hub
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        assertEquals(groupId, viewModel.uiState.value.selectedGroupId)
+
+        viewModel.onIntent(GroupIntent.NavigateBackToHub)
+        assertNull(viewModel.uiState.value.selectedGroupId)
+        assertNull(viewModel.uiState.value.selectedGroup)
     }
 
     @Test
@@ -654,6 +832,32 @@ class GroupViewModelTest {
         assertTrue(viewModel.uiState.value.expenseComposer!!.isNoteExpanded)
         viewModel.onIntent(GroupIntent.ToggleExpenseNoteExpanded)
         assertFalse(viewModel.uiState.value.expenseComposer!!.isNoteExpanded)
+    }
+
+    @Test
+    fun settledComposerState_staysStableAcrossUnrelatedEdits_andRevalidatesOnAmountChange() = runTest {
+        val (groupId, _, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.ApplyExpenseAmountPreset(100_000L))
+
+        val settled = viewModel.uiState.value.expenseComposer!!
+        assertTrue(settled.validation is SplitCalculationResult.Valid)
+        assertEquals(0, settled.errorTrigger)
+
+        // Unrelated edits must keep the settled validation and one-shot trigger stable.
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Cà phê"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseNote("Ghi chú"))
+        val afterUnrelated = viewModel.uiState.value.expenseComposer!!
+        assertEquals(settled.validation, afterUnrelated.validation)
+        assertEquals(0, afterUnrelated.errorTrigger)
+
+        // A split-affecting edit re-evaluates validation deterministically.
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("0"))
+        val afterAmountChange = viewModel.uiState.value.expenseComposer!!
+        assertNotEquals(settled.validation, afterAmountChange.validation)
+        assertTrue(afterAmountChange.validation is SplitCalculationResult.Invalid)
     }
 
     @Test
@@ -805,6 +1009,118 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun groupFormAndExpenseInputs_rejectClarifiedTextLimitsBeforeSave() = runTest {
+        val (groupId, payerId, _) = repository.seedTwoMemberGroup()
+        viewModel.onIntent(GroupIntent.OpenCreateGroupForm())
+        viewModel.onIntent(GroupIntent.UpdateGroupName("Tên nhóm hợp lệ"))
+        viewModel.onIntent(GroupIntent.UpdateGroupDescription("x".repeat(161)))
+        viewModel.onIntent(GroupIntent.SubmitGroupForm)
+        assertTrue(viewModel.uiState.value.groupForm?.validationError?.contains("160") == true)
+
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Bữa ăn"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("1000"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseNote("x".repeat(161)))
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        assertTrue(viewModel.uiState.value.expenseComposer?.submitError?.contains("160") == true)
+
+        viewModel.onIntent(GroupIntent.UpdateExpenseNote(""))
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemName("x".repeat(61)))
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemAmount("100"))
+        viewModel.onIntent(GroupIntent.AddLineItemToComposer)
+        assertTrue(viewModel.uiState.value.expenseComposer?.submitError?.contains("60") == true)
+
+        viewModel.onIntent(GroupIntent.SelectExpensePayer(payerId))
+    }
+
+    @Test
+    fun settlementNote_rejectsValuesOver160Characters() = runTest {
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Bữa ăn",
+                payerMemberId = payerId,
+                totalAmount = 1000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+        viewModel.onIntent(GroupIntent.OpenSettlementConfirm(viewModel.uiState.value.optimizedTransfers.single()))
+        viewModel.onIntent(GroupIntent.UpdateSettlementNote("x".repeat(161)))
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+
+        assertTrue(viewModel.uiState.value.settlementConfirm?.errorMessage?.contains("160") == true)
+        assertFalse(viewModel.uiState.value.settlementConfirm?.isSaving == true)
+    }
+
+    @Test
+    fun nonVndCurrency_formatsExpenseAndSettlementFeedbackMessages() = runTest {
+        settingsRepository.setCurrency(CurrencyOption.USD)
+        val (groupId, payerId, participantId) = repository.seedTwoMemberGroup()
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = groupId,
+                title = "Seed",
+                payerMemberId = payerId,
+                totalAmount = 1_000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(ExpenseSplitShare(payerId, 500L), ExpenseSplitShare(participantId, 500L)),
+            ),
+        )
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
+        advanceUntilIdle()
+
+        val effects = mutableListOf<GroupEffect>()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.effects.toList(effects)
+        }
+
+        val vndUnit = Regex("[\\s\\u00A0]đ(?![\\p{L}])")
+
+        // Line item out of range
+        viewModel.onIntent(GroupIntent.OpenExpenseComposer)
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemName("Snack"))
+        viewModel.onIntent(GroupIntent.UpdateNewLineItemAmount("999000001"))
+        viewModel.onIntent(GroupIntent.AddLineItemToComposer)
+        val itemErr = viewModel.uiState.value.expenseComposer!!.submitError!!
+        assertTrue(itemErr.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(itemErr))
+
+        // Expense out of range
+        viewModel.onIntent(GroupIntent.UpdateExpenseTitle("Dinner"))
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("999000001"))
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        val expErr = viewModel.uiState.value.expenseComposer!!.submitError!!
+        assertTrue(expErr.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(expErr))
+
+        // Expense save snackbar
+        viewModel.onIntent(GroupIntent.UpdateExpenseAmount("1000"))
+        viewModel.onIntent(GroupIntent.SelectExpensePayer(payerId))
+        viewModel.onIntent(GroupIntent.SubmitExpenseComposer)
+        advanceUntilIdle()
+        val saveMsg = effects.filterIsInstance<GroupEffect.ShowMessage>().last().message
+        assertTrue(saveMsg.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(saveMsg))
+
+        // Settlement out of range
+        val transfer = viewModel.uiState.value.optimizedTransfers.single()
+        viewModel.onIntent(GroupIntent.OpenSettlementConfirm(transfer))
+        viewModel.onIntent(GroupIntent.UpdateSettlementAmount("999000001"))
+        viewModel.onIntent(GroupIntent.SubmitSettlementConfirm)
+        val settleErr = viewModel.uiState.value.settlementConfirm!!.errorMessage!!
+        assertTrue(settleErr.contains("$"))
+        assertFalse(vndUnit.containsMatchIn(settleErr))
+
+        collectJob.cancel()
+    }
+
+    @Test
     fun expenseComposerState_hasUnsavedChangesReflectsEditableFields() {
         val base = ExpenseComposerState(groupId = 1L, payerMemberId = 1L)
         assertFalse(base.hasUnsavedChanges)
@@ -823,7 +1139,9 @@ class GroupViewModelTest {
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow
-        override suspend fun setCurrency(currency: com.example.student_wallet.core.domain.model.CurrencyOption) = Unit
+        override suspend fun setCurrency(currency: CurrencyOption) {
+            flow.value = flow.value.copy(currency = currency)
+        }
         override suspend fun setThemeMode(themeMode: com.example.student_wallet.core.domain.model.ThemeMode) = Unit
         override suspend fun setDynamicColor(enabled: Boolean) = Unit
     }
@@ -848,6 +1166,10 @@ class GroupViewModelTest {
         var failNextExpense = false
         var failNextSettlement = false
         var safeRevertFailure: Throwable? = null
+        var removeMemberCalls = 0
+        var removeMemberGate: CompletableDeferred<Unit>? = null
+        var removeMemberEntered: CompletableDeferred<Unit>? = null
+        var removeMemberFailure: Throwable? = null
         private var nextGroupId = 1L
         private var nextMemberId = 1L
         private var nextExpenseId = 1L
@@ -947,6 +1269,14 @@ class GroupViewModelTest {
         }
 
         override suspend fun removeMemberFromGroup(groupId: Long, memberId: Long): MemberRemovalResult {
+            removeMemberCalls++
+            removeMemberEntered?.complete(Unit)
+            removeMemberGate?.await()
+            removeMemberGate = null
+            removeMemberFailure?.let {
+                removeMemberFailure = null
+                throw it
+            }
             val g = groups[groupId] ?: return MemberRemovalResult.NotFound
             val balances = MinCashFlowOptimizer.computeBalances(g.members.map { it.member }, expenses[groupId].orEmpty(), settlements[groupId].orEmpty())
             val bal = balances.firstOrNull { it.member.id == memberId }?.netBalance ?: 0L
@@ -1055,3 +1385,17 @@ class GroupViewModelTest {
         }
     }
 }
+
+private fun worstCaseGroupMembers(count: Int = 15): List<GroupMember> =
+    (0 until count).map { index ->
+        GroupMember(
+            id = index.toLong() + 1L,
+            displayName = if (index == 0) "👩‍💻" else "Thành viên ${index + 1} có tên rất dài",
+            avatarColorHex = 0xFF0A6847L,
+            isCurrentUser = index == 0,
+        )
+    }
+
+private fun maximumGroupAmountInput(): String = "999000000"
+
+private fun nonVndGroupCurrency(): CurrencyOption = CurrencyOption.USD

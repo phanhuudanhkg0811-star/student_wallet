@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">AI 助手</string>
+    <string name="assistant_back">返回</string>
+    <string name="assistant_quick_stats_title">快捷统计</string>
+    <string name="assistant_voice_prompt">说出您的问题或支出记录</string>
+    <string name="assistant_voice_not_supported">设备不支持语音输入</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">有预算预警提醒</string>
+    <string name="assistant_launcher_view_budget">查看预算 →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">新朋友你好！ 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">点我快速记收支</string>
+    <string name="assistant_mascot_greeting_morning_title">早上好！ ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">记一下早上的咖啡吗？</string>
+    <string name="assistant_mascot_greeting_lunch_title">午饭时间到！ 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">今天中午吃什么？</string>
+    <string name="assistant_mascot_greeting_afternoon_title">下午好呀！ ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">和我一起更新今天的账单</string>
+    <string name="assistant_mascot_greeting_evening_title">今晚吃什么呢？ 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">推荐高性价比美食</string>
+    <string name="assistant_mascot_greeting_night_title">还没睡呀？ 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">来总结一下今天的账本吧</string>
+    <string name="assistant_mascot_checkin_bought_title">嘿，刚买了什么呀？ 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">告诉我，我来帮你记账</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">今天钱包还稳吗？ 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">问我查查消费情况吧</string>
+    <string name="assistant_mascot_checkin_meal_title">肚子饿了吗？ 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">推荐符合预算的美食</string>
+    <string name="assistant_mascot_checkin_streak_title">保持连续记账哦！ 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">聊天 3 秒快速记账</string>
+    <string name="assistant_mascot_checkin_plan_title">想规划本月收支吗？</string>
+    <string name="assistant_mascot_checkin_plan_action">让我帮你算一算 ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">到饭点啦！ 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">推荐好吃又省钱的餐食</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">吃完别忘了记一笔！ ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">说一声我马上帮你录</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">今天花了多少钱？</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">立刻问我查查账本</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">本月限额还够用吗？</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">向我讨教省钱妙招 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">需要我建议如何分配预算吗？</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">聊一聊快速定计划 ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">你好！</string>
+    <string name="assistant_welcome_subtitle">今天有什么我可以帮您的？</string>
+    <string name="assistant_welcome_quick_title">您刚刚花了什么？</string>
+    <string name="assistant_welcome_quick_example">例如“牛肉粉 35k”</string>
+    <string name="assistant_welcome_manual_entry">手动输入</string>
+    <string name="assistant_welcome_action_record">记一笔支出</string>
+    <string name="assistant_welcome_action_spending">本月支出</string>
+    <string name="assistant_welcome_action_plan">制定预算</string>
+    <string name="assistant_welcome_action_meals">餐食推荐</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">最多 %1$d 字 · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">项目名称与金额</string>
+    <string name="assistant_input_placeholder">向助手发送消息…</string>
+    <string name="assistant_input_voice_desc">语音输入</string>
+    <string name="assistant_input_send_desc">发送</string>
+    <string name="assistant_chip_undo">撤销修改</string>
+    <string name="assistant_chip_meal_suggestions">餐食推荐</string>
+    <string name="assistant_chip_restart">重新开始</string>
+    <string name="assistant_suggestion_spending_this_month">本月支出</string>
+    <string name="assistant_suggestion_compare_last_month">与上月对比</string>
+    <string name="assistant_suggestion_lunch_35k">午餐 35k</string>
+    <string name="assistant_suggestion_top_spending">哪里花得最多</string>
+    <string name="assistant_suggestion_what_about_last_month">那上个月呢？</string>
+    <string name="assistant_suggestion_what_about_this_month">那这个月呢？</string>
+    <string name="assistant_suggestion_why_increased">为什么增加了？</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">如果减少 20% 呢？</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">反馈回答问题</string>
+    <string name="assistant_message_options">选项</string>
+    <string name="assistant_source_on_device">本机处理</string>
+    <string name="assistant_source_cloud">Gemini · 本机计算</string>
+    <string name="assistant_source_detail_action">查看问题处理方式</string>
+    <string name="assistant_source_on_device_default_detail">此问题已在本机完成处理。</string>
+    <string name="assistant_action_understood">知道了</string>
+    <string name="assistant_thinking_cloud">Gemini 正在分析…</string>
+    <string name="assistant_thinking_local">正在查看…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">记下第一笔支出</string>
+    <string name="assistant_summary_total_expense">总支出</string>
+    <string name="assistant_summary_total_income">总收入</string>
+    <string name="assistant_card_summary_period_count">%1$s · %2$d 笔交易</string>
+    <string name="assistant_card_no_data">暂无数据。</string>
+    <string name="assistant_card_no_transactions">暂无任何交易。</string>
+    <string name="assistant_card_open_transaction">打开交易</string>
+    <string name="assistant_card_comparison_no_previous">暂无上一周期数据</string>
+    <string name="assistant_card_comparison_unchanged">无变化</string>
+    <string name="assistant_card_comparison_increased">增加 %1$s</string>
+    <string name="assistant_card_comparison_decreased">减少 %1$s</string>
+    <string name="assistant_draft_card_saved">已记入账本</string>
+    <string name="assistant_draft_card_pending_income">待确认收入</string>
+    <string name="assistant_draft_card_pending_expense">待确认支出</string>
+    <string name="assistant_draft_card_missing_amount">尚未输入金额</string>
+    <string name="assistant_draft_card_missing_category">尚未选择分类</string>
+    <string name="assistant_draft_card_review_and_save">核对并保存</string>
+    <string name="assistant_payment_cash">现金</string>
+    <string name="assistant_payment_bank_transfer">银行转账</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">其他</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">收入 %1$s</string>
+    <string name="assistant_batch_summary_expense">支出 %1$s</string>
+    <string name="assistant_batch_remove_row_desc">移除第 %1$d 行</string>
+    <string name="assistant_batch_complete_row">补全第 %1$d 行</string>
+    <string name="assistant_batch_review_and_save">核对并保存 %1$d 笔</string>
+    <string name="assistant_batch_confirm_title">将 %1$d 笔记录写入账本？</string>
+    <string name="assistant_batch_save_all">全部保存</string>
+    <string name="assistant_batch_review_again">重新检查</string>
+    <string name="assistant_action_collapse">收起</string>
+    <string name="assistant_evidence_compare_count">对照 %1$d 笔交易</string>
+    <string name="assistant_evidence_showing_count">当前显示 %1$d / %2$d 笔。</string>
+    <string name="assistant_plan_month_year">%2$d年%1$d月</string>
+    <string name="assistant_plan_income_saving">收入 %1$s · 储蓄 %2$s</string>
+    <string name="assistant_plan_daily_flexible">每日灵活额度</string>
+    <string name="assistant_plan_free_in_days">%2$d 天共 %1$s</string>
+    <string name="assistant_plan_dominant_warning">%1$s 占总预算的一半以上。若包含一次性大额消费，可在调整时选择平均分配。</string>
+    <string name="assistant_plan_locked_fixed">已锁定 · 固定支出</string>
+    <string name="assistant_plan_recurring_3_months">连续 3 个月稳定支出</string>
+    <string name="assistant_plan_applied">已应用</string>
+    <string name="assistant_plan_existing">该周期已有预算计划，请前往“预算”页面调整。</string>
+    <string name="assistant_plan_adjust_and_apply">调整并应用</string>
+    <string name="assistant_plan_dialog_title">下月预算</string>
+    <string name="assistant_plan_over_budget">超出 %1$s</string>
+    <string name="assistant_plan_remaining">还可分配 %1$s</string>
+    <string name="assistant_plan_split_evenly">平均分配</string>
+    <string name="assistant_plan_reset">重置</string>
+    <string name="assistant_plan_field_fixed">%1$s · 固定</string>
+    <string name="assistant_plan_field_amount">%1$s (VND)</string>
+    <string name="assistant_action_apply">应用</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">使用 Gemini 处理复杂问题？</string>
+    <string name="assistant_consent_message">需要调用 Gemini 时，应用仅发送当前问题内容。聊天记录、分类列表与交易明细均保留在本机。过滤器仅能识别部分敏感信息，请勿在问题中包含账号、手机号等个人隐私。</string>
+    <string name="assistant_consent_confirm">同意</string>
+    <string name="assistant_consent_decline">仅在本机使用</string>
+    <string name="assistant_draft_title_confirm">确认交易</string>
+    <string name="assistant_draft_title_edit">编辑交易</string>
+    <string name="assistant_type_expense">支出</string>
+    <string name="assistant_type_income">收入</string>
+    <string name="assistant_draft_amount_label">金额</string>
+    <string name="assistant_draft_amount_error_empty">请输入金额。</string>
+    <string name="assistant_draft_amount_error_format">请输入整数金额，例如 68000 或 68.000 đ。</string>
+    <string name="assistant_draft_amount_error_max_digits">金额最多可输入 %1$d 位数字。</string>
+    <string name="assistant_draft_amount_error_range">金额必须大于 0 且不超过 %1$s。</string>
+    <string name="assistant_draft_category_required">请选择分类。</string>
+    <string name="assistant_draft_error_not_found">账本中已不存在该交易。</string>
+    <string name="assistant_draft_error_save_failed">无法保存交易，请重试。</string>
+    <string name="assistant_draft_select_category">选择分类</string>
+    <string name="assistant_draft_category_label">分类</string>
+    <string name="assistant_draft_no_categories">暂无分类</string>
+    <string name="assistant_draft_note_label">备注</string>
+    <string name="assistant_draft_payment_method_label">支付方式</string>
+    <string name="assistant_draft_date_label">日期：%1$s</string>
+    <string name="assistant_action_cancel">取消</string>
+    <string name="assistant_action_saving">正在保存…</string>
+    <string name="assistant_action_update">更新</string>
+    <string name="assistant_action_save">保存</string>
+    <string name="assistant_action_save_changes">保存更改</string>
+    <string name="assistant_discard_title">放弃更改？</string>
+    <string name="assistant_discard_message">此交易中的更改尚未保存。</string>
+    <string name="assistant_discard_confirm">放弃更改</string>
+    <string name="assistant_discard_keep_editing">继续编辑</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">越式咸糯米饭</string>
+    <string name="assistant_meal_banh_mi_trung">鸡蛋越式法棍</string>
+    <string name="assistant_meal_banh_cuon">越式卷粉</string>
+    <string name="assistant_meal_bun_thit_nuong">越式烤肉米粉</string>
+    <string name="assistant_meal_com_ga">鸡肉饭</string>
+    <string name="assistant_meal_bun_bo">越式牛肉粉</string>
+    <string name="assistant_meal_com_suon_trung">烤排骨煎蛋饭</string>
+    <string name="assistant_meals_title">今天吃什么？</string>
+    <string name="assistant_meals_subtitle">每餐预算 %1$s 以内</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">该预算下暂无推荐餐食，请尝试选择更高档位。</string>
+    <string name="assistant_meals_eaten_before">%1$s · 吃过</string>
+    <string name="assistant_meals_price_disclaimer">价格仅供参考，具体以门店为准。</string>
+    <string name="assistant_meals_record_action">记下这一餐</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">基于本机账本交易统计</string>
+    <string name="assistant_quick_stats_section_statistics">统计</string>
+    <string name="assistant_quick_stats_section_comparison">对比</string>
+    <string name="assistant_quick_stats_section_history">历史</string>
+    <string name="assistant_quick_stats_today_spending">今天花了多少？</string>
+    <string name="assistant_quick_stats_monthly_income">本月收入多少？</string>
+    <string name="assistant_quick_stats_monthly_food_spending">本月餐饮花了多少？</string>
+    <string name="assistant_quick_stats_top_categories">本月支出前三分类</string>
+    <string name="assistant_quick_stats_month_comparison">本月与上月对比</string>
+    <string name="assistant_quick_stats_recent_transactions">最近 5 笔交易</string>
+    <string name="assistant_quick_stats_week_spending">近 7 天支出</string>
+    <string name="assistant_quick_stats_section_analysis_plan">分析与计划</string>
+    <string name="assistant_quick_stats_net_cashflow">本月净现金流</string>
+    <string name="assistant_quick_stats_period_analysis">同期支出分析</string>
+    <string name="assistant_quick_stats_unusual_spending">异常支出</string>
+    <string name="assistant_quick_stats_month_forecast">月底预测</string>
+    <string name="assistant_quick_stats_recurring_spending">定期支出</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">本月餐饮减少 20% 会怎样？</string>
+    <string name="assistant_quick_stats_plan_next_month">制定下月预算计划</string>
+    <string name="assistant_quick_stats_cloud_usage">今日 Gemini 用量 · %1$d/%2$d 次</string>
+    <string name="assistant_quick_stats_cloud_remaining">本机剩余 %1$d 次 · 含出错次数</string>
+    <string name="assistant_quick_stats_tokens_recorded">今日已记录 %1$d 个 Token</string>
+    <string name="assistant_quick_stats_tokens_none">今日暂无 Token 数据</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">对复杂问题使用 Gemini</string>
+    <string name="assistant_quick_stats_share_label_toggle">发送本次会话的上一步任务标签</string>
+    <string name="assistant_quick_stats_share_label_desc">此选项仅附加如“支出”或“制定预算”等任务标签，不会发送历史聊天记录或账本数据。</string>
+    <string name="assistant_quick_stats_use_cloud_desc">开启后，复杂问题将发送至 Gemini 进行意图分类。发送前请移除个人隐私信息。</string>
+</resources>

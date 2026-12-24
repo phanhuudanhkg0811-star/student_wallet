@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">AI アシスタント</string>
+    <string name="assistant_back">戻る</string>
+    <string name="assistant_quick_stats_title">クイック統計</string>
+    <string name="assistant_voice_prompt">質問や支出内容を話してください</string>
+    <string name="assistant_voice_not_supported">この端末は音声入力に対応していません</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">予算アラートがあります</string>
+    <string name="assistant_launcher_view_budget">予算を見る →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">はじめまして！ 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">タップして素早く収支を記録</string>
+    <string name="assistant_mascot_greeting_morning_title">おはようございます！ ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">朝のコーヒーを記録する？</string>
+    <string name="assistant_mascot_greeting_lunch_title">お昼だよ！ 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">今日のお昼は何を食べる？</string>
+    <string name="assistant_mascot_greeting_afternoon_title">午後も頑張ろう！ ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">一緒に支出をアップデートしよう</string>
+    <string name="assistant_mascot_greeting_evening_title">今夜は何を食べる？ 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">お財布に優しいメニューを提案</string>
+    <string name="assistant_mascot_greeting_night_title">まだ起きてるの？ 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">今日のお財布を振り返ろう</string>
+    <string name="assistant_mascot_checkin_bought_title">ねぇ、何か買った？ 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">教えてくれたら記録するよ</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">今日のお財布は順調？ 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">支出を聞いてみてね</string>
+    <string name="assistant_mascot_checkin_meal_title">そろそろお腹すいた？ 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">予算に合うメニューを提案</string>
+    <string name="assistant_mascot_checkin_streak_title">連続記録をキープしよう！ 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">チャットで3秒クイック記帳</string>
+    <string name="assistant_mascot_checkin_plan_title">今月の家計を整えたい？</string>
+    <string name="assistant_mascot_checkin_plan_action">計算をお手伝いするよ ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">ごはんの時間だよ！ 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">美味しくて節約できる提案</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">食べたら記録を忘れずに！ ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">話してくれればすぐ入力するよ</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">今日はいくら使った？</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">今すぐウォレットを確認</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">今月の予算は大丈夫？</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">節約のコツを聞いてみて 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">予算配分を提案しようか？</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">チャットで素早く計画作成 ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">こんにちは！</string>
+    <string name="assistant_welcome_subtitle">今日はどんなお手伝いをしましょうか？</string>
+    <string name="assistant_welcome_quick_title">今、何に使いましたか？</string>
+    <string name="assistant_welcome_quick_example">例：「牛肉麺 35k」</string>
+    <string name="assistant_welcome_manual_entry">手動で入力</string>
+    <string name="assistant_welcome_action_record">支出を記録</string>
+    <string name="assistant_welcome_action_spending">今月の支出</string>
+    <string name="assistant_welcome_action_plan">予算を作成</string>
+    <string name="assistant_welcome_action_meals">メニュー提案</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">最大 %1$d 文字 · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">項目名と金額を入力</string>
+    <string name="assistant_input_placeholder">アシスタントにメッセージ…</string>
+    <string name="assistant_input_voice_desc">音声で入力</string>
+    <string name="assistant_input_send_desc">送信</string>
+    <string name="assistant_chip_undo">修正を元に戻す</string>
+    <string name="assistant_chip_meal_suggestions">メニュー提案</string>
+    <string name="assistant_chip_restart">やり直す</string>
+    <string name="assistant_suggestion_spending_this_month">今月の支出</string>
+    <string name="assistant_suggestion_compare_last_month">先月と比較</string>
+    <string name="assistant_suggestion_lunch_35k">ランチ 35k</string>
+    <string name="assistant_suggestion_top_spending">一番多い支出は？</string>
+    <string name="assistant_suggestion_what_about_last_month">先月はどう？</string>
+    <string name="assistant_suggestion_what_about_this_month">今月はどう？</string>
+    <string name="assistant_suggestion_why_increased">なぜ増えたの？</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">20% 削減すると？</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">回答を報告</string>
+    <string name="assistant_message_options">オプション</string>
+    <string name="assistant_source_on_device">端末内</string>
+    <string name="assistant_source_cloud">Gemini · 端末内で計算</string>
+    <string name="assistant_source_detail_action">質問の処理方法を見る</string>
+    <string name="assistant_source_on_device_default_detail">この質問は端末内で処理されました。</string>
+    <string name="assistant_action_understood">了解しました</string>
+    <string name="assistant_thinking_cloud">Gemini が分析中…</string>
+    <string name="assistant_thinking_local">確認しています…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">最初の支出を記録</string>
+    <string name="assistant_summary_total_expense">総支出</string>
+    <string name="assistant_summary_total_income">総収入</string>
+    <string name="assistant_card_summary_period_count">%1$s · %2$d 件の取引</string>
+    <string name="assistant_card_no_data">データがありません。</string>
+    <string name="assistant_card_no_transactions">取引がまだありません。</string>
+    <string name="assistant_card_open_transaction">取引を開く</string>
+    <string name="assistant_card_comparison_no_previous">前期間のデータがありません</string>
+    <string name="assistant_card_comparison_unchanged">変化なし</string>
+    <string name="assistant_card_comparison_increased">%1$s 増加</string>
+    <string name="assistant_card_comparison_decreased">%1$s 減少</string>
+    <string name="assistant_draft_card_saved">収支帳に記録しました</string>
+    <string name="assistant_draft_card_pending_income">確認待ちの収入</string>
+    <string name="assistant_draft_card_pending_expense">確認待ちの支出</string>
+    <string name="assistant_draft_card_missing_amount">金額が未入力です</string>
+    <string name="assistant_draft_card_missing_category">カテゴリが未選択です</string>
+    <string name="assistant_draft_card_review_and_save">確認 &amp; 保存</string>
+    <string name="assistant_payment_cash">現金</string>
+    <string name="assistant_payment_bank_transfer">銀行振込</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">その他</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">収入 %1$s</string>
+    <string name="assistant_batch_summary_expense">支出 %1$s</string>
+    <string name="assistant_batch_remove_row_desc">%1$d 行目を削除</string>
+    <string name="assistant_batch_complete_row">%1$d 行目を補完</string>
+    <string name="assistant_batch_review_and_save">%1$d 件を確認 &amp; 保存</string>
+    <string name="assistant_batch_confirm_title">%1$d 件を収支帳に記録しますか？</string>
+    <string name="assistant_batch_save_all">すべて保存</string>
+    <string name="assistant_batch_review_again">見直す</string>
+    <string name="assistant_action_collapse">折りたたむ</string>
+    <string name="assistant_evidence_compare_count">%1$d 件の取引を参照</string>
+    <string name="assistant_evidence_showing_count">%1$d / %2$d 件を表示中。</string>
+    <string name="assistant_plan_month_year">%2$d年%1$d月</string>
+    <string name="assistant_plan_income_saving">収入 %1$s · 貯蓄 %2$s</string>
+    <string name="assistant_plan_daily_flexible">1日の自由予算</string>
+    <string name="assistant_plan_free_in_days">%2$d 日間で %1$s</string>
+    <string name="assistant_plan_dominant_warning">%1$s が予算の半分以上を占めています。単発の大きな支出が含まれる場合は、調整時に均等割りできます。</string>
+    <string name="assistant_plan_locked_fixed">固定済み · 固定費</string>
+    <string name="assistant_plan_recurring_3_months">3か月間安定した支出</string>
+    <string name="assistant_plan_applied">適用済み</string>
+    <string name="assistant_plan_existing">この期間の予算計画はすでに存在します。「予算」画面から調整してください。</string>
+    <string name="assistant_plan_adjust_and_apply">調整 &amp; 適用</string>
+    <string name="assistant_plan_dialog_title">来月の予算</string>
+    <string name="assistant_plan_over_budget">%1$s 超過</string>
+    <string name="assistant_plan_remaining">残り配分可能 %1$s</string>
+    <string name="assistant_plan_split_evenly">均等に配分</string>
+    <string name="assistant_plan_reset">リセット</string>
+    <string name="assistant_plan_field_fixed">%1$s · 固定</string>
+    <string name="assistant_plan_field_amount">%1$s (VND)</string>
+    <string name="assistant_action_apply">適用</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">複雑な質問に Gemini を使用しますか？</string>
+    <string name="assistant_consent_message">Gemini が必要な場合、アプリは現在の質問文のみを送信します。チャット履歴、カテゴリ一覧、取引データは端末内に留まります。フィルターが検知できる機密情報には限りがあるため、口座番号や電話番号などの個人情報は質問に含めないでください。</string>
+    <string name="assistant_consent_confirm">同意する</string>
+    <string name="assistant_consent_decline">端末内のみ使用</string>
+    <string name="assistant_draft_title_confirm">取引を確認</string>
+    <string name="assistant_draft_title_edit">取引を編集</string>
+    <string name="assistant_type_expense">支出</string>
+    <string name="assistant_type_income">収入</string>
+    <string name="assistant_draft_amount_label">金額</string>
+    <string name="assistant_draft_amount_error_empty">金額を入力してください。</string>
+    <string name="assistant_draft_amount_error_format">整数の金額を入力してください（例：68000 または 68.000 đ）。</string>
+    <string name="assistant_draft_amount_error_max_digits">金額は最大 %1$d 桁まで入力できます。</string>
+    <string name="assistant_draft_amount_error_range">金額は 0 より大きく %1$s 以下にしてください。</string>
+    <string name="assistant_draft_category_required">カテゴリを選択してください。</string>
+    <string name="assistant_draft_error_not_found">この取引は収支帳に存在しません。</string>
+    <string name="assistant_draft_error_save_failed">取引を保存できませんでした。もう一度お試しください。</string>
+    <string name="assistant_draft_select_category">カテゴリを選択</string>
+    <string name="assistant_draft_category_label">カテゴリ</string>
+    <string name="assistant_draft_no_categories">カテゴリがありません</string>
+    <string name="assistant_draft_note_label">メモ</string>
+    <string name="assistant_draft_payment_method_label">支払い方法</string>
+    <string name="assistant_draft_date_label">日付：%1$s</string>
+    <string name="assistant_action_cancel">キャンセル</string>
+    <string name="assistant_action_saving">保存中…</string>
+    <string name="assistant_action_update">更新</string>
+    <string name="assistant_action_save">保存</string>
+    <string name="assistant_action_save_changes">変更を保存</string>
+    <string name="assistant_discard_title">変更を破棄しますか？</string>
+    <string name="assistant_discard_message">この取引への変更はまだ保存されていません。</string>
+    <string name="assistant_discard_confirm">変更を破棄</string>
+    <string name="assistant_discard_keep_editing">編集を続ける</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">ベトナム風おこわ</string>
+    <string name="assistant_meal_banh_mi_trung">卵バインミー</string>
+    <string name="assistant_meal_banh_cuon">バインクオン（蒸し春巻き）</string>
+    <string name="assistant_meal_bun_thit_nuong">焼肉ブン（米麺）</string>
+    <string name="assistant_meal_com_ga">チキンライス</string>
+    <string name="assistant_meal_bun_bo">牛肉の米麺（ブンボー）</string>
+    <string name="assistant_meal_com_suon_trung">ポークリブ＆目玉焼きご飯</string>
+    <string name="assistant_meals_title">今日は何を食べる？</string>
+    <string name="assistant_meals_subtitle">1食あたり %1$s 以内</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">この予算に合うメニューがありません。もう少し高い予算を選んでみてください。</string>
+    <string name="assistant_meals_eaten_before">%1$s · 過去に記録あり</string>
+    <string name="assistant_meals_price_disclaimer">参考価格であり、店舗によって異なる場合があります。</string>
+    <string name="assistant_meals_record_action">これを記録する</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">端末内の収支帳データから集計</string>
+    <string name="assistant_quick_stats_section_statistics">統計</string>
+    <string name="assistant_quick_stats_section_comparison">比較</string>
+    <string name="assistant_quick_stats_section_history">履歴</string>
+    <string name="assistant_quick_stats_today_spending">今日はいくら使った？</string>
+    <string name="assistant_quick_stats_monthly_income">今月の収入はいくら？</string>
+    <string name="assistant_quick_stats_monthly_food_spending">今月の食費はいくら？</string>
+    <string name="assistant_quick_stats_top_categories">今月の支出トップ3カテゴリ</string>
+    <string name="assistant_quick_stats_month_comparison">今月と先月の比較</string>
+    <string name="assistant_quick_stats_recent_transactions">最近の取引 5 件</string>
+    <string name="assistant_quick_stats_week_spending">過去 7 日間の支出</string>
+    <string name="assistant_quick_stats_section_analysis_plan">分析 &amp; 計画</string>
+    <string name="assistant_quick_stats_net_cashflow">今月の純キャッシュフロー</string>
+    <string name="assistant_quick_stats_period_analysis">同期の支出分析</string>
+    <string name="assistant_quick_stats_unusual_spending">通常と異なる支出</string>
+    <string name="assistant_quick_stats_month_forecast">月末の予測</string>
+    <string name="assistant_quick_stats_recurring_spending">定期支出</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">今月の食費を 20% 減らすと？</string>
+    <string name="assistant_quick_stats_plan_next_month">来月の予算計画を立てる</string>
+    <string name="assistant_quick_stats_cloud_usage">本日の Gemini · %1$d/%2$d 回</string>
+    <string name="assistant_quick_stats_cloud_remaining">端末側残り %1$d 回 · エラー分を含む</string>
+    <string name="assistant_quick_stats_tokens_recorded">本日記録されたトークン：%1$d</string>
+    <string name="assistant_quick_stats_tokens_none">本日のトークン使用データはまだありません</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">複雑な質問に Gemini を使用</string>
+    <string name="assistant_quick_stats_share_label_toggle">このセッションの直前のタスクラベルを送信</string>
+    <string name="assistant_quick_stats_share_label_desc">この設定では「支出」や「予算作成」などのラベルのみを付与します。過去のメッセージや収支帳データは送信されません。</string>
+    <string name="assistant_quick_stats_use_cloud_desc">オンにすると、複雑な質問の分類に Gemini を利用します。送信前に個人情報を取り除いてください。</string>
+</resources>

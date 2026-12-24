@@ -48,11 +48,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.student_wallet.core.R
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.ui.motion.AnimatedMetricText
@@ -92,13 +94,13 @@ fun BalanceCard(
     val computedTrend = trendLabel ?: when {
         monthlyIncome > 0L && netMonthly >= 0L -> {
             val savedPct = ((netMonthly.toDouble() / monthlyIncome.toDouble()) * 100.0).roundToInt()
-            "+${MoneyFormatter.format(netMonthly, currency)} · giữ được $savedPct% tháng này"
+            stringResource(R.string.core_balance_trend_saved, MoneyFormatter.format(netMonthly, currency), savedPct)
         }
         monthlyIncome > 0L -> {
-            "Chi vượt thu ${MoneyFormatter.format(-netMonthly, currency)} tháng này"
+            stringResource(R.string.core_balance_trend_deficit, MoneyFormatter.format(-netMonthly, currency))
         }
         monthlyExpense > 0L -> {
-            "Đã chi ${MoneyFormatter.format(monthlyExpense, currency)} tháng này"
+            stringResource(R.string.core_balance_trend_spent, MoneyFormatter.format(monthlyExpense, currency))
         }
         else -> null
     }
@@ -240,7 +242,9 @@ fun BalanceCard(
                     ) { hidden ->
                         Icon(
                             imageVector = if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (hidden) "Hiện số dư" else "Ẩn số dư",
+                            contentDescription = stringResource(
+                                if (hidden) R.string.core_balance_show else R.string.core_balance_hide,
+                            ),
                             tint = Color.White.copy(alpha = 0.92f),
                             modifier = Modifier.size(18.dp),
                         )
@@ -269,7 +273,7 @@ fun BalanceCard(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = if (isHidden) "Đang ẩn chi tiết dòng tiền" else computedTrend,
+                        text = if (isHidden) stringResource(R.string.core_balance_hidden_trend) else computedTrend,
                         color = Color.White.copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
@@ -287,14 +291,14 @@ fun BalanceCard(
                 BalanceStatPill(
                     icon = Icons.Filled.ArrowDownward,
                     iconTint = Color(0xFF6EE7B7),
-                    label = "Thu nhập",
+                    label = stringResource(R.string.core_balance_income),
                     value = if (isHidden) "••••••" else MoneyFormatter.format(monthlyIncome, currency),
                     modifier = Modifier.weight(1f),
                 )
                 BalanceStatPill(
                     icon = Icons.Filled.ArrowUpward,
                     iconTint = Color(0xFFFCA5A5),
-                    label = "Chi tiêu",
+                    label = stringResource(R.string.core_balance_expense),
                     value = if (isHidden) "••••••" else MoneyFormatter.format(monthlyExpense, currency),
                     modifier = Modifier.weight(1f),
                 )

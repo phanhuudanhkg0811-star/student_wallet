@@ -1,5 +1,9 @@
 package com.example.student_wallet.core.ui.motion
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
@@ -9,6 +13,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +85,49 @@ object WalletMotion {
 }
 
 /**
+ * Observes Android's animator duration scale while the composable is alive.
+ * A system reduced-motion change therefore takes effect without recreating the screen.
+ */
+@Composable
+fun rememberReducedMotionEnabled(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    var reducedMotion by remember(resolver) {
+        mutableStateOf(
+            runCatching {
+                Settings.Global.getFloat(
+                    resolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                ) == 0f
+            }.getOrDefault(false),
+        )
+    }
+    DisposableEffect(resolver) {
+        fun updateScale() {
+            reducedMotion = runCatching {
+                Settings.Global.getFloat(
+                    resolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                ) == 0f
+            }.getOrDefault(false)
+        }
+
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = updateScale()
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        updateScale()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return reducedMotion
+}
+
+/**
  * Tactile spring scale press feedback + optional subtle haptic tick.
  * Works cleanly with Material ripple (`LocalIndication.current`).
  */
@@ -90,9 +140,10 @@ fun Modifier.pressScaleClickable(
 ): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotionEnabled()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) pressedScale else 1f,
-        animationSpec = WalletMotion.SnappySpring,
+        targetValue = if (reducedMotion) 1f else if (isPressed && enabled) pressedScale else 1f,
+        animationSpec = if (reducedMotion) snap() else WalletMotion.SnappySpring,
         label = "pressScale",
     )
     val haptic = LocalHapticFeedback.current
@@ -125,10 +176,15 @@ fun Modifier.shakeOnTrigger(
     val offset = remember { Animatable(0f) }
     val haptic = LocalHapticFeedback.current
     val amplitudePx = with(LocalDensity.current) { amplitudeDp.toPx() }
+    val reducedMotion = rememberReducedMotionEnabled()
 
-    LaunchedEffect(trigger) {
+    LaunchedEffect(trigger, reducedMotion) {
         if (trigger <= 0) return@LaunchedEffect
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (reducedMotion) {
+            offset.snapTo(0f)
+            return@LaunchedEffect
+        }
         val keyframes = listOf(1f, -1f, 0.72f, -0.72f, 0.42f, -0.24f, 0f)
         for (target in keyframes) {
             offset.animateTo(
@@ -150,12 +206,17 @@ fun Modifier.shakeOnTrigger(
 fun AnimatedEntrance(
     modifier: Modifier = Modifier,
     index: Int = 0,
+    reducedMotion: Boolean = rememberReducedMotionEnabled(),
     content: @Composable () -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
     val slideOffsetPx = with(LocalDensity.current) { 16.dp.toPx() }
 
     LaunchedEffect(Unit) {
+        if (reducedMotion) {
+            visible = true
+            return@LaunchedEffect
+        }
         val staggerDelay = (index.coerceAtMost(7) * 38L)
         if (staggerDelay > 0L) delay(staggerDelay)
         visible = true
@@ -163,12 +224,15 @@ fun AnimatedEntrance(
 
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = WalletMotion.DURATION_MEDIUM, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else tween(
+            durationMillis = WalletMotion.DURATION_MEDIUM,
+            easing = FastOutSlowInEasing,
+        ),
         label = "entranceAlpha",
     )
     val translationY by animateFloatAsState(
         targetValue = if (visible) 0f else slideOffsetPx,
-        animationSpec = WalletMotion.SmoothSpring,
+        animationSpec = if (reducedMotion) snap() else WalletMotion.SmoothSpring,
         label = "entranceSlideY",
     )
 

@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Navigation -->
+    <string name="assistant_title">AI 어시스턴트</string>
+    <string name="assistant_back">뒤로</string>
+    <string name="assistant_quick_stats_title">빠른 통계</string>
+    <string name="assistant_voice_prompt">질문이나 지출 내역을 말해 보세요</string>
+    <string name="assistant_voice_not_supported">이 기기는 음성 입력을 지원하지 않습니다</string>
+
+    <!-- Launcher & Mascot Check-in -->
+    <string name="assistant_launcher_budget_alert_fallback">예산 알림이 있습니다</string>
+    <string name="assistant_launcher_view_budget">예산 보기 →</string>
+    <string name="assistant_mascot_greeting_first_visit_title">반가워요! 👋</string>
+    <string name="assistant_mascot_greeting_first_visit_action">눌러서 빠르게 수지 기록하기</string>
+    <string name="assistant_mascot_greeting_morning_title">좋은 아침이에요! ☀️</string>
+    <string name="assistant_mascot_greeting_morning_action">모닝 커피 기록할까요?</string>
+    <string name="assistant_mascot_greeting_lunch_title">점심시간이에요! 🍜</string>
+    <string name="assistant_mascot_greeting_lunch_action">오늘 점심 뭐 먹을까요?</string>
+    <string name="assistant_mascot_greeting_afternoon_title">즐거운 오후 보내세요! ✨</string>
+    <string name="assistant_mascot_greeting_afternoon_action">저와 함께 지출을 기록해 봐요</string>
+    <string name="assistant_mascot_greeting_evening_title">오늘 저녁 뭐 먹을까요? 🍲</string>
+    <string name="assistant_mascot_greeting_evening_action">예산에 맞는 메뉴 추천</string>
+    <string name="assistant_mascot_greeting_night_title">아직 안 자고 있나요? 🌙</string>
+    <string name="assistant_mascot_greeting_night_action">오늘 지갑 정리해 볼까요</string>
+    <string name="assistant_mascot_checkin_bought_title">방금 뭐 샀나요? 👀</string>
+    <string name="assistant_mascot_checkin_bought_action">알려주면 바로 기록해 드릴게요</string>
+    <string name="assistant_mascot_checkin_wallet_ok_title">오늘 지갑 상태는 괜찮나요? 💚</string>
+    <string name="assistant_mascot_checkin_wallet_ok_action">지출 현황을 물어보세요</string>
+    <string name="assistant_mascot_checkin_meal_title">슬슬 배고프지 않나요? 🍜</string>
+    <string name="assistant_mascot_checkin_meal_action">예산에 딱 맞는 메뉴 추천</string>
+    <string name="assistant_mascot_checkin_streak_title">연속 기록 이어가요! 🔥</string>
+    <string name="assistant_mascot_checkin_streak_action">채팅으로 3초 빠른 기록</string>
+    <string name="assistant_mascot_checkin_plan_title">이번 달 예산을 정리해 볼까요?</string>
+    <string name="assistant_mascot_checkin_plan_action">제가 계산 도와드릴게요 ✨</string>
+    <string name="assistant_mascot_checkin_meal_now_title">식사 시간이에요! 🍱</string>
+    <string name="assistant_mascot_checkin_meal_now_action">맛있고 알뜰한 메뉴 추천</string>
+    <string name="assistant_mascot_checkin_bought_meal_title">식사 후 기록 잊지 마세요! ✍️</string>
+    <string name="assistant_mascot_checkin_bought_meal_action">말씀하시면 바로 적어 드릴게요</string>
+    <string name="assistant_mascot_checkin_wallet_meal_title">오늘 얼마 썼을까요?</string>
+    <string name="assistant_mascot_checkin_wallet_meal_action">지금 바로 지갑 확인하기</string>
+    <string name="assistant_mascot_checkin_budget_tip_title">이번 달 한도는 괜찮나요?</string>
+    <string name="assistant_mascot_checkin_budget_tip_action">절약 팁을 물어보세요 🎯</string>
+    <string name="assistant_mascot_checkin_budget_plan_title">예산 분배를 도와드릴까요?</string>
+    <string name="assistant_mascot_checkin_budget_plan_action">채팅으로 빠른 계획 세우기 ✨</string>
+
+    <!-- Welcome Screen -->
+    <string name="assistant_welcome_title">안녕하세요!</string>
+    <string name="assistant_welcome_subtitle">오늘 무엇을 도와드릴까요?</string>
+    <string name="assistant_welcome_quick_title">방금 무엇을 지출하셨나요?</string>
+    <string name="assistant_welcome_quick_example">예: “쌀국수 35k”</string>
+    <string name="assistant_welcome_manual_entry">직접 입력</string>
+    <string name="assistant_welcome_action_record">지출 기록</string>
+    <string name="assistant_welcome_action_spending">이번 달 지출</string>
+    <string name="assistant_welcome_action_plan">예산 세우기</string>
+    <string name="assistant_welcome_action_meals">메뉴 추천</string>
+
+    <!-- Input Bar & Suggestion Chips -->
+    <string name="assistant_input_max_chars">최대 %1$d자 · %2$d/%1$d</string>
+    <string name="assistant_input_placeholder_quick">항목 이름과 금액</string>
+    <string name="assistant_input_placeholder">어시스턴트에게 메시지 보내기…</string>
+    <string name="assistant_input_voice_desc">음성 입력</string>
+    <string name="assistant_input_send_desc">전송</string>
+    <string name="assistant_chip_undo">수정 취소</string>
+    <string name="assistant_chip_meal_suggestions">메뉴 추천</string>
+    <string name="assistant_chip_restart">다시 시작</string>
+    <string name="assistant_suggestion_spending_this_month">이번 달 지출</string>
+    <string name="assistant_suggestion_compare_last_month">지난달과 비교</string>
+    <string name="assistant_suggestion_lunch_35k">점심 35k</string>
+    <string name="assistant_suggestion_top_spending">가장 많이 쓴 곳은?</string>
+    <string name="assistant_suggestion_what_about_last_month">지난달은 어때?</string>
+    <string name="assistant_suggestion_what_about_this_month">이번 달은 어때?</string>
+    <string name="assistant_suggestion_why_increased">왜 늘었나요?</string>
+    <string name="assistant_suggestion_if_cut_20" formatted="false">20% 줄이면?</string>
+
+    <!-- Chat Bubble & Source Badge -->
+    <string name="assistant_message_report">답변 신고</string>
+    <string name="assistant_message_options">옵션</string>
+    <string name="assistant_source_on_device">기기 내 처리</string>
+    <string name="assistant_source_cloud">Gemini · 기기 내 계산</string>
+    <string name="assistant_source_detail_action">질문 처리 방식 보기</string>
+    <string name="assistant_source_on_device_default_detail">이 질문은 기기 내에서 처리되었습니다.</string>
+    <string name="assistant_action_understood">확인</string>
+    <string name="assistant_thinking_cloud">Gemini가 분석 중…</string>
+    <string name="assistant_thinking_local">확인하고 있어요…</string>
+
+    <!-- Answer Cards -->
+    <string name="assistant_card_record_first_expense">첫 지출 기록하기</string>
+    <string name="assistant_summary_total_expense">총 지출</string>
+    <string name="assistant_summary_total_income">총 수입</string>
+    <string name="assistant_card_summary_period_count">%1$s · 거래 %2$d건</string>
+    <string name="assistant_card_no_data">데이터가 없습니다.</string>
+    <string name="assistant_card_no_transactions">거래 내역이 없습니다.</string>
+    <string name="assistant_card_open_transaction">거래 열기</string>
+    <string name="assistant_card_comparison_no_previous">이전 기간 데이터가 없습니다</string>
+    <string name="assistant_card_comparison_unchanged">변동 없음</string>
+    <string name="assistant_card_comparison_increased">%1$s 증가</string>
+    <string name="assistant_card_comparison_decreased">%1$s 감소</string>
+    <string name="assistant_draft_card_saved">가계부에 저장됨</string>
+    <string name="assistant_draft_card_pending_income">확인 대기 중인 수입</string>
+    <string name="assistant_draft_card_pending_expense">확인 대기 중인 지출</string>
+    <string name="assistant_draft_card_missing_amount">금액 미입력</string>
+    <string name="assistant_draft_card_missing_category">카테고리 미선택</string>
+    <string name="assistant_draft_card_review_and_save">확인 &amp; 저장</string>
+    <string name="assistant_payment_cash">현금</string>
+    <string name="assistant_payment_bank_transfer">계좌이체</string>
+    <string name="assistant_payment_momo">MoMo</string>
+    <string name="assistant_payment_other">기타</string>
+
+    <!-- Conversation Cards (Batch, Evidence, Plan) -->
+    <string name="assistant_batch_summary_income">수입 %1$s</string>
+    <string name="assistant_batch_summary_expense">지출 %1$s</string>
+    <string name="assistant_batch_remove_row_desc">%1$d번째 줄 제거</string>
+    <string name="assistant_batch_complete_row">%1$d번째 줄 보완</string>
+    <string name="assistant_batch_review_and_save">%1$d건 확인 &amp; 저장</string>
+    <string name="assistant_batch_confirm_title">%1$d건을 가계부에 기록할까요?</string>
+    <string name="assistant_batch_save_all">모두 저장</string>
+    <string name="assistant_batch_review_again">다시 보기</string>
+    <string name="assistant_action_collapse">접기</string>
+    <string name="assistant_evidence_compare_count">거래 %1$d건 대조</string>
+    <string name="assistant_evidence_showing_count">%1$d / %2$d건 표시 중.</string>
+    <string name="assistant_plan_month_year">%2$d년 %1$d월</string>
+    <string name="assistant_plan_income_saving">수입 %1$s · 저축 %2$s</string>
+    <string name="assistant_plan_daily_flexible">하루 자유 예산</string>
+    <string name="assistant_plan_free_in_days">%2$d일 동안 %1$s</string>
+    <string name="assistant_plan_dominant_warning">%1$s 항목이 예산의 절반 이상을 차지합니다. 일회성 지출이 있다면 조정 시 균등 분배할 수 있습니다.</string>
+    <string name="assistant_plan_locked_fixed">고정됨 · 고정 지출</string>
+    <string name="assistant_plan_recurring_3_months">3개월간 안정적인 지출</string>
+    <string name="assistant_plan_applied">적용 완료</string>
+    <string name="assistant_plan_existing">이 기간의 계획이 이미 있습니다. 예산 탭에서 조정해 주세요.</string>
+    <string name="assistant_plan_adjust_and_apply">조정 &amp; 적용</string>
+    <string name="assistant_plan_dialog_title">다음 달 예산</string>
+    <string name="assistant_plan_over_budget">%1$s 초과</string>
+    <string name="assistant_plan_remaining">남은 배분 가능액 %1$s</string>
+    <string name="assistant_plan_split_evenly">균등 분배</string>
+    <string name="assistant_plan_reset">초기화</string>
+    <string name="assistant_plan_field_fixed">%1$s · 고정</string>
+    <string name="assistant_plan_field_amount">%1$s (VND)</string>
+    <string name="assistant_action_apply">적용</string>
+
+    <!-- Dialogs & Draft Transaction Sheet -->
+    <string name="assistant_consent_title">복잡한 질문에 Gemini를 사용할까요?</string>
+    <string name="assistant_consent_message">Gemini가 필요한 경우 현재 질문 내용만 전송됩니다. 대화 기록, 카테고리 목록, 거래 내역은 기기에 보관됩니다. 필터는 일부 민감 정보만 감지하므로 계좌번호, 전화번호 등 개인정보는 질문에서 제외해 주세요.</string>
+    <string name="assistant_consent_confirm">동의</string>
+    <string name="assistant_consent_decline">기기 내 기능만 사용</string>
+    <string name="assistant_draft_title_confirm">거래 확인</string>
+    <string name="assistant_draft_title_edit">거래 수정</string>
+    <string name="assistant_type_expense">지출</string>
+    <string name="assistant_type_income">수입</string>
+    <string name="assistant_draft_amount_label">금액</string>
+    <string name="assistant_draft_amount_error_empty">금액을 입력해 주세요.</string>
+    <string name="assistant_draft_amount_error_format">정수 금액을 입력해 주세요 (예: 68000 또는 68.000 đ).</string>
+    <string name="assistant_draft_amount_error_max_digits">금액은 최대 %1$d자리까지 입력할 수 있습니다.</string>
+    <string name="assistant_draft_amount_error_range">금액은 0보다 크고 %1$s 이하여야 합니다.</string>
+    <string name="assistant_draft_category_required">카테고리를 선택해 주세요.</string>
+    <string name="assistant_draft_error_not_found">가계부에 해당 거래가 더 이상 존재하지 않습니다.</string>
+    <string name="assistant_draft_error_save_failed">거래를 저장하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="assistant_draft_select_category">카테고리 선택</string>
+    <string name="assistant_draft_category_label">카테고리</string>
+    <string name="assistant_draft_no_categories">카테고리가 없습니다</string>
+    <string name="assistant_draft_note_label">메모</string>
+    <string name="assistant_draft_payment_method_label">결제 수단</string>
+    <string name="assistant_draft_date_label">날짜: %1$s</string>
+    <string name="assistant_action_cancel">취소</string>
+    <string name="assistant_action_saving">저장 중…</string>
+    <string name="assistant_action_update">업데이트</string>
+    <string name="assistant_action_save">저장</string>
+    <string name="assistant_action_save_changes">변경 사항 저장</string>
+    <string name="assistant_discard_title">변경 사항을 버릴까요?</string>
+    <string name="assistant_discard_message">이 거래의 변경 사항이 아직 저장되지 않았습니다.</string>
+    <string name="assistant_discard_confirm">변경 사항 버리기</string>
+    <string name="assistant_discard_keep_editing">계속 수정</string>
+
+    <!-- Meal Suggestions Sheet -->
+    <string name="assistant_meal_xoi_man">베트남식 찹쌀밥</string>
+    <string name="assistant_meal_banh_mi_trung">계란 반미</string>
+    <string name="assistant_meal_banh_cuon">반꾸온 (쌀전병)</string>
+    <string name="assistant_meal_bun_thit_nuong">구운 돼지고기 쌀국수</string>
+    <string name="assistant_meal_com_ga">치킨 라이스</string>
+    <string name="assistant_meal_bun_bo">소고기 쌀국수 (분보)</string>
+    <string name="assistant_meal_com_suon_trung">돼지갈비 계란 덮밥</string>
+    <string name="assistant_meals_title">오늘 뭐 먹을까요?</string>
+    <string name="assistant_meals_subtitle">한 끼 %1$s 이내</string>
+    <string name="assistant_meals_budget_chip_k">%1$dk</string>
+    <string name="assistant_meals_empty">이 예산에 맞는 메뉴가 없습니다. 조금 더 높은 금액을 선택해 보세요.</string>
+    <string name="assistant_meals_eaten_before">%1$s · 먹어봄</string>
+    <string name="assistant_meals_price_disclaimer">참고 가격이며 매장마다 다를 수 있습니다.</string>
+    <string name="assistant_meals_record_action">이 항목 기록</string>
+
+    <!-- Quick Stats Sheet -->
+    <string name="assistant_quick_stats_subtitle">기기 내 가계부 거래 기준 계산</string>
+    <string name="assistant_quick_stats_section_statistics">통계</string>
+    <string name="assistant_quick_stats_section_comparison">비교</string>
+    <string name="assistant_quick_stats_section_history">기록</string>
+    <string name="assistant_quick_stats_today_spending">오늘 얼마 썼나요?</string>
+    <string name="assistant_quick_stats_monthly_income">이번 달 수입은 얼마인가요?</string>
+    <string name="assistant_quick_stats_monthly_food_spending">이번 달 식비는 얼마인가요?</string>
+    <string name="assistant_quick_stats_top_categories">이번 달 지출 상위 3개 카테고리</string>
+    <string name="assistant_quick_stats_month_comparison">이번 달 vs 지난달</string>
+    <string name="assistant_quick_stats_recent_transactions">최근 거래 5건</string>
+    <string name="assistant_quick_stats_week_spending">최근 7일 지출</string>
+    <string name="assistant_quick_stats_section_analysis_plan">분석 &amp; 계획</string>
+    <string name="assistant_quick_stats_net_cashflow">이번 달 순 현금흐름</string>
+    <string name="assistant_quick_stats_period_analysis">동기 지출 분석</string>
+    <string name="assistant_quick_stats_unusual_spending">이례적 지출</string>
+    <string name="assistant_quick_stats_month_forecast">월말 예상</string>
+    <string name="assistant_quick_stats_recurring_spending">정기 지출</string>
+    <string name="assistant_quick_stats_cut_food_20" formatted="false">이번 달 식비를 20% 줄이면?</string>
+    <string name="assistant_quick_stats_plan_next_month">다음 달 예산 계획 세우기</string>
+    <string name="assistant_quick_stats_cloud_usage">오늘 Gemini 사용 · %1$d/%2$d회</string>
+    <string name="assistant_quick_stats_cloud_remaining">기기 잔여 %1$d회 · 오류 횟수 포함</string>
+    <string name="assistant_quick_stats_tokens_recorded">오늘 기록된 토큰 %1$d개</string>
+    <string name="assistant_quick_stats_tokens_none">오늘 기록된 토큰 데이터가 없습니다</string>
+    <string name="assistant_quick_stats_use_cloud_toggle">복잡한 질문에 Gemini 사용</string>
+    <string name="assistant_quick_stats_share_label_toggle">이 세션의 이전 작업 라벨 함께 전송</string>
+    <string name="assistant_quick_stats_share_label_desc">이 옵션은 ‘지출’ 또는 ‘예산 계획’ 같은 작업 라벨만 함께 전달합니다. 이전 메시지나 가계부 데이터는 전송되지 않습니다.</string>
+    <string name="assistant_quick_stats_use_cloud_desc">켜면 복잡한 질문 분류를 위해 Gemini로 전송됩니다. 전송 전 개인정보를 제거해 주세요.</string>
+</resources>

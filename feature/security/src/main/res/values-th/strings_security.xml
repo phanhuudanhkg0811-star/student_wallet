@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">การตั้งค่า &amp; ความปลอดภัย</string>
+    <string name="security_subtitle">ปรับแต่งหน้าตา สกุลเงิน และส่งออกรายงานส่วนตัว</string>
+    <string name="security_appearance_section">หน้าตา &amp; การแสดงผล</string>
+    <string name="security_currency_section">สกุลเงิน</string>
+    <string name="security_applock_section">ล็อกแอป &amp; ไบโอเมตริก</string>
+    <string name="security_export_section">ส่งออกรายงานส่วนตัว</string>
+    <string name="security_backup_section">สำรอง &amp; กู้คืนข้อมูล (.wallet)</string>
+    <string name="security_backup_create">สำรองข้อมูล (.wallet)</string>
+    <string name="security_backup_restore">กู้คืน</string>
+    <string name="security_recovery_required_title">ต้องกู้คืนข้อมูลกระเป๋า</string>
+    <string name="security_recovery_required_message">การกู้คืนครั้งก่อนยังไม่เสร็จสมบูรณ์ ข้อมูลกระเป๋าเดิมยังคงเก็บไว้อย่างปลอดภัยในเครื่อง</string>
+    <string name="security_recovery_retry">กู้คืนกระเป๋าเดิม</string>
+    <string name="security_setting_theme">ธีม</string>
+    <string name="security_setting_currency">สกุลเงิน</string>
+    <string name="security_setting_dynamic_color">สีแบบไดนามิก</string>
+    <string name="security_setting_language">ภาษา</string>
+    <string name="security_setting_biometric">การล็อกด้วยไบโอเมตริก</string>
+    <string name="security_setting_auto_lock">เวลาล็อกอัตโนมัติ</string>
+    <string name="security_setting_save_failed">ไม่สามารถบันทึก%1$sได้ ระบบยังคงใช้ค่าเดิมที่บันทึกไว้ โปรดลองอีกครั้ง</string>
+    <string name="security_widget_section">วิดเจ็ตหน้าจอหลัก (Widget)</string>
+    <string name="security_widget_label">StudentWallet · ยอดเงิน &amp; จดเร็ว</string>
+    <string name="security_widget_description">ดูยอดเงิน รายจ่ายวันนี้ แจ้งเตือนงบประมาณ (2x2, 4x1, 4x2) และจดรายการได้ทันที</string>
+    <string name="security_widget_loading_hint">กำลังโหลดยอดเงิน…</string>
+    <string name="security_widget_pin_action">ปักหมุด Widget</string>
+    <string name="security_widget_quick_add_test">ลอง Quick Add</string>
+    <string name="security_roadmap_section">วินัยทางการเงิน</string>
+    <string name="security_save_file">บันทึกลงเครื่อง</string>
+    <string name="security_share_file">แชร์</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">ย้อนกลับ</string>
+    <string name="security_cancel">ยกเลิก</string>
+    <string name="security_close">ปิด</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">ตั้งค่า</string>
+    <string name="security_page_category_colors">หมวดหมู่</string>
+    <string name="security_page_lock">ล็อกแอป</string>
+    <string name="security_page_backup">สำรอง &amp; กู้คืน</string>
+    <string name="security_page_widget">Widget &amp; จดเร็ว</string>
+    <string name="security_page_appearance">ปรับแต่งหน้าตา</string>
+    <string name="security_page_language">ภาษา</string>
+    <string name="security_page_export">ส่งออกรายงาน</string>
+
+    <string name="security_menu_personal_wallet">กระเป๋าส่วนตัว</string>
+    <string name="security_menu_stored_on_device">เก็บข้อมูลในเครื่อง</string>
+    <string name="security_menu_group_appearance">หน้าตาแอป</string>
+    <string name="security_menu_dark_mode">โหมดมืด</string>
+    <string name="security_menu_dark_mode_subtitle">ใช้กับทั้งแอป</string>
+    <string name="security_menu_appearance_subtitle">ธีมตามเครื่องและสีระบบ</string>
+    <string name="security_menu_language_subtitle">เลือกภาษาแสดงผล (10 ภาษา)</string>
+    <string name="security_menu_category_subtitle">เพิ่มหมวดหมู่และปรับสี</string>
+    <string name="security_menu_group_finance">การเงิน</string>
+    <string name="security_menu_export_subtitle">ดาวน์โหลดรายงานรายการ</string>
+    <string name="security_menu_currency_title">สกุลเงินที่แสดง</string>
+    <string name="security_menu_currency_example">ตัวอย่าง: %1$s</string>
+    <string name="security_menu_audit_title">บันทึกวินัยการเงิน</string>
+    <string name="security_menu_audit_subtitle">คะแนนวินัยและกิจกรรม</string>
+    <string name="security_menu_group_security">ความปลอดภัย &amp; เครื่องมือ</string>
+    <string name="security_menu_lock_subtitle">PIN 6 หลักและไบโอเมตริก</string>
+    <string name="security_menu_backup_subtitle">ไฟล์กระเป๋าที่เข้ารหัส</string>
+    <string name="security_menu_widget_subtitle">ยอดเงินบนหน้าจอหลัก</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">หลายภาษา</string>
+    <string name="security_language_hero_title">เลือกภาษาของแอป</string>
+    <string name="security_language_hero_description">การเปลี่ยนแปลงจะมีผลทันทีกับทั้งหน้าจอแอปและ Widget</string>
+    <string name="security_language_system_current">ภาษาเครื่องปัจจุบัน: %1$s</string>
+    <string name="security_language_list_header">ภาษาที่รองรับ (%1$d)</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">ปรับแต่งส่วนตัว</string>
+    <string name="security_appearance_hero_title">กระเป๋าในสไตล์คุณ</string>
+    <string name="security_appearance_hero_description">เลือกโหมดสว่าง โหมดมืด หรือสีตามระบบ</string>
+    <string name="security_theme_system">ตามเครื่อง</string>
+    <string name="security_theme_light">สว่าง</string>
+    <string name="security_theme_dark">มืด</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">ใช้ชุดสีตามวอลเปเปอร์บน Android 12+</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">รายงานส่วนตัว</string>
+    <string name="security_export_hero_description">เลือกช่วงเวลาเพื่อบันทึกหรือแชร์รายการของคุณ</string>
+    <string name="security_export_period_label">ช่วงเวลา</string>
+    <string name="security_export_period_this_month">เดือนนี้</string>
+    <string name="security_export_period_last_month">เดือนที่แล้ว</string>
+    <string name="security_export_period_all_time">ทั้งหมด</string>
+    <string name="security_export_stat_transactions">รายการ</string>
+    <string name="security_export_stat_income">รายรับรวม</string>
+    <string name="security_export_stat_expense">รายจ่ายรวม</string>
+    <string name="security_export_format_label">รูปแบบไฟล์</string>
+    <string name="security_export_empty_hint">ยังไม่มีรายการในช่วงเวลาที่เลือก แต่คุณยังสามารถส่งออกรายงานเปล่าได้</string>
+    <string name="security_widget_pin_unsupported">ตัวเปิดแอปไม่รองรับการปักหมุดอัตโนมัติ แตะค้างที่หน้าจอหลัก → Widget → StudentWallet</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">ความปลอดภัยของอุปกรณ์</string>
+    <string name="security_lock_hero_title_on">เปิดใช้งานล็อกด้วย PIN แล้ว</string>
+    <string name="security_lock_hero_title_off">ปกป้องกระเป๋าด้วย PIN</string>
+    <string name="security_lock_hero_desc_on">จัดการไบโอเมตริกและเวลาล็อกอัตโนมัติ</string>
+    <string name="security_lock_hero_desc_off">ตั้งรหัส PIN 6 หลักเพื่อปกป้องยอดเงินและประวัติรายการ</string>
+    <string name="security_lock_pin_title">ล็อกด้วยรหัส PIN 6 หลัก</string>
+    <string name="security_lock_pin_desc_on">ปกป้องด้วย PBKDF2 &amp; Android Keystore</string>
+    <string name="security_lock_pin_desc_off">เปิดเพื่อปกป้องยอดเงินและประวัติรายการ</string>
+    <string name="security_lock_biometric_title">ปลดล็อกด้วยไบโอเมตริก</string>
+    <string name="security_lock_biometric_available">ลายนิ้วมือหรือใบหน้าผ่าน BiometricPrompt</string>
+    <string name="security_lock_biometric_not_enrolled">ยังไม่ได้ตั้งค่าลายนิ้วมือหรือใบหน้าบนอุปกรณ์</string>
+    <string name="security_lock_biometric_unavailable">อุปกรณ์นี้ไม่รองรับฮาร์ดแวร์ไบโอเมตริก</string>
+    <string name="security_lock_biometric_enroll_action">ตั้งค่าลายนิ้วมือบนอุปกรณ์</string>
+    <string name="security_lock_auto_label">ล็อกอัตโนมัติเมื่อพับแอป</string>
+    <string name="security_lock_timeout_immediate">ทันที</string>
+    <string name="security_lock_timeout_30s">30 วินาที</string>
+    <string name="security_lock_timeout_1m">1 นาที</string>
+    <string name="security_lock_change_pin">เปลี่ยนรหัส PIN</string>
+    <string name="security_lock_now">ล็อกทันที</string>
+
+    <string name="security_biometric_prompt_title">ปลดล็อก StudentWallet</string>
+    <string name="security_biometric_prompt_subtitle">ยืนยันตัวตนด้วยไบโอเมตริกเพื่อดำเนินการต่อ</string>
+    <string name="security_biometric_prompt_negative">ใช้รหัส PIN</string>
+    <string name="security_lock_screen_title">กระเป๋าถูกล็อกอยู่</string>
+    <string name="security_lock_screen_desc">กรอกรหัส PIN 6 หลักเพื่อดำเนินการต่อ</string>
+    <string name="security_lock_pin_incorrect">รหัส PIN ไม่ถูกต้อง (เหลืออีก %1$d ครั้ง)</string>
+    <string name="security_lock_keystore_corrupted">คีย์ความปลอดภัยของอุปกรณ์เปลี่ยนไป โปรดตั้งรหัส PIN ใหม่</string>
+    <string name="security_lock_retry_after">ลองอีกครั้งใน %1$d วินาที</string>
+    <string name="security_lock_verifying">กำลังตรวจสอบรหัส PIN…</string>
+    <string name="security_lock_reset_action">รีเซ็ตการล็อกแอป</string>
+    <string name="security_pin_biometric_cd">ปลดล็อกด้วยลายนิ้วมือ</string>
+    <string name="security_pin_backspace_cd">ลบตัวเลข</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">ปิดล็อกด้วย PIN 6 หลัก</string>
+    <string name="security_pin_disable_subtitle">กรอกรหัส PIN ปัจจุบันเพื่อยืนยันการปิดล็อก</string>
+    <string name="security_pin_change_title">เปลี่ยนรหัส PIN 6 หลัก</string>
+    <string name="security_pin_change_step1">ขั้นตอน 1/3 · กรอกรหัส PIN ปัจจุบัน</string>
+    <string name="security_pin_enter_new_title">ตั้งรหัส PIN ใหม่</string>
+    <string name="security_pin_enter_new_step_change">ขั้นตอน 2/3 · กรอกรหัส PIN 6 หลัก</string>
+    <string name="security_pin_enter_new_step_create">ขั้นตอน 1/2 · กรอกรหัส PIN 6 หลัก</string>
+    <string name="security_pin_confirm_title">ยืนยันรหัส PIN</string>
+    <string name="security_pin_confirm_step_change">ขั้นตอน 3/3 · กรอกรหัส PIN ใหม่อีกครั้ง</string>
+    <string name="security_pin_confirm_step_create">ขั้นตอน 2/2 · กรอกรหัส PIN ใหม่อีกครั้ง</string>
+    <string name="security_pin_mismatch">รหัส PIN ไม่ตรงกัน โปรดลองอีกครั้ง</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">ปกป้องข้อมูลกระเป๋าของคุณ</string>
+    <string name="security_backup_hero_desc">บันทึกรายการ การตั้งค่า และรูปใบเสร็จไว้ในไฟล์เข้ารหัสเดียว</string>
+    <string name="security_backup_wallet_data_title">ข้อมูลในกระเป๋า</string>
+    <string name="security_backup_wallet_data_desc">มี %1$d รายการพร้อมสำรอง ใช้รหัสผ่านของไฟล์ .wallet เมื่อต้องการกู้คืน</string>
+    <string name="security_backup_processing">กำลังดำเนินการ…</string>
+    <string name="security_backup_create_btn">สร้างไฟล์สำรอง</string>
+    <string name="security_backup_restore_btn">กู้คืนจากไฟล์ .wallet</string>
+    <string name="security_backup_pass_too_short">รหัสผ่านสำรองต้องมีอย่างน้อย %1$d ตัวอักษร</string>
+    <string name="security_backup_pass_mismatch">รหัสผ่านยืนยันไม่ตรงกัน</string>
+    <string name="security_backup_create_hero_label">ไฟล์สำรองเข้ารหัส</string>
+    <string name="security_backup_create_hero_title">ตั้งรหัสผ่านไฟล์ .wallet</string>
+    <string name="security_backup_create_hero_desc">โปรดจำรหัสผ่านนี้ไว้เพื่อใช้เปิดไฟล์ตอนกู้คืน</string>
+    <string name="security_backup_pass_label">รหัสผ่านสำรอง (&gt;= 6 ตัวอักษร)</string>
+    <string name="security_backup_pass_confirm_label">ยืนยันรหัสผ่าน</string>
+    <string name="security_backup_restore_step1_label">ขั้นตอน 1/2</string>
+    <string name="security_backup_restore_step1_title">ตรวจสอบไฟล์สำรอง</string>
+    <string name="security_backup_restore_step1_desc">กรอกรหัสผ่านเพื่อถอดรหัสและดูตัวอย่างข้อมูล</string>
+    <string name="security_backup_selected_file">ไฟล์ที่เลือก: %1$s</string>
+    <string name="security_backup_restore_pass_label">รหัสผ่านไฟล์สำรอง</string>
+    <string name="security_backup_restore_pass_too_short">โปรดกรอกรหัสผ่านอย่างน้อย %1$d ตัวอักษร</string>
+    <string name="security_backup_inspect_btn">ตรวจสอบ &amp; ดูตัวอย่าง</string>
+    <string name="security_backup_unknown_time">ไม่ทราบเวลา</string>
+    <string name="security_backup_restore_step2_title">ขั้นตอน 2/2 · ตัวอย่างไฟล์สำรอง</string>
+    <string name="security_backup_verified_title">ยืนยันแล้วด้วย AES-256 &amp; SHA-256</string>
+    <string name="security_backup_verified_checksum">Checksum: %1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">ไฟล์</string>
+    <string name="security_backup_info_created">วันที่สร้าง</string>
+    <string name="security_backup_info_transactions">รายการ</string>
+    <string name="security_backup_info_transactions_val">%1$d รายการ</string>
+    <string name="security_backup_info_categories">หมวดหมู่</string>
+    <string name="security_backup_info_categories_val">%1$d หมวดหมู่</string>
+    <string name="security_backup_info_receipts">รูปใบเสร็จ</string>
+    <string name="security_backup_info_receipts_val">%1$d รูป</string>
+    <string name="security_backup_info_settings">การตั้งค่าที่แนบมา</string>
+    <string name="security_backup_restore_warning">การยืนยันกู้คืนจะแทนที่ข้อมูลรายการ หมวดหมู่ รูปใบเสร็จ และธีม/สกุลเงินปัจจุบันทั้งหมด รหัส PIN บนเครื่องจะไม่ถูกเปลี่ยน</string>
+    <string name="security_backup_confirm_restore_btn">ยืนยันการกู้คืน</string>
+    <string name="security_backup_hide_pass">ซ่อนรหัสผ่าน</string>
+    <string name="security_backup_show_pass">แสดงรหัสผ่าน</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">เขียวหยก</string>
+    <string name="security_cat_swatch_blue">น้ำเงิน</string>
+    <string name="security_cat_swatch_amber">เหลืองอำพัน</string>
+    <string name="security_cat_swatch_clay">ดินเผา</string>
+    <string name="security_cat_add_btn">เพิ่มหมวดหมู่</string>
+    <string name="security_cat_save_error">ไม่สามารถบันทึกสีหมวดหมู่ได้ โปรดลองอีกครั้ง</string>
+    <string name="security_cat_color_for">สีสำหรับ %1$s</string>
+    <string name="security_cat_name_label">ชื่อหมวดหมู่</string>
+    <string name="security_cat_type_expense">รายจ่าย</string>
+    <string name="security_cat_type_income">รายรับ</string>
+    <string name="security_cat_new_color_label">สีหมวดหมู่ใหม่</string>
+    <string name="security_cat_create_error">ไม่สามารถสร้างหมวดหมู่ได้ โปรดลองอีกครั้ง</string>
+    <string name="security_cat_save_btn">บันทึกหมวดหมู่</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">หน้าจอหลัก Android</string>
+    <string name="security_widget_hero_title">กระเป๋าเงินบน Widget</string>
+    <string name="security_widget_hero_desc">ดูยอดเงินและจดรายการด่วนได้จากหน้าจอหลักทันที</string>
+    <string name="security_widget_preview_title">ตัวอย่างการแสดงผลด้วยยอดจำลอง</string>
+    <string name="security_widget_balance_short">ยอดเงิน</string>
+    <string name="security_widget_quick_add_cd">จดด่วน</string>
+    <string name="security_widget_spent_today_sample">วันนี้ · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">งบรายเดือน · 42%%</string>
+    <string name="security_widget_tap_plus_hint">แตะปุ่ม + เพื่อเปิดหน้าต่างจดรายการด่วน</string>
+    <string name="security_widget_pin_btn">ปักหมุด Widget ที่หน้าจอหลัก</string>
+    <string name="security_widget_today_prefix">วันนี้: %1$s</string>
+    <string name="security_widget_add_short">+ เพิ่ม</string>
+    <string name="security_widget_available_balance">ยอดเงินที่ใช้ได้</string>
+    <string name="security_widget_quick_spend">+ จดจ่ายเร็ว</string>
+    <string name="security_widget_spent_today_label">ใช้จ่ายวันนี้</string>
+    <string name="security_widget_month_reference">เดือนนี้ / อ้างอิง</string>
+    <string name="security_widget_month_limit">เดือนนี้ / วงเงิน</string>
+    <string name="security_widget_status_ok">ปลอดภัย</string>
+    <string name="security_widget_status_warn">ใกล้ถึงวงเงิน</string>
+    <string name="security_widget_status_bad">เกินงบแล้ว</string>
+    <string name="security_quickadd_saved_toast">บันทึก %1$s แล้ว · อัปเดต Widget แล้ว</string>
+    <string name="security_quickadd_header">จดด่วนลงกระเป๋า</string>
+    <string name="security_quickadd_expense">รายจ่าย</string>
+    <string name="security_quickadd_income">รายรับ</string>
+    <string name="security_quickadd_amount_label">จำนวนเงิน (%1$s)</string>
+    <string name="security_quickadd_amount_placeholder">เช่น 35000</string>
+    <string name="security_quickadd_category">หมวดหมู่</string>
+    <string name="security_quickadd_note_label">บันทึกสั้นๆ (ไม่บังคับ)</string>
+    <string name="security_quickadd_save_btn">บันทึกรายการ</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">เดือนก่อนหน้า</string>
+    <string name="security_audit_next_month">เดือนถัดไป</string>
+    <string name="security_audit_month_format">เดือน %1$s/%2$d</string>
+    <string name="security_audit_sample_toggle">ดูข้อมูลตัวอย่าง</string>
+    <string name="security_audit_score_label">คะแนนวินัยการเงิน</string>
+    <string name="security_audit_breakdown_title">คะแนนรายด้าน</string>
+    <string name="security_audit_score_savings">สมดุลรายรับ-รายจ่าย</string>
+    <string name="security_audit_score_consistency">ความสม่ำเสมอในการจด</string>
+    <string name="security_audit_score_stability">ความสม่ำเสมอของรายจ่าย</string>
+    <string name="security_audit_score_streak">สถิติจดต่อเนื่อง</string>
+    <string name="security_audit_points_format">%1$d / %2$d คะแนน</string>
+    <string name="security_audit_heatmap_title">กิจกรรมรายจ่าย · 12 สัปดาห์</string>
+    <string name="security_audit_day_detail_header">วันที่ %1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">จ่าย: %1$s · รับ: %2$s (%3$d รายการ)</string>
+    <string name="security_audit_day_hint">แตะที่ช่องวันใดก็ได้บนกราฟเพื่อดูรายละเอียดรายรับ-รายจ่าย</string>
+    <string name="security_audit_metrics_title">สถิติวินัยประจำเดือน</string>
+    <string name="security_audit_no_spend_days">วันไม่ใช้จ่าย (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d วัน</string>
+    <string name="security_audit_longest_streak">จดต่อเนื่องยาวสุด</string>
+    <string name="security_audit_savings_rate">อัตราการออม</string>
+    <string name="security_audit_avg_active_day">เฉลี่ยวันที่มีรายจ่าย</string>
+    <string name="security_audit_day_mon">จ.</string>
+    <string name="security_audit_day_tue">อ.</string>
+    <string name="security_audit_day_wed">พ.</string>
+    <string name="security_audit_day_thu">พฤ.</string>
+    <string name="security_audit_day_fri">ศ.</string>
+    <string name="security_audit_day_sat">ส.</string>
+    <string name="security_audit_day_sun">อา.</string>
+    <string name="security_audit_heat_none">ไม่ใช้จ่าย</string>
+    <string name="security_audit_heat_low">น้อย</string>
+    <string name="security_audit_heat_medium">ปานกลาง</string>
+    <string name="security_audit_heat_high">สูง</string>
+    <string name="security_audit_heat_peak">พุ่งสูง</string>
+    <string name="security_audit_grade_no_data">ยังไม่มีข้อมูล</string>
+    <string name="security_audit_grade_excellent">วินัยดีเยี่ยม</string>
+    <string name="security_audit_grade_good">วินัยดี</string>
+    <string name="security_audit_grade_fair">ควรระวัง</string>
+    <string name="security_audit_grade_needs_improvement">เตือนการใช้จ่าย</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">บัญชีและโปรไฟล์</string>
+    <string name="security_menu_account_signed_out_subtitle">ยังไม่เข้าสู่ระบบ · แตะเพื่อเข้าสู่ระบบและสร้างโปรไฟล์</string>
+    <string name="security_account_close">ปิด</string>
+    <string name="security_account_hero_label">บัญชีเชื่อมต่อ (ไม่บังคับ)</string>
+    <string name="security_account_hero_title">เข้าสู่ระบบและข้อมูลส่วนตัว</string>
+    <string name="security_account_hero_desc">เข้าสู่ระบบเพื่อสร้างโปรไฟล์นักศึกษา ตั้งค่าบัญชีรับเงิน VietQR และจัดการกลุ่มเชื่อมต่อ กระเป๋าส่วนตัวของคุณยังคงทำงานแบบออฟไลน์ได้ 100%</string>
+    <string name="security_account_google_btn">ดำเนินการต่อด้วย Google (OpenID)</string>
+    <string name="security_account_google_ready_hint">เข้าสู่ระบบแตะเดียวด้วยบัญชี Google (OpenID Connect)</string>
+    <string name="security_account_google_setup_hint">แตะเพื่อตรวจสอบการตั้งค่า Google OpenID ของเซิร์ฟเวอร์</string>
+    <string name="security_account_google_not_configured">ยังไม่ได้ตั้งค่า GOOGLE_WEB_CLIENT_ID ใน server/.env (ดู server/README.md)</string>
+    <string name="security_account_or_email">หรือใช้อีเมล</string>
+    <string name="security_account_login_tab">เข้าสู่ระบบ</string>
+    <string name="security_account_register_tab">สมัครสมาชิก</string>
+    <string name="security_account_display_name">ชื่อ-นามสกุล / ชื่อที่แสดง</string>
+    <string name="security_account_email_label">อีเมล (Gmail)</string>
+    <string name="security_account_password_label">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</string>
+    <string name="security_account_server_section">เซิร์ฟเวอร์ซิงก์กลุ่ม</string>
+    <string name="security_account_server_url_label">ที่อยู่เซิร์ฟเวอร์</string>
+    <string name="security_account_server_online">เซิร์ฟเวอร์พร้อมใช้งาน</string>
+    <string name="security_account_server_offline">เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</string>
+    <string name="security_account_server_hint">Emulator: http://10.0.2.2:3000 · มือถือจริง: IP Wi-Fi ของคอมพิวเตอร์</string>
+    <string name="security_account_test_server">ทดสอบ</string>
+    <string name="security_account_enable_push_prompt">เปิดการแจ้งเตือน Remote Push สำหรับกลุ่มเชื่อมต่อ</string>
+    <string name="security_account_enable_short">เปิด</string>
+    <string name="security_account_personal_info_title">ข้อมูลส่วนตัว</string>
+    <string name="security_account_phone_label">เบอร์โทรศัพท์ (ไม่บังคับ)</string>
+    <string name="security_account_school_label">มหาวิทยาลัย / คณะ (ไม่บังคับ)</string>
+    <string name="security_account_school_placeholder">เช่น HCMUS — วิทยาการคอมพิวเตอร์</string>
+    <string name="security_account_student_id_label">รหัสนักศึกษา (ไม่บังคับ)</string>
+    <string name="security_account_bio_label">แนะนำตัวสั้นๆ (ไม่บังคับ)</string>
+    <string name="security_account_bank_section_title">บัญชีธนาคาร VietQR</string>
+    <string name="security_account_bank_section_desc">ใช้สร้างรหัส VietQR อัตโนมัติเมื่อสมาชิกในกลุ่มเคลียร์ยอดให้คุณ</string>
+    <string name="security_account_bank_label">ธนาคาร (NAPAS)</string>
+    <string name="security_account_bank_number_label">เลขที่บัญชี</string>
+    <string name="security_account_bank_holder_label">ชื่อบัญชี (ภาษาอังกฤษ)</string>
+    <string name="security_account_save_profile_btn">บันทึกข้อมูลส่วนตัวและ VietQR</string>
+    <string name="security_account_logout_btn">ออกจากระบบ</string>
+</resources>

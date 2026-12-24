@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +76,7 @@ import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.security.R
 import com.example.student_wallet.feature.security.ui.WalletFeatureHero
 import com.example.student_wallet.feature.security.ui.WalletHeroMint
 import com.example.student_wallet.feature.security.ui.WalletPageHeader
@@ -88,7 +90,15 @@ import org.koin.compose.viewmodel.koinViewModel
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-private val dayAxisLabels = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+private val dayAxisLabelRes = listOf(
+    R.string.security_audit_day_mon,
+    R.string.security_audit_day_tue,
+    R.string.security_audit_day_wed,
+    R.string.security_audit_day_thu,
+    R.string.security_audit_day_fri,
+    R.string.security_audit_day_sat,
+    R.string.security_audit_day_sun,
+)
 private val fullDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private const val WEEK_REVEAL_DELAY_MS = 34
 private const val WEEK_REVEAL_DURATION_MS = 290
@@ -126,7 +136,7 @@ internal fun AuditJournalContent(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { WalletPageHeader("Nhật ký tài chính", onBack) },
+        topBar = { WalletPageHeader(stringResource(R.string.security_menu_audit_title), onBack) },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -199,7 +209,7 @@ private fun MonthSelectorCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WalletSettingsIconButton(Icons.Filled.ChevronLeft, "Tháng trước", onClick = onPreviousMonth)
+            WalletSettingsIconButton(Icons.Filled.ChevronLeft, stringResource(R.string.security_audit_prev_month), onClick = onPreviousMonth)
             AnimatedContent(
                 targetState = month,
                 modifier = Modifier.weight(1f),
@@ -215,7 +225,11 @@ private fun MonthSelectorCard(
                 label = "auditMonthLabel",
             ) { targetMonth ->
                 Text(
-                    text = "Tháng ${targetMonth.monthValue.toString().padStart(2, '0')}/${targetMonth.year}",
+                    text = stringResource(
+                        R.string.security_audit_month_format,
+                        targetMonth.monthValue.toString().padStart(2, '0'),
+                        targetMonth.year,
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -223,7 +237,7 @@ private fun MonthSelectorCard(
             }
             WalletSettingsIconButton(
                 Icons.Filled.ChevronRight,
-                "Tháng sau",
+                stringResource(R.string.security_audit_next_month),
                 onClick = onNextMonth,
                 enabled = canGoNext,
             )
@@ -236,7 +250,7 @@ private fun MonthSelectorCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Xem dữ liệu mẫu minh họa",
+                text = stringResource(R.string.security_audit_sample_toggle),
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -249,8 +263,8 @@ private fun MonthSelectorCard(
 @Composable
 private fun FinancialScoreCard(summary: MonthlyAuditSummary) {
     WalletFeatureHero(
-        label = "Điểm kỷ luật",
-        title = summary.grade.label,
+        label = stringResource(R.string.security_audit_score_label),
+        title = localizedAuditGrade(summary.grade),
         description = summary.insightText,
         emphasized = true,
     ) {
@@ -281,11 +295,11 @@ private fun ScoreBreakdownCard(summary: MonthlyAuditSummary) {
     }
 
     WalletSettingsCard {
-        Text("Điểm thành phần", style = MaterialTheme.typography.titleMedium)
-        BreakdownRow("Cân đối thu chi", summary.breakdown.savingsScore, 40, scoreColor)
-        BreakdownRow("Ghi chép đều đặn", summary.breakdown.consistencyScore, 30, scoreColor)
-        BreakdownRow("Chi tiêu ổn định", summary.breakdown.stabilityScore, 20, scoreColor)
-        BreakdownRow("Chuỗi ngày liên tiếp", summary.breakdown.streakScore, 10, scoreColor)
+        Text(stringResource(R.string.security_audit_breakdown_title), style = MaterialTheme.typography.titleMedium)
+        BreakdownRow(stringResource(R.string.security_audit_score_savings), summary.breakdown.savingsScore, 40, scoreColor)
+        BreakdownRow(stringResource(R.string.security_audit_score_consistency), summary.breakdown.consistencyScore, 30, scoreColor)
+        BreakdownRow(stringResource(R.string.security_audit_score_stability), summary.breakdown.stabilityScore, 20, scoreColor)
+        BreakdownRow(stringResource(R.string.security_audit_score_streak), summary.breakdown.streakScore, 10, scoreColor)
     }
 }
 
@@ -313,7 +327,7 @@ private fun BreakdownRow(
         ) {
             Text(text = label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                text = "$points / $maxPoints đ",
+                text = stringResource(R.string.security_audit_points_format, points, maxPoints),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -342,7 +356,7 @@ private fun HeatmapCalendarCard(
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     WalletSettingsCard(modifier = Modifier.animateContentSize(animationSpec = tween(260))) {
-        Text("Hoạt động chi tiêu · 12 tuần", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.security_audit_heatmap_title), style = MaterialTheme.typography.titleMedium)
         key(summary.month, useSampleData) {
             HeatmapGrid(summary.heatmapWeeks, selectedCell, darkTheme, onSelectCell)
         }
@@ -364,7 +378,7 @@ private fun HeatmapCalendarCard(
                             .background(heatCellColor(level, darkTheme)),
                     )
                     Text(
-                        text = level.label,
+                        text = localizedHeatLevel(level),
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -389,12 +403,21 @@ private fun HeatmapCalendarCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "Ngày ${currentCell.date.format(fullDateFormatter)} · ${currentCell.level.label}",
+                            text = stringResource(
+                                R.string.security_audit_day_detail_header,
+                                currentCell.date.format(fullDateFormatter),
+                                localizedHeatLevel(currentCell.level),
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Chi: ${MoneyFormatter.format(currentCell.expenseAmount, currency)} · Thu: ${MoneyFormatter.format(currentCell.incomeAmount, currency)} (${currentCell.transactionCount} GD)",
+                            text = stringResource(
+                                R.string.security_audit_day_detail_body,
+                                MoneyFormatter.format(currentCell.expenseAmount, currency),
+                                MoneyFormatter.format(currentCell.incomeAmount, currency),
+                                currentCell.transactionCount,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -402,7 +425,7 @@ private fun HeatmapCalendarCard(
                 }
             } else {
                 Text(
-                    text = "Chạm vào bất kỳ ô ngày nào trên biểu đồ để xem chi tiết Thu/Chi.",
+                    text = stringResource(R.string.security_audit_day_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -430,9 +453,9 @@ private fun HeatmapGrid(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            dayAxisLabels.forEach { day ->
+            dayAxisLabelRes.forEach { dayRes ->
                 Box(Modifier.height(18.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(day, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(dayRes), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -480,6 +503,7 @@ private fun HeatmapCell(
     val shape = RoundedCornerShape(4.dp)
     val selectedBorder = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface) else null
 
+    val levelText = localizedHeatLevel(cell.level)
     Surface(
         shape = shape,
         color = Color.Transparent,
@@ -488,7 +512,7 @@ private fun HeatmapCell(
             .fillMaxWidth()
             .height(18.dp)
             .semantics {
-                contentDescription = "${cell.date.format(fullDateFormatter)}, ${cell.level.label}"
+                contentDescription = "${cell.date.format(fullDateFormatter)}, $levelText"
                 this.selected = selected
             }
             .graphicsLayer {
@@ -511,19 +535,19 @@ private fun MonthlyMetricsCard(
     val finance = MaterialTheme.financeColors
 
     WalletSettingsCard {
-        Text("Thống kê kỷ luật trong tháng", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.security_audit_metrics_title), style = MaterialTheme.typography.titleMedium)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricBox(
-                label = "Tổng thu",
+                label = stringResource(R.string.security_export_stat_income),
                 value = MoneyFormatter.format(summary.totalIncome, currency),
                 valueColor = finance.income,
                 modifier = Modifier.weight(1f),
             )
             MetricBox(
-                label = "Tổng chi",
+                label = stringResource(R.string.security_export_stat_expense),
                 value = MoneyFormatter.format(summary.totalExpense, currency),
                 valueColor = finance.expense,
                 modifier = Modifier.weight(1f),
@@ -534,14 +558,14 @@ private fun MonthlyMetricsCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricBox(
-                label = "Ngày không chi (No-Spend)",
-                value = "${summary.noSpendDaysCount} ngày",
+                label = stringResource(R.string.security_audit_no_spend_days),
+                value = stringResource(R.string.security_audit_days_count, summary.noSpendDaysCount),
                 valueColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
             MetricBox(
-                label = "Chuỗi ghi chép dài nhất",
-                value = "${summary.longestLoggingStreak} ngày",
+                label = stringResource(R.string.security_audit_longest_streak),
+                value = stringResource(R.string.security_audit_days_count, summary.longestLoggingStreak),
                 valueColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -551,19 +575,37 @@ private fun MonthlyMetricsCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricBox(
-                label = "Tỷ lệ tiết kiệm",
+                label = stringResource(R.string.security_audit_savings_rate),
                 value = "${summary.savingsRatePercent}%",
                 valueColor = if (summary.savingsRatePercent >= 20) finance.income else finance.budgetWarn,
                 modifier = Modifier.weight(1f),
             )
             MetricBox(
-                label = "TB ngày có chi",
+                label = stringResource(R.string.security_audit_avg_active_day),
                 value = MoneyFormatter.format(summary.averageActiveDayExpense, currency),
                 valueColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+@Composable
+private fun localizedHeatLevel(level: HeatLevel): String = when (level) {
+    HeatLevel.NONE -> stringResource(R.string.security_audit_heat_none)
+    HeatLevel.LOW -> stringResource(R.string.security_audit_heat_low)
+    HeatLevel.MEDIUM -> stringResource(R.string.security_audit_heat_medium)
+    HeatLevel.HIGH -> stringResource(R.string.security_audit_heat_high)
+    HeatLevel.PEAK -> stringResource(R.string.security_audit_heat_peak)
+}
+
+@Composable
+private fun localizedAuditGrade(grade: AuditGrade): String = when (grade) {
+    AuditGrade.NO_DATA -> stringResource(R.string.security_audit_grade_no_data)
+    AuditGrade.EXCELLENT -> stringResource(R.string.security_audit_grade_excellent)
+    AuditGrade.GOOD -> stringResource(R.string.security_audit_grade_good)
+    AuditGrade.FAIR -> stringResource(R.string.security_audit_grade_fair)
+    AuditGrade.NEEDS_IMPROVEMENT -> stringResource(R.string.security_audit_grade_needs_improvement)
 }
 
 @Composable

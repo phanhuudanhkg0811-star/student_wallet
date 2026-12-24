@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">ย้อนกลับ</string>
+    <string name="scanner_cd_collapse">ยุบ</string>
+    <string name="scanner_cd_expand">ขยาย</string>
+    <string name="scanner_cd_selected">เลือกแล้ว</string>
+    <string name="scanner_cd_hide_account">ซ่อนเลขบัญชี</string>
+    <string name="scanner_cd_show_account">แสดงเลขบัญชี 10 วินาที</string>
+    <string name="scanner_cd_copy_field">คัดลอก %1$s</string>
+    <string name="scanner_action_close">ปิด</string>
+    <string name="scanner_action_cancel">ยกเลิก</string>
+    <string name="scanner_action_select">เลือก</string>
+    <string name="scanner_action_confirm">ยืนยัน</string>
+    <string name="scanner_action_done">เสร็จสิ้น</string>
+    <string name="scanner_action_edit">แก้ไข</string>
+    <string name="scanner_action_delete">ลบ</string>
+    <string name="scanner_action_retry">ลองใหม่</string>
+    <string name="scanner_action_undo">เลิกทำ</string>
+    <string name="scanner_action_view_image">ดูรูป</string>
+    <string name="scanner_action_view_original_image">ดูรูปต้นฉบับ</string>
+    <string name="scanner_action_pick_image">เลือกรูป</string>
+    <string name="scanner_action_pick_existing_image">เลือกรูปที่มีอยู่</string>
+    <string name="scanner_action_save_transaction">บันทึกรายการ</string>
+    <string name="scanner_action_saving">กำลังบันทึก…</string>
+    <string name="scanner_label_value">%1$s: %2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">ละทิ้งฉบับร่าง?</string>
+    <string name="scanner_discard_draft_message">การแก้ไขที่คุณเพิ่งกรอกจะหายไป</string>
+    <string name="scanner_discard_draft_confirm">ละทิ้ง</string>
+    <string name="scanner_discard_draft_keep">แก้ไขต่อ</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">บันทึกเข้ารายการแล้ว\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">อนุญาตใช้กล้อง</string>
+    <string name="scanner_camera_open_settings">เปิดการตั้งค่าแอป</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">สแกนใบเสร็จ &amp; QR</string>
+    <string name="scanner_hub_qr_desc">บันทึกรายการจากรหัส VietQR หรือ MoMo</string>
+    <string name="scanner_hub_library_count">บันทึกไว้บนเครื่อง %1$d รูป</string>
+    <string name="scanner_hub_library_desc">ดูใบเสร็จและสลิปย้อนหลัง</string>
+    <string name="scanner_hub_debt_desc">สร้าง VietQR และติดตามยอดเงินที่ได้รับ</string>
+    <string name="scanner_hero_title">จากใบเสร็จ\nสู่รายการบัญชี</string>
+    <string name="scanner_hero_subtitle">ถ่ายภาพ ตรวจสอบ และบันทึก</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">ถ่ายรูปใบเสร็จ</string>
+    <string name="scanner_capture_camera_rationale">แอปต้องใช้สิทธิ์กล้องเพื่อถ่ายรูปใบเสร็จ คุณยังสามารถเลือกรูปที่มีอยู่จากคลังภาพได้</string>
+    <string name="scanner_capture_camera_unavailable">ไม่สามารถเปิดกล้องบนอุปกรณ์นี้ได้ กรุณาเลือกรูปใบเสร็จจากคลังภาพ</string>
+    <string name="scanner_capture_capturing">กำลังถ่ายภาพ…</string>
+    <string name="scanner_capture_importing">กำลังเปิดรูป…</string>
+    <string name="scanner_capture_cd_gallery">เลือกรูปจากคลังภาพ</string>
+    <string name="scanner_capture_gallery_short">คลังภาพ</string>
+    <string name="scanner_capture_cd_shutter">ถ่ายภาพ</string>
+    <string name="scanner_capture_cd_auto_capture">ถ่ายอัตโนมัติเมื่อภาพคมชัด</string>
+    <string name="scanner_capture_auto_short">ถ่ายอัตโนมัติ</string>
+    <string name="scanner_capture_guide_frame">วางใบเสร็จให้อยู่ในกรอบ</string>
+    <string name="scanner_capture_guide_sharp">ภาพคมชัดแล้ว</string>
+    <string name="scanner_capture_guide_tap_focus">แตะที่ใบเสร็จเพื่อโฟกัส</string>
+    <string name="scanner_capture_guide_paused">หยุดการถ่ายอัตโนมัติชั่วคราว</string>
+    <string name="scanner_capture_guide_show_text">เลื่อนส่วนที่มีตัวอักษรเข้ากรอบหรือกดถ่ายเอง</string>
+    <string name="scanner_capture_guide_blurry">ถือเครื่องให้นิ่งหรือแตะเพื่อโฟกัส</string>
+    <string name="scanner_capture_guide_stabilizing">กรุณาถือเครื่องให้นิ่ง…</string>
+    <string name="scanner_capture_guide_ready">ภาพคมชัดพร้อมถ่าย</string>
+    <string name="scanner_capture_rearm_auto">เปิดถ่ายอัตโนมัติอีกครั้ง</string>
+    <string name="scanner_capture_flash_off">แฟลช: ปิด</string>
+    <string name="scanner_capture_flash_auto">แฟลช: อัตโนมัติ</string>
+    <string name="scanner_capture_flash_on">แฟลช: เปิด</string>
+    <string name="scanner_capture_torch">ไฟฉาย</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">จำนวนเงินที่บันทึก</string>
+    <string name="scanner_form_amount_placeholder">กรอกจำนวนเงิน (VND)</string>
+    <string name="scanner_form_cd_edit_amount">แก้ไขจำนวนเงิน</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">รูปต้นฉบับ · %1$s</string>
+    <string name="scanner_form_reading_amount">กำลังอ่านจำนวนเงิน…</string>
+    <string name="scanner_form_type_expense">รายจ่าย</string>
+    <string name="scanner_form_type_income">รายรับ</string>
+    <string name="scanner_form_category">หมวดหมู่</string>
+    <string name="scanner_form_category_required">หมวดหมู่ (จำเป็น)</string>
+    <string name="scanner_form_category_placeholder">เลือกหมวดหมู่</string>
+    <string name="scanner_form_no_categories">ยังไม่มีหมวดหมู่สำหรับรายการประเภทนี้</string>
+    <string name="scanner_form_note">โน้ต</string>
+    <string name="scanner_form_date">วันที่</string>
+    <string name="scanner_form_payment">การชำระเงิน</string>
+    <string name="scanner_form_payment_method_title">วิธีชำระเงิน</string>
+    <string name="scanner_payment_cash">เงินสด</string>
+    <string name="scanner_payment_bank_transfer">โอนเงิน</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">อื่นๆ</string>
+    <string name="scanner_error_invalid_amount">กรอกจำนวนเต็มตั้งแต่ 1 ถึง 999,000,000 VND สามารถใช้เครื่องหมายคั่นหลักพันได้</string>
+    <string name="scanner_error_missing_category">กรุณาเลือกหมวดหมู่</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">ธนาคาร</string>
+    <string name="scanner_field_account_number">เลขที่บัญชี</string>
+    <string name="scanner_field_account_holder">ชื่อบัญชี</string>
+    <string name="scanner_field_amount">จำนวนเงิน</string>
+    <string name="scanner_field_content">รายละเอียด</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">ทวงหนี้ด้วย QR</string>
+    <string name="scanner_debt_account_title">บัญชีรับเงิน</string>
+    <string name="scanner_debt_new_request_title">คำขอรับชำระใหม่</string>
+    <string name="scanner_debt_detail_paid_title">รายการที่ได้รับแล้ว</string>
+    <string name="scanner_debt_detail_unpaid_title">รหัสรับเงิน</string>
+    <string name="scanner_debt_copied">คัดลอกแล้ว: %1$s</string>
+    <string name="scanner_debt_load_failed">ไม่สามารถโหลดรายการทวงหนี้ได้</string>
+    <string name="scanner_debt_unpaid_heading">ยอดรอรับ</string>
+    <string name="scanner_debt_paid_total">ได้รับแล้ว %1$s</string>
+    <string name="scanner_debt_account_unset">ยังไม่ได้ตั้งค่า</string>
+    <string name="scanner_debt_unknown_bank">ธนาคาร %1$s</string>
+    <string name="scanner_debt_action_setup">ตั้งค่า</string>
+    <string name="scanner_debt_action_setup_account">ตั้งค่าบัญชีรับเงิน</string>
+    <string name="scanner_debt_action_new_request">สร้างคำขอรับชำระ</string>
+    <string name="scanner_debt_tab_unpaid">รอรับ (%1$d)</string>
+    <string name="scanner_debt_tab_paid">ได้รับแล้ว (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">ไม่มีรายการที่รอรับเงิน</string>
+    <string name="scanner_debt_empty_paid">ยังไม่มีรายการที่ได้รับเงิน</string>
+    <string name="scanner_debt_created_date">สร้างเมื่อ %1$s</string>
+    <string name="scanner_debt_paid_date">ได้รับเมื่อ %1$s</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · มีสลิป</string>
+    <string name="scanner_debt_recovery_category">รับคืนเงินยืม</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">ได้รับแล้ว</string>
+    <string name="scanner_debt_status_unpaid">รอรับ</string>
+    <string name="scanner_debt_cd_options">ตัวเลือกคำขอ</string>
+    <string name="scanner_debt_action_change_receipt">เปลี่ยนรูป</string>
+    <string name="scanner_debt_action_remove_receipt">ลบรูปออก</string>
+    <string name="scanner_debt_action_delete_request">ลบคำขอ</string>
+    <string name="scanner_debt_qr_error">ไม่สามารถสร้างรหัส QR จากข้อมูลที่บันทึกไว้ได้</string>
+    <string name="scanner_debt_cd_enlarge_qr">ขยายรหัส QR</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">รหัสรับเงินจาก %1$s</string>
+    <string name="scanner_debt_cd_vietqr_receive">รหัส VietQR สำหรับรับเงิน</string>
+    <string name="scanner_debt_transfer_details">ข้อมูลการโอนเงิน</string>
+    <string name="scanner_debt_no_qr_content">รหัส QR นี้ไม่ได้ระบุบันทึกช่วยจำ</string>
+    <string name="scanner_debt_receipt_section_title">สลิปการโอนเงิน</string>
+    <string name="scanner_debt_receipt_load_error">ไม่สามารถเปิดรูปสลิปได้</string>
+    <string name="scanner_debt_cd_receipt_image">รูปสลิปการโอนเงิน</string>
+    <string name="scanner_debt_action_view_receipt">ดูสลิป</string>
+    <string name="scanner_debt_action_attach_receipt">แนบรูปสลิป</string>
+    <string name="scanner_debt_cd_receipt_enlarged">รูปสลิปแบบขยาย</string>
+    <string name="scanner_debt_delete_title">ลบคำขอนี้?</string>
+    <string name="scanner_debt_delete_message_base">ลบรายการ %1$s ของ %2$s การดำเนินการนี้ไม่สามารถย้อนกลับได้</string>
+    <string name="scanner_debt_delete_message_picture">รูปสลิปที่แนบไว้จะถูกลบไปด้วย</string>
+    <string name="scanner_debt_delete_message_wallet">รายการในกระเป๋าเงินจะยังคงอยู่</string>
+    <string name="scanner_debt_remove_receipt_title">ลบรูปสลิป?</string>
+    <string name="scanner_debt_remove_receipt_message">รูปภาพจะถูกลบออกจากแอป แต่รูปต้นฉบับในคลังภาพจะยังคงอยู่</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">ธนาคาร: %1$s</string>
+    <string name="scanner_debt_choose_bank">เลือกธนาคาร</string>
+    <string name="scanner_debt_account_max_length">สูงสุด %1$d ตัวอักษร</string>
+    <string name="scanner_debt_holder_name_label">ชื่อเจ้าของบัญชี</string>
+    <string name="scanner_debt_in_qr_preview">ในรหัส QR: %1$s</string>
+    <string name="scanner_debt_account_edit_note">คำขอที่สร้างไว้ก่อนหน้าจะยังคงใช้ข้อมูลบัญชีเดิม ณ เวลาที่สร้าง</string>
+    <string name="scanner_debt_save_account">บันทึกบัญชี</string>
+    <string name="scanner_debt_search_bank">ค้นหาธนาคาร</string>
+    <string name="scanner_debt_bank_not_found">ไม่พบธนาคารที่ค้นหา</string>
+    <string name="scanner_debt_receiving_into">รับเข้า %1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">ชื่อผู้ค้างชำระ</string>
+    <string name="scanner_debt_amount_label">จำนวนเงิน (VND)</string>
+    <string name="scanner_debt_transfer_content_label">บันทึกช่วยจำการโอน</string>
+    <string name="scanner_debt_qr_content_empty_hint">รหัส QR จะไม่ใส่บันทึกช่วยจำการโอน</string>
+    <string name="scanner_debt_qr_content_preview">ในรหัส QR: %1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">ในรหัส QR: %1$s (%2$d/%3$d, ตัดให้สั้นลง)</string>
+    <string name="scanner_debt_create_qr">สร้างรหัส VietQR</string>
+    <string name="scanner_debt_error_missing_bank">กรุณาเลือกธนาคาร</string>
+    <string name="scanner_debt_error_invalid_account">เลขที่บัญชีต้องมีตัวเลขหรือตัวอักษรภาษาอังกฤษ 4 ถึง 19 ตัว</string>
+    <string name="scanner_debt_error_missing_holder">กรุณากรอกชื่อเจ้าของบัญชี</string>
+    <string name="scanner_debt_error_missing_debtor">กรุณากรอกชื่อผู้ค้างชำระ</string>
+    <string name="scanner_debt_error_invalid_amount">จำนวนเงินต้องมากกว่า 0 และไม่เกิน 999,999,999,999 VND</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">ยืนยันเฉพาะสถานะว่าได้รับแล้ว ไม่ได้บันทึกเข้ากระเป๋าเงิน</string>
+    <string name="scanner_debt_wallet_tx_missing">ไม่พบรายการในกระเป๋าเงิน กรุณาตรวจสอบรายการหรือยกเลิกการยืนยันเพื่อกลับเป็น รอรับ</string>
+    <string name="scanner_debt_wallet_tx_deleting">รายการกำลังรอการลบในกระเป๋าเงิน กรุณารอให้กระบวนการเสร็จสิ้น</string>
+    <string name="scanner_debt_wallet_recorded_with_category">บันทึกเข้ากระเป๋าเงินแล้ว · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">รายการนี้ถูกแก้ไขในกระเป๋าเงินแล้ว</string>
+    <string name="scanner_debt_action_view_tx">ดูรายการ</string>
+    <string name="scanner_debt_wallet_tx_title">รายการในกระเป๋าเงิน</string>
+    <string name="scanner_debt_action_undo_confirm">ยกเลิกการยืนยัน</string>
+    <string name="scanner_debt_action_mark_paid">ทำเครื่องหมายว่าได้รับเงินแล้ว</string>
+    <string name="scanner_debt_undo_confirm_title">ยกเลิกการยืนยัน?</string>
+    <string name="scanner_debt_mark_paid_title">ยืนยันว่าได้รับเงินแล้ว?</string>
+    <string name="scanner_debt_undo_blocked_changed">รายการถูกแก้ไขหรือกำลังรอลบ กรุณาตรวจสอบและจัดการในกระเป๋าเงินก่อนยกเลิกการยืนยัน</string>
+    <string name="scanner_debt_undo_with_wallet">ลบรายรับนี้ออกจากกระเป๋าเงินและเปลี่ยนสถานะคำขอกลับเป็น รอรับ โดยยังคงเก็บสลิปไว้</string>
+    <string name="scanner_debt_undo_without_wallet">เปลี่ยนสถานะคำขอกลับเป็น รอรับ ยอดเงินในกระเป๋าเงินจะไม่เปลี่ยนแปลง</string>
+    <string name="scanner_debt_confirm_check_bank">กรุณาตรวจสอบว่าเงินเข้าบัญชีธนาคารเรียบร้อยแล้วก่อนกดยืนยัน</string>
+    <string name="scanner_debt_record_in_wallet">บันทึกเข้ากระเป๋าเงิน</string>
+    <string name="scanner_debt_over_limit_note">เกินวงเงิน %1$s ต่อรายการ จะบันทึกเฉพาะสถานะว่าได้รับแล้ว</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s ยอดนี้จะถูกนับรวมในรายรับทั้งหมด</string>
+    <string name="scanner_debt_status_only_note">เปลี่ยนเฉพาะสถานะ ยอดเงินในกระเป๋าเงินจะไม่เปลี่ยนแปลง</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">คลังใบเสร็จ</string>
+    <string name="scanner_library_selected_count">เลือกแล้ว %1$d</string>
+    <string name="scanner_library_cd_select_all">เลือกทั้งหมด</string>
+    <string name="scanner_library_cd_share">แชร์รูปภาพ</string>
+    <string name="scanner_library_share_clip_label">รูปภาพที่เลือก</string>
+    <string name="scanner_library_share_failed">ไม่สามารถแชร์รูปภาพที่เลือกได้</string>
+    <string name="scanner_library_cd_delete_selected">ลบรูปภาพที่เลือก</string>
+    <string name="scanner_library_cd_add">เพิ่มใบเสร็จ</string>
+    <string name="scanner_library_cd_search">ค้นหารูปภาพ</string>
+    <string name="scanner_library_search_placeholder">ชื่อร้าน ผู้จ่าย โน้ต…</string>
+    <string name="scanner_library_cd_search_field">ค้นหาในคลัง</string>
+    <string name="scanner_library_cd_clear_search">ล้างคำค้นหา</string>
+    <string name="scanner_library_filter_all">ทั้งหมด</string>
+    <string name="scanner_library_filter_purchases">ใบเสร็จ</string>
+    <string name="scanner_library_filter_repayments">สลิป</string>
+    <string name="scanner_library_empty_search">ไม่พบรูปภาพที่ตรงกัน</string>
+    <string name="scanner_library_empty_repayments">ยังไม่มีสลิปคืนเงิน</string>
+    <string name="scanner_library_empty_purchases">ยังไม่มีใบเสร็จ</string>
+    <string name="scanner_library_view_all">ดูรูปทั้งหมด</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d รูป\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1 รูป\u0020\u0020·\u0020\u0020กดค้างเพื่อแชร์หรือลบ</string>
+    <string name="scanner_library_multi_hint">%1$d รูป\u0020\u0020·\u0020\u0020กดค้างเพื่อเลือกหลายรูป</string>
+    <string name="scanner_library_cd_grid_view">มุมมองตาราง</string>
+    <string name="scanner_library_cd_list_view">มุมมองรายการ</string>
+    <string name="scanner_library_month_header">เดือน %1$d/%2$d\u0020\u0020·\u0020\u0020%3$d รูป</string>
+    <string name="scanner_library_cd_deselect_image">ยกเลิกการเลือกรูป</string>
+    <string name="scanner_library_cd_image_date">%1$s วันที่ %2$s</string>
+    <string name="scanner_library_cd_broken_image">ไม่สามารถเปิดรูปได้</string>
+    <string name="scanner_library_receipt_photo">รูปใบเสร็จ</string>
+    <string name="scanner_library_repayment_receipt">สลิปคืนเงิน</string>
+    <string name="scanner_library_no_amount">ยังไม่ระบุยอด</string>
+    <string name="scanner_library_request_count">%1$d รายการ</string>
+    <string name="scanner_library_unlinked">ยังไม่เชื่อมกับรายการ</string>
+    <string name="scanner_library_awaiting_payment">รอรับเงิน</string>
+    <string name="scanner_library_load_failed_title">ไม่สามารถโหลดคลังรูปภาพได้</string>
+    <string name="scanner_library_empty_title">ยังไม่มีรูปใบเสร็จ</string>
+    <string name="scanner_library_empty_desc">รูปใบเสร็จและสลิปที่บันทึกไว้จะแสดงที่นี่</string>
+    <string name="scanner_library_empty_action">ถ่ายใบเสร็จใบแรก</string>
+    <string name="scanner_library_delete_linked_tx">%1$d รายการ</string>
+    <string name="scanner_library_delete_linked_debt">%1$d คำขอรับชำระ</string>
+    <string name="scanner_library_delete_linked_both">%1$s และ %2$s</string>
+    <string name="scanner_library_delete_keep_linked">ยังคงเก็บ %1$s ไว้ แต่รูปภาพที่แนบจะถูกลบออก\n\n</string>
+    <string name="scanner_library_delete_freed">เพิ่มพื้นที่ว่าง %1$s การดำเนินการนี้ไม่สามารถย้อนกลับได้</string>
+    <string name="scanner_library_delete_one_title">ลบรูปนี้?</string>
+    <string name="scanner_library_delete_many_title">ลบ %1$d รูป?</string>
+    <string name="scanner_library_viewer_title">รูป %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">รูปก่อนหน้า</string>
+    <string name="scanner_library_cd_rotate">หมุน 90 องศา</string>
+    <string name="scanner_library_cd_delete_image">ลบรูป</string>
+    <string name="scanner_library_cd_next">รูปถัดไป</string>
+    <string name="scanner_library_recorded_amount">บันทึกแล้ว · %1$s</string>
+    <string name="scanner_library_image_load_error">ไม่สามารถเปิดรูปนี้ได้</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">สแกนรหัส QR</string>
+    <string name="scanner_qr_record_title">บันทึกรายการจาก QR</string>
+    <string name="scanner_qr_no_transfer_notice">บันทึกในแอปเท่านั้น ไม่ได้โอนเงินจริง</string>
+    <string name="scanner_qr_copied">คัดลอกแล้ว: %1$s</string>
+    <string name="scanner_qr_choose_recipient_title">เลือกผู้รับเงิน</string>
+    <string name="scanner_qr_multiple_codes_desc">พบรหัสชำระเงิน %1$d รายการ กรุณาตรวจสอบยอดเงินและบัญชี</string>
+    <string name="scanner_qr_enter_amount_later">กรอกจำนวนเงินทีหลัง</string>
+    <string name="scanner_qr_select_code">เลือกรหัสนี้</string>
+    <string name="scanner_qr_rescan">สแกนใหม่</string>
+    <string name="scanner_qr_cd_picked_image">รูปรหัส QR ที่เลือก</string>
+    <string name="scanner_qr_decoding_image">กำลังอ่านรหัส…</string>
+    <string name="scanner_qr_scan_with_camera">สแกนด้วยกล้อง</string>
+    <string name="scanner_qr_camera_rationale">ต้องใช้สิทธิ์กล้องเพื่อสแกนรหัส QR ชำระเงิน คุณสามารถเลือกรูปรหัส QR ที่มีอยู่โดยไม่ต้องใช้กล้องได้เช่นกัน</string>
+    <string name="scanner_qr_camera_unavailable">ไม่สามารถเปิดกล้องได้ คุณยังสามารถเลือกรูปรหัส QR จากคลังภาพได้</string>
+    <string name="scanner_qr_camera_error">กล้องมีปัญหาหรือกำลังถูกใช้งานโดยแอปอื่น</string>
+    <string name="scanner_qr_cd_torch_off">ปิดไฟฉาย</string>
+    <string name="scanner_qr_cd_torch_on">เปิดไฟฉาย</string>
+    <string name="scanner_qr_guide_frame">วางรหัส VietQR หรือ MoMo ให้อยู่ในกรอบ</string>
+    <string name="scanner_qr_pick_from_gallery">เลือกรูปรหัส QR จากคลังภาพ</string>
+    <string name="scanner_qr_scan_more">สแกนต่อ</string>
+    <string name="scanner_qr_raw_details">ข้อมูลต้นฉบับในรหัส</string>
+    <string name="scanner_qr_raw_amount">จำนวนเงิน: %1$s</string>
+    <string name="scanner_qr_raw_no_amount">รหัสไม่ได้ระบุจำนวนเงิน</string>
+    <string name="scanner_qr_raw_content">รายละเอียด: %1$s</string>
+    <string name="scanner_qr_change_recipient">เปลี่ยนผู้รับเงิน</string>
+    <string name="scanner_qr_scan_another">สแกนรหัสอื่น</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">QR ชำระเงินอื่น (EMVCo)</string>
+    <string name="scanner_qr_other_bank">ธนาคารอื่น (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">เบอร์โทรศัพท์ MoMo</string>
+    <string name="scanner_qr_notice_no_currency">รหัสไม่ได้ระบุสกุลเงิน กรุณากรอกจำนวนเงินจริงเป็น VND</string>
+    <string name="scanner_qr_notice_foreign_currency">รหัสใช้สกุลเงินต่างประเทศ กรุณากรอกจำนวนเงินจริงเป็น VND</string>
+    <string name="scanner_qr_notice_invalid_amount">จำนวนเงินในรหัสไม่ถูกต้อง กรุณาตรวจสอบและกรอกเป็น VND</string>
+    <string name="scanner_qr_notice_no_amount">รหัสนี้ไม่มีจำนวนเงิน กรุณากรอกยอดที่จ่ายจริง</string>
+    <string name="scanner_qr_notice_over_limit">จำนวนเงินในรหัส (%1$s) เกินวงเงิน %2$s ต่อรายการ จึงไม่ได้กรอกให้อัตโนมัติ</string>
+    <string name="scanner_qr_error_checksum">รหัส QR มีค่าตรวจสอบไม่ถูกต้องและไม่น่าเชื่อถือ กรุณาขอรหัสใหม่จากผู้รับหรือสแกนรหัสอื่น</string>
+    <string name="scanner_qr_error_unsupported">นี่ไม่ใช่รหัสชำระเงิน VietQR หรือ MoMo ที่รองรับ กรุณาสแกนรหัสอื่น</string>
+    <string name="scanner_qr_error_no_code_in_image">ไม่พบรหัส QR ในรูปภาพที่เลือก</string>
+    <string name="scanner_qr_error_save_failed">ไม่สามารถบันทึกรายการได้ กรุณาลองใหม่</string>
+    <string name="scanner_qr_error_model_not_ready">กำลังดาวน์โหลดตัวอ่านรหัส QR จาก Google Play กรุณาเชื่อมต่ออินเทอร์เน็ต รอสักครู่แล้วลองใหม่</string>
+    <string name="scanner_qr_error_unreadable_image">ไม่สามารถอ่านรูปภาพที่เลือกได้</string>
+    <string name="scanner_qr_error_scanner">ไม่สามารถอ่านรหัส QR ได้ กรุณาลองใหม่</string>
+    <string name="scanner_qr_saved_income">บันทึกรายรับ %1$s ในหมวดหมู่ %2$s แล้ว</string>
+    <string name="scanner_qr_saved_expense">บันทึกรายจ่าย %1$s ในหมวดหมู่ %2$s แล้ว</string>
+    <string name="scanner_qr_saved_expense_with_recipient">บันทึกรายจ่าย %1$s ให้ %2$s ในหมวดหมู่ %3$s แล้ว</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">ตรวจสอบใบเสร็จ</string>
+    <string name="scanner_receipt_status_scanning">กำลังอ่านรูปภาพ…</string>
+    <string name="scanner_receipt_status_failed">ไม่สามารถอ่านรูปภาพได้</string>
+    <string name="scanner_receipt_status_empty">ยังไม่พบข้อมูล</string>
+    <string name="scanner_receipt_status_completed">อ่านจากรูปแล้ว</string>
+    <string name="scanner_receipt_empty_hint">กรุณากรอกด้วยตนเองหรือลองอ่านรูปใหม่อีกครั้ง</string>
+    <string name="scanner_receipt_missing_amount">จำนวนเงิน</string>
+    <string name="scanner_receipt_missing_store">ร้านค้า</string>
+    <string name="scanner_receipt_missing_date">วันที่</string>
+    <string name="scanner_receipt_missing_category">หมวดหมู่</string>
+    <string name="scanner_receipt_check_more">ควรตรวจสอบเพิ่มเติม: %1$s</string>
+    <string name="scanner_receipt_check_before_save">ตรวจสอบก่อนบันทึก</string>
+    <string name="scanner_receipt_estimated_warning">ไม่พบบรรทัดยอดรวม กรุณาเทียบจำนวนเงินที่แนะนำกับรูปภาพก่อนบันทึก</string>
+    <string name="scanner_receipt_inspect_suggested">ดูยอดแนะนำ</string>
+    <string name="scanner_receipt_inspect_total">ดูยอดรวม</string>
+    <string name="scanner_receipt_note_label">ร้านค้า / โน้ต</string>
+    <string name="scanner_receipt_detection_title">ผลการอ่านจากรูปภาพ</string>
+    <string name="scanner_receipt_suggested_amount">จำนวนเงินที่แนะนำ</string>
+    <string name="scanner_receipt_total_amount">ยอดรวม</string>
+    <string name="scanner_receipt_store">ร้านค้า</string>
+    <string name="scanner_receipt_suggested_category">หมวดหมู่ที่แนะนำ</string>
+    <string name="scanner_receipt_not_detected">ยังไม่พบข้อมูล</string>
+    <string name="scanner_receipt_cd_enlarged">รูปใบเสร็จแบบขยาย</string>
+    <string name="scanner_receipt_error_model_unavailable">กำลังดาวน์โหลดตัวรู้จำข้อความจาก Google Play กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ หรือกรอกด้วยตนเอง</string>
+    <string name="scanner_receipt_error_scan_failed">ไม่สามารถอ่านข้อความบนรูปได้ กรุณาลองใหม่หรือกรอกด้วยตนเอง</string>
+    <string name="scanner_receipt_error_image_save">ไม่สามารถบันทึกรูปใบเสร็จได้ กรุณาลองใหม่</string>
+    <string name="scanner_receipt_error_save_failed">ไม่สามารถบันทึกรายการได้ กรุณาลองใหม่</string>
+</resources>

@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions, labels & dialogs -->
+    <string name="scanner_cd_back">戻る</string>
+    <string name="scanner_cd_collapse">折りたたむ</string>
+    <string name="scanner_cd_expand">展開</string>
+    <string name="scanner_cd_selected">選択済み</string>
+    <string name="scanner_cd_hide_account">番号を隠す</string>
+    <string name="scanner_cd_show_account">番号を10秒間表示</string>
+    <string name="scanner_cd_copy_field">%1$sをコピー</string>
+    <string name="scanner_action_close">閉じる</string>
+    <string name="scanner_action_cancel">キャンセル</string>
+    <string name="scanner_action_select">選択</string>
+    <string name="scanner_action_confirm">確認</string>
+    <string name="scanner_action_done">完了</string>
+    <string name="scanner_action_edit">編集</string>
+    <string name="scanner_action_delete">削除</string>
+    <string name="scanner_action_retry">再試行</string>
+    <string name="scanner_action_undo">元に戻す</string>
+    <string name="scanner_action_view_image">画像を見る</string>
+    <string name="scanner_action_view_original_image">元の画像を見る</string>
+    <string name="scanner_action_pick_image">画像を選択</string>
+    <string name="scanner_action_pick_existing_image">既存の画像を選択</string>
+    <string name="scanner_action_save_transaction">取引を保存</string>
+    <string name="scanner_action_saving">保存中…</string>
+    <string name="scanner_label_value">%1$s：%2$s</string>
+
+    <!-- Discard draft dialog -->
+    <string name="scanner_discard_draft_title">下書きを破棄しますか？</string>
+    <string name="scanner_discard_draft_message">入力した変更は失われます。</string>
+    <string name="scanner_discard_draft_confirm">下書きを破棄</string>
+    <string name="scanner_discard_draft_keep">編集を続ける</string>
+
+    <!-- Save feedback snackbar -->
+    <string name="scanner_saved_snackbar">帳簿に記録しました\n%1$s</string>
+
+    <!-- Camera permission gate -->
+    <string name="scanner_camera_grant_permission">カメラ権限を許可</string>
+    <string name="scanner_camera_open_settings">アプリ設定を開く</string>
+
+    <!-- Scanner hub & hero -->
+    <string name="scanner_hub_title">レシート &amp; QR 読取</string>
+    <string name="scanner_hub_qr_desc">VietQR または MoMo コードから記録。</string>
+    <string name="scanner_hub_library_count">端末に保存された画像 %1$d枚</string>
+    <string name="scanner_hub_library_desc">レシートや振込明細を見返す。</string>
+    <string name="scanner_hub_debt_desc">VietQR を作成して受取状況を管理。</string>
+    <string name="scanner_hero_title">レシートから\nそのまま記帳へ</string>
+    <string name="scanner_hero_subtitle">撮影して確認、すぐ記録。</string>
+
+    <!-- Receipt capture screen -->
+    <string name="scanner_capture_title">レシートを撮影</string>
+    <string name="scanner_capture_camera_rationale">レシートを撮影するにはカメラの権限が必要です。ギャラリーから既存の画像を選ぶこともできます。</string>
+    <string name="scanner_capture_camera_unavailable">この端末でカメラを起動できませんでした。ギャラリーからレシート画像を選択してください。</string>
+    <string name="scanner_capture_capturing">撮影中…</string>
+    <string name="scanner_capture_importing">画像を開いています…</string>
+    <string name="scanner_capture_cd_gallery">ギャラリーから画像を選択</string>
+    <string name="scanner_capture_gallery_short">ギャラリー</string>
+    <string name="scanner_capture_cd_shutter">撮影</string>
+    <string name="scanner_capture_cd_auto_capture">鮮明になったら自動撮影</string>
+    <string name="scanner_capture_auto_short">自動撮影</string>
+    <string name="scanner_capture_guide_frame">レシートを枠内に収めてください</string>
+    <string name="scanner_capture_guide_sharp">鮮明に映っています</string>
+    <string name="scanner_capture_guide_tap_focus">レシートをタップしてピントを合わせる</string>
+    <string name="scanner_capture_guide_paused">自動撮影は一時停止中です</string>
+    <string name="scanner_capture_guide_show_text">文字部分を枠内に入れるか手動で撮影してください</string>
+    <string name="scanner_capture_guide_blurry">端末を固定するかタップしてピントを合わせてください</string>
+    <string name="scanner_capture_guide_stabilizing">端末を動かさないでください…</string>
+    <string name="scanner_capture_guide_ready">ピントが合いました</string>
+    <string name="scanner_capture_rearm_auto">自動撮影を再開</string>
+    <string name="scanner_capture_flash_off">フラッシュ：オフ</string>
+    <string name="scanner_capture_flash_auto">フラッシュ：自動</string>
+    <string name="scanner_capture_flash_on">フラッシュ：オン</string>
+    <string name="scanner_capture_torch">ライト</string>
+
+    <!-- Transaction form fields -->
+    <string name="scanner_form_amount_label">記録金額</string>
+    <string name="scanner_form_amount_placeholder">金額を入力 (VND)</string>
+    <string name="scanner_form_cd_edit_amount">金額を編集</string>
+    <string name="scanner_form_inspect_with_amount">%1$s · %2$s</string>
+    <string name="scanner_form_original_image_amount">元の画像 · %1$s</string>
+    <string name="scanner_form_reading_amount">金額を読み取り中…</string>
+    <string name="scanner_form_type_expense">支出</string>
+    <string name="scanner_form_type_income">収入</string>
+    <string name="scanner_form_category">カテゴリ</string>
+    <string name="scanner_form_category_required">カテゴリ（必須）</string>
+    <string name="scanner_form_category_placeholder">カテゴリを選択</string>
+    <string name="scanner_form_no_categories">この取引種別のカテゴリがありません。</string>
+    <string name="scanner_form_note">メモ</string>
+    <string name="scanner_form_date">日付</string>
+    <string name="scanner_form_payment">支払い</string>
+    <string name="scanner_form_payment_method_title">支払い方法</string>
+    <string name="scanner_payment_cash">現金</string>
+    <string name="scanner_payment_bank_transfer">銀行振込</string>
+    <string name="scanner_payment_momo">MoMo</string>
+    <string name="scanner_payment_other">その他</string>
+    <string name="scanner_error_invalid_amount">1〜999,000,000 VND の整数を入力してください。桁区切り記号も使用できます。</string>
+    <string name="scanner_error_missing_category">カテゴリを選択してください。</string>
+
+    <!-- Shared bank & account field labels -->
+    <string name="scanner_field_bank">銀行</string>
+    <string name="scanner_field_account_number">口座番号</string>
+    <string name="scanner_field_account_holder">口座名義</string>
+    <string name="scanner_field_amount">金額</string>
+    <string name="scanner_field_content">振込内容</string>
+
+    <!-- Debt payment screen -->
+    <string name="scanner_debt_title">QR で立替回収</string>
+    <string name="scanner_debt_account_title">受取口座</string>
+    <string name="scanner_debt_new_request_title">新しい回収リクエスト</string>
+    <string name="scanner_debt_detail_paid_title">受取済みの項目</string>
+    <string name="scanner_debt_detail_unpaid_title">受取用コード</string>
+    <string name="scanner_debt_copied">コピーしました：%1$s</string>
+    <string name="scanner_debt_load_failed">回収リストを読み込めませんでした。</string>
+    <string name="scanner_debt_unpaid_heading">未回収残高</string>
+    <string name="scanner_debt_paid_total">受取済み %1$s</string>
+    <string name="scanner_debt_account_unset">未設定</string>
+    <string name="scanner_debt_unknown_bank">%1$s 銀行</string>
+    <string name="scanner_debt_action_setup">設定</string>
+    <string name="scanner_debt_action_setup_account">受取口座を設定</string>
+    <string name="scanner_debt_action_new_request">回収リクエストを作成</string>
+    <string name="scanner_debt_tab_unpaid">受取待ち (%1$d)</string>
+    <string name="scanner_debt_tab_paid">受取済み (%1$d)</string>
+    <string name="scanner_debt_empty_unpaid">受取待ちの項目はありません。</string>
+    <string name="scanner_debt_empty_paid">受取済みの項目はまだありません。</string>
+    <string name="scanner_debt_created_date">%1$s に作成</string>
+    <string name="scanner_debt_paid_date">%1$s に受取済み</string>
+    <string name="scanner_debt_status_with_receipt">%1$s · 明細あり</string>
+    <string name="scanner_debt_recovery_category">立替金の回収</string>
+
+    <!-- Debt detail page -->
+    <string name="scanner_debt_status_paid">受取済み</string>
+    <string name="scanner_debt_status_unpaid">受取待ち</string>
+    <string name="scanner_debt_cd_options">リクエストのオプション</string>
+    <string name="scanner_debt_action_change_receipt">画像を変更</string>
+    <string name="scanner_debt_action_remove_receipt">画像を削除</string>
+    <string name="scanner_debt_action_delete_request">リクエストを削除</string>
+    <string name="scanner_debt_qr_error">保存された情報から QR コードを生成できませんでした。</string>
+    <string name="scanner_debt_cd_enlarge_qr">QR コードを拡大</string>
+    <string name="scanner_debt_vietqr_bank">VietQR · %1$s</string>
+    <string name="scanner_debt_cd_qr_from">%1$s からの受取用コード</string>
+    <string name="scanner_debt_cd_vietqr_receive">受取用 VietQR コード</string>
+    <string name="scanner_debt_transfer_details">振込情報</string>
+    <string name="scanner_debt_no_qr_content">QR コードに振込内容は含まれていません。</string>
+    <string name="scanner_debt_receipt_section_title">振込明細</string>
+    <string name="scanner_debt_receipt_load_error">振込明細の画像を開けませんでした。</string>
+    <string name="scanner_debt_cd_receipt_image">振込明細の画像</string>
+    <string name="scanner_debt_action_view_receipt">明細を見る</string>
+    <string name="scanner_debt_action_attach_receipt">振込明細を添付</string>
+    <string name="scanner_debt_cd_receipt_enlarged">拡大した振込明細画像</string>
+    <string name="scanner_debt_delete_title">リクエストを削除しますか？</string>
+    <string name="scanner_debt_delete_message_base">%2$s の %1$s の項目を削除します。この操作は元に戻せません。</string>
+    <string name="scanner_debt_delete_message_picture">添付された振込明細画像も削除されます。</string>
+    <string name="scanner_debt_delete_message_wallet">ウォレット内の取引は保持されます。</string>
+    <string name="scanner_debt_remove_receipt_title">振込明細の画像を削除しますか？</string>
+    <string name="scanner_debt_remove_receipt_message">アプリから画像が削除されます。ギャラリー内の元画像はそのまま残ります。</string>
+
+    <!-- Debt form pages -->
+    <string name="scanner_debt_bank_selected">銀行：%1$s</string>
+    <string name="scanner_debt_choose_bank">銀行を選択</string>
+    <string name="scanner_debt_account_max_length">最大 %1$d 文字</string>
+    <string name="scanner_debt_holder_name_label">口座名義人</string>
+    <string name="scanner_debt_in_qr_preview">QR コード内：%1$s</string>
+    <string name="scanner_debt_account_edit_note">作成済みのリクエストは作成時点の口座情報を保持します。</string>
+    <string name="scanner_debt_save_account">口座を保存</string>
+    <string name="scanner_debt_search_bank">銀行を検索</string>
+    <string name="scanner_debt_bank_not_found">銀行が見つかりません。</string>
+    <string name="scanner_debt_receiving_into">受取先：%1$s · %2$s · %3$s</string>
+    <string name="scanner_debt_debtor_name_label">相手の名前</string>
+    <string name="scanner_debt_amount_label">金額 (VND)</string>
+    <string name="scanner_debt_transfer_content_label">振込内容</string>
+    <string name="scanner_debt_qr_content_empty_hint">QR コードに振込内容は含まれません。</string>
+    <string name="scanner_debt_qr_content_preview">QR コード内：%1$s (%2$d/%3$d)</string>
+    <string name="scanner_debt_qr_content_preview_shortened">QR コード内：%1$s (%2$d/%3$d、省略済み)</string>
+    <string name="scanner_debt_create_qr">VietQR コードを作成</string>
+    <string name="scanner_debt_error_missing_bank">銀行を選択してください。</string>
+    <string name="scanner_debt_error_invalid_account">口座番号は4〜19文字の半角英数字で入力してください。</string>
+    <string name="scanner_debt_error_missing_holder">口座名義人を入力してください。</string>
+    <string name="scanner_debt_error_missing_debtor">相手の名前を入力してください。</string>
+    <string name="scanner_debt_error_invalid_amount">金額は 0 より大きく 999,999,999,999 VND 以下にしてください。</string>
+
+    <!-- Debt payment sheet & wallet link -->
+    <string name="scanner_debt_wallet_not_recorded">受取のみ確認し、ウォレットには記録しません。</string>
+    <string name="scanner_debt_wallet_tx_missing">ウォレット内に取引が見つかりません。帳簿を確認するか、確認を取り消して受取待ちに戻してください。</string>
+    <string name="scanner_debt_wallet_tx_deleting">ウォレット内で取引の削除処理中です。完了までお待ちください。</string>
+    <string name="scanner_debt_wallet_recorded_with_category">ウォレットに記録済み · %1$s</string>
+    <string name="scanner_debt_wallet_tx_edited">ウォレット内で取引が編集されました。</string>
+    <string name="scanner_debt_action_view_tx">取引を見る</string>
+    <string name="scanner_debt_wallet_tx_title">ウォレット内の取引</string>
+    <string name="scanner_debt_action_undo_confirm">確認を取り消す</string>
+    <string name="scanner_debt_action_mark_paid">受取済みにする</string>
+    <string name="scanner_debt_undo_confirm_title">受取確認を取り消しますか？</string>
+    <string name="scanner_debt_mark_paid_title">受取を確認しますか？</string>
+    <string name="scanner_debt_undo_blocked_changed">取引が編集済み、または削除処理中です。取り消す前にウォレットで確認・処理してください。</string>
+    <string name="scanner_debt_undo_with_wallet">この収入をウォレットから削除し、リクエストを受取待ちに戻します。明細画像は保持されます。</string>
+    <string name="scanner_debt_undo_without_wallet">リクエストを受取待ちに戻します。ウォレット残高は変更されません。</string>
+    <string name="scanner_debt_confirm_check_bank">確認する前に、銀行口座への入金を確認してください。</string>
+    <string name="scanner_debt_record_in_wallet">ウォレットに記録</string>
+    <string name="scanner_debt_over_limit_note">1取引あたりの上限（%1$s）を超えています。受取確認のみ行います。</string>
+    <string name="scanner_debt_record_wallet_note">%1$s · %2$s。この金額は総収入に含まれます。</string>
+    <string name="scanner_debt_status_only_note">ステータスのみ変更します。ウォレット残高は変わりません。</string>
+
+    <!-- Receipt library & viewer -->
+    <string name="scanner_library_title">レシートライブラリ</string>
+    <string name="scanner_library_selected_count">%1$d件を選択中</string>
+    <string name="scanner_library_cd_select_all">すべて選択</string>
+    <string name="scanner_library_cd_share">画像を共有</string>
+    <string name="scanner_library_share_clip_label">選択した画像</string>
+    <string name="scanner_library_share_failed">選択した画像を共有できませんでした。</string>
+    <string name="scanner_library_cd_delete_selected">選択した画像を削除</string>
+    <string name="scanner_library_cd_add">レシートを追加</string>
+    <string name="scanner_library_cd_search">画像を検索</string>
+    <string name="scanner_library_search_placeholder">店舗名、支払者、メモ…</string>
+    <string name="scanner_library_cd_search_field">ライブラリ内を検索</string>
+    <string name="scanner_library_cd_clear_search">検索語をクリア</string>
+    <string name="scanner_library_filter_all">すべて</string>
+    <string name="scanner_library_filter_purchases">レシート</string>
+    <string name="scanner_library_filter_repayments">振込明細</string>
+    <string name="scanner_library_empty_search">一致する画像が見つかりません</string>
+    <string name="scanner_library_empty_repayments">返済の振込明細はまだありません</string>
+    <string name="scanner_library_empty_purchases">レシートはまだありません</string>
+    <string name="scanner_library_view_all">すべての画像を見る</string>
+    <string name="scanner_library_selection_summary">%1$d/%2$d枚\u0020\u0020·\u0020\u0020%3$s</string>
+    <string name="scanner_library_single_hint">1枚\u0020\u0020·\u0020\u0020長押しで共有または削除</string>
+    <string name="scanner_library_multi_hint">%1$d枚\u0020\u0020·\u0020\u0020長押しで複数選択</string>
+    <string name="scanner_library_cd_grid_view">グリッド表示</string>
+    <string name="scanner_library_cd_list_view">リスト表示</string>
+    <string name="scanner_library_month_header">%2$d年%1$d月\u0020\u0020·\u0020\u0020%3$d枚</string>
+    <string name="scanner_library_cd_deselect_image">画像の選択を解除</string>
+    <string name="scanner_library_cd_image_date">%1$s（%2$s）</string>
+    <string name="scanner_library_cd_broken_image">画像を開けません</string>
+    <string name="scanner_library_receipt_photo">レシート画像</string>
+    <string name="scanner_library_repayment_receipt">返済の振込明細</string>
+    <string name="scanner_library_no_amount">金額未入力</string>
+    <string name="scanner_library_request_count">%1$d件</string>
+    <string name="scanner_library_unlinked">取引未紐付け</string>
+    <string name="scanner_library_awaiting_payment">受取待ち</string>
+    <string name="scanner_library_load_failed_title">画像ライブラリを読み込めません</string>
+    <string name="scanner_library_empty_title">レシート画像はまだありません</string>
+    <string name="scanner_library_empty_desc">保存したレシートや振込明細の画像がここに表示されます。</string>
+    <string name="scanner_library_empty_action">最初のレシートを撮影</string>
+    <string name="scanner_library_delete_linked_tx">%1$d件の取引</string>
+    <string name="scanner_library_delete_linked_debt">%1$d件の回収リクエスト</string>
+    <string name="scanner_library_delete_linked_both">%1$sと%2$s</string>
+    <string name="scanner_library_delete_keep_linked">%1$sは保持されますが、添付画像は削除されます。\n\n</string>
+    <string name="scanner_library_delete_freed">%1$sの空き容量を確保します。元に戻せません。</string>
+    <string name="scanner_library_delete_one_title">この画像を削除しますか？</string>
+    <string name="scanner_library_delete_many_title">%1$d枚の画像を削除しますか？</string>
+    <string name="scanner_library_viewer_title">画像 %1$d/%2$d</string>
+    <string name="scanner_library_cd_prev">前の画像</string>
+    <string name="scanner_library_cd_rotate">90度回転</string>
+    <string name="scanner_library_cd_delete_image">画像を削除</string>
+    <string name="scanner_library_cd_next">次の画像</string>
+    <string name="scanner_library_recorded_amount">記帳済み · %1$s</string>
+    <string name="scanner_library_image_load_error">この画像を開けませんでした。</string>
+
+    <!-- QR scan screen & camera -->
+    <string name="scanner_qr_title">QR コード読取</string>
+    <string name="scanner_qr_record_title">QR から取引を記録</string>
+    <string name="scanner_qr_no_transfer_notice">帳簿への記録のみで、実際の送金は行われません。</string>
+    <string name="scanner_qr_copied">%1$sをコピーしました</string>
+    <string name="scanner_qr_choose_recipient_title">送金先を選択</string>
+    <string name="scanner_qr_multiple_codes_desc">%1$d件の決済コードがあります。金額と口座を確認してください。</string>
+    <string name="scanner_qr_enter_amount_later">あとで金額を入力</string>
+    <string name="scanner_qr_select_code">このコードを選択</string>
+    <string name="scanner_qr_rescan">再スキャン</string>
+    <string name="scanner_qr_cd_picked_image">選択した QR コード画像</string>
+    <string name="scanner_qr_decoding_image">コードを読み取り中…</string>
+    <string name="scanner_qr_scan_with_camera">カメラでスキャン</string>
+    <string name="scanner_qr_camera_rationale">決済 QR コードを読み取るにはカメラ権限が必要です。カメラを使わず既存の QR 画像を選択することもできます。</string>
+    <string name="scanner_qr_camera_unavailable">カメラを起動できません。ギャラリーから QR コード画像を選択してください。</string>
+    <string name="scanner_qr_camera_error">カメラに問題が発生しているか、他のアプリが使用中です。</string>
+    <string name="scanner_qr_cd_torch_off">ライトをオフ</string>
+    <string name="scanner_qr_cd_torch_on">ライトをオン</string>
+    <string name="scanner_qr_guide_frame">VietQR または MoMo コードを枠内に合わせてください</string>
+    <string name="scanner_qr_pick_from_gallery">ギャラリーから QR 画像を選択</string>
+    <string name="scanner_qr_scan_more">続けてスキャン</string>
+    <string name="scanner_qr_raw_details">元のコード内容</string>
+    <string name="scanner_qr_raw_amount">金額：%1$s</string>
+    <string name="scanner_qr_raw_no_amount">金額情報なし</string>
+    <string name="scanner_qr_raw_content">内容：%1$s</string>
+    <string name="scanner_qr_change_recipient">送金先を変更</string>
+    <string name="scanner_qr_scan_another">別のコードをスキャン</string>
+    <string name="scanner_qr_source_vietqr">VietQR</string>
+    <string name="scanner_qr_source_momo">MoMo</string>
+    <string name="scanner_qr_source_emvco">その他の決済 QR (EMVCo)</string>
+    <string name="scanner_qr_other_bank">その他の銀行 (BIN %1$s)</string>
+    <string name="scanner_qr_momo_phone">MoMo 電話番号</string>
+    <string name="scanner_qr_notice_no_currency">コードに通貨単位が含まれていません。実際の金額を VND で入力してください。</string>
+    <string name="scanner_qr_notice_foreign_currency">外貨建てのコードです。実際の金額を VND で入力してください。</string>
+    <string name="scanner_qr_notice_invalid_amount">コード内の金額が無効です。確認して VND で入力してください。</string>
+    <string name="scanner_qr_notice_no_amount">このコードに金額は含まれていません。実際の支払額を入力してください。</string>
+    <string name="scanner_qr_notice_over_limit">コード内の金額（%1$s）が1取引の上限（%2$s）を超えているため、自動入力されませんでした。</string>
+    <string name="scanner_qr_error_checksum">QR コードのチェックサムが一致せず信頼できません。受取人から再度コードをもらうか別のコードをスキャンしてください。</string>
+    <string name="scanner_qr_error_unsupported">対応している VietQR または MoMo の決済コードではありません。別のコードをスキャンしてください。</string>
+    <string name="scanner_qr_error_no_code_in_image">選択した画像から QR コードが見つかりませんでした。</string>
+    <string name="scanner_qr_error_save_failed">取引を保存できませんでした。もう一度お試しください。</string>
+    <string name="scanner_qr_error_model_not_ready">QR コード認識モジュールを Google Play からダウンロード中です。ネットワークに接続し、しばらくしてから再試行してください。</string>
+    <string name="scanner_qr_error_unreadable_image">選択した画像を読み込めませんでした。</string>
+    <string name="scanner_qr_error_scanner">QR コードを認識できませんでした。もう一度お試しください。</string>
+    <string name="scanner_qr_saved_income">収入 %1$s をカテゴリ「%2$s」に記録しました。</string>
+    <string name="scanner_qr_saved_expense">支出 %1$s をカテゴリ「%2$s」に記録しました。</string>
+    <string name="scanner_qr_saved_expense_with_recipient">%2$s への支出 %1$s をカテゴリ「%3$s」に記録しました。</string>
+    <string name="scanner_qr_saved_account_recipient">%1$s %2$s</string>
+
+    <!-- Receipt review & image viewer -->
+    <string name="scanner_receipt_review_title">レシート確認</string>
+    <string name="scanner_receipt_status_scanning">画像を読み取り中…</string>
+    <string name="scanner_receipt_status_failed">画像を読み取れませんでした</string>
+    <string name="scanner_receipt_status_empty">文字を検出できませんでした</string>
+    <string name="scanner_receipt_status_completed">画像から読み取り完了</string>
+    <string name="scanner_receipt_empty_hint">手動で入力するか、再度読み取ってください。</string>
+    <string name="scanner_receipt_missing_amount">金額</string>
+    <string name="scanner_receipt_missing_store">店舗</string>
+    <string name="scanner_receipt_missing_date">日付</string>
+    <string name="scanner_receipt_missing_category">カテゴリ</string>
+    <string name="scanner_receipt_check_more">追加の確認が必要：%1$s。</string>
+    <string name="scanner_receipt_check_before_save">保存前に確認</string>
+    <string name="scanner_receipt_estimated_warning">合計行を特定できませんでした。保存前に候補金額と画像を見比べて確認してください。</string>
+    <string name="scanner_receipt_inspect_suggested">候補金額を確認</string>
+    <string name="scanner_receipt_inspect_total">合計行を確認</string>
+    <string name="scanner_receipt_note_label">店舗 / メモ</string>
+    <string name="scanner_receipt_detection_title">画像からの読取結果</string>
+    <string name="scanner_receipt_suggested_amount">候補金額</string>
+    <string name="scanner_receipt_total_amount">合計金額</string>
+    <string name="scanner_receipt_store">店舗</string>
+    <string name="scanner_receipt_suggested_category">候補カテゴリ</string>
+    <string name="scanner_receipt_not_detected">未検出</string>
+    <string name="scanner_receipt_cd_enlarged">拡大したレシート画像</string>
+    <string name="scanner_receipt_error_model_unavailable">文字認識（OCR）モジュールを Google Play からダウンロード中です。ネットワークを確認して再試行するか、手動で入力してください。</string>
+    <string name="scanner_receipt_error_scan_failed">画像内の文字を読み取れませんでした。再試行するか手動で入力してください。</string>
+    <string name="scanner_receipt_error_image_save">レシート画像を保存できませんでした。もう一度お試しください。</string>
+    <string name="scanner_receipt_error_save_failed">取引を保存できませんでした。もう一度お試しください。</string>
+</resources>

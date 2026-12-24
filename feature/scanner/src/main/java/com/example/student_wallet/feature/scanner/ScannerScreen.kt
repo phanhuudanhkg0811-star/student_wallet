@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
@@ -47,7 +48,7 @@ fun ScannerScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     ScannerScaffold(
-        title = "Quét hóa đơn & QR",
+        title = stringResource(R.string.scanner_hub_title),
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
@@ -66,24 +67,26 @@ fun ScannerScreen(
             if (onOpenQr != null) {
                 ScannerEntry(
                     icon = Icons.Filled.QrCodeScanner,
-                    title = "Quét mã QR",
-                    description = "Ghi sổ từ mã VietQR hoặc MoMo.",
+                    title = stringResource(R.string.scanner_qr_title),
+                    description = stringResource(R.string.scanner_hub_qr_desc),
                     onClick = onOpenQr,
                 )
             }
             if (onOpenLibrary != null) {
                 ScannerEntry(
                     icon = Icons.Filled.PhotoLibrary,
-                    title = "Thư viện hóa đơn",
-                    description = receiptCount?.let { "$it ảnh đã lưu trên thiết bị" } ?: "Xem lại hóa đơn và biên lai.",
+                    title = stringResource(R.string.scanner_library_title),
+                    description = receiptCount?.let {
+                        stringResource(R.string.scanner_hub_library_count, it)
+                    } ?: stringResource(R.string.scanner_hub_library_desc),
                     onClick = onOpenLibrary,
                 )
             }
             if (onOpenDebt != null) {
                 ScannerEntry(
                     icon = Icons.Filled.QrCode2,
-                    title = "Thu tiền bằng QR",
-                    description = "Tạo VietQR và theo dõi tiền đã nhận.",
+                    title = stringResource(R.string.scanner_debt_title),
+                    description = stringResource(R.string.scanner_hub_debt_desc),
                     onClick = onOpenDebt,
                 )
             }

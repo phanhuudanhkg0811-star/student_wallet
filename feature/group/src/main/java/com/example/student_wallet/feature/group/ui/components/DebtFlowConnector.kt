@@ -1,11 +1,5 @@
 package com.example.student_wallet.feature.group.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,12 +29,17 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.GroupMember
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.feature.group.R
 
 /**
  * Custom Compose Canvas directional debt connector (`Debtor ──[amount]──▶ Creditor`)
@@ -55,10 +54,18 @@ fun DebtFlowConnector(
     modifier: Modifier = Modifier,
 ) {
     val finColors = MaterialTheme.financeColors
-    val reducedMotion = rememberReducedMotionEnabled()
-
+    val transferDescription = stringResource(
+        R.string.group_settlement_transfer_desc,
+        fromMember.displayName,
+        toMember.displayName,
+        formatNonBreakingMoney(amount, currency),
+    )
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = transferDescription
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -91,13 +98,14 @@ fun DebtFlowConnector(
                     ),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             DebtFlowLaneCanvas(
                 debtColor = finColors.expense,
                 creditColor = finColors.income,
-                reducedMotion = reducedMotion,
             )
         }
 
@@ -114,7 +122,7 @@ private fun RoleHaloAvatar(
     haloColor: Color,
 ) {
     Column(
-        modifier = Modifier.widthIn(min = 54.dp, max = 72.dp),
+        modifier = Modifier.widthIn(min = 60.dp, max = 92.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -129,10 +137,15 @@ private fun RoleHaloAvatar(
             MemberAvatar(member = member, size = 38.dp)
         }
         Text(
-            text = if (member.isCurrentUser) "${member.displayName} (Tôi)" else member.displayName,
+            text = if (member.isCurrentUser) {
+                stringResource(R.string.group_member_current_user_format, member.displayName)
+            } else {
+                member.displayName
+            },
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -142,23 +155,8 @@ private fun RoleHaloAvatar(
 private fun DebtFlowLaneCanvas(
     debtColor: Color,
     creditColor: Color,
-    reducedMotion: Boolean,
 ) {
-    val flowPhase: Float = if (reducedMotion) {
-        0.5f
-    } else {
-        val transition = rememberInfiniteTransition(label = "debtFlowChevrons")
-        val animated by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1700, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "flowPhase",
-        )
-        animated
-    }
+    val flowPhase = 0.5f
 
     Canvas(
         modifier = Modifier
@@ -184,18 +182,10 @@ private fun DebtFlowLaneCanvas(
         val chevronCount = 3
         val chevronRadius = 3.5.dp.toPx()
         for (i in 0 until chevronCount) {
-            val t = if (reducedMotion) {
-                0.28f + i * 0.22f
-            } else {
-                (flowPhase + i / chevronCount.toFloat()) % 1f
-            }
+            val t = (flowPhase + i / chevronCount.toFloat()) % 1f
             val cx = startX + laneWidth * (0.08f + t * 0.80f)
-            val edgeAlpha = if (reducedMotion) {
-                0.78f
-            } else {
-                val fadeInOut = kotlin.math.sin(t * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
-                0.25f + 0.70f * fadeInOut
-            }
+            val fadeInOut = kotlin.math.sin(t * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
+            val edgeAlpha = 0.25f + 0.70f * fadeInOut
             val chevron = Path().apply {
                 moveTo(cx - chevronRadius * 0.6f, midY - chevronRadius)
                 lineTo(cx + chevronRadius * 0.55f, midY)

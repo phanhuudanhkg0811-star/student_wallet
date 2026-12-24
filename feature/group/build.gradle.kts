@@ -25,7 +25,11 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.lottie.compose)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -9,9 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.ui.theme.financeColors
 
 @Composable
 internal fun BudgetHero(
@@ -21,27 +21,28 @@ internal fun BudgetHero(
     leftCaption: String? = null,
     rightCaption: String? = null,
 ) {
-    val mist = Color(0xFFDDF4E8)
+    val colors = MaterialTheme.colorScheme
+    val financeColors = MaterialTheme.financeColors
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF00583F), Color(0xFF0A7458))))
+            .background(Brush.horizontalGradient(listOf(financeColors.heroBannerStart, financeColors.heroBannerEnd)))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(label, color = mist, style = MaterialTheme.typography.labelLarge)
-        Text(value, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = financeColors.onHeroBanner, style = MaterialTheme.typography.labelLarge)
+        Text(value, color = financeColors.onHeroBanner, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
         if (progress != null) {
             LinearProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFFA8E6C8),
-                trackColor = Color.White.copy(alpha = 0.20f),
+                 color = financeColors.heroGlow,
+                 trackColor = financeColors.heroPillBackground,
             )
         }
         if (leftCaption != null || rightCaption != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                leftCaption?.let { Text(it, color = mist, style = MaterialTheme.typography.bodySmall) }
-                rightCaption?.let { Text(it, color = mist, style = MaterialTheme.typography.bodySmall) }
+                 leftCaption?.let { Text(it, color = financeColors.onHeroBanner, style = MaterialTheme.typography.bodySmall) }
+                 rightCaption?.let { Text(it, color = financeColors.onHeroBanner, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

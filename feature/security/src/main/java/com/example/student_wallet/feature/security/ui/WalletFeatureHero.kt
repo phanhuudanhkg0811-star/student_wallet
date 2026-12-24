@@ -21,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.feature.security.R
 
 internal val WalletHeroStart = Color(0xFF103D30)
 internal val WalletHeroEnd = Color(0xFF00654C)
@@ -35,7 +37,11 @@ internal fun WalletPageHeader(title: String, onBack: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WalletSettingsIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại", onClick = onBack)
+        WalletSettingsIconButton(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            stringResource(R.string.security_back),
+            onClick = onBack,
+        )
         WalletSettingsTitle(title, modifier = Modifier.weight(1f))
     }
 }

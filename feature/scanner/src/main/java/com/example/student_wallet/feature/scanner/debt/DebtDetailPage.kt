@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ import coil3.compose.AsyncImage
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.ui.components.QrCodeImage
+import com.example.student_wallet.core.ui.locale.LocalAppLocale
+import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.form.DraftDates
 import com.example.student_wallet.feature.scanner.common.ui.DetailToggle
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
@@ -81,7 +84,11 @@ internal fun DebtDetailPage(
             Text(request.debtorName, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
-                    if (request.isPaid) "Đã nhận" else review.label,
+                    when {
+                        request.isPaid -> stringResource(R.string.scanner_debt_status_paid)
+                        review.hasEvidence -> review.label
+                        else -> stringResource(R.string.scanner_debt_status_unpaid)
+                    },
                     Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -89,24 +96,31 @@ internal fun DebtDetailPage(
             Box {
                 var expanded by remember(request.id) { mutableStateOf(false) }
                 IconButton(onClick = { expanded = true }, enabled = !isAttaching) {
-                    Icon(Icons.Filled.MoreVert, "Tùy chọn yêu cầu")
+                    Icon(Icons.Filled.MoreVert, stringResource(R.string.scanner_debt_cd_options))
                 }
                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                     if (request.receiptPath != null) {
-                        DropdownMenuItem(text = { Text("Đổi ảnh") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.scanner_debt_action_change_receipt)) }, onClick = {
                             expanded = false
                             onPickReceipt(request.id)
                         })
-                        DropdownMenuItem(text = { Text("Gỡ ảnh") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.scanner_debt_action_remove_receipt)) }, onClick = {
                             expanded = false
                             onIntent(DebtIntent.AskRemoveReceipt(request.id))
                         })
                     }
-                    DropdownMenuItem(text = { Text("Xóa yêu cầu", color = MaterialTheme.colorScheme.error) },
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(R.string.scanner_debt_action_delete_request),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
                         onClick = {
                             expanded = false
                             onIntent(DebtIntent.AskDelete(request.id))
-                        })
+                        },
+                    )
                 }
             }
         }
@@ -120,7 +134,7 @@ internal fun DebtDetailPage(
         }
         if (request.isPaid) {
             Text(
-                "Đã nhận ngày ${DraftDates.format(requireNotNull(request.paidAtEpochMillis))}",
+                stringResource(R.string.scanner_debt_paid_date, DraftDates.format(requireNotNull(request.paidAtEpochMillis))),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -128,7 +142,7 @@ internal fun DebtDetailPage(
                 style = MaterialTheme.typography.bodySmall)
             WalletEntry(request, transaction)
         } else if (payload == null) {
-            Text("Không tạo được mã QR từ thông tin đã lưu.", color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.scanner_debt_qr_error), color = MaterialTheme.colorScheme.error)
         } else {
             if (review.hasEvidence) {
                 Text(review.description(), style = MaterialTheme.typography.bodyMedium,
@@ -137,18 +151,21 @@ internal fun DebtDetailPage(
             if (serverCheck != null) ServerCheckLine(serverCheck) { onIntent(DebtIntent.CheckServer) }
             ScannerCard {
                 Column(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Phóng to mã QR") {
+                    Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.scanner_debt_cd_enlarge_qr)) {
                         enlarged = true
                     }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("VietQR · ${account.bankName}", color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.scanner_debt_vietqr_bank, account.localizedBankName()),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     QrCodeImage(
                         content = payload,
                         modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth(),
-                        contentDescription = "Mã nhận tiền từ ${request.debtorName}",
+                        contentDescription = stringResource(R.string.scanner_debt_cd_qr_from, request.debtorName),
                     )
                     Text(account.holderName, style = MaterialTheme.typography.titleMedium)
                     Text(maskedAccount(account.accountNumber), style = MaterialTheme.typography.bodyMedium)
@@ -156,7 +173,7 @@ internal fun DebtDetailPage(
             }
         }
         if (!request.isPaid) {
-            if (request.transferContent.isNotBlank()) DetailRow("Nội dung", request.transferContent, onCopy)
+            if (request.transferContent.isNotBlank()) DetailRow(stringResource(R.string.scanner_field_content), request.transferContent, onCopy)
             if (payload != null) {
                 QrExport(payload)
                 Text("Ảnh QR chứa đầy đủ số tài khoản. Chỉ gửi cho người cần chuyển.",
@@ -188,9 +205,9 @@ internal fun DebtDetailPage(
                     QrCodeImage(
                         content = payload,
                         modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-                        contentDescription = "Mã VietQR nhận tiền",
+                        contentDescription = stringResource(R.string.scanner_debt_cd_vietqr_receive),
                     )
-                    TextButton(onClick = { enlarged = false }) { Text("Đóng") }
+                    TextButton(onClick = { enlarged = false }) { Text(stringResource(R.string.scanner_action_close)) }
                 }
             }
         }
@@ -215,17 +232,22 @@ internal fun RepaymentRequest.confirmedBy(): String {
 
 @Composable
 private fun TransferDetails(request: RepaymentRequest, onCopy: (String, String) -> Unit) {
-    DetailToggle("Thông tin chuyển khoản") {
+    DetailToggle(stringResource(R.string.scanner_debt_transfer_details)) {
         val account = request.account
         val content = request.transferContent
-        DetailRow("Ngân hàng", account.bankName, onCopy)
-        DetailRow("Số tài khoản", account.accountNumber, onCopy, sensitive = true)
-        DetailRow("Chủ tài khoản", account.holderName, onCopy)
-        DetailRow("Số tiền", MoneyFormatter.format(request.amount), onCopy, request.amount.toString())
+        DetailRow(stringResource(R.string.scanner_field_bank), account.localizedBankName(), onCopy)
+        DetailRow(stringResource(R.string.scanner_field_account_number), account.accountNumber, onCopy, sensitive = true)
+        DetailRow(stringResource(R.string.scanner_field_account_holder), account.holderName, onCopy)
+        DetailRow(
+            stringResource(R.string.scanner_field_amount),
+            MoneyFormatter.format(request.amount),
+            onCopy,
+            request.amount.toString(),
+        )
         if (content.isBlank()) {
-            Text("Mã QR không kèm nội dung chuyển khoản.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.scanner_debt_no_qr_content), style = MaterialTheme.typography.bodySmall)
         } else {
-            if (request.isPaid) DetailRow("Nội dung", content, onCopy)
+            if (request.isPaid) DetailRow(stringResource(R.string.scanner_field_content), content, onCopy)
         }
     }
 }
@@ -238,6 +260,7 @@ private fun DetailRow(
     copyValue: String = value,
     sensitive: Boolean = false,
 ) {
+    val locale = LocalAppLocale.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +277,7 @@ private fun DetailRow(
         IconButton(onClick = { onCopy(label, copyValue) }) {
             Icon(
                 imageVector = Icons.Filled.ContentCopy,
-                contentDescription = "Sao chép ${label.lowercase()}",
+                contentDescription = stringResource(R.string.scanner_cd_copy_field, label.lowercase(locale)),
             )
         }
     }
@@ -275,14 +298,14 @@ private fun ReceiptSection(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Biên lai chuyển khoản",
+            text = stringResource(R.string.scanner_debt_receipt_section_title),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.fillMaxWidth(),
         )
         if (path != null) {
             var failed by remember(path) { mutableStateOf(false) }
             if (failed) {
-                Text("Không mở được ảnh biên lai.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.scanner_debt_receipt_load_error), color = MaterialTheme.colorScheme.error)
             } else {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -292,54 +315,64 @@ private fun ReceiptSection(
                 ) {
                     AsyncImage(
                         model = File(path),
-                        contentDescription = "Ảnh biên lai chuyển khoản",
+                        contentDescription = stringResource(R.string.scanner_debt_cd_receipt_image),
                         contentScale = ContentScale.Fit,
                         onError = { failed = true },
                         modifier = Modifier.fillMaxWidth().height(240.dp).padding(8.dp),
                     )
                 }
                 OutlinedButton(onClick = { viewing = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Xem biên lai")
+                    Text(stringResource(R.string.scanner_debt_action_view_receipt))
                 }
             }
         }
         when {
             isAttaching -> CircularProgressIndicator()
             path == null -> OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
-                Text("Đính kèm ảnh biên lai")
+                Text(stringResource(R.string.scanner_debt_action_attach_receipt))
             }
         }
     }
 
     if (viewing && path != null) {
-        ReceiptImageViewer(path, contentDescription = "Ảnh biên lai phóng to", onDismiss = { viewing = false })
+        ReceiptImageViewer(
+            path,
+            contentDescription = stringResource(R.string.scanner_debt_cd_receipt_enlarged),
+            onDismiss = { viewing = false },
+        )
     }
 }
 
 @Composable
 internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtIntent) -> Unit) {
-    val walletNote = if (request.walletTransactionId != null) " Giao dịch trong Ví vẫn được giữ." else ""
+    val baseMessage = stringResource(
+        R.string.scanner_debt_delete_message_base,
+        MoneyFormatter.format(request.amount),
+        request.debtorName,
+    )
     val pictureNote = if (request.receiptPath != null) {
-        " Ảnh biên lai đính kèm cũng sẽ bị xóa."
+        stringResource(R.string.scanner_debt_delete_message_picture)
     } else {
-        ""
+        null
+    }
+    val walletNote = if (request.walletTransactionId != null) {
+        stringResource(R.string.scanner_debt_delete_message_wallet)
+    } else {
+        null
     }
     AlertDialog(
         onDismissRequest = { onIntent(DebtIntent.DismissDialog) },
-        title = { Text("Xóa yêu cầu?") },
+        title = { Text(stringResource(R.string.scanner_debt_delete_title)) },
         text = {
-            Text(
-                "Xóa khoản ${MoneyFormatter.format(request.amount)} của " +
-                    "${request.debtorName}. Không thể hoàn tác.$pictureNote$walletNote",
-            )
+            Text(listOfNotNull(baseMessage, pictureNote, walletNote).joinToString(" "))
         },
         confirmButton = {
             TextButton(onClick = { onIntent(DebtIntent.ConfirmDelete) }) {
-                Text("Xóa", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.scanner_action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = { onIntent(DebtIntent.DismissDialog) }) { Text("Hủy") }
+            TextButton(onClick = { onIntent(DebtIntent.DismissDialog) }) { Text(stringResource(R.string.scanner_action_cancel)) }
         },
     )
 }
@@ -348,15 +381,15 @@ internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtInten
 internal fun RemoveReceiptDialog(onIntent: (DebtIntent) -> Unit) {
     AlertDialog(
         onDismissRequest = { onIntent(DebtIntent.DismissDialog) },
-        title = { Text("Gỡ ảnh biên lai?") },
-        text = { Text("Ảnh sẽ bị xóa khỏi ứng dụng. Ảnh gốc trong thư viện vẫn còn.") },
+        title = { Text(stringResource(R.string.scanner_debt_remove_receipt_title)) },
+        text = { Text(stringResource(R.string.scanner_debt_remove_receipt_message)) },
         confirmButton = {
             TextButton(onClick = { onIntent(DebtIntent.ConfirmRemoveReceipt) }) {
-                Text("Gỡ ảnh", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.scanner_debt_action_remove_receipt), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = { onIntent(DebtIntent.DismissDialog) }) { Text("Hủy") }
+            TextButton(onClick = { onIntent(DebtIntent.DismissDialog) }) { Text(stringResource(R.string.scanner_action_cancel)) }
         },
     )
 }

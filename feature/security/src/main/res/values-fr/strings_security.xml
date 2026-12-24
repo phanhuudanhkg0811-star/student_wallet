@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_title">Paramètres &amp; Sécurité</string>
+    <string name="security_subtitle">Personnaliser l\'apparence, la devise et exporter tes rapports</string>
+    <string name="security_appearance_section">Apparence &amp; Affichage</string>
+    <string name="security_currency_section">Devise</string>
+    <string name="security_applock_section">Verrouillage &amp; Biométrie</string>
+    <string name="security_export_section">Exporter des rapports</string>
+    <string name="security_backup_section">Sauvegarde &amp; Restauration (.wallet)</string>
+    <string name="security_backup_create">Sauvegarder (.wallet)</string>
+    <string name="security_backup_restore">Restaurer</string>
+    <string name="security_recovery_required_title">Restauration requise</string>
+    <string name="security_recovery_required_message">La restauration précédente n\'a pas pu se terminer. Les données de ton ancien portefeuille restent en sécurité sur l\'appareil.</string>
+    <string name="security_recovery_retry">Récupérer l\'ancien portefeuille</string>
+    <string name="security_setting_theme">thème</string>
+    <string name="security_setting_currency">devise</string>
+    <string name="security_setting_dynamic_color">Dynamic Color</string>
+    <string name="security_setting_language">langue</string>
+    <string name="security_setting_biometric">verrouillage biométrique</string>
+    <string name="security_setting_auto_lock">délai de verrouillage automatique</string>
+    <string name="security_setting_save_failed">Impossible d\'enregistrer le paramètre « %1$s ». La valeur précédente a été conservée ; réessaie.</string>
+    <string name="security_widget_section">Widget d\'écran d\'accueil</string>
+    <string name="security_widget_label">StudentWallet · Solde &amp; Dépense rapide</string>
+    <string name="security_widget_description">Consulte ton solde, tes dépenses du jour, tes alertes budget (2x2, 4x1, 4x2) et saisis vite une opération</string>
+    <string name="security_widget_loading_hint">Chargement du solde…</string>
+    <string name="security_widget_pin_action">Épingler le Widget</string>
+    <string name="security_widget_quick_add_test">Tester Quick Add</string>
+    <string name="security_roadmap_section">Discipline financière</string>
+    <string name="security_save_file">Enregistrer sur l\'appareil</string>
+    <string name="security_share_file">Partager</string>
+
+    <!-- Common navigation & actions -->
+    <string name="security_back">Retour</string>
+    <string name="security_cancel">Annuler</string>
+    <string name="security_close">Fermer</string>
+
+    <!-- Settings overview menu & page titles -->
+    <string name="security_page_overview">Paramètres</string>
+    <string name="security_page_category_colors">Catégories</string>
+    <string name="security_page_lock">Verrouillage</string>
+    <string name="security_page_backup">Sauvegarde &amp; restauration</string>
+    <string name="security_page_widget">Widget &amp; saisie rapide</string>
+    <string name="security_page_appearance">Apparence</string>
+    <string name="security_page_language">Langue</string>
+    <string name="security_page_export">Exporter des rapports</string>
+
+    <string name="security_menu_personal_wallet">Portefeuille personnel</string>
+    <string name="security_menu_stored_on_device">Stocké sur l\'appareil</string>
+    <string name="security_menu_group_appearance">Apparence</string>
+    <string name="security_menu_dark_mode">Mode sombre</string>
+    <string name="security_menu_dark_mode_subtitle">Appliquer à toute l\'application</string>
+    <string name="security_menu_appearance_subtitle">Thème système et couleurs dynamiques</string>
+    <string name="security_menu_language_subtitle">Choisir la langue d\'affichage (10 langues)</string>
+    <string name="security_menu_category_subtitle">Ajouter des catégories et modifier les couleurs</string>
+    <string name="security_menu_group_finance">Finances</string>
+    <string name="security_menu_export_subtitle">Télécharger les rapports d\'opérations</string>
+    <string name="security_menu_currency_title">Devise d\'affichage</string>
+    <string name="security_menu_currency_example">Exemple : %1$s</string>
+    <string name="security_menu_audit_title">Journal financier</string>
+    <string name="security_menu_audit_subtitle">Score de discipline et activité</string>
+    <string name="security_menu_group_security">Sécurité &amp; utilitaires</string>
+    <string name="security_menu_lock_subtitle">Code PIN à 6 chiffres et biométrie</string>
+    <string name="security_menu_backup_subtitle">Fichier de portefeuille chiffré</string>
+    <string name="security_menu_widget_subtitle">Solde sur l\'écran d\'accueil</string>
+
+    <!-- Language settings page -->
+    <string name="security_language_hero_label">Multilingue</string>
+    <string name="security_language_hero_title">Choisir la langue</string>
+    <string name="security_language_hero_description">Les changements s\'appliquent aussitôt à toute l\'interface et au Widget.</string>
+    <string name="security_language_system_current">Langue actuelle de l\'appareil : %1$s</string>
+    <string name="security_language_list_header">Langues prises en charge (%1$d)</string>
+
+    <!-- Appearance settings -->
+    <string name="security_appearance_hero_label">Personnalisation</string>
+    <string name="security_appearance_hero_title">Ton portefeuille, ton style</string>
+    <string name="security_appearance_hero_description">Choisis le mode clair, sombre ou les couleurs du système.</string>
+    <string name="security_theme_system">Système</string>
+    <string name="security_theme_light">Clair</string>
+    <string name="security_theme_dark">Sombre</string>
+    <string name="security_dynamic_color_title">Material You (Dynamic Color)</string>
+    <string name="security_dynamic_color_subtitle">Palette adaptée au fond d\'écran Android 12+</string>
+
+    <!-- Export report -->
+    <string name="security_export_hero_label">PDF · Excel · CSV</string>
+    <string name="security_export_hero_title">Rapports personnels</string>
+    <string name="security_export_hero_description">Choisis une période pour enregistrer ou partager tes opérations.</string>
+    <string name="security_export_period_label">Période</string>
+    <string name="security_export_period_this_month">Ce mois-ci</string>
+    <string name="security_export_period_last_month">Mois dernier</string>
+    <string name="security_export_period_all_time">Tout</string>
+    <string name="security_export_stat_transactions">Opérations</string>
+    <string name="security_export_stat_income">Total revenus</string>
+    <string name="security_export_stat_expense">Total dépenses</string>
+    <string name="security_export_format_label">Format de fichier</string>
+    <string name="security_export_empty_hint">Aucune opération sur la période choisie. Tu peux tout de même exporter un rapport vide.</string>
+    <string name="security_widget_pin_unsupported">Ton lanceur ne prend pas en charge l\'épinglage automatique. Appuie longuement sur l\'écran d\'accueil → Widget → StudentWallet.</string>
+
+    <!-- App lock settings & screen -->
+    <string name="security_lock_hero_label">Sécurité de l\'appareil</string>
+    <string name="security_lock_hero_title_on">Verrouillage PIN activé</string>
+    <string name="security_lock_hero_title_off">Protéger par code PIN</string>
+    <string name="security_lock_hero_desc_on">Gère la biométrie et le délai de verrouillage automatique.</string>
+    <string name="security_lock_hero_desc_off">Définis un code PIN à 6 chiffres pour protéger ton solde et ton historique.</string>
+    <string name="security_lock_pin_title">Verrouiller par PIN à 6 chiffres</string>
+    <string name="security_lock_pin_desc_on">Protégé par PBKDF2 &amp; Android Keystore</string>
+    <string name="security_lock_pin_desc_off">Activer pour protéger ton solde et ton historique</string>
+    <string name="security_lock_biometric_title">Déverrouillage biométrique</string>
+    <string name="security_lock_biometric_available">Empreinte ou visage via BiometricPrompt</string>
+    <string name="security_lock_biometric_not_enrolled">Aucune empreinte ni reconnaissance faciale configurée</string>
+    <string name="security_lock_biometric_unavailable">Matériel biométrique non pris en charge sur cet appareil</string>
+    <string name="security_lock_biometric_enroll_action">Configurer l\'empreinte sur l\'appareil</string>
+    <string name="security_lock_auto_label">Verrouiller en quittant l\'app</string>
+    <string name="security_lock_timeout_immediate">Immédiatement</string>
+    <string name="security_lock_timeout_30s">30 secondes</string>
+    <string name="security_lock_timeout_1m">1 minute</string>
+    <string name="security_lock_change_pin">Changer le PIN</string>
+    <string name="security_lock_now">Verrouiller maintenant</string>
+
+    <string name="security_biometric_prompt_title">Déverrouiller StudentWallet</string>
+    <string name="security_biometric_prompt_subtitle">Authentifie-toi par biométrie pour continuer</string>
+    <string name="security_biometric_prompt_negative">Utiliser le PIN</string>
+    <string name="security_lock_screen_title">Portefeuille verrouillé</string>
+    <string name="security_lock_screen_desc">Saisis ton code PIN à 6 chiffres pour continuer.</string>
+    <string name="security_lock_pin_incorrect">Code PIN incorrect (%1$d essais restants)</string>
+    <string name="security_lock_keystore_corrupted">La clé de sécurité de l\'appareil a changé. Réinitialise ton code PIN.</string>
+    <string name="security_lock_retry_after">Réessaie dans %1$d s</string>
+    <string name="security_lock_verifying">Vérification du PIN…</string>
+    <string name="security_lock_reset_action">Réinitialiser le verrouillage</string>
+    <string name="security_pin_biometric_cd">Déverrouiller par empreinte</string>
+    <string name="security_pin_backspace_cd">Effacer le chiffre</string>
+
+    <!-- PIN setup sheet -->
+    <string name="security_pin_disable_title">Désactiver le PIN à 6 chiffres</string>
+    <string name="security_pin_disable_subtitle">Saisis le PIN actuel pour confirmer la désactivation</string>
+    <string name="security_pin_change_title">Changer le PIN à 6 chiffres</string>
+    <string name="security_pin_change_step1">Étape 1/3 · Saisis le PIN actuel</string>
+    <string name="security_pin_enter_new_title">Définir un nouveau PIN</string>
+    <string name="security_pin_enter_new_step_change">Étape 2/3 · Saisis un PIN à 6 chiffres</string>
+    <string name="security_pin_enter_new_step_create">Étape 1/2 · Saisis un PIN à 6 chiffres</string>
+    <string name="security_pin_confirm_title">Confirmer le PIN</string>
+    <string name="security_pin_confirm_step_change">Étape 3/3 · Saisis à nouveau le PIN</string>
+    <string name="security_pin_confirm_step_create">Étape 2/2 · Saisis à nouveau le PIN</string>
+    <string name="security_pin_mismatch">Les codes PIN ne correspondent pas. Réessaie.</string>
+
+    <!-- Backup & Restore -->
+    <string name="security_backup_hero_label">AES-256 · .wallet</string>
+    <string name="security_backup_hero_title">Protéger tes données</string>
+    <string name="security_backup_hero_desc">Sauvegarde opérations, paramètres et photos de reçus dans un seul fichier chiffré.</string>
+    <string name="security_backup_wallet_data_title">Données du portefeuille</string>
+    <string name="security_backup_wallet_data_desc">%1$d opérations prêtes à sauvegarder. Utilise le mot de passe du fichier .wallet lors de la restauration.</string>
+    <string name="security_backup_processing">Traitement en cours…</string>
+    <string name="security_backup_create_btn">Créer une sauvegarde</string>
+    <string name="security_backup_restore_btn">Restaurer un fichier .wallet</string>
+    <string name="security_backup_pass_too_short">Le mot de passe doit contenir au moins %1$d caractères.</string>
+    <string name="security_backup_pass_mismatch">Les mots de passe ne correspondent pas.</string>
+    <string name="security_backup_create_hero_label">Sauvegarde chiffrée</string>
+    <string name="security_backup_create_hero_title">Mot de passe du fichier .wallet</string>
+    <string name="security_backup_create_hero_desc">Mémorise ce mot de passe pour pouvoir ouvrir le fichier lors de la restauration.</string>
+    <string name="security_backup_pass_label">Mot de passe (&gt;= 6 caractères)</string>
+    <string name="security_backup_pass_confirm_label">Confirmer le mot de passe</string>
+    <string name="security_backup_restore_step1_label">Étape 1/2</string>
+    <string name="security_backup_restore_step1_title">Vérifier la sauvegarde</string>
+    <string name="security_backup_restore_step1_desc">Saisis le mot de passe pour déchiffrer et prévisualiser les données.</string>
+    <string name="security_backup_selected_file">Fichier sélectionné : %1$s</string>
+    <string name="security_backup_restore_pass_label">Mot de passe de sauvegarde</string>
+    <string name="security_backup_restore_pass_too_short">Saisis un mot de passe d\'au moins %1$d caractères.</string>
+    <string name="security_backup_inspect_btn">Vérifier &amp; Prévisualiser</string>
+    <string name="security_backup_unknown_time">Date inconnue</string>
+    <string name="security_backup_restore_step2_title">Étape 2/2 · Aperçu de la sauvegarde</string>
+    <string name="security_backup_verified_title">Vérifié par AES-256 &amp; SHA-256</string>
+    <string name="security_backup_verified_checksum">Checksum : %1$s… · DB v%2$d</string>
+    <string name="security_backup_info_file">Fichier</string>
+    <string name="security_backup_info_created">Créé le</string>
+    <string name="security_backup_info_transactions">Opérations</string>
+    <string name="security_backup_info_transactions_val">%1$d opérations</string>
+    <string name="security_backup_info_categories">Catégories</string>
+    <string name="security_backup_info_categories_val">%1$d catégories</string>
+    <string name="security_backup_info_receipts">Reçus</string>
+    <string name="security_backup_info_receipts_val">%1$d photos</string>
+    <string name="security_backup_info_settings">Paramètres inclus</string>
+    <string name="security_backup_restore_warning">Confirmer remplacera toutes tes opérations, catégories, photos de reçus ainsi que l\'apparence et la devise actuelles. Le verrouillage PIN de l\'appareil reste inchangé.</string>
+    <string name="security_backup_confirm_restore_btn">Confirmer la restauration</string>
+    <string name="security_backup_hide_pass">Masquer le mot de passe</string>
+    <string name="security_backup_show_pass">Afficher le mot de passe</string>
+
+    <!-- Category colors page -->
+    <string name="security_cat_swatch_jade">Jade</string>
+    <string name="security_cat_swatch_blue">Bleu</string>
+    <string name="security_cat_swatch_amber">Ambre</string>
+    <string name="security_cat_swatch_clay">Argile</string>
+    <string name="security_cat_add_btn">Ajouter une catégorie</string>
+    <string name="security_cat_save_error">Impossible d\'enregistrer la couleur. Réessaie.</string>
+    <string name="security_cat_color_for">Couleur pour %1$s</string>
+    <string name="security_cat_name_label">Nom de la catégorie</string>
+    <string name="security_cat_type_expense">Dépense</string>
+    <string name="security_cat_type_income">Revenu</string>
+    <string name="security_cat_new_color_label">Couleur de la catégorie</string>
+    <string name="security_cat_create_error">Impossible de créer la catégorie. Réessaie.</string>
+    <string name="security_cat_save_btn">Enregistrer la catégorie</string>
+
+    <!-- Home Widget settings & Glance Widget & QuickAdd -->
+    <string name="security_widget_hero_label">Écran d\'accueil Android</string>
+    <string name="security_widget_hero_title">Ton portefeuille en Widget</string>
+    <string name="security_widget_hero_desc">Vois ton solde et enregistre vite une dépense depuis l\'écran d\'accueil.</string>
+    <string name="security_widget_preview_title">Aperçu avec un solde d\'exemple</string>
+    <string name="security_widget_balance_short">Solde</string>
+    <string name="security_widget_quick_add_cd">Saisie rapide</string>
+    <string name="security_widget_spent_today_sample">Dépensé aujourd\'hui · %1$s</string>
+    <string name="security_widget_monthly_budget_sample">Budget mensuel · 42%%</string>
+    <string name="security_widget_tap_plus_hint">Touche + pour ouvrir la saisie rapide.</string>
+    <string name="security_widget_pin_btn">Épingler le Widget à l\'écran d\'accueil</string>
+    <string name="security_widget_today_prefix">Aujourd\'hui : %1$s</string>
+    <string name="security_widget_add_short">+ Ajouter</string>
+    <string name="security_widget_available_balance">Solde disponible</string>
+    <string name="security_widget_quick_spend">+ Dépense</string>
+    <string name="security_widget_spent_today_label">Dépensé aujourd\'hui</string>
+    <string name="security_widget_month_reference">Mois / Référence</string>
+    <string name="security_widget_month_limit">Mois / Plafond</string>
+    <string name="security_widget_status_ok">Maîtrisé</string>
+    <string name="security_widget_status_warn">Proche du seuil</string>
+    <string name="security_widget_status_bad">Budget dépassé</string>
+    <string name="security_quickadd_saved_toast">%1$s enregistré · Widget mis à jour</string>
+    <string name="security_quickadd_header">Saisie rapide</string>
+    <string name="security_quickadd_expense">Dépense</string>
+    <string name="security_quickadd_income">Revenu</string>
+    <string name="security_quickadd_amount_label">Montant (%1$s)</string>
+    <string name="security_quickadd_amount_placeholder">Ex. : 35000</string>
+    <string name="security_quickadd_category">Catégorie</string>
+    <string name="security_quickadd_note_label">Courte note (facultatif)</string>
+    <string name="security_quickadd_save_btn">Enregistrer l\'opération</string>
+
+    <!-- Audit Journal -->
+    <string name="security_audit_prev_month">Mois précédent</string>
+    <string name="security_audit_next_month">Mois suivant</string>
+    <string name="security_audit_month_format">Mois %1$s/%2$d</string>
+    <string name="security_audit_sample_toggle">Afficher des données d\'exemple</string>
+    <string name="security_audit_score_label">Score de discipline</string>
+    <string name="security_audit_breakdown_title">Détail du score</string>
+    <string name="security_audit_score_savings">Équilibre revenus/dépenses</string>
+    <string name="security_audit_score_consistency">Régularité du suivi</string>
+    <string name="security_audit_score_stability">Stabilité des dépenses</string>
+    <string name="security_audit_score_streak">Série de jours consécutifs</string>
+    <string name="security_audit_points_format">%1$d / %2$d pts</string>
+    <string name="security_audit_heatmap_title">Activité de dépenses · 12 semaines</string>
+    <string name="security_audit_day_detail_header">%1$s · %2$s</string>
+    <string name="security_audit_day_detail_body">Dép. : %1$s · Rev. : %2$s (%3$d op.)</string>
+    <string name="security_audit_day_hint">Touche une case du calendrier pour voir le détail du jour.</string>
+    <string name="security_audit_metrics_title">Statistiques du mois</string>
+    <string name="security_audit_no_spend_days">Jours sans dépense (No-Spend)</string>
+    <string name="security_audit_days_count">%1$d jours</string>
+    <string name="security_audit_longest_streak">Plus longue série de suivi</string>
+    <string name="security_audit_savings_rate">Taux d\'épargne</string>
+    <string name="security_audit_avg_active_day">Moy. par jour actif</string>
+    <string name="security_audit_day_mon">Lun</string>
+    <string name="security_audit_day_tue">Mar</string>
+    <string name="security_audit_day_wed">Mer</string>
+    <string name="security_audit_day_thu">Jeu</string>
+    <string name="security_audit_day_fri">Ven</string>
+    <string name="security_audit_day_sat">Sam</string>
+    <string name="security_audit_day_sun">Dim</string>
+    <string name="security_audit_heat_none">Aucune</string>
+    <string name="security_audit_heat_low">Faible</string>
+    <string name="security_audit_heat_medium">Modérée</string>
+    <string name="security_audit_heat_high">Élevée</string>
+    <string name="security_audit_heat_peak">Pic</string>
+    <string name="security_audit_grade_no_data">Aucune donnée</string>
+    <string name="security_audit_grade_excellent">Excellente discipline</string>
+    <string name="security_audit_grade_good">Bonne discipline</string>
+    <string name="security_audit_grade_fair">À surveiller</string>
+    <string name="security_audit_grade_needs_improvement">Alerte dépenses</string>
+
+    <!-- Account, Personal Profile & VietQR Settings -->
+    <string name="security_page_account">Compte &amp; Profil</string>
+    <string name="security_menu_account_signed_out_subtitle">Non connecté · Toucher pour se connecter &amp; créer un profil</string>
+    <string name="security_account_close">Fermer</string>
+    <string name="security_account_hero_label">Compte lié (Optionnel)</string>
+    <string name="security_account_hero_title">Connexion &amp; Profil personnel</string>
+    <string name="security_account_hero_desc">Connectez-vous pour créer votre profil étudiant, enregistrer votre compte VietQR et gérer vos groupes liés. Votre portefeuille reste 100 % hors ligne.</string>
+    <string name="security_account_google_btn">Continuer avec Google (OpenID)</string>
+    <string name="security_account_google_ready_hint">Connexion en un geste via Google (OpenID Connect).</string>
+    <string name="security_account_google_setup_hint">Touchez pour vérifier la configuration Google OpenID du serveur.</string>
+    <string name="security_account_google_not_configured">GOOGLE_WEB_CLIENT_ID n\'est pas défini dans server/.env (voir server/README.md).</string>
+    <string name="security_account_or_email">Ou par e-mail</string>
+    <string name="security_account_login_tab">Connexion</string>
+    <string name="security_account_register_tab">Inscription</string>
+    <string name="security_account_display_name">Nom complet / affiché</string>
+    <string name="security_account_email_label">E-mail (Gmail)</string>
+    <string name="security_account_password_label">Mot de passe (min. 6 caractères)</string>
+    <string name="security_account_server_section">Serveur de sync de groupe</string>
+    <string name="security_account_server_url_label">URL du serveur</string>
+    <string name="security_account_server_online">Serveur en ligne</string>
+    <string name="security_account_server_offline">Serveur inaccessible</string>
+    <string name="security_account_server_hint">Émulateur : http://10.0.2.2:3000 · Téléphone : IP Wi-Fi du PC</string>
+    <string name="security_account_test_server">Tester</string>
+    <string name="security_account_enable_push_prompt">Activer les notifications Remote Push pour les groupes liés</string>
+    <string name="security_account_enable_short">Activer</string>
+    <string name="security_account_personal_info_title">Informations personnelles</string>
+    <string name="security_account_phone_label">Téléphone (optionnel)</string>
+    <string name="security_account_school_label">Université / Faculté (optionnel)</string>
+    <string name="security_account_school_placeholder">Ex. : HCMUS — Informatique</string>
+    <string name="security_account_student_id_label">Numéro étudiant (optionnel)</string>
+    <string name="security_account_bio_label">Courte bio (optionnel)</string>
+    <string name="security_account_bank_section_title">Compte bancaire VietQR</string>
+    <string name="security_account_bank_section_desc">Permet de générer automatiquement votre VietQR lorsque vos amis vous remboursent.</string>
+    <string name="security_account_bank_label">Banque (NAPAS)</string>
+    <string name="security_account_bank_number_label">Numéro de compte</string>
+    <string name="security_account_bank_holder_label">Titulaire (sans accents)</string>
+    <string name="security_account_save_profile_btn">Enregistrer le profil &amp; VietQR</string>
+    <string name="security_account_logout_btn">Déconnexion</string>
+</resources>

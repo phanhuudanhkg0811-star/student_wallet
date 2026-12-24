@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Student Wallet</string>
     <string name="welcome_art_description">Sinh viên nhìn ra thành phố từ sân thượng</string>
@@ -6,4 +7,42 @@
     <string name="welcome_description">Ghi chi tiêu, chia tiền với bạn bè và để dành cho những điều quan trọng.</string>
     <string name="welcome_continue">Bắt đầu khám phá</string>
     <string name="welcome_privacy">Dữ liệu được lưu trên thiết bị</string>
+
+    <!-- Bottom navigation & main shell -->
+    <string name="nav_wallet">Ví</string>
+    <string name="nav_transactions">Giao dịch</string>
+    <string name="nav_budget">Ngân sách</string>
+    <string name="nav_group">Nhóm</string>
+    <string name="nav_settings">Cài đặt</string>
+    <string name="fab_add_transaction">Thêm giao dịch</string>
+
+    <!-- Home screen -->
+    <string name="home_greeting">Chào bạn!</string>
+    <string name="home_open_settings">Mở cài đặt</string>
+    <string name="home_balance_period">Số dư khả dụng · Tháng %1$d</string>
+    <string name="home_shortcut_scan_receipt">Quét hóa đơn</string>
+    <string name="home_shortcut_scan_qr">Quét QR</string>
+    <string name="home_shortcut_split_group">Chia nhóm</string>
+    <string name="home_shortcut_savings">Hũ tiết kiệm</string>
+    <string name="home_recent_transactions">Giao dịch gần đây</string>
+    <string name="home_see_all">Xem tất cả</string>
+    <string name="home_no_transactions">Chưa có giao dịch</string>
+    <string name="home_monthly_budget">Ngân sách tháng</string>
+    <string name="home_details">Chi tiết</string>
+    <string name="home_budget_remaining">Còn lại</string>
+    <string name="home_budget_exceeded">Vượt hạn mức</string>
+    <string name="home_budget_reference_limit">Hạn mức tham chiếu</string>
+    <string name="home_budget_monthly_limit">Hạn mức tháng</string>
+    <string name="home_budget_percent_used">%1$d%% đã dùng</string>
+    <string name="home_budget_spent">Đã chi</string>
+    <string name="home_spending_by_category">Chi tiêu theo danh mục</string>
+    <string name="home_no_monthly_expenses">Chưa có khoản chi trong tháng này</string>
+    <string name="home_savings_goal">Mục tiêu tiết kiệm</string>
+    <string name="home_manage">Quản lý</string>
+    <string name="home_no_savings_goal">Chưa có hũ tiết kiệm</string>
+    <string name="home_goal_progress">Tiến độ mục tiêu</string>
+    <string name="home_goal_reached">Đã đạt mục tiêu</string>
+    <string name="home_goal_remaining">Còn %1$s</string>
+    <string name="home_goal_saved">Đã tiết kiệm</string>
+    <string name="home_goal_target">Mục tiêu</string>
 </resources>

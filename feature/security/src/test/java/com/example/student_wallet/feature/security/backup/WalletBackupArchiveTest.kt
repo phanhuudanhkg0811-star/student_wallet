@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.backup
 
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -32,6 +33,7 @@ class WalletBackupArchiveTest {
             themeMode = ThemeMode.DARK,
             currency = CurrencyOption.USD,
             dynamicColor = true,
+            language = AppLanguage.JA,
         )
 
         val zipBytes = WalletBackupArchive.packToZipBytes(
