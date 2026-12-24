@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.core.domain.payment.VietnamBanks
@@ -15,6 +16,7 @@ data class RequestForm(
     val debtorName: String = "",
     val amountText: String = "",
     val content: String = "",
+    val recordInWallet: Boolean = true,
 )
 
 enum class AccountError(val message: String) {
@@ -25,6 +27,7 @@ enum class AccountError(val message: String) {
 
 enum class RequestError(val message: String) {
     MISSING_DEBTOR("Hãy nhập tên người nợ."),
+    EXTRA_CODE("Hãy bỏ mã SW trong ghi chú. Ví tự tạo mã riêng cho khoản này."),
     INVALID_AMOUNT("Số tiền phải lớn hơn 0 và không quá 999.999.999.999 đ."),
 }
 
@@ -34,6 +37,11 @@ object DebtForms {
     const val MAX_ACCOUNT_LENGTH = 19
     const val MAX_NAME_INPUT_LENGTH = 60
     const val MAX_CONTENT_INPUT_LENGTH = 100
+
+    // Reserve the reference and the separating space before truncating the optional note.
+    fun notePreview(content: String): String = VietnameseText.toQrSafeText(
+        content, VietQrBuilder.MAX_CONTENT_LENGTH - PaymentCodes.LENGTH - 1,
+    )
 
     fun sanitizeAccountNumber(input: String): String =
         input.filterNot { it.isWhitespace() || it == '-' }
@@ -91,6 +99,7 @@ object DebtForms {
     fun validate(form: RequestForm): RequestError? = when {
         form.debtorName.isBlank() -> RequestError.MISSING_DEBTOR
         parseAmount(form.amountText) == null -> RequestError.INVALID_AMOUNT
+        PaymentCodes.extract(notePreview(form.content)) != null -> RequestError.EXTRA_CODE
         else -> null
     }
 
@@ -124,7 +133,7 @@ object DebtForms {
                 bankBin = account.bankBin,
                 accountNumber = account.accountNumber,
                 amount = request.amount,
-                content = request.content,
+                content = request.transferContent,
                 accountName = account.holderName,
             ),
         )

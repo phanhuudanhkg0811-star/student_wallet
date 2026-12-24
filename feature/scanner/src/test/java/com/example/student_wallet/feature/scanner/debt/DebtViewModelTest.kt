@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -37,7 +38,8 @@ class DebtViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val store = DebtFakeStore()
     private val wallet = FakeWallet()
-    private val payments = DebtPayments(store, wallet)
+    private val server = FakePaymentServer()
+    private val payments = DebtPayments(store, wallet, server = server)
     private val images = DebtFakeImageStore()
     private val messages = mutableListOf<String>()
     private var clock = 1_000L
@@ -133,7 +135,8 @@ class DebtViewModelTest {
         advanceUntilIdle()
 
         val created = store.state.value.requests.single()
-        assertEquals(RepaymentRequest("id1", "Bình", 50_000L, "Tiền ăn", account, 1_000L), created)
+        assertEquals(RepaymentRequest("id1", "Bình", 50_000L, "Tiền ăn", account, 1_000L), created.copy(paymentCode = null))
+        assertTrue(Regex("SW[A-F0-9]{8}").matches(created.paymentCode.orEmpty()))
         val state = viewModel.uiState.value
         assertEquals(DebtPage.DETAIL, state.page)
         assertEquals(created, state.selected)
@@ -434,6 +437,133 @@ class DebtViewModelTest {
         assertEquals(data.requests.map { it.copy(receiptPath = null) }, store.state.value.requests)
     }
 
+    private val coded = request.copy(paymentCode = "SW12AB34CD")
+    private val pending = ServerPayment(ServerStatus.PENDING, 1, false)
+    private val matched = ServerPayment(ServerStatus.MATCHED, 2, false, 50_000L)
+
+    private fun TestScope.openPaired(answer: ServerPayment = pending): DebtViewModel {
+        store.state.value = DebtData(account, listOf(coded))
+        server.answer = answer
+        server.host.value = "f22.test"
+        val viewModel = createViewModel()
+        viewModel.onIntent(DebtIntent.OpenRequest("r"))
+        runCurrent()
+        return viewModel
+    }
+
+    private fun DebtViewModel.pay() = DebtIntent.SetPaid("r", true, true,
+        seenServer = uiState.value.serverCheck?.payment)
+
+    @Test fun nothingIsSentWithoutPairingOrOutsideAnOpenUnpaidCode() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(coded, request.copy(id = "old"),
+            coded.copy(id = "paid", paidAtEpochMillis = 20)))
+        val viewModel = createViewModel()
+        send(viewModel, DebtIntent.OpenRequest("r"))
+        server.host.value = "f22.test"
+        send(viewModel, DebtIntent.OpenRequest("old"))
+        send(viewModel, DebtIntent.OpenRequest("paid"))
+        send(viewModel, DebtIntent.Close)
+        assertEquals(0, server.times.size)
+        assertNull(viewModel.uiState.value.serverCheck)
+    }
+
+    @Test fun checksSlowDownAndStopWithinThreeMinutes() = runTest(dispatcher) {
+        server.time = { testScheduler.currentTime / 1_000 }
+        openPaired()
+        advanceUntilIdle()
+        assertEquals(listOf(0L, 5L, 15L, 35L, 75L, 135L), server.times)
+    }
+
+    @Test fun checksStopWhenThePageClosesOrSePayReports() = runTest(dispatcher) {
+        val viewModel = openPaired()
+        send(viewModel, DebtIntent.Close)
+        assertEquals(1, server.times.size)
+
+        server.answer = matched
+        send(viewModel, DebtIntent.OpenRequest("r"))
+        assertEquals(2, server.times.size)
+        assertEquals(matched, viewModel.uiState.value.serverCheck?.payment)
+        assertTrue(store.state.value.requests.none { it.isPaid })
+        assertEquals(0, wallet.count)
+    }
+
+    @Test fun failuresKeepTheLastResultAndOnlyRetryWhenUseful() = runTest(dispatcher) {
+        val viewModel = openPaired()
+        server.failure = ServerFailure.OFFLINE
+        advanceUntilIdle()
+        assertEquals(6, server.times.size)
+        val check = requireNotNull(viewModel.uiState.value.serverCheck)
+        assertEquals(pending, check.payment)
+        assertEquals(ServerFailure.OFFLINE, check.failure)
+
+        server.failure = ServerFailure.UNAUTHORIZED
+        clock += 10_000
+        send(viewModel, DebtIntent.CheckServer)
+        assertEquals(7, server.times.size)
+    }
+
+    @Test fun repeatedTapsOnCheckAgainAreLimited() = runTest(dispatcher) {
+        val viewModel = openPaired(matched)
+        repeat(5) { send(viewModel, DebtIntent.CheckServer) }
+        assertEquals(2, server.times.size)
+        clock += 5_000
+        send(viewModel, DebtIntent.CheckServer)
+        assertEquals(3, server.times.size)
+    }
+
+    @Test fun confirmingAMatchRecordsOneIncomeAndItsSource() = runTest(dispatcher) {
+        val viewModel = openPaired(matched)
+        val pay = viewModel.pay()
+        send(viewModel, pay)
+        send(viewModel, pay)
+        assertEquals(1, wallet.count)
+        assertEquals(2, store.state.value.requests.single().serverVersion)
+
+        send(viewModel, DebtIntent.SetPaid("r", false, expectedTransactionId = 1))
+        assertNull(store.state.value.requests.single().serverVersion)
+        assertNull(wallet.row.value)
+    }
+
+    @Test fun aNewSePayResultBlocksTheConfirmationAndIsShown() = runTest(dispatcher) {
+        val viewModel = openPaired(matched)
+        val pay = viewModel.pay()
+        server.answer = ServerPayment(ServerStatus.REVIEW, 3, true)
+        send(viewModel, pay)
+        assertEquals(0, wallet.count)
+        assertFalse(store.state.value.requests.single().isPaid)
+        assertEquals(ServerStatus.REVIEW, viewModel.uiState.value.serverCheck?.payment?.status)
+    }
+
+    @Test fun manualConfirmationWorksOfflineAndIsNotCreditedToSePay() = runTest(dispatcher) {
+        val viewModel = openPaired()
+        server.failure = ServerFailure.OFFLINE
+        send(viewModel, viewModel.pay())
+        assertEquals(1, wallet.count)
+        assertTrue(store.state.value.requests.single().isPaid)
+        assertNull(store.state.value.requests.single().serverVersion)
+    }
+
+    @Test fun pairingNeedsAnAccountAValidAddressAndTheServersApproval() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val connect = DebtIntent.ConnectServer("https://f22.test", "token")
+        send(viewModel, connect)
+        assertEquals("Hãy lưu tài khoản nhận tiền trước.", viewModel.uiState.value.serverError)
+        store.state.value = DebtData(account = account)
+        advanceUntilIdle()
+        send(viewModel, DebtIntent.ConnectServer("http://f22.test", "token"))
+        assertTrue(viewModel.uiState.value.serverError.orEmpty().contains("https://"))
+        server.failure = ServerFailure.OTHER_ACCOUNT
+        send(viewModel, connect)
+        assertEquals(ServerFailure.OTHER_ACCOUNT.message, viewModel.uiState.value.serverError)
+        assertNull(viewModel.uiState.value.serverHost)
+        server.failure = null
+        send(viewModel, connect)
+        assertEquals("f22.test", viewModel.uiState.value.serverHost)
+        assertNull(viewModel.uiState.value.serverError)
+        send(viewModel, DebtIntent.DisconnectServer)
+        assertNull(viewModel.uiState.value.serverHost)
+    }
+
     @Test
     fun failedDeleteKeepsThePicture() = runTest(dispatcher) {
         store.state.value = DebtData(account, listOf(request.copy(receiptPath = "old.webp")))
@@ -446,6 +576,30 @@ class DebtViewModelTest {
         assertEquals(1, store.state.value.requests.size)
         assertTrue(images.deleted.isEmpty())
         assertEquals(1, messages.size)
+    }
+}
+
+private class FakePaymentServer : PaymentServer {
+    override val available = true
+    override val host = MutableStateFlow<String?>(null)
+    var answer = ServerPayment(ServerStatus.PENDING, 1, false)
+    var failure: ServerFailure? = null
+    var time: () -> Long = { 0 }
+    val times = mutableListOf<Long>()
+
+    override suspend fun connect(address: String, token: String, account: ReceivingAccount) {
+        failure?.let { throw ServerException(it) }
+        host.value = "f22.test"
+    }
+
+    override suspend fun disconnect() {
+        host.value = null
+    }
+
+    override suspend fun check(request: RepaymentRequest): ServerPayment {
+        times += time()
+        failure?.let { throw ServerException(it) }
+        return answer
     }
 }
 

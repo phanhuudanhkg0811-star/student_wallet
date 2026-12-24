@@ -24,7 +24,16 @@ data class RepaymentRequest(
     val paidAtEpochMillis: Long? = null,
     val receiptPath: String? = null,
     val walletTransactionId: Long? = null,
+    val paymentCode: String? = null,
+    val recordInWallet: Boolean = true,
+    val notificationId: String? = null,
+    /** Version of the matching SePay result the user confirmed, if any. */
+    val serverVersion: Int? = null,
 ) {
+    val transferContent: String
+        get() = if (paymentCode == null) DebtForms.qrContent(content)
+        else "$paymentCode ${DebtForms.notePreview(content)}".trimEnd()
+
     val isPaid: Boolean get() = paidAtEpochMillis != null
 }
 

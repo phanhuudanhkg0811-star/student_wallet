@@ -8,6 +8,17 @@ class BankNotificationParserTest {
     private val allowed = setOf("demo.bank")
     private fun parse(text: String, key: String = "id-1") = BankNotificationParser.parse("demo.bank", text, allowed, key)
 
+    @Test fun qrCreditRetainsOnlyReferenceAndRequiresAllowedSource() {
+        val credit = parse("TK +50.000 VND. So du 2,000,000 VND. Ref: sw1234abcd. TK 1234")!!
+        assertEquals("SW1234ABCD", credit.note)
+        assertEquals(50_000L, credit.amount)
+        assertEquals(BankDirection.INCOME, credit.direction)
+        assertEquals("", parse("+50000 VND SW1234ABCD ND: SW00001111")!!.note)
+        assertEquals(BankDirection.EXPENSE, parse("-50000 VND ND: SW1234ABCD")!!.direction)
+        assertNull(parse("OTP +50000 VND ND: SW1234ABCD"))
+        assertNull(BankNotificationParser.parse("unknown", "+50000 VND SW1234ABCD", allowed, "id"))
+    }
+
     @Test fun `debit message extracts amount and note`() {
         val result = parse("TK 1234 giảm 50.000 VND. Nội dung: Ăn trưa")!!
         assertEquals(50_000L, result.amount)

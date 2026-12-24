@@ -104,9 +104,9 @@
     <string name="scanner_field_content">Nội dung</string>
 
     <!-- Debt payment screen -->
-    <string name="scanner_debt_title">Thu nợ bằng QR</string>
+    <string name="scanner_debt_title">Thu tiền bằng QR</string>
     <string name="scanner_debt_account_title">Tài khoản nhận tiền</string>
-    <string name="scanner_debt_new_request_title">Yêu cầu trả nợ mới</string>
+    <string name="scanner_debt_new_request_title">Yêu cầu thu tiền mới</string>
     <string name="scanner_debt_detail_paid_title">Khoản đã nhận</string>
     <string name="scanner_debt_detail_unpaid_title">Mã nhận tiền</string>
     <string name="scanner_debt_copied">Đã sao chép: %1$s</string>
@@ -117,7 +117,7 @@
     <string name="scanner_debt_unknown_bank">Ngân hàng %1$s</string>
     <string name="scanner_debt_action_setup">Thiết lập</string>
     <string name="scanner_debt_action_setup_account">Thiết lập tài khoản nhận tiền</string>
-    <string name="scanner_debt_action_new_request">Tạo yêu cầu trả nợ</string>
+    <string name="scanner_debt_action_new_request">Tạo yêu cầu thu tiền</string>
     <string name="scanner_debt_tab_unpaid">Chờ nhận (%1$d)</string>
     <string name="scanner_debt_tab_paid">Đã nhận (%1$d)</string>
     <string name="scanner_debt_empty_unpaid">Không có khoản nào đang chờ nhận.</string>
@@ -179,7 +179,7 @@
     <string name="scanner_debt_error_invalid_amount">Số tiền phải lớn hơn 0 và không quá 999.999.999.999 đ.</string>
 
     <!-- Debt payment sheet & wallet link -->
-    <string name="scanner_debt_wallet_not_recorded">Chỉ xác nhận đã nhận, không ghi vào Ví.</string>
+    <string name="scanner_debt_wallet_not_recorded">Đã nhận, không ghi vào Ví.</string>
     <string name="scanner_debt_wallet_tx_missing">Không tìm thấy giao dịch trong Ví. Kiểm tra sổ hoặc hoàn tác xác nhận để về Chờ nhận.</string>
     <string name="scanner_debt_wallet_tx_deleting">Giao dịch đang chờ xóa trong Ví. Hãy đợi quá trình xóa kết thúc.</string>
     <string name="scanner_debt_wallet_recorded_with_category">Đã ghi vào Ví · %1$s</string>

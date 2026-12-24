@@ -116,4 +116,16 @@ class DebtCodecTest {
         assertNull(DebtCodec.decodeAccount("1|bank|0123456789|A"))
         assertNull(DebtCodec.decodeAccount("1|970436|0123456789|A\\x"))
     }
+
+    @Test
+    fun serverConfirmationSurvivesARoundTripAndOldRecordsStillRead() {
+        val coded = plain.copy(paymentCode = "SW12AB34CD", paidAtEpochMillis = 9L)
+        val confirmed = coded.copy(id = "s", serverVersion = 2, notificationId = "n", walletTransactionId = 4L)
+        val text = DebtCodec.encodeRequests(listOf(coded, confirmed))
+        assertEquals(listOf("3", "4"), text.lines().map { it.substringBefore('|') })
+        assertEquals(listOf(coded, confirmed), DebtCodec.decodeRequests(text).requests)
+
+        val broken = listOf(text.lines()[1].dropLast(1) + "0", text.lines()[1].substringBeforeLast('|'))
+        assertEquals(broken, DebtCodec.decodeRequests(broken.joinToString("\n")).unreadable)
+    }
 }

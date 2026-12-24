@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
+import com.example.student_wallet.core.data.local.entity.BankImportEntity
+import kotlinx.coroutines.CancellationException
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.entity.CategoryEntity
@@ -45,6 +48,9 @@ internal class RoomDebtWallet(private val db: AppDatabase) : DebtWallet {
 
     override suspend fun post(request: RepaymentRequest, at: Long, link: suspend (Long) -> Unit) {
         db.withTransaction {
+            request.notificationId?.let { fingerprint ->
+                if (db.budgetDao().claimBankImport(BankImportEntity(fingerprint)) == -1L) throw AlreadyPosted()
+            }
             val categories = db.categoryDao()
             val income = TransactionType.INCOME.name
             val category = categories.findByName(income, RECOVERY_CATEGORY) ?: run {
@@ -67,35 +73,82 @@ internal class RoomDebtWallet(private val db: AppDatabase) : DebtWallet {
     }
 }
 
+internal class AlreadyPosted : Exception()
 internal class IncomeChanged : Exception()
 
 /** Serializes the latest-state check and posting across all open Scanner screens. */
-internal class DebtPayments(private val store: DebtStore, private val wallet: DebtWallet) {
+internal class DebtPayments(
+    private val store: DebtStore,
+    private val wallet: DebtWallet,
+    val inbox: PaymentNoticeInbox = PaymentNoticeInbox.Disabled,
+    val server: PaymentServer = PaymentServer.Disabled,
+) {
     private val mutex = Mutex()
 
     fun observe(id: Long) = wallet.observe(id)
 
-    suspend fun setPaid(intent: DebtIntent.SetPaid, at: Long): Boolean = mutex.withLock {
+    suspend fun setPaid(intent: DebtIntent.SetPaid, at: Long): Boolean {
+        val server = if (intent.paid && intent.seenServer != null) latestServer(intent) else null
+        if (server != intent.seenServer.takeIf { intent.paid }) return false
+        return apply(intent, at, server?.takeIf { it.status == ServerStatus.MATCHED }?.version)
+    }
+
+    /** A new result blocks this confirmation. Without a connection the user decides on what they saw. */
+    private suspend fun latestServer(intent: DebtIntent.SetPaid): ServerPayment? {
+        val request = store.data.first().requests.firstOrNull { it.id == intent.id } ?: return null
+        return try {
+            server.check(request)
+        } catch (_: ServerException) {
+            intent.seenServer
+        }
+    }
+
+    private suspend fun apply(intent: DebtIntent.SetPaid, at: Long, serverVersion: Int?): Boolean = mutex.withLock {
         val request = store.data.first().requests.firstOrNull { it.id == intent.id } ?: return false
         if (request.isPaid == intent.paid || request.walletTransactionId != intent.expectedTransactionId) return false
+
+        val noticeId = intent.notificationId
+        if (!intent.paid && noticeId != null) return false
+        if (intent.paid) {
+            // A notification can arrive or disappear while the confirmation sheet is open.
+            val current = request.review(inbox.state.first())
+            if (current.exact?.fingerprint != noticeId) return false
+            val manual = if (current.noticesNeedCheck) current.candidates.mapTo(mutableSetOf()) { it.fingerprint }
+                else emptySet()
+            if (manual != intent.manuallyReviewed) return false
+        }
 
         suspend fun save(transactionId: Long?) {
             store.update { data ->
                 val current = data.requests.firstOrNull { it.id == request.id }
                 check(current != null && current == request.copy(receiptPath = current.receiptPath))
                 data.updateRequest(request.id) {
-                    it.copy(paidAtEpochMillis = at.takeIf { intent.paid }, walletTransactionId = transactionId)
+                    it.copy(
+                        paidAtEpochMillis = at.takeIf { intent.paid },
+                        walletTransactionId = transactionId,
+                        notificationId = noticeId,
+                        serverVersion = serverVersion,
+                    )
                 }
             }
         }
 
         if (intent.paid && intent.recordInWallet) {
             require(request.amount in 1..TransactionDrafts.MAX_AMOUNT)
-            wallet.post(request, at) { save(it) }
+            wallet.post(request.copy(notificationId = noticeId), at) { save(it) }
         } else {
             // Remove the income first. A retry after interruption can clear a missing link safely.
             if (request.walletTransactionId != null) wallet.reverse(request)
             save(null)
+        }
+        if (noticeId != null) {
+            try {
+                inbox.finish(noticeId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The payment is committed. The directory and Room claim still block a second import.
+            }
         }
         true
     }
