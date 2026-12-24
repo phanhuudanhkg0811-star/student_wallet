@@ -1,0 +1,7 @@
+# Copy to .dev.vars. Local sample values only. Never put real secrets in this file.
+OWNER_ID=demo-owner
+BANK_GATEWAY=Vietcombank
+BANK_BIN=970436
+ACCOUNT_NUMBER=0000000000
+CLIENT_TOKEN=local-client-token-change-me-0001
+SEPAY_WEBHOOK_SECRET=local-webhook-secret-change-me-01

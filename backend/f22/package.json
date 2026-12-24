@@ -1,0 +1,22 @@
+{
+  "name": "student-wallet-f22",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "dev:local": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "demo:local": "node scripts/demo.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
