@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.composable
@@ -122,15 +122,15 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
 @Composable
 private fun rememberSaveFeedback(entry: NavBackStackEntry): SnackbarHostState {
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var showImage by rememberSaveable { mutableStateOf<String?>(null) }
     val handle = entry.savedStateHandle
     val saved by handle.getStateFlow<Bundle?>("scannerSaved", null).collectAsState()
     LaunchedEffect(saved) {
         val result = saved ?: return@LaunchedEffect
         val action = snackbar.showSnackbar(
-            message = context.getString(R.string.scanner_saved_snackbar, result.getString("summary").orEmpty()),
-            actionLabel = context.getString(R.string.scanner_action_view_image),
+            message = resources.getString(R.string.scanner_saved_snackbar, result.getString("summary").orEmpty()),
+            actionLabel = resources.getString(R.string.scanner_action_view_image),
             duration = SnackbarDuration.Short,
         )
         if (action == SnackbarResult.ActionPerformed) showImage = result.getString("path")
