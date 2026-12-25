@@ -6,6 +6,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CategoryKeywordMatcherTest {
+    @Test
+    fun `dishes that look like common words count when typed with their marks`() {
+        val food = listOf(CategoryKeywordMatcher.FOOD)
+        for (text in listOf("chè 12k", "ăn cháo 20k", "đi nhậu 300k", "lẩu 150k")) assertEquals(text, CategoryKeywordMatcher.FOOD, CategoryKeywordMatcher.match(text, food))
+        assertNull(CategoryKeywordMatcher.match("hai nhóm bằng nhau", food))
+    }
+
 
     private val seeded = listOf(
         "Ăn uống", "Tiền trọ & điện nước", "Di chuyển", "Đi chợ / Mua sắm", "Giải trí", "Học tập", "Trợ cấp / Lương",
@@ -87,5 +94,13 @@ class CategoryKeywordMatcherTest {
     @Test
     fun `nothing matches`() {
         assertNull(match("đám cưới bạn"))
+    }
+
+    @Test
+    fun `similar spelling and compound words are not keywords`() {
+        for (text in listOf("ngân sách tháng này", "ngan sach thang nay", "danh sách khoản chi", "cái gì tốn kém nhất", "bịa số liệu")) assertNull(text, match(text))
+        assertEquals("Học tập", match("mua sách"))
+        assertEquals("Ăn uống", match("mua kem"))
+        assertEquals("Ăn uống", match("ca phe"))
     }
 }

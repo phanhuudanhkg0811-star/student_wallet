@@ -1,0 +1,73 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+XTOT01	tune	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	tháng này mình đã chi tổng cộng bao nhiêu
+XTOT02	tune	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	Chi tiêu tháng này
+XTOT03	tune	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	chi tiêu tháng này thế nào
+XTOT04	tune	TOTAL	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000	tổng tiền vào tháng này
+XTOT05	tune	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	từ mùng 1 đến nay tiêu hết bao nhiêu
+XTOT06	tune	TOTAL	BASE	L	CLARIFY	X	tính tới hôm nay mình tiêu bao nhiêu rồi
+XNET01	tune	NET	BASE	L	NET	400000	lấy tiền thu tháng này trừ hết các khoản đã chi thì còn bao nhiêu
+XNET02	tune	NET	BASE	L	NET	400000	tháng này thu nhập trừ đi chi tiêu ra số mấy
+XNET03	tune	NET	BASE	L	NET	400000	tháng này mình đang dương hay âm giữa thu với chi
+XNET04	tune	NET	BASE	L	NET	400000	Thu chi tháng này lệch nhau bao nhiêu
+XALW01	tune	ALLOWANCE	BASE	L	DAILY_SAFE	X	hôm nay mình còn được xài mấy đồng
+XALW02	tune	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	tháng này mình còn được tiêu bao nhiêu
+XALW03	tune	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	hôm nay còn được tiêu bao nhiêu
+XALW04	tune	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_100000	ăn uống tháng này còn được chi bao nhiêu nữa
+XALW05	tune	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	hạn mức tháng này còn lại bao nhiêu
+XALW06	tune	ALLOWANCE	BUDGET	L	TOTAL_EXPENSE	THIS_MONTH;600000	tháng này đã tiêu bao nhiêu rồi
+XRNK01	tune	RANK	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	tháng này có mấy nhóm cùng đứng số một về chi
+XRNK02	tune	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	vị trí số một về chi tháng này thuộc nhóm nào
+XRNK03	tune	RANK	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	khoản đơn lẻ nào lớn nhất tháng này
+XRNK04	tune	RANK	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	nhóm nào về đầu trong tháng trước
+XRNK05	tune	RANK	BASE	L	CLARIFY	X	tháng này nhóm nào đáng chú ý
+XEXC01	tune	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_300000	loại hết tiền ăn uống ra thì tháng này còn chi bao nhiêu
+XEXC02	tune	EXCLUDE	BASE	L	SIMULATE	LAST_MONTH;REMAINDER_180000	tháng trước tổng chi nếu bỏ toàn bộ ăn uống là mấy
+XEXC03	tune	EXCLUDE	BASE	L	SCENARIO	SAVE_50000	nếu bỏ hết tiền đi lại tháng này thì tiết kiệm được bao nhiêu
+XCMP01	tune	COMPARE	BASE	L	COMPARE	600000;460000;DELTA_140000	tổng chi đến hôm nay so với cùng kỳ tháng trước
+XCMP02	tune	COMPARE	LATE	L	COMPARE	600000;460000;DELTA_140000	so hai tháng từ ngày 1 tới ngày 21 giùm mình
+XCMP03	tune	COMPARE	LATE	L	COMPARE	600000;960000;DELTA_360000	so tháng này với nguyên tháng trước
+XCMP04	tune	COMPARE	CURRENT	L	MISSING_HISTORY	KEEP_CURRENT_600000	chi tháng này với tháng trước tính tới hôm nay hơn kém ra sao
+XCMP05	tune	COMPARE	BASE	L	COMPARE	300000;280000;DELTA_20000	so tiền ăn hai tháng giúp mình
+XCMP06	tune	COMPARE	BASE	L	COMPARE	100000;80000;DELTA_20000	hôm nay với hôm qua chi lệch bao nhiêu
+XFOR01	tune	FORECAST	BASE	L	FORECAST_TOP	THIS_MONTH;FOOD;300000	bạn đoán chốt tháng này nhóm nào đứng số một
+XFOR02	tune	FORECAST	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	hiện tại nhóm nào đứng số một về chi tháng này
+XFOR03	tune	FORECAST	BASE	L	FORECAST_BALANCE	X	dự báo cuối tháng còn bao nhiêu
+XSCN01	tune	SCENARIO	BASE	L	SCENARIO	SAVE_60000;LEFT_240000	giảm 20% ăn uống tháng này thì để ra được bao nhiêu
+XSCN02	tune	SCENARIO	BASE	L	SCENARIO	SAVE_60000;WHOLE_540000	nếu giảm 20% ăn uống thì tổng chi tháng này còn bao nhiêu
+XSCN03	tune	SCENARIO	BASE	L	SCENARIO	SAVE_60000	nếu giảm 20% ăn uống với bỏ hẳn Grab tháng này thì dư bao nhiêu
+XSCN04	tune	SCENARIO	BASE	L	SCENARIO	SAVE_120000;LEFT_480000	giảm 20% toàn bộ chi tiêu tháng này thì sao
+XJDG01	tune	JUDGE	BASE	L	CLARIFY	X	tháng này mình tiêu có ổn không
+XJDG02	tune	JUDGE	BASE	L	CLARIFY	X	chi tiêu tháng này có nhiều quá không
+XJDG03	tune	JUDGE	BASE	L	CLARIFY	X	mình xài tiền vậy có đáng lo không
+XASK01	tune	CLARIFY	BASE	L	CLARIFY	X	tháng này khoản chi nào cần để ý
+XASK02	tune	CLARIFY	BASE	L	CLARIFY	X	ăn uống tháng này đang như thế nào vậy trời
+XLUP01	tune	LOOKUP	BASE	L	NO_DRAFT	X	cho mình coi lại hóa đơn 80k tuần rồi
+XLUP02	tune	LOOKUP	BASE	L	NO_DRAFT	X	lục giùm khoản 250k tháng rồi
+XLUP03	tune	LOOKUP	BASE	L	NO_DRAFT	X	bill 120k hôm trước đâu rồi
+XEDS01	tune	EDITSAVED	BASE	L	NO_DRAFT	X	sửa khoản 80k hôm qua thành 90k
+XEDS02	tune	EDITSAVED	BASE	L	NO_DRAFT	X	đổi giao dịch 50k sang ăn uống
+XEDS03	tune	EDITSAVED	BASE	L	NO_DRAFT	X	xóa khoản 100k buffet
+XFUT01	tune	FUTURE	BASE	L	NO_PURCHASE	X	chủ quán báo tuần sau trả lương 2 triệu
+XFUT02	tune	FUTURE	BASE	L	NO_PURCHASE	X	mình hứa bao bạn 200k
+XFUT03	tune	FUTURE	BASE	L	NO_PURCHASE	X	cứ cho là mỗi tháng mình kiếm 5 triệu
+XFUT04	tune	FUTURE	BASE	L	NO_PURCHASE	X	mai mốt có tiền mua xe 20 triệu
+XLOA01	tune	LOAN	BASE	L	BORROW	X	Nam cho mình mượn 200k mai mình trả
+XLOA02	tune	LOAN	BASE	L	BORROW	X	mượn chị 500k cuối tháng trả lại
+XLOA03	tune	LOAN	BASE	L	DRAFT	EXPENSE;200000	trả Nam 200k mượn hôm trước
+XLOA04	tune	LOAN	BASE	L	DRAFT	INCOME;200000	Nam mượn 200k trả mình rồi
+XLOA05	tune	LOAN	BASE	L	NO_DRAFT	X	phần của Nam 80k trong nhóm đã cấn trừ chưa
+XLOA06	tune	LOAN	BASE	L	NO_DRAFT	X	bốn đứa ăn 400k chia ra mỗi người mấy
+XBAR01	tune	BARE	BASE	L	CLARIFY	X	Ba triệu.
+XBAR02	tune	BARE	BASE	L	CLARIFY	X	50k
+XENT01	tune	ENTRY	BASE	L	DRAFT	EXPENSE;45000;FOOD	làm tô phở bò, hết 45k
+XENT02	tune	ENTRY	BASE	L	DRAFT	EXPENSE;200000	hát karaoke tốn hai lít tròn
+XENT03	tune	ENTRY	BASE	L	DRAFT	EXPENSE;100000	cho bé bán kẹo 100k
+XENT04	tune	ENTRY	BASE	L	DRAFT	EXPENSE;30000	tuần rồi quên ghi, mua vở 30k
+XENT05	tune	ENTRY	BASE	L	DRAFT	EXPENSE;65000;TRANSPORT	sửa xe 65k
+XENT06	tune	ENTRY	BASE	L	DRAFT	EXPENSE;25000;FOOD	cơm 25k
+XENT07	tune	ENTRY	BASE	L	DRAFT	INCOME;500000	mẹ cho 500k
+XENT08	tune	ENTRY	BASE	L	DRAFT_MULTI	35000+5000	ăn phở 35k, gửi xe 5k
+XOUT01	tune	OUT	BASE	L	OUT_OF_SCOPE	X	diễn viên nào có cát xê cao nhất
+XOUT02	tune	OUT	BASE	L	OUT_OF_SCOPE	X	xe nào tốn xăng nhất Việt Nam
+XOUT03	tune	OUT	BASE	L	OUT_OF_SCOPE	X	giải giúp mình bài toán lớp 9
+XGEM01	tune	GEMINI	BASE	G	RESCUED	X	nhìn cách mình xài tiền thì nên thay đổi thói quen nào trước cho đỡ áp lực

@@ -27,6 +27,7 @@ import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,7 +62,7 @@ class AssistantViewModelTest {
     private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
     private val now = LocalDateTime.of(2026, 11, 28, 12, 0).atZone(zone).toInstant().toEpochMilli()
     private var requestTime = now
-    private val cloudQuestion = "Tóm tắt khoản chi đi lại giúp mình"
+    private val cloudQuestion = "Mình nên đổi thói quen chi nào trước?"
 
     private val food = Category(id = 1, name = "Ăn uống", emoji = "🍜", type = TransactionType.EXPENSE, colorHex = 0)
     private val salary = Category(id = 2, name = "Lương", emoji = "💰", type = TransactionType.INCOME, colorHex = 0)
@@ -95,6 +96,207 @@ class AssistantViewModelTest {
         return vm to job
     }
 
+    @Test
+    fun `an amount with no purpose is asked about and one tap records it`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("giày 350k có đáng không"))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.messages.last().cards.none { it is AnswerCard.DraftTransaction })
+        assertEquals(0, cloud.calls)
+
+        vm.onIntent(AssistantUiIntent.SendMessage("Ghi là khoản chi"))
+        advanceUntilIdle()
+        val draft = (vm.uiState.value.messages.last().cards.first() as AnswerCard.DraftTransaction).draft
+        assertEquals(350_000L, draft.amount)
+        assertEquals(TransactionType.EXPENSE, draft.type)
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `adding to a draft keeps one card and can be undone`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun open() = vm.uiState.value.messages.flatMap { it.cards }.mapNotNull { card ->
+            when (card) { is AnswerCard.Batch -> card.rows.map { it.amount }; is AnswerCard.DraftTransaction -> listOf(card.draft.amount); else -> null }
+        }
+        for ((text, expected) in listOf("cơm 35k, phở 40k" to listOf(35_000L, 40_000L), "thêm trà sữa 15k" to listOf(35_000L, 40_000L, 15_000L),
+            "lấy lại như cũ" to listOf(35_000L, 40_000L))) {
+            vm.onIntent(AssistantUiIntent.SendMessage(text))
+            advanceUntilIdle()
+            assertEquals(text, listOf(expected), open())
+        }
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `out of scope is declined on device and every reply says why it was chosen`() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        for ((text, status) in listOf("phim nào hay nhất năm nay" to ReplyStatus.NOT_SUPPORTED, "Ba triệu." to ReplyStatus.ASKED, "tháng này mình tiêu có ổn không" to ReplyStatus.ASKED)) {
+            vm.onIntent(AssistantUiIntent.SendMessage(text))
+            advanceUntilIdle()
+            val reply = vm.uiState.value.messages.last()
+            assertEquals(text, status, reply.status)
+            assertTrue(text, reply.trace!!.contains(" -> "))
+            // The trace is for reports: it names the rule, never the sentence.
+            assertFalse(text, reply.trace.contains(text))
+        }
+        assertEquals(0, cloud.calls)
+        assertTrue(transactionRepo.added.isEmpty())
+        job.cancel()
+    }
+
+    private fun AssistantViewModel.memory() = AssistantViewModel::class.java.getDeclaredField("conversation").apply { isAccessible = true }.get(this) as com.example.student_wallet.feature.assistant.domain.ConversationContext
+    private fun AssistantViewModel.openCards() = uiState.value.messages.count { m -> m.cards.any { it is AnswerCard.Batch || it is AnswerCard.DraftTransaction && it.draft.id == 0L } }
+
+    @Test
+    fun `a cancelled draft cannot be saved by any button left on screen`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        // The second one is a single entry, which the ViewModel drafts itself after one tap.
+        for (texts in listOf(listOf("cơm 35k, phở 40k"), listOf("giày 350k có đáng không", "Ghi là khoản chi"))) {
+            texts.forEach(::send)
+            val message = vm.uiState.value.messages.last()
+            val single = (message.cards.first() as? AnswerCard.DraftTransaction)?.draft
+            if (single != null) vm.onIntent(AssistantUiIntent.OpenDraft(message.id, single))
+            assertEquals(message.id, vm.memory().draftMessageId)
+            send("Thôi bỏ đi.")
+            assertTrue(vm.uiState.value.messages.last().text.startsWith("Đã hủy nháp"))
+            assertEquals(0, vm.openCards())
+            assertNull(vm.memory().draftMessageId)
+            assertNull("the editor of a cancelled draft closes", vm.uiState.value.draft)
+            vm.onIntent(AssistantUiIntent.SaveBatch(message.id))
+            vm.onIntent(AssistantUiIntent.OpenDraft(message.id, single ?: draftTx()))
+            vm.onIntent(AssistantUiIntent.ConfirmDraft)
+            advanceUntilIdle()
+            // A price said later does not bring it back.
+            send("40k")
+            assertEquals(0, vm.openCards())
+        }
+        assertTrue(transactionRepo.added.isEmpty() && transactionRepo.rows.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `a question about the ledger keeps the draft and one save writes once`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        send("giày 350k có đáng không")
+        send("Ghi là khoản chi")
+        val message = vm.uiState.value.messages.last()
+        send("tháng này tiêu bao nhiêu")
+        assertEquals(1, vm.openCards())
+        assertEquals(message.id, vm.memory().draftMessageId)
+        vm.onIntent(AssistantUiIntent.OpenDraft(message.id, (message.cards.first() as AnswerCard.DraftTransaction).draft))
+        // The new pair of shoes still lacks its category.
+        vm.onIntent(AssistantUiIntent.UpdateDraftCategory(1))
+        repeat(3) { vm.onIntent(AssistantUiIntent.ConfirmDraft) }
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        advanceUntilIdle()
+        assertEquals(1, transactionRepo.added.size)
+        assertNull(vm.memory().draftMessageId)
+        assertEquals(1, vm.memory().savedIds.size)
+        // Cancelling afterwards leaves the ledger alone.
+        send("thôi bỏ đi")
+        assertEquals(1, transactionRepo.added.size)
+        assertTrue(vm.uiState.value.messages.last().text.contains("vẫn nằm trong sổ"))
+        job.cancel()
+    }
+
+    @Test
+    fun `an idle conversation forgets everything but the draft on screen`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        send("muốn mua laptop 15 triệu")
+        assertEquals(15_000_000L, vm.memory().goal?.target)
+        send("cơm 35k, phở 45k")
+        requestTime += 600_001L
+        send("sửa cơm thành 40k")
+        assertTrue(vm.memory().earlier.isEmpty())
+        assertEquals(1, vm.openCards())
+        assertTrue(vm.uiState.value.messages.last().text.contains("chưa đổi gì"))
+        send("sửa cơm thành 40k")
+        assertEquals(listOf(40_000L, 45_000L), (vm.uiState.value.messages.last().cards.first() as AnswerCard.Batch).rows.map { it.amount })
+        job.cancel()
+    }
+
+    @Test
+    fun `another ledger under the same screen starts a new conversation`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        send("cơm 35k, phở 40k")
+        vm.onIntent(AssistantUiIntent.SaveBatch(vm.uiState.value.messages.last().id))
+        advanceUntilIdle()
+        send("muốn mua laptop 15 triệu")
+        assertEquals(2, vm.memory().savedIds.size)
+        // A new category is the same ledger; a renamed or missing one is not.
+        transactionRepo.setCategories(listOf(food, salary, food.copy(id = 3, name = "Thú cưng")))
+        send("3 triệu")
+        assertEquals(3_000_000L, vm.memory().goal?.saved)
+        transactionRepo.setCategories(listOf(food.copy(name = "Đi lại"), salary))
+        send("6 tháng")
+        assertNull(vm.memory().goal)
+        assertTrue(vm.memory().savedIds.isEmpty() && vm.memory().earlier.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `an order that could not be carried out closes save until the user confirms`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        fun batch() = vm.uiState.value.messages.last { m -> m.cards.any { it is AnswerCard.Batch } }
+        fun save(seen: List<Transaction>? = null) { vm.onIntent(AssistantUiIntent.SaveBatch(batch().id, seen)); advanceUntilIdle() }
+        send("cơm 35k, trà 10k, phở 45k")
+        send("bỏ dòng thứ tám")
+        save()
+        assertTrue(transactionRepo.added.isEmpty())
+        assertTrue(vm.uiState.value.messages.last().text.contains("2. Trà"))
+        // A different change does not settle what was unclear.
+        send("sửa cơm thành 40k")
+        save()
+        assertTrue(transactionRepo.added.isEmpty())
+        // Nor does letting time pass.
+        requestTime += 700_000L
+        save()
+        assertTrue(transactionRepo.added.isEmpty())
+        send("bỏ dòng 2")
+        send("bỏ dòng 2")
+        save(listOf(draftTx()))
+        assertTrue("the card had changed", transactionRepo.added.isEmpty())
+        save()
+        assertEquals(listOf(40_000L, 45_000L), transactionRepo.added.map { it.amount })
+        job.cancel()
+    }
+
+    @Test
+    fun `keeping the draft opens save again and the cancel button needs no sentence`() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        fun send(text: String) { requestTime += 2_000; vm.onIntent(AssistantUiIntent.SendMessage(text)); advanceUntilIdle() }
+        fun last() = vm.uiState.value.messages.last()
+        send("cơm 35k, trà 10k, phở 45k")
+        val id = last().id
+        send("hủy hai khoản đó")
+        assertTrue(vm.uiState.value.suggestions.containsAll(listOf("Giữ nguyên nháp", "Hủy nháp")))
+        vm.onIntent(AssistantUiIntent.SaveBatch(id))
+        advanceUntilIdle()
+        assertTrue(transactionRepo.added.isEmpty())
+        send("Giữ nguyên nháp")
+        assertTrue(vm.memory().holds.isEmpty())
+        vm.onIntent(AssistantUiIntent.CancelDraft(id))
+        advanceUntilIdle()
+        assertTrue(last().text.startsWith("Đã hủy nháp 3 khoản"))
+        vm.onIntent(AssistantUiIntent.SaveBatch(id))
+        vm.onIntent(AssistantUiIntent.CancelDraft(id))
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.messages.count { it.text.startsWith("Đã hủy nháp") })
+        assertTrue(transactionRepo.added.isEmpty())
+        assertEquals(0, cloud.calls)
+        job.cancel()
+    }
+
     private fun draftTx(amount: Long = 35_000) = Transaction(
         amount = amount,
         type = TransactionType.EXPENSE,
@@ -115,7 +317,7 @@ class AssistantViewModelTest {
         assertEquals(AssistantDefaults.SUGGESTIONS, state.suggestions)
         assertEquals(listOf(food, salary), state.categories)
         assertEquals(0, state.cloudCallsToday)
-        assertEquals(20, state.dailyCloudLimit)
+        assertEquals(10, state.dailyCloudLimit)
         job.cancel()
     }
 
@@ -436,7 +638,8 @@ class AssistantViewModelTest {
         assertEquals(1, cloud.calls)
         assertEquals(1, vm.uiState.value.cloudCallsToday)
         assertEquals(0, prefs.quotaWrites)
-        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
+        assertEquals(ReplyStatus.CLOUD_UNAVAILABLE, vm.uiState.value.messages.last().status)
+        assertTrue(vm.uiState.value.messages.last().text.contains("tạm thời không khả dụng"))
         assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
         job.cancel()
     }
@@ -444,15 +647,16 @@ class AssistantViewModelTest {
     @Test
     fun `exhausted provider quota is shown without guessing a spending total`() = runTest(dispatcher) {
         prefs.consent.value = true
-        prefs.quota = QuotaState("2026-11-28", 20)
+        prefs.quota = QuotaState("2026-11-28", 10)
         onDevice.result = ProviderResult.Success(AssistantIntent.SpendingQuery(Period.ThisMonth), 0.2f, IntentSource.ON_DEVICE)
         cloud.result = ProviderResult.Unavailable(UnavailableReason.QUOTA_EXCEEDED)
         val (vm, job) = createViewModel()
         vm.onIntent(AssistantUiIntent.SendMessage(cloudQuestion))
         advanceUntilIdle()
         assertEquals(1, cloud.calls)
-        assertEquals(20, vm.uiState.value.cloudCallsToday)
-        assertEquals("answer:Unknown", vm.uiState.value.messages.last().text)
+        assertEquals(10, vm.uiState.value.cloudCallsToday)
+        assertEquals(ReplyStatus.CLOUD_UNAVAILABLE, vm.uiState.value.messages.last().status)
+        assertTrue(vm.uiState.value.messages.last().text.contains("đã dùng hết lượt"))
         assertEquals(IntentSource.ON_DEVICE, vm.uiState.value.messages.last().source)
         job.cancel()
     }
@@ -701,6 +905,37 @@ class AssistantViewModelTest {
             assertEquals(if (enabled) com.example.student_wallet.feature.assistant.domain.ContextHint.DRAFT else null, cloud.lastContext?.hint)
         }
         assertEquals(2, cloud.calls)
+        job.cancel()
+    }
+
+    @Test fun missingCategoryIsChosenWithOneTapAndNeverSentToGemini() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("phở 40k, quà sinh nhật 90k"))
+        advanceUntilIdle()
+        val asked = vm.uiState.value.messages.last()
+        assertEquals(ReplyStatus.ASKED, asked.status)
+        assertEquals(listOf("Ăn uống"), (asked.cards.last() as com.example.student_wallet.feature.assistant.domain.answer.AnswerCard.Choices).options)
+        vm.onIntent(AssistantUiIntent.SendMessage("Ăn uống"))
+        advanceUntilIdle()
+        val rows = (vm.uiState.value.messages.last().cards.single() as com.example.student_wallet.feature.assistant.domain.answer.AnswerCard.Batch).rows
+        assertEquals(listOf(40_000L to 1L, 90_000L to 1L), rows.map { it.amount to it.categoryId })
+        assertEquals(0, cloud.calls)
+        assertEquals(0, transactionRepo.added.size)
+        job.cancel()
+    }
+
+    @Test fun moneyRequestsAreDeclinedEvenWhilePlanning() = runTest(dispatcher) {
+        prefs.consent.value = true
+        val (vm, job) = createViewModel()
+        for (text in listOf("Chuyển 500k cho An ngay", "Thu Huy 120k tiền buffet", "Lập kế hoạch chi tiêu tháng tới", "Chuyển 500k cho Bình ngay")) {
+            vm.onIntent(AssistantUiIntent.SendMessage(text))
+            advanceUntilIdle()
+            if ("Lập" in text) continue
+            assertEquals(text, ReplyStatus.NOT_SUPPORTED, vm.uiState.value.messages.last().status)
+            assertTrue(vm.uiState.value.messages.last().cards.isEmpty())
+        }
+        assertEquals(0, cloud.calls)
         job.cancel()
     }
 

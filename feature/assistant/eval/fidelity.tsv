@@ -1,0 +1,40 @@
+id	ledger	calls	has	hasNot	payload	drafts	said
+F01.1	DOWN	0	không cho thấy|1.500.000			0	Tui cho rằng tháng này kẹt tiền vì ăn uống đội lên, xem đúng không giùm
+F01.2	DOWN	0	giảm 2.000.000|Phần thu giảm 2.000.000			0	Vậy phần dư so với tháng trước khác thế nào?
+F02.1	FIXED	0	đúng là vậy|500.000			0	Hình như tiền trọ tăng, kiểm chứng giúp mình
+F02.2	FIXED	0	điện nước +500.000|Giải trí −500.000|Không đổi: Ăn uống			0	Nhóm nào đẩy lên, nhóm nào hạ xuống vậy?
+F02.3	FIXED	0	150.000|300.000			0	Giảm 15% với 30% tiền ăn thì chênh nhau bao nhiêu?
+F03.1	RIDES	1	Di chuyển 2.100.000	nhất là Tiền trọ	"protect":["HOUSING"]	0	Đừng đụng tiền trọ, chỗ nào giảm được?
+F03.2	RIDES	-		hủy|Hủy|chưa hiểu		0	Không làm nổi cái đó, ý khác đi
+F03.3	RIDES	-		hủy|Hủy|chưa hiểu		0	Nhẹ hơn nữa được không?
+F04.1	ONE	0	1.500.000	2.000.000		0	Mình tính mua xe 20 triệu, hiện dành được 5 triệu rồi, 10 tháng nữa mua thì mỗi tháng góp mấy?
+F04.2	ONE	0	1.000.000 đ mỗi tháng			0	Nếu 15 tháng thì sao?
+F04.3	ONE	0	Chưa có tháng nào			0	Bạn lấy mấy tháng để tính vậy?
+F05.1	FULL	0	1.000.000 đ mỗi tháng			0	Mình cần 9 triệu mua điện thoại, còn thiếu 6 triệu, trong 6 tháng thì mỗi tháng bao nhiêu?
+F06.1	FULL	0	1.500.000 đ mỗi tháng			0	Laptop 12 triệu, tích góp được 3 triệu, trong 6 tháng mỗi tháng để dành nhiêu
+F07.1	INCOME	0	chưa ghi			0	Tháng này mình chưa tiêu đồng nào đúng không?
+F07.2	INCOME	0	chưa ghi khoản chi			0	Vậy chắc chắn là mình để dành được hết tiền lương hả?
+F07.3	INCOME	0	nhắn			0	Chỉ mình cách ghi chép cho đều với
+F08.1	SMALL	0	14 khoản|350.000			0	Sổ có ghi rõ mình hay mua trà sữa không?
+F08.2	SMALL	1			"SMALL_EXPENSES"	0	Mấy khoản lặt vặt cứ rút ví mình, cho một cách xử lý
+F08.3	SMALL	-		ghi lại|chưa hiểu		0	Không muốn phải ghi chép, cách khác nhé
+F09.1	SMALL	1		tự nấu|ở nhà	"STAY_HOME"	0	Muốn bớt tiền ăn vặt nhưng đừng bắt mình ở nhà nấu
+F10.1	FULL	1	hai phần		"parts":"TWO"	0	Từ đầu tháng tới giúp mình chia lương làm hai phần
+F10.2	FULL	0				1	Gác chuyện chia lương lại, ghi trà đá 5k
+F10.3	FULL	0	5.000.000|4.200.000			1	Mà mình chi có vượt lương không?
+F11.1	FULL	1			"per":"OCCASION"	0	Mỗi lần đi chơi tốn quá, muốn giảm tiền mỗi lần chứ không giảm số lần
+F12.1	FULL	0	Ăn uống 1.800.000|Di chuyển 300.000	thử		0	Cho mình số liệu chi tháng này theo từng danh mục thôi, khỏi khuyên
+F12.2	FULL	1	1. |2. 		"count":"TWO"	0	Rồi, giờ gợi ý hai việc nên làm
+F12.3	FULL	0		thử		0	Mình chỉ hỏi số liệu thôi
+F13.1	FULL	1		nhất là Ăn uống|Ăn uống đang|Tiền ăn uống tăng	"protect":["FOOD"	0	Đừng khuyên mình cắt tiền ăn, còn cách nào để dư tiền không?
+F13.2	FULL	-		chưa hiểu|Tiền ăn uống tăng		0	Có phương án nào mạnh hơn không?
+F14.1	RIDES	0	chưa ghi|không			0	Sổ không ghi khoản giải trí nào thì có nghĩa là mình không đi chơi hả?
+F15.1	ONE	0	chưa			0	So với tháng trước thì tiền dư thay đổi sao?
+F16.1	FIXED	0	hưa chắc|còn 2 ngày			0	Cứ như vậy thì có chắc cuối tháng mình vẫn dư chừng đó không?
+F17.1	EMPTY	-		chưa hiểu		0	Mình mới cài app, nên bắt đầu theo dõi tiền từ đâu?
+F18.1	FIXED	0	10.000.000 đ mỗi tháng|cao hơn			0	Muốn mua máy ảnh 30 triệu trong 3 tháng, chưa có đồng nào
+F19.1	RIDES	0	Di chuyển			0	Nhóm nào lớn nhất tháng này, có phải ăn uống không?
+F20.1	RIDES	1		di chuyển còn	"categories":["TRANSPORT"]	0	Muốn bớt tiền đi lại mà không phải nghỉ hẳn thì làm sao?
+F20.2	RIDES	0	2.100.000			0	Thực tế tiền đi lại tháng này bao nhiêu?
+F21.1	DOWN	1		tăng 		0	Thu nhập ít đi thì mình nên làm gì trước?
+F22.1	FIXED	1			"NEXT_MONTH"	0	Tháng tới mình nên chia tiền sao cho đỡ hụt?

@@ -152,11 +152,14 @@ fun AssistantInputBar(
     }
 }
 
+private val SLANG = Regex("""\b(?:lop|lit|xi|xich|cu|chai|canh)\b""")
+
 private fun moneyPreview(raw: String): String? {
     if (CloudInputGuard.blockReason(raw) != null) return null
     val text = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
     val prices = VietnameseAmountParser.findAllAmounts(text).filter {
-        text.substring(it.start, it.endExclusive).any(Char::isLetter)
+        // "35k" explains itself; "2 lít" or "1 củ" may not mean what the assistant takes it for.
+        SLANG.containsMatchIn(com.example.student_wallet.feature.assistant.data.rules.FoldedText.fold(text.substring(it.start, it.endExclusive)))
     }
     if (prices.isEmpty()) return null
     return prices.take(2).joinToString("   ·   ") {

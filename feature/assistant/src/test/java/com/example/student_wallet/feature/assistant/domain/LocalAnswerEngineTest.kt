@@ -7,6 +7,7 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
 import com.example.student_wallet.feature.assistant.domain.answer.LocalAnswerEngine
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -164,7 +165,7 @@ class LocalAnswerEngineTest {
     fun `compare periods reports increase with one decimal percent`() {
         val answer = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth), sample)
         assertEquals(
-            "Tháng này bạn chi 200.000 đ, tăng 100,0% so với tháng trước (100.000 đ).",
+            "Tháng này bạn chi 200.000 đ, tăng 100.000 đ (100,0%) so với tháng trước (100.000 đ). Tính cùng 25 ngày đầu tháng.",
             answer.text,
         )
         val card = answer.cards.single() as AnswerCard.Comparison
@@ -180,7 +181,7 @@ class LocalAnswerEngineTest {
             tx(40_000, food, at(2026, 10, 10)),
         )
         val answer = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, "Ăn uống"), data)
-        assertTrue(answer.text, answer.text.contains("giảm 25,0%"))
+        assertTrue(answer.text, answer.text.contains("giảm 10.000 đ (25,0%)"))
         assertEquals(-25.0, (answer.cards.single() as AnswerCard.Comparison).deltaPercent!!, 0.0001)
     }
 
@@ -296,5 +297,53 @@ class LocalAnswerEngineTest {
             custom,
         )
         assertEquals("Tháng này bạn đã chi <200000> (4 giao dịch).", answer.text)
+    }
+
+    @Test
+    fun `an unfinished month is compared with the same days of the previous one`() {
+        val rows = sample + tx(500_000, study, at(2026, 10, 29))
+        val same = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth), rows).cards.single() as AnswerCard.Comparison
+        assertEquals(100_000L, same.previousAmount)
+        val whole = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, wholePrevious = true), rows)
+        assertEquals(600_000L, (whole.cards.single() as AnswerCard.Comparison).previousAmount)
+        assertTrue(whole.text, whole.text.endsWith("Tháng trước tính trọn kỳ."))
+        val early = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, throughDay = 15), rows).cards.single() as AnswerCard.Comparison
+        assertEquals(50_000L to 40_000L, early.currentAmount to early.previousAmount)
+        val income = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, type = TransactionType.INCOME), rows)
+        assertEquals(3_000_000L, (income.cards.single() as AnswerCard.Comparison).currentAmount)
+        assertEquals(ReplyStatus.NO_DATA, income.status)
+    }
+
+    @Test
+    fun `largest transactions respect period category deletions and ties`() {
+        val top = ask(AssistantIntent.TopTransactions(Period.ThisMonth), sample)
+        assertEquals(listOf(100_000L), (top.cards.single() as AnswerCard.TransactionList).items.map { it.amount })
+        assertTrue(top.text, top.text.contains("100.000 đ, ngày 22/11"))
+        val food = ask(AssistantIntent.TopTransactions(Period.ThisMonth, categoryName = "Ăn uống"), sample)
+        assertEquals(50_000L, (food.cards.single() as AnswerCard.TransactionList).items.single().amount)
+        val tie = ask(AssistantIntent.TopTransactions(Period.ThisMonth), sample + tx(100_000, transport, at(2026, 11, 23)))
+        assertEquals(2, (tie.cards.single() as AnswerCard.TransactionList).items.size)
+        assertEquals(ReplyStatus.NO_DATA, ask(AssistantIntent.TopTransactions(Period.Yesterday), sample).status)
+    }
+
+    @Test
+    fun `counting biggest change ties and assumed period are stated`() {
+        val count = ask(AssistantIntent.CountTransactions(Period.ThisMonth, categoryName = "Ăn uống"), sample)
+        assertEquals("Tháng này có 2 giao dịch Ăn uống, tổng 80.000 đ.", count.text)
+        val rise = ask(AssistantIntent.TopChange(), sample)
+        assertTrue(rise.text, rise.text.startsWith("Học tập tăng nhiều nhất, thêm 100.000 đ"))
+        val fall = ask(AssistantIntent.TopChange(increase = false), sample)
+        assertTrue(fall.text, fall.text.startsWith("Di chuyển giảm nhiều nhất, bớt 40.000 đ"))
+        val tied = ask(AssistantIntent.TopCategories(Period.ThisMonth), sample + tx(20_000, food, at(2026, 11, 23)))
+        assertTrue(tied.text, tied.text.contains("đồng hạng"))
+        assertTrue(ask(AssistantIntent.TopCategories(Period.ThisMonth, assumedPeriod = true), sample).text.startsWith("Bạn chưa nêu kỳ nên mình tạm xét tháng này."))
+    }
+
+    @Test
+    fun `the month end question names the current leader without predicting a winner`() {
+        val answer = ask(AssistantIntent.ForecastTop, sample)
+        assertTrue(answer.text, answer.text.startsWith("Tính đến hôm nay, Học tập đang đứng đầu với 100.000 đ, hơn Ăn uống 20.000 đ."))
+        assertTrue(answer.text, answer.text.contains("chưa đủ dữ liệu để dự đoán"))
+        assertEquals(ReplyStatus.NO_DATA, ask(AssistantIntent.ForecastTop, emptyList()).status)
     }
 }

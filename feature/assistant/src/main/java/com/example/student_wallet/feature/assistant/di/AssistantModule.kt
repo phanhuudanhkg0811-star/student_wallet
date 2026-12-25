@@ -34,13 +34,14 @@ val assistantModule = module {
         IntentRouter(
             onDevice = RuleBasedIntentParser(),
             cloud = GeminiIntentProvider(
-                modelNameProvider = { remoteConfig.modelName },
+                modelNameProvider = { remoteConfig.settings.modelName },
                 isOnline = { isNetworkAvailable(androidContext()) },
-                reserveCloudCall = { preferences.reserveCloudCall(it, remoteConfig.dailyCap) },
-                recordTokens = preferences::recordTokens,
+                reserveCloudCall = { preferences.reserveCloudCall(it, remoteConfig.settings.limits) },
+                settleCloudCall = preferences::settleCloudCall,
                 recordCloudRateLimit = preferences::recordCloudRateLimit,
+                limits = { remoteConfig.settings.limits },
             ),
-            cloudEnabled = { remoteConfig.cloudEnabled },
+            cloudEnabled = { remoteConfig.settings.enabled },
         )
     }
     single { FinancialInsightEngine(get(), get(), get(), get()) }
@@ -57,7 +58,9 @@ val assistantModule = module {
             preferences = get(),
             clock = { System.currentTimeMillis() },
             zoneId = ZoneId.of("Asia/Ho_Chi_Minh"),
-            dailyCap = { get<AssistantRemoteConfig>().dailyCap },
+            limits = { get<AssistantRemoteConfig>().settings.limits },
+            cloudConfigured = { get<AssistantRemoteConfig>().settings.enabled },
+            online = { isNetworkAvailable(androidContext()) },
         )
     }
 }

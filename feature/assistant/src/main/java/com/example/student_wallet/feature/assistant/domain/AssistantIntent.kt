@@ -28,13 +28,48 @@ sealed interface AssistantIntent {
     data class TopCategories(
         val period: Period,
         val limit: Int = 3,
+        /** The question named no period, so the reply has to say which one was used. */
+        val assumedPeriod: Boolean = false,
+        /** "có nhóm nào đồng hạng không": the reply says so when there is none. */
+        val tieAsked: Boolean = false,
     ) : AssistantIntent
+
+    /** "giao dịch chi lớn nhất tháng này". */
+    data class TopTransactions(
+        val period: Period,
+        val type: TransactionType = TransactionType.EXPENSE,
+        val categoryName: String? = null,
+        val limit: Int = 1,
+        val assumedPeriod: Boolean = false,
+    ) : AssistantIntent
+
+    /** "tháng này có mấy giao dịch ăn uống". */
+    data class CountTransactions(
+        val period: Period,
+        val type: TransactionType = TransactionType.EXPENSE,
+        val categoryName: String? = null,
+    ) : AssistantIntent
+
+    /** "nhóm nào tăng nhiều nhất so với cùng kỳ". [current] is compared with the period before it. */
+    data class TopChange(
+        val current: Period = Period.ThisMonth,
+        val increase: Boolean = true,
+        val throughDay: Int? = null,
+    ) : AssistantIntent
+
+    /** "cuối tháng nhóm nào sẽ tốn nhất". Answered with the current leader only. */
+    data object ForecastTop : AssistantIntent
 
     /** "tháng này so với tháng trước". */
     data class ComparePeriods(
         val current: Period,
         val previous: Period,
         val categoryName: String? = null,
+        val type: TransactionType = TransactionType.EXPENSE,
+        /** False compares the same number of days; true uses the whole previous period, only when asked. */
+        val wholePrevious: Boolean = false,
+        /** "đến ngày 15" narrows both sides to that day. */
+        val throughDay: Int? = null,
     ) : AssistantIntent
 
     /** "mấy giao dịch gần đây". */

@@ -1,5 +1,16 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.student_wallet.feature.assistant.ui.AssistantMood
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -95,8 +106,8 @@ internal fun CelebratingMascot(motionEnabled: Boolean, modifier: Modifier = Modi
         squash.animateTo(0f, tween(140))
         pose = MascotPose.IDLE
 
-        // Stay softly alive with gentle bob & blink
-        while (isActive) {
+        // A few more signs of life, then rest.
+        repeat(3) {
             delay(1_800)
             tilt.animateTo(5f, tween(340, easing = FastOutSlowInEasing))
             pose = MascotPose.BLINK
@@ -119,6 +130,65 @@ internal fun CelebratingMascot(motionEnabled: Boolean, modifier: Modifier = Modi
         },
         pose = if (motionEnabled) pose else MascotPose.IDLE,
     )
+}
+
+/**
+ * The robot in one [mood]: a short movement when the mood changes and a small mark that says the same without motion. Only
+ * THINKING keeps moving, for as long as there is something to wait for.
+ */
+@Composable
+internal fun MoodMascot(mood: AssistantMood, motionEnabled: Boolean, modifier: Modifier = Modifier) {
+    val turn = remember { Animatable(0f) }
+    val lift = remember { Animatable(0f) }
+    var pose by remember { mutableStateOf(MascotPose.IDLE) }
+    LaunchedEffect(mood, motionEnabled) {
+        turn.snapTo(0f)
+        lift.snapTo(0f)
+        pose = when (mood) {
+            AssistantMood.GREETING, AssistantMood.SUCCESS -> MascotPose.WAVE
+            AssistantMood.THINKING -> MascotPose.BLINK
+            else -> MascotPose.IDLE
+        }
+        if (!motionEnabled) return@LaunchedEffect
+        when (mood) {
+            AssistantMood.GREETING, AssistantMood.SUCCESS -> {
+                lift.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+                lift.animateTo(0f, tween(190, easing = FastOutSlowInEasing))
+                delay(900)
+                pose = MascotPose.IDLE
+            }
+            AssistantMood.NEED_CLARIFICATION, AssistantMood.LISTENING -> turn.animateTo(-8f, tween(220))
+            AssistantMood.WARNING, AssistantMood.ERROR -> for (angle in listOf(5f, -5f, 0f)) turn.animateTo(angle, tween(90))
+            AssistantMood.THINKING -> while (isActive) {
+                turn.animateTo(4f, tween(620, easing = FastOutSlowInEasing))
+                turn.animateTo(-4f, tween(620, easing = FastOutSlowInEasing))
+            }
+            AssistantMood.IDLE -> Unit
+        }
+    }
+    Box(modifier) {
+        AssistantMascot(
+            Modifier.fillMaxSize().graphicsLayer {
+                transformOrigin = TransformOrigin(0.5f, 0.88f)
+                rotationZ = turn.value
+                translationY = -lift.value * 5.dp.toPx()
+            },
+            pose,
+        )
+        val colors = MaterialTheme.colorScheme
+        val mark: Pair<ImageVector, Color>? = when (mood) {
+            AssistantMood.SUCCESS -> Icons.Filled.CheckCircle to colors.primary
+            AssistantMood.NEED_CLARIFICATION -> Icons.AutoMirrored.Filled.Help to colors.primary
+            AssistantMood.WARNING -> Icons.Filled.Info to colors.tertiary
+            AssistantMood.ERROR -> Icons.Filled.Error to colors.error
+            AssistantMood.LISTENING -> Icons.Filled.Mic to colors.primary
+            else -> null
+        }
+        if (mark != null) {
+            Icon(mark.first, contentDescription = null, tint = mark.second,
+                modifier = Modifier.align(Alignment.BottomEnd).size(14.dp).background(colors.surface, CircleShape))
+        }
+    }
 }
 
 /**

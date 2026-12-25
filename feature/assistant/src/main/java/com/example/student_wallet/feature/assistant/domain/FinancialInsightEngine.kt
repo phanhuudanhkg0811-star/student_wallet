@@ -6,6 +6,7 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.*
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -145,12 +146,17 @@ class FinancialInsightEngine(
             AnalysisKind.CASH_FLOW -> {
                 val range = turn.period.toDateRange(now, zone)
                 val totals = ledger.categoryTotals(range.startInclusive, min(throughToday, range.endExclusive))
-                val income = totals.filter { it.type == TransactionType.INCOME.name }.sumOf { it.amount }
-                val expense = totals.filter { it.type == TransactionType.EXPENSE.name }.sumOf { it.amount }
-                val net = income - expense
-                val direction = if (net > 0) "tăng" else if (net < 0) "giảm" else "cân bằng"
-                report("Thu trừ chi ${turn.period.label()}", "Dòng tiền $direction theo ${totals.sumOf { it.count }} giao dịch.",
-                    listOf(Metric("Thu", income), Metric("Chi", expense), Metric("Chênh lệch", net)))
+                val flow = FinanceTools.flow(totals.filter { it.type == TransactionType.INCOME.name }.sumOf { it.amount },
+                    totals.filter { it.type == TransactionType.EXPENSE.name }.sumOf { it.amount })
+                val label = turn.period.label()
+                if (totals.isEmpty()) return AssistantAnswer("${label.replaceFirstChar(Char::uppercaseChar)} bạn chưa có khoản thu hay chi nào.", status = ReplyStatus.NO_DATA)
+                val text = "${label.replaceFirstChar(Char::uppercaseChar)} thu ${money(flow.income)}, chi ${money(flow.expense)}: " + when {
+                    flow.net > 0 -> "còn dư ${money(flow.net)}."
+                    flow.net < 0 -> "chi vượt thu ${money(-flow.net)}."
+                    else -> "vừa đúng bằng nhau."
+                }
+                report("Thu trừ chi $label", text, listOf(Metric("Thu", flow.income), Metric("Chi", flow.expense), Metric("Chênh lệch", flow.net)))
+                    .copy(facts = listOf(Fact("income", flow.income), Fact("expense", flow.expense), Fact("net", flow.net)))
             }
             AnalysisKind.INSIGHTS -> {
                 val previous = start.minusMonths(1)
@@ -159,7 +165,11 @@ class FinancialInsightEngine(
                     .filter { it.type == TransactionType.EXPENSE.name && (turn.category == null || it.categoryName == turn.category) }.associateBy { it.categoryName }
                 val current = expenses(start)
                 val past = expenses(previous)
-                if (current.isEmpty() || past.isEmpty()) return AssistantAnswer("Cần có chi tiêu ở cả hai tháng để so sánh cùng kỳ.")
+                if (current.isEmpty() || past.isEmpty()) {
+                    val spent = current.values.sumOf { it.amount }
+                    return AssistantAnswer("Cần có chi tiêu ở cả hai tháng để so sánh cùng kỳ." + if (past.isEmpty() && spent > 0)
+                        " Tháng trước chưa có khoản nào cùng kỳ, còn tháng này bạn đã chi ${money(spent)}." else "", status = ReplyStatus.NO_DATA)
+                }
                 val delta = current.values.sumOf { it.amount } - past.values.sumOf { it.amount }
                 val changes = (current.keys + past.keys).map { name ->
                     val before = past[name]
@@ -171,8 +181,18 @@ class FinancialInsightEngine(
                 }.sortedByDescending { it.amount }
                 val biggest = changes.firstOrNull { it.amount > 0 }
                 val detail = biggest?.let { " ${it.label} tăng nhiều nhất, thêm ${money(it.amount)}." }.orEmpty()
-                report("Thay đổi trong $days ngày đầu tháng", "So với cùng kỳ tháng trước, chênh lệch chi là ${money(delta)}.$detail", changes)
+                val checked = turn.claimedDrop?.let { name -> changes.find { it.label == name } }?.let {
+                    if (it.amount > 0) "Theo sổ, ${it.label} không giảm mà tăng ${money(it.amount)}. "
+                    else if (it.amount < 0) "Theo sổ, ${it.label} đúng là đã giảm ${money(-it.amount)}. "
+                    else "Theo sổ, ${it.label} không đổi. "
+                }.orEmpty()
+                report("Thay đổi trong $days ngày đầu tháng", checked + "So với cùng kỳ tháng trước, bạn chi " + when {
+                    delta > 0 -> "nhiều hơn ${money(delta)}."
+                    delta < 0 -> "ít hơn ${money(-delta)}."
+                    else -> "bằng nhau."
+                } + detail, changes + Metric("Tổng thay đổi", delta)).copy(facts = listOf(Fact("change", delta)))
             }
+            AnalysisKind.ALLOWANCE -> allowance(turn, today, zone, ::at, money)
             AnalysisKind.UNUSUAL -> {
                 val rows = ledger.between(at(start.minusMonths(3)), throughToday)
                     .filter { it.type == TransactionType.EXPENSE }
@@ -180,7 +200,7 @@ class FinancialInsightEngine(
                 val thresholds = history.mapNotNull { (id, values) ->
                     upperFence(values.map { it.amount })?.let { id to it }
                 }.toMap()
-                if (thresholds.isEmpty()) return AssistantAnswer("Cần ít nhất 8 khoản cùng danh mục trong ba tháng đã kết thúc để so sánh.")
+                if (thresholds.isEmpty()) return AssistantAnswer("Cần ít nhất 8 khoản cùng danh mục trong ba tháng đã kết thúc để so sánh.", status = ReplyStatus.NO_DATA)
                 val outliers = rows.filter { it.timestampEpochMillis >= at(start) &&
                     it.amount > (thresholds[it.categoryId] ?: Double.POSITIVE_INFINITY) }
                     .sortedByDescending { it.amount }.take(5)
@@ -196,7 +216,7 @@ class FinancialInsightEngine(
                 val history = ledger.between(at(start.minusMonths(3)), throughToday)
                 val recent = history.filter { it.type == TransactionType.EXPENSE && it.timestampEpochMillis >= at(from) }
                 val due = ScenarioMath.recurring(history, today, zone).filter { !it.paid && it.day > today.dayOfMonth }
-                if (recent.isEmpty()) return AssistantAnswer("Chưa có khoản chi trong 7 ngày qua để dự báo.")
+                if (recent.isEmpty()) return AssistantAnswer("Chưa có khoản chi trong 7 ngày qua để dự báo.", status = ReplyStatus.NO_DATA)
                 val trend = project(recent.map { it.amount }, days)
                 val recordedDays = recent.map { Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() }.distinct().size
                 val reserved = goals.observeTotalSavedAmount().first()
@@ -209,6 +229,7 @@ class FinancialInsightEngine(
                     add(Metric("Khả dụng trong sổ", balance, "Đã trừ khoản tiết kiệm"))
                     cap?.let { add(Metric("Hạn mức còn lại", it - spent)) }
                     add(Metric("Mức chi mỗi ngày", available / days, "Theo số dư và hạn mức hiện có"))
+                    if (trend.excludingLargest != null) add(Metric("Khoản lớn nhất 7 ngày", trend.largest))
                     add(Metric("Trung bình 7 ngày", trend.daily, "${recent.size} khoản chi trong $recordedDays ngày có ghi chép"))
                     add(Metric("Chi thêm nếu giữ nhịp", trend.additional))
                     add(Metric("Cuối tháng nếu giữ nhịp", projected))
@@ -230,6 +251,70 @@ class FinancialInsightEngine(
                 report("Ước tính $days ngày từ ngày mai", "$caveat Chưa tính thu nhập tương lai.", metrics)
             }
         }
+    }
+
+    internal suspend fun reason(question: Reasoning, now: Long, zone: ZoneId, goal: Turn.Goal?, money: (Long) -> String): AssistantAnswer {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun at(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val start = today.withDayOfMonth(1)
+        val range = question.within.toDateRange(now, zone)
+        val before = comparedRanges(Period.ThisMonth, now, zone)
+        return LedgerReasoner.answer(question, ReasoningRows(
+            rows = ledger.between(range.startInclusive, min(at(today.plusDays(1)), range.endExclusive)),
+            earlier = ledger.between(before.previous.startInclusive, before.previous.endExclusive),
+            finished = ledger.between(at(start.minusMonths(3)), at(start)),
+            everything = if (question is Reasoning.Recorded) ledger.between(0, at(today.plusDays(1))) else emptyList(),
+            days = before.days, daysLeft = today.lengthOfMonth() - today.dayOfMonth, zone = zone,
+        ), goal, money)
+    }
+
+    /** Reads what the [tools] need, and no more. */
+    internal suspend fun evidence(tools: Collection<AdviceTool>, period: Period, now: Long, zone: ZoneId, goal: Turn.Goal? = null, asked: List<String> = emptyList(), untouched: Set<String> = emptySet()): AdviceEvidence {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun at(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val throughToday = at(today.plusDays(1))
+        val start = today.withDayOfMonth(1)
+        val range = period.toDateRange(now, zone)
+        val comparable = period == Period.ThisMonth || period == Period.ThisWeek || period == Period.Today
+        val finished = if (AdviceTool.SPENDING_PATTERN in tools || AdviceTool.SAVING_GOAL in tools) ledger.between(at(start.minusMonths(3)), at(start)).filterNot { it.isDeleted } else emptyList()
+        val left = LedgerReasoner.finishedMonths(finished, zone).values
+        return AdviceEvidence.weigh(LedgerReading(
+            period = period,
+            rows = ledger.between(range.startInclusive, min(throughToday, range.endExclusive)),
+            earlier = if (AdviceTool.PERIOD_COMPARISON in tools && comparable) comparedRanges(period, now, zone).previous.let { ledger.between(it.startInclusive, it.endExclusive) } else null,
+            monthlyLimit = if (AdviceTool.BUDGET_ANALYSIS in tools && period == Period.ThisMonth) budgets.observeMonthlyTotalLimit(YearMonth.from(today)).first() else null,
+            dayOfMonth = today.dayOfMonth,
+            daysInMonth = today.lengthOfMonth(),
+            unusualAbove = if (AdviceTool.SPENDING_PATTERN in tools) finished.filter { it.type == TransactionType.EXPENSE }.groupBy { it.categoryId }
+                .mapNotNull { (id, rows) -> upperFence(rows.map { it.amount })?.let { id to it } }.toMap() else emptyMap(),
+            goalPerMonth = goal?.takeIf { AdviceTool.SAVING_GOAL in tools && it.missing == null && (it.months ?: 0) > 0 }
+                ?.let { ((it.target - (it.saved ?: 0)).coerceAtLeast(0) + requireNotNull(it.months) - 1) / requireNotNull(it.months) }?.takeIf { it > 0 },
+            usualLeft = left.takeIf { it.isNotEmpty() }?.let { it.sum() / it.size },
+            monthsSeen = left.size,
+        ), tools, asked, untouched)
+    }
+
+    /**
+     * What a limit the user set still leaves. Without a limit there is no such figure, and the amount already spent must not
+     * stand in for it. The safe amount for a single day belongs to the budget screen.
+     */
+    private suspend fun allowance(turn: Turn.Analysis, today: LocalDate, zone: ZoneId, at: (LocalDate) -> Long, money: (Long) -> String): AssistantAnswer {
+        val name = turn.category
+        val plan = budgets.observePlans().first().firstOrNull { !today.isBefore(it.start) && !today.isAfter(it.end) }
+        val limit = if (name == null) budgets.observeMonthlyTotalLimit(YearMonth.from(today)).first()
+            else plan?.let { current -> budgets.observeBudgets().first().firstOrNull { it.periodKey == current.key && it.name == name }?.amount }
+        val scope = name?.let { "$it " }.orEmpty()
+        if (limit == null) return AssistantAnswer("Bạn chưa đặt hạn mức ${name ?: "chi"} cho tháng này nên mình chưa biết còn được tiêu bao nhiêu. Bạn đặt ở tab Ngân sách nhé.",
+            status = ReplyStatus.NO_DATA)
+        val start = if (name == null || plan == null) today.withDayOfMonth(1) else plan.start
+        val spent = ledger.categoryTotals(at(start), at(today.plusDays(1)))
+            .filter { it.type == TransactionType.EXPENSE.name && (name == null || it.categoryName == name) }.sumOf { it.amount }
+        val result = FinanceTools.Allowance(limit, spent)
+        val text = (if (result.over) "Bạn đã vượt hạn mức ${scope}tháng này ${money(-result.left)}: đã chi ${money(spent)} trên ${money(limit)}."
+            else "Hạn mức ${scope}tháng này còn ${money(result.left)}: đã chi ${money(spent)} trên ${money(limit)}.") +
+            if (turn.period == Period.Today) " Mức nên chi riêng hôm nay xem ở tab Ngân sách." else ""
+        return report("Hạn mức ${scope}tháng này", text, listOf(Metric("Hạn mức", limit), Metric("Đã chi", spent), Metric("Còn lại", result.left)))
+            .copy(facts = listOf(Fact("limit", limit), Fact("spent", spent), Fact("allowance", result.left)))
     }
 
     private fun report(title: String, text: String, rows: List<Metric>) =

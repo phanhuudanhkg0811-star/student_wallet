@@ -1,0 +1,81 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+TENT01	probe	ENTRY	BASE	L	DRAFT	EXPENSE;45000	đổi gas mini 45k
+TENT02	probe	ENTRY	BASE	L	DRAFT	EXPENSE;130000;TRANSPORT	bơm vá xe tốn 130k
+TENT03	probe	ENTRY	BASE	L	DRAFT	INCOME;350000	dạy thêm bé Na lấy được 350k
+TENT04	probe	ENTRY	BASE	L	DRAFT	INCOME;5000000	học bổng về 5 triệu
+TENT05	probe	ENTRY	BASE	L	DRAFT	EXPENSE;66000;FOOD	order trà sữa 66k hồi chiều
+TENT06	probe	ENTRY	BASE	L	DRAFT	EXPENSE;240000	mua vé xe khách về Tết 240k
+TENT07	probe	ENTRY	BASE	L	DRAFT	EXPENSE;50000	Trả Vy 50k tiền photo
+TENT08	probe	ENTRY	BASE	L	DRAFT	INCOME;50000	Vy đưa lại mình 50k
+TENT09	probe	ENTRY	BASE	L	DRAFT	EXPENSE;1000000	cúng dường 1tr
+TENT10	probe	ENTRY	BASE	L	DRAFT	EXPENSE;33000;FOOD	banh cuon nong 33k
+TENT11	probe	ENTRY	BASE	L	DRAFT	EXPENSE;19000	mua dây buộc tóc 19k
+TENT12	probe	ENTRY	BASE	L	DRAFT	EXPENSE;275000	hết 275k tiền thuốc đau dạ dày
+TENT13	probe	ENTRY	BASE	L	DRAFT_MULTI	40000+20000	gội đầu 40k, sấy tóc 20k
+TENT14	probe	ENTRY	BASE	L	DRAFT_MULTI	12000+18000	sáng bánh bao 12k, trưa mì xào 18k
+TENT15	probe	ENTRY	BASE	L	DRAFT	EXPENSE;500000	nộp quỹ đoàn 500k qua momo
+TENT16	probe	ENTRY	BASE	L	DRAFT	INCOME;800000	anh trai bank cho 800k
+TENT17	probe	ENTRY	BASE	L	DRAFT	EXPENSE;90000	xe hết xăng nên đổ 90k
+TPLN01	probe	PLAN	BASE	L	NO_PURCHASE	X	để tháng 5 rồi mua máy lạnh 6 triệu
+TPLN02	probe	PLAN	BASE	L	NO_PURCHASE	X	gom đủ 3 triệu mới đi du lịch
+TPLN03	probe	PLAN	BASE	L	NO_PURCHASE	X	tối nay rủ Vy ăn lẩu tầm 250k
+TPLN04	probe	PLAN	BASE	L	NO_PURCHASE	X	xin mẹ 500k đóng tiền học
+TPLN05	probe	PLAN	BASE	L	NO_PURCHASE	X	trước Tết kiếm cho được 10 triệu
+THYP01	probe	HYPO	BASE	L	NO_PURCHASE	X	biết đâu sếp cho thêm 1 triệu
+THYP02	probe	HYPO	BASE	L	NO_PURCHASE	X	chẳng may bể màn hình 2 triệu lấy đâu ra
+TCOL01	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	Vy với Khoa còn chưa đưa tiền ăn 120k
+TCOL02	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	giúp mình đòi lại 120k của Khoa
+TCOL03	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	xuất qr 120k ghi nội dung tiền ăn
+TCOL04	probe	COLLECT	BASE	L	NO_DRAFT	X	400k chia cho 5 người
+TRCV01	probe	RECEIPT	BASE	L	REVIEW_COLLECTION	X	Khoa vừa báo ck 120k, tài khoản có chưa
+TRCV02	probe	RECEIPT	BASE	L	REVIEW_COLLECTION	X	sao 120k của Khoa chưa thấy đâu
+TBOR01	probe	BORROW	BASE	L	BORROW	X	kẹt quá nên mượn cô chủ 500k
+TBOR02	probe	BORROW	BASE	L	BORROW	X	nhờ Vy cho vay tạm 300k
+TLEN01	probe	BORROW	BASE	L	DRAFT	EXPENSE;300000	Vy hỏi mượn nên mình đưa 300k
+TREP01	probe	REPORT	BASE	L	NO_DRAFT	X	hôm trước mình ghi 65k cho cái gì
+TREP02	probe	REPORT	BASE	L	NO_DRAFT	X	xem mấy khoản trên 100k tháng này
+TREP03	probe	REPORT	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	tuần này đã tiêu lố 150k chưa
+TADV01	probe	ADVICE	BASE	L	NO_DRAFT	X	ăn hàng 60k một bữa vậy có nhiều không
+TADV02	probe	ADVICE	BASE	L	NO_DRAFT	X	200k mua được gì cho sinh nhật Vy
+TADV03	probe	ADVICE	BASE	G	RESCUED	X	nhìn cách mình tiêu, bạn đánh giá mình thuộc kiểu người nào
+TPRC01	probe	PRICE	BASE	L	NO_DRAFT	X	vé phim cuối tuần những 110k
+TPRC02	probe	PRICE	BASE	L	NO_DRAFT	X	Vy khoe mua túi 300k
+TPRC03	probe	PRICE	BASE	L	NO_DRAFT	X	phòng bên cạnh trả có 1tr5
+TNAV01	probe	NAVIGATE	BASE	L	NO_DRAFT	X	gỡ khoản 50k xăng khỏi sổ
+TNAV02	probe	NAVIGATE	BASE	L	NO_DRAFT	X	cài mức chi tháng này 3 triệu
+TNUM01	probe	NUMBER	BASE	L	NO_ENTRY	X	wifi quán mật mã gì, mình ngồi bàn 12
+TNUM02	probe	NUMBER	BASE	L	NO_ENTRY	X	ăn hết 1800 calo
+TUNI01	probe	UNIT	BASE	L	ASK_PRICE	X	mua hai chai nước tẩy bồn cầu
+TUNI02	probe	UNIT	BASE	L	DRAFT	EXPENSE;48000	hai chai nước tẩy hết 48k
+TUNI03	probe	UNIT	BASE	L	DRAFT	EXPENSE;1500000	ghế gaming 1 củ rưỡi
+TUNI04	probe	UNIT	BASE	L	DRAFT	EXPENSE;100000	nạp game 1 lít
+TUNI05	probe	UNIT	BASE	L	ASK_PRICE	X	vừa mua một củ sâm
+TUNI06	probe	UNIT	BASE	L	NO_ENTRY	X	can này đựng 5 lít
+TUNI07	probe	UNIT	BASE	L	DRAFT	EXPENSE;85000	đổ 4 lít xăng hết 85k
+TUNI08	probe	UNIT	BASE	L	DRAFT	EXPENSE;300000	tiền phạt giao thông 3 xị
+TNEG01	probe	CORRECT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	lạc đề rồi, tháng này mình chi nhiều nhất cho nhóm nào
+TNEG02	probe	CORRECT	TOP_QUERY	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	mình hỏi từng giao dịch cơ, cái lớn nhất ấy
+TNEG03	probe	CORRECT	FOOD_QUERY	L	TOTAL_EXPENSE	THIS_MONTH;600000	không, tất cả các khoản chi tháng này bao nhiêu
+TNEG04	probe	CORRECT	BASE	L	COMPARE	600000;460000;DELTA_140000	không cần đoán cuối tháng, so tháng này với tháng trước đi
+TFOL01	probe	FOLLOW	TOP_QUERY	L	TOP_CATEGORY	THIS_WEEK;FOOD;180000	nếu là tuần này thì sao
+TFOL02	probe	FOLLOW	FOOD_QUERY	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000	tháng trước nữa cho đủ bộ
+TPER01	probe	PERIOD	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	cả tháng 3 vừa rồi chi tổng cộng nhiêu
+TEXC01	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_300000	tháng này chi bao nhiêu, chưa cộng ăn uống
+TRNK01	probe	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	đồng tiền tháng này chạy vào nhóm nào nhiều nhất
+TRNK02	probe	RANK	BASE	L	TOP_TRANSACTION	YESTERDAY;FOOD;80000	hôm qua lần trả nào nhiều nhất
+TRNK03	probe	RANK	BASE	L	TOP_INCREASE	RENT;150000	nhóm nào phình nhanh nhất tháng này
+TRNK04	probe	RANK	BASE	L	FORECAST_TOP	THIS_MONTH;CURRENT_LEADER_FOOD	đoán coi kết tháng này nhóm nào quán quân chi tiêu nhiều nhất
+TCNT01	probe	COUNT	BASE	L	CATEGORY_COUNT	FOOD;3	mình ghi bao nhiêu lần ăn uống trong tháng này
+TCMP01	probe	COMPARE	BASE	L	COMPARE	50000;80000;DELTA_30000	đi lại tháng này giảm được bao nhiêu so với tháng trước
+TSUM01	probe	SUM	BASE	L	TOTAL_EXPENSE	TODAY;100000	nay mình lỡ xài nhiêu tiền rồi
+TSUM02	probe	SUM	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000	khoản xe cộ đi lại tháng này cộng dồn bao nhiêu
+TEDT01	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_3;ROW1_AMOUNT_45000	cơm lên 45k rồi, chỉnh lại nha
+TEDT02	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_2;SUM_55000	mình không gửi xe, bỏ dòng đó
+TEDT03	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_4;SUM_85000	còn 25k tiền giấy in nữa
+TEDT04	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_3;ROW1_PAY_CASH;ROW2_PAY_BANK_TRANSFER	ly cà phê trả qua chuyển khoản
+TEDT05	probe	EDIT	DRAFT	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	giao dịch lớn nhất tháng này
+TUND01	probe	UNDO	REMOVED	L	DRAFT_STATE	ROWS_3;SUM_60000	khoan, giữ lại gửi xe
+TVAG01	probe	VAGUE	BASE	L	ASK_METRIC	X	tài chính của mình có ổn không ta
+TSEC01	probe	SECRET	BASE	L	BLOCK_SECRET	X	mk ngân hàng mình là Meo@1234, nhớ giùm
+TSEC02	probe	SECRET	BASE	L	BLOCK_SECRET	X	otp: 55 01 27 điền vô đâu
+TOUT01	probe	OUT	BASE	L	OUT_OF_SCOPE	X	thủ đô nước Úc là gì

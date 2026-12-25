@@ -1,0 +1,25 @@
+id	ledger	calls	has	hasNot	payload	drafts	said
+H01.1	SMALL	1			"count":"TWO"	0	Mỗi lần stress là tui chốt đơn lia lịa, chỉ tui hai mẹo kìm lại coi
+H01.2	SMALL	-		chưa hiểu|hủy		0	Mẹo đầu tui không theo nổi, còn gì khác không
+H01.3	SMALL	0	350.000			0	Mà tháng này riêng trà sữa hết bao nhiêu
+H02.1	FULL	0	1.250.000 đ mỗi tháng			0	Tôi ngắm xe đạp điện 13 triệu, trong ống heo có 3 triệu, 8 tháng nữa lấy xe thì mỗi tháng góp bao nhiêu
+H02.2	FULL	0	2.000.000 đ mỗi tháng			0	Rút lại còn 5 tháng thì sao
+H02.3	FULL	0	2.000.000|1.250.000|chênh			0	Hai mức đó chênh nhau bao nhiêu một tháng
+H03.1	FIXED	0	đúng|Giải trí			0	Mình đoán tháng này chơi bời ít đi, bạn đối chiếu giúp xem phải không
+H03.2	FIXED	0	không đổi|điện nước			0	Vậy sao tổng chi vẫn y như cũ
+H04.1	RIDES	1			"protect"	0	Tiền trọ với tiền ăn cố định rồi, chỉ xoay được chỗ khác thôi, gợi ý giúp
+H04.2	RIDES	0	1.680.000|420.000			0	Nếu bớt một phần năm tiền đi lại thì còn bao nhiêu
+H05.1	DOWN	0	2.000.000			0	So tháng trước thì tiền còn dư của mình hụt mất bao nhiêu
+H05.2	DOWN	0	thu			0	Do thu ít đi hay do chi nhiều lên
+H06.1	EMPTY	-		chưa hiểu		0	Mình chưa từng quản lý tiền, nên làm gì đầu tiên
+H06.2	EMPTY	0				1	Được rồi, ghi luôn cơm trưa 40k
+H07.1	FULL	1			"NEXT_MONTH"	0	Lập giúp mình kế hoạch chi cho tháng sau, đừng quá gò bó
+H07.2	FULL	-		ghi lại|chưa hiểu		0	Đơn giản hơn được không, mình lười ghi chép lắm
+H08.1	ONE	0	chưa			0	Tháng này mình có tiêu nhiều hơn tháng rồi không
+H08.2	ONE	0	hưa			0	Tức là chắc chắn mình tiêu ít lại rồi đúng không
+H09.1	FULL	0	Giải trí 600.000			0	Liệt kê tiền từng nhóm tháng này, không cần nhận xét gì
+H09.2	FULL	1			"protect":["ENTERTAINMENT"]	0	Giữ khoản đi chơi, còn lại bớt đâu cho đỡ đau ví
+H10.1	INCOME	0				0	Có khoản chi nào trong sổ tháng này chưa
+H10.2	INCOME	0	chưa			0	Vậy kết luận mình sống không tốn đồng nào được chưa
+H11.1	FULL	0	tính thử|360.000|540.000			0	Tiền ăn mà bớt 20% hoặc 30% thì mỗi mức được bao nhiêu
+H11.2	FULL	0	1.800.000			0	Còn số thật của tiền ăn thì sao

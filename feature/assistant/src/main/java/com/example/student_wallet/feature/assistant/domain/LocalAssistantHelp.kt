@@ -1,9 +1,16 @@
 package com.example.student_wallet.feature.assistant.domain
 
+import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
+import java.time.ZoneId
 
 object LocalAssistantHelp {
-    fun answer(text: String): String? {
+    fun answer(
+        text: String,
+        categoryNames: List<String> = STANDARD_CATEGORIES,
+        nowEpochMillis: Long? = null,
+        zoneId: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh"),
+    ): String? {
         val folded = FoldedText.fold(text).trim().replace(Regex("""\s+"""), " ")
         val question = folded.trimEnd('.', ',', '?', '!', '…', ' ')
         if (greeting.matches(question)) return "Chào bạn! Bạn có thể thử hỏi “Hôm nay mình tiêu bao nhiêu?”"
@@ -11,15 +18,20 @@ object LocalAssistantHelp {
         if (farewell.matches(question)) return "Hẹn gặp lại bạn nhé!"
 
         val request = question.replaceFirst(greetingPrefix, "")
+        // Anything the ledger can answer is not a help question, even if it shares words with one.
+        val frame = SemanticFrame(text, categoryNames, nowEpochMillis, zoneId)
+        if (LedgerDecision.decide(frame) != null || frame.hypothetical && frame.finance || frame.hasAmount && goal.containsMatchIn(request)) return null
         return when {
             localAnalysis.containsMatchIn(request) -> null
             savings.containsMatchIn(request) ->
                 "Bạn mở Ngân sách → Tiết kiệm để xem số tiền đã góp và tiến độ từng mục tiêu nhé."
             budgetBalance.containsMatchIn(request) ->
                 "Bạn mở mục Ngân sách để xem hạn mức và khoản còn lại. Để xem khoản đã chi, bạn có thể hỏi “Tháng này ăn uống hết bao nhiêu?”"
+            frame.budget && !frame.planning && !frame.hasAmount && (frame.asksAmount || frame.balance || dailyLimit.containsMatchIn(request)) ->
+                "Mức chi an toàn mỗi ngày nằm ở tab Ngân sách. Trợ lý chưa đọc được con số này nên mình không đoán."
             balance.containsMatchIn(request) ->
                 "Bạn mở tab Ví để xem tổng số dư trong sổ. Số dư tài khoản ngân hàng có thể xem trong ứng dụng ngân hàng của bạn."
-            unsupportedPeriod.containsMatchIn(request) && financeQuestion.containsMatchIn(request) ->
+            (nowEpochMillis == null || frame.unsupportedPeriod) && unsupportedPeriod.containsMatchIn(request) && financeQuestion.containsMatchIn(request) ->
                 "Mình xem được hôm nay, hôm qua, tuần hoặc tháng này và trước, hoặc một số ngày gần đây. Bạn có thể mở tab Giao dịch để tìm theo ngày cụ thể."
             privacy.containsMatchIn(request) ->
                 "Giao dịch và số liệu được xử lý trên máy. Nếu bạn đồng ý, câu hỏi khó có thể được gửi đến Gemini để hiểu ý."
@@ -41,12 +53,15 @@ object LocalAssistantHelp {
         }
     }
 
+    private val STANDARD_CATEGORIES = with(CategoryKeywordMatcher) { listOf(FOOD, HOUSING, TRANSPORT, SHOPPING, ENTERTAINMENT, STUDY, ALLOWANCE) }
     private val greeting = Regex("""(?:xin chao|chao|hello|hi|hey|alo)(?: (?:ban|tro ly|nha|nhe|a|oi))*""")
     private val thanks = Regex("""(?:cam on|thanks|thank you|thank kiu)(?: (?:ban|nhieu|lam|nha|nhe|a|tro ly))*""")
     private val farewell = Regex("""(?:tam biet|hen gap lai|bye|bye bye|goodbye)(?: (?:ban|nha|nhe|a|tro ly))*""")
     private val greetingPrefix = Regex("""^(?:xin chao|chao|hello|hi|hey|alo)(?: (?:ban|tro ly|a|oi))*\s*[,!.:]+\s*""")
 
     private val localAnalysis = Regex("""\b(?:thu tru chi|thu chi chenh lech|du bao|du song|den cuoi thang|lap ke hoach|lap ngan sach|phan bo)\b""")
+    private val goal = Regex("""\b(?:muc tieu|gop|de danh|muon mua|muon danh)\b.*\bthang\b|\bthang\b.*\b(?:muc tieu|gop|de danh|tiet kiem)\b""")
+    private val dailyLimit = Regex("""\b(?:hom nay|moi ngay|trong ngay|cho phep|la gi)\b""")
     private val savings = Regex(
         """\b(?:muc tieu tiet kiem|quy tiet kiem|tiet kiem cua (?:toi|minh|em)|tiet kiem(?: duoc| them)? bao nhieu|de danh(?: duoc)? bao nhieu)\b""",
     )
@@ -56,7 +71,7 @@ object LocalAssistantHelp {
     private val balance = Regex(
         """\b(?:so du|tien con lai|con bao nhieu tien|con lai bao nhieu tien|tien con bao nhieu|con may dong|thu tru chi|thu chi chenh lech)\b|\b(?:vi|minh|toi|tai khoan|con lai) (?:minh |toi |cua minh )?con(?: lai)? bao nhieu\b|^con (?:lai )?bao nhieu(?: roi)?$""",
     )
-    private val unsupportedPeriod = Regex("""\b(?:nam (?:nay|truoc|\d{4})|thang \d{1,2}\b|(?:quy|hoc ky) (?:nay|truoc|\d{1,2})|\d{1,2}[./-]\d{1,2}[./-]\d{4})\b""")
+    private val unsupportedPeriod = Regex("""\b(?:nam (?:nay|ngoai|truoc|\d{4})|thang \d{1,2}\b|(?:quy|hoc ky) (?:nay|truoc|\d{1,2})|\d{1,2}[./-]\d{1,2}[./-]\d{4})\b""")
     private val financeQuestion = Regex("""\b(?:bao nhieu|nhieu nhat|chi tieu|tong (?:chi|thu)|thong ke|so sanh|giao dich)\b""")
     private val privacy = Regex(
         """^(?:(?:tro ly|gemini|ung dung|du lieu) )?(?:bao mat|quyen rieng tu)(?: .*)?$|\b(?:du lieu|giao dich|cau hoi)(?: cua (?:toi|minh|em))? (?:co )?(?:duoc gui|bi gui|bi lo|an toan|co bao mat)\b|\b(?:gui gi|gui du lieu gi|gui (?:du lieu|cau hoi)|giao dich co roi khoi may) (?:den gemini|len cloud|len mang|ra ngoai)\b""",

@@ -106,4 +106,77 @@ class GroundedIntentTest {
         assertEquals(AssistantIntent.RecentTransactions(2), validate(AssistantIntent.RecentTransactions(2), recent))
         assertEquals(AssistantIntent.Unknown(recent), validate(AssistantIntent.RecentTransactions(5), recent))
     }
+
+    /** Gemini may understand a wording the device rules miss, but each field still has to be in the sentence. */
+    @Test
+    fun `cloud can rescue wording the rules miss without inventing fields`() {
+        val top = "Tháng trước mục nào nuốt nhiều xiền của mình?"
+        assertEquals(AssistantIntent.TopCategories(Period.LastMonth), validate(AssistantIntent.TopCategories(Period.LastMonth), top))
+        listOf(
+            AssistantIntent.TopCategories(Period.ThisMonth), AssistantIntent.TopCategories(Period.LastMonth, limit = 7), AssistantIntent.ForecastTop,
+            AssistantIntent.TopTransactions(Period.LastMonth), AssistantIntent.TopChange(), AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth),
+            AssistantIntent.CountTransactions(Period.LastMonth), AssistantIntent.SpendingQuery(Period.LastMonth),
+        ).forEach { assertEquals("$it", AssistantIntent.Unknown(top), validate(it, top)) }
+
+        val open = "Mục nào nuốt nhiều xiền của mình?"
+        val assumed = AssistantIntent.TopCategories(Period.ThisMonth, assumedPeriod = true)
+        assertEquals(assumed, validate(assumed, open))
+        assertEquals(AssistantIntent.Unknown(open), validate(AssistantIntent.TopCategories(Period.LastMonth), open))
+    }
+
+    @Test
+    fun `future wording never becomes a finished ranking`() {
+        val text = "Tháng này mục nào rồi sẽ nuốt nhiều xiền?"
+        assertEquals(AssistantIntent.ForecastTop, validate(AssistantIntent.ForecastTop, text))
+        assertEquals(AssistantIntent.Unknown(text), validate(AssistantIntent.TopCategories(Period.ThisMonth), text))
+    }
+
+    @Test
+    fun `direction of a change is read from the sentence`() {
+        val text = "Mục nào giảm nhiều so tháng trước?"
+        assertEquals(AssistantIntent.TopChange(increase = false), validate(AssistantIntent.TopChange(increase = true), text))
+    }
+
+    @Test
+    fun `cloud cannot draft money the user did not spend`() {
+        for (text in listOf("Chuyển 500k cho An ngay", "Thu Huy 120k tiền buffet", "Nếu mua áo 300k thì sao?", "định mua xe 20 triệu")) {
+            for (type in TransactionType.entries) {
+                val amount = com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser.parse(text)!!
+                assertEquals(text, AssistantIntent.Unknown(text), validate(AssistantIntent.AddTransaction(amount = amount, type = type, note = ""), text))
+            }
+        }
+    }
+
+    @Test
+    fun `an unfamiliar wording reaches Gemini once and is still computed on the device`() = kotlinx.coroutines.test.runTest {
+        val text = "Tháng trước tiền của mình bị mục nào nuốt nhiều?"
+        suspend fun route(json: String): Pair<AssistantIntent, Int> {
+            var calls = 0
+            val cloud = GeminiIntentProvider(modelNameProvider = { "fake" }, isOnline = { true }, reserveCloudCall = { null },
+                modelCall = { _, _, _ -> calls++; json })
+            val router = com.example.student_wallet.feature.assistant.domain.IntentRouter(
+                com.example.student_wallet.feature.assistant.data.rules.RuleBasedIntentParser(), cloud)
+            val context = com.example.student_wallet.feature.assistant.domain.ParseContext(categories, 0)
+            return router.route(text, context, com.example.student_wallet.feature.assistant.domain.CloudAccess.ALLOWED).intent to calls
+        }
+        assertEquals(AssistantIntent.TopCategories(Period.LastMonth) to 1, route("""{"intent":"TOP_CATEGORIES","period":"LAST_MONTH"}"""))
+        assertEquals(AssistantIntent.Unknown(text) to 1, route("""{"intent":"TOP_CATEGORIES","period":"THIS_MONTH"}"""))
+        assertEquals(AssistantIntent.Unknown(text) to 1, route("""{"intent":"ADD_TRANSACTION","amount":50000}"""))
+    }
+
+    @Test
+    fun `a group ranking without a superlative needs Gemini and still has to name the period`() {
+        val text = "thủ phạm rút cạn ví tháng này là nhóm nào"
+        assertEquals(AssistantIntent.TopCategories(Period.ThisMonth), validate(AssistantIntent.TopCategories(Period.ThisMonth), text))
+        assertEquals(AssistantIntent.Unknown(text), validate(AssistantIntent.TopCategories(Period.LastMonth), text))
+    }
+
+    @Test
+    fun `cloud cannot turn a question about an amount into a draft`() {
+        for (text in listOf("giày 350k có đáng không", "nhắc An trả 70k", "An bảo chuyển 70k rồi", "mượn An 100k", "đang nhắm con laptop 14 triệu")) {
+            val amount = com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser.parse(text)!!
+            for (type in TransactionType.entries)
+                assertEquals(text, AssistantIntent.Unknown(text), validate(AssistantIntent.AddTransaction(amount = amount, type = type, note = ""), text))
+        }
+    }
 }

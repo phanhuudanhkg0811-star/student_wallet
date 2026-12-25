@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -58,19 +57,13 @@ private val analysisShortcuts = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuickStatsSheet(
-    cloudCallsToday: Int?,
-    tokens: Long?,
-    consent: Boolean?,
-    shareLabel: Boolean,
-    onShare: (Boolean) -> Unit,
-    setConsent: (Boolean) -> Unit,
-    dailyCloudLimit: Int,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -113,58 +106,8 @@ internal fun QuickStatsSheet(
             items(analysisShortcuts, key = { it.query }) { shortcut ->
                 Text(
                     stringResource(shortcut.labelRes),
-                    modifier = Modifier.fillMaxWidth().clickable { onSelect(shortcut.query) }.padding(vertical = 15.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelect(shortcut.query) }.padding(vertical = 15.dp),
                 )
-            }
-            if (cloudCallsToday != null) {
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
-                    Text(
-                        stringResource(R.string.assistant_quick_stats_cloud_usage, cloudCallsToday, dailyCloudLimit),
-                        modifier = Modifier.padding(top = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.assistant_quick_stats_cloud_remaining,
-                            (dailyCloudLimit - cloudCallsToday).coerceAtLeast(0),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        tokens?.let { stringResource(R.string.assistant_quick_stats_tokens_recorded, it) }
-                            ?: stringResource(R.string.assistant_quick_stats_tokens_none),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (consent != null) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.assistant_quick_stats_use_cloud_toggle),
-                                modifier = Modifier.weight(1f),
-                            )
-                            androidx.compose.material3.Switch(checked = consent, onCheckedChange = setConsent)
-                        }
-                        if (consent) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    stringResource(R.string.assistant_quick_stats_share_label_toggle),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                androidx.compose.material3.Switch(checked = shareLabel, onCheckedChange = onShare)
-                            }
-                            Text(
-                                stringResource(R.string.assistant_quick_stats_share_label_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.assistant_quick_stats_use_cloud_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
             }
         }
     }

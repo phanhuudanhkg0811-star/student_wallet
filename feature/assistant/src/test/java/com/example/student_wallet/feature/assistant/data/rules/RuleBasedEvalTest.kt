@@ -83,9 +83,10 @@ class RuleBasedEvalTest {
         ).joinToString("|")
         is AssistantIntent.TopCategories -> "TOP|${code(intent.period)}|${intent.limit}"
         is AssistantIntent.ComparePeriods -> "CMP|${code(intent.current)}|${code(intent.previous)}"
+        is AssistantIntent.TopTransactions, is AssistantIntent.CountTransactions, is AssistantIntent.TopChange, AssistantIntent.ForecastTop -> "FRAME"
         is AssistantIntent.RecentTransactions -> "RECENT|${intent.limit}"
         AssistantIntent.Help -> "HELP"
-        is com.example.student_wallet.feature.assistant.domain.GuidedRequest -> "TASKS"
+        is com.example.student_wallet.feature.assistant.domain.GuidedRequest, is com.example.student_wallet.feature.assistant.domain.AdvicePlan -> "TASKS"
         is AssistantIntent.Report -> intent.kind.name
         AssistantIntent.PlanBudget -> "PLAN_BUDGET"
         is AssistantIntent.Unknown -> "UNKNOWN"
@@ -99,5 +100,37 @@ class RuleBasedEvalTest {
         Period.ThisMonth -> "TM"
         Period.LastMonth -> "LM"
         is Period.LastNDays -> "D${period.days}"
+    }
+
+    /** The decision table runs before the parser, so it must not change what these 100 sentences mean. */
+    @Test
+    fun `whole pipeline keeps the meaning of the parser set`() = kotlinx.coroutines.test.runTest {
+        val categories = seeded.mapIndexed { i, name ->
+            com.example.student_wallet.core.domain.model.Category(i + 1L, name, "", if (i == 6) TransactionType.INCOME else TransactionType.EXPENSE, 0)
+        }
+        val off = object : com.example.student_wallet.feature.assistant.domain.AiProvider {
+            override val source = com.example.student_wallet.feature.assistant.domain.IntentSource.CLOUD
+            override suspend fun parse(text: String, context: com.example.student_wallet.feature.assistant.domain.ParseContext) = error("no cloud")
+        }
+        val router = com.example.student_wallet.feature.assistant.domain.IntentRouter(parser, off)
+        val changed = loadRows().filter { it.expected != "HELP" }.mapNotNull { row ->
+            val blocked = com.example.student_wallet.feature.assistant.domain.ActionRequests.answer(row.text)
+            val turn = com.example.student_wallet.feature.assistant.domain.ConversationResolver.resolve(
+                row.text, com.example.student_wallet.feature.assistant.domain.ConversationContext(), categories, emptyList())
+            val intent = when (turn) {
+                is com.example.student_wallet.feature.assistant.domain.Turn.Query -> turn.intent
+                // A named product narrows the category total to matching notes; the category and period stay the same.
+                is com.example.student_wallet.feature.assistant.domain.Turn.Scenario ->
+                    AssistantIntent.SpendingQuery(turn.period, categoryName = turn.slices.single().category).takeIf { !turn.cutting && !turn.compare }
+                is com.example.student_wallet.feature.assistant.domain.Turn.Drafts -> turn.entries.rows.single()
+                null -> router.route(row.text, com.example.student_wallet.feature.assistant.domain.ParseContext(seeded, 0),
+                    com.example.student_wallet.feature.assistant.domain.CloudAccess.LOCAL_ONLY).intent
+                else -> null
+            }
+            val before = parser.parseText(row.text, seeded).intent
+            val actual = blocked ?: intent?.let(::encode) ?: turn.toString()
+            if (actual == row.expected || actual == encode(before)) null else "${row.text}: ${row.expected} -> $actual"
+        }
+        assertTrue(changed.joinToString("\n"), changed.isEmpty())
     }
 }

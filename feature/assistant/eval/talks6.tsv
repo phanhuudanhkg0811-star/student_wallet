@@ -1,0 +1,60 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+P01.1	new	CANCEL	BASE	L	DRAFT_MULTI	27000+8000	bánh ướt 27k, đậu nành 8k
+P01.2	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	hai khoản đó mình ghi nhầm hết rồi, gỡ giúp
+P01.3	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+P02.1	new	CANCEL	BASE	L	DRAFT_MULTI	27000+8000+3000	bánh ướt 27k, đậu nành 8k, tăm 3k
+P02.2	follow	CANCEL	BASE	L	DRAFT_STATE	AMTS_27000+8000	tăm thì khỏi tính nha
+P02.3	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	mà thôi nghĩ lại rồi, khỏi lưu gì hết
+P02.4	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+P03.1	new	CANCEL	BASE	L	DRAFT	EXPENSE;15000	gửi xe 15k
+P03.2	follow	CANCEL	BASE	L	ACK	OPEN_1	khoan hãy lưu nha
+P03.3	new	CANCEL	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_1	đi lại tháng này đang bao nhiêu
+P03.4	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	ok bỏ cái nháp gửi xe đó luôn
+P03.5	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+P04.1	new	CANCEL	BASE	L	ASK_PRICE	OPEN_0	mới mua cái nón bảo hiểm
+P04.2	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	mà thôi đừng ghi nó
+P04.3	follow	CANCEL	BASE	L	NO_ENTRY	OPEN_0	chín chục nghìn
+P04.4	new	CANCEL	BASE	L	DRAFT	EXPENSE;18000;FOOD;AMTS_18000	ghi ly cà phê muối 18 nghìn đồng giúp em
+P05.1	new	SYNC	BASE	L	DRAFT_MULTI	41000+12000+6000	bún mọc 41k, chè 12k, gửi xe 6k
+P05.2	follow	SYNC	BASE	L	ACK	AMTS_41000+12000+6000	cho mình bỏ món nào không cần thiết đi
+P05.3	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_41000+6000	chè đó, bỏ đi
+P05.4	tap	SYNC	BASE	L	ACTION	WROTE_2;OPEN_0	@save
+P06.1	new	SYNC	BASE	L	DRAFT_MULTI	41000+12000	bún mọc 41k, chè 12k
+P06.2	follow	SYNC	BASE	L	ACK	AMTS_41000+12000	sửa bánh mì thành 20k
+P06.3	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_2	@save2
+P06.4	follow	SYNC	BASE	L	CANCELLED	OPEN_0	hủy nháp
+P07.1	new	SYNC	BASE	L	DRAFT_MULTI	41000+12000	bún mọc 41k, chè 12k
+P07.2	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_41000+14000	chè lên giá thành 14k rồi
+P07.3	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_41000+12000	trả lại giá cũ cho chè đi, hoàn tác
+P07.4	tap	SYNC	BASE	L	ACTION	WROTE_2;OPEN_0	@save2
+P07.5	follow	SYNC	BASE	L	TOTAL_EXPENSE	THIS_MONTH;653000	giờ tổng chi tháng này là bao nhiêu
+P08.1	new	SAFE	BASE	L	DRAFT	EXPENSE;30000;FOOD	trưa ăn bún thịt nướng hết 30k, soạn nháp cho em nha
+P08.2	follow	SAFE	BASE	L	DRAFT_STATE	ROW1_CAT_ENTERTAINMENT;AMTS_30000	cái này thuộc giải trí
+P08.3	follow	SAFE	BASE	L	DRAFT_STATE	ROW1_CAT_FOOD;AMTS_30000	hoàn tác
+P09.1	new	SAFE	BASE	L	DRAFT	INCOME;500000	dì Tư lì xì mình 500k
+P09.2	new	SAFE	BASE	L	DRAFT	EXPENSE;200000;OPEN_2	mình lì xì lại cháu 200k
+P09.3	follow	SAFE	BASE	L	CANCELLED	OPEN_0	bỏ hết hai nháp đi
+P10.1	new	GOAL	BASE	L	ASK_GOAL	MONEY_18000000	kế hoạch mua xe tay ga 24 triệu, mình dành dụm được 6 triệu rồi
+P10.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000	một năm nha
+P10.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_2250000	rút ngắn 4 tháng thì sao
+P10.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_1800000	thêm 2 tháng, vậy là 10 tháng
+P10.5	follow	GOAL	BASE	L	CANCELLED	OPEN_0	thôi gác lại kế hoạch này đã
+P11.1	new	GOAL	BASE	L	GOAL	PER_MONTH_1000000	muốn mua bàn học 3 triệu trong ba tháng, tiền đang có là 0
+P11.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_750000	bốn tháng đi
+P11.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_500000	mẹ hứa phụ, tính như mình có sẵn 1 triệu
+P12.1	new	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000	tháng trước đi lại hết nhiêu
+P12.2	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	kỳ đó tiền trọ thì sao
+P12.3	follow	INHERIT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	vậy nhóm tốn nhất kỳ đó
+P12.4	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	nhóm ấy tháng này lên bao nhiêu
+P13.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_WEEK;FOOD;180000	tuần này ăn uống bao nhiêu
+P13.2	follow	INHERIT	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	tổng chi tuần đó luôn
+P13.3	follow	INHERIT	BASE	L	TOTAL_EXPENSE	TODAY;100000	riêng hôm nay thôi
+P14.1	new	SWITCH	BASE	L	DRAFT	EXPENSE;22000	trà vải 22k
+P14.2	tap	SWITCH	BASE	L	ACTION	WROTE_1;OPEN_0	@save
+P14.3	follow	SWITCH	BASE	L	OPENED	LEDGER_22000;WROTE_0	mở giùm khoản mới lưu
+P14.4	follow	SWITCH	BASE	L	ACK	OPEN_0;WROTE_0	hủy khoản vừa lưu đi
+P15.1	new	SWITCH	BASE	L	ASK_GOAL	OPEN_0	muốn mua đàn guitar 5 triệu
+P15.2	new	SWITCH	BASE	L	DRAFT	EXPENSE;26000	bánh tráng nướng 26k
+P15.3	follow	SWITCH	BASE	L	DRAFT_STATE	AMTS_29000	29k mới đúng
+P15.4	follow	SWITCH	BASE	L	ASK_GOAL	MONEY_5000000;OPEN_1	quay về vụ đàn guitar
+P15.5	follow	SWITCH	BASE	L	ASK_GOAL	MONEY_4000000;OPEN_1	một triệu

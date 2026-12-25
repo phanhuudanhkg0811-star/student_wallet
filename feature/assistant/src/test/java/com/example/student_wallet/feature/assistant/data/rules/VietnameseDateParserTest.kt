@@ -69,4 +69,14 @@ class VietnameseDateParserTest {
     fun `no period`() {
         assertNull(VietnameseDateParser.period("bao nhiêu tiền"))
     }
+
+    @Test
+    fun `ranges up to now and southern short forms`() {
+        for (text in listOf("từ đầu tháng tới nay", "từ đầu tháng tới giờ", "trong tháng mình chi gì", "tu dau thang")) assertEquals(text, Period.ThisMonth, VietnameseDateParser.period(text))
+        assertEquals(Period.LastMonth, VietnameseDateParser.period("từ đầu tháng trước"))
+        assertEquals(Period.Today, VietnameseDateParser.period("tối nay ăn gì"))
+        assertNull(VietnameseDateParser.period("10 ngày tới"))
+        assertEquals(-1, VietnameseDateParser.dayOffset("qua tui ăn pizza 80k"))
+        assertNull(VietnameseDateParser.dayOffset("qua cầu 10k"))
+    }
 }

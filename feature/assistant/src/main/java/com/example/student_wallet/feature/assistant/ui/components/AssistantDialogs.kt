@@ -67,11 +67,22 @@ import com.example.student_wallet.feature.assistant.ui.DraftEditorState
 
 @Composable
 fun CloudConsentDialog(onAnswer: (Boolean) -> Unit) {
+    var showMore by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = {},
+        onDismissRequest = { onAnswer(false) },
+        containerColor = MaterialTheme.colorScheme.surface,
         icon = { Icon(Icons.Outlined.CloudQueue, contentDescription = null) },
         title = { Text(stringResource(R.string.assistant_consent_title)) },
-        text = { Text(stringResource(R.string.assistant_consent_message)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.assistant_consent_message))
+                if (showMore) {
+                    Text(stringResource(R.string.assistant_consent_details), modifier = Modifier.padding(top = 12.dp))
+                } else {
+                    TextButton(onClick = { showMore = true }) { Text(stringResource(R.string.assistant_consent_more)) }
+                }
+            }
+        },
         confirmButton = {
             Button(onClick = { onAnswer(true) }) {
                 Text(stringResource(R.string.assistant_consent_confirm))
@@ -132,6 +143,7 @@ fun DraftTransactionSheet(
         onDismissRequest = { if (!sheetState.isVisible) requestDismiss() },
         sheetState = sheetState,
         sheetGesturesEnabled = !draft.isSaving,
+        containerColor = MaterialTheme.colorScheme.background,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !draft.isSaving),
     ) {
         val categoriesOfType = categories.filter { it.type == draft.type }

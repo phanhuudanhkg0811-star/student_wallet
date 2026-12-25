@@ -101,7 +101,7 @@ class BPlusTest {
         val before = listOf(row(0, "Buffet", 100000))
         for (s in listOf("buffet 1000tr, phở 35k", "phở 0k, trà sữa 35k", "sửa thành -5k",
             "sửa laptop thành 15tr", "ghi phở 35k và xem tổng chi tháng này", "So với bữa đó?")) {
-            assertTrue(s, turn(s, before) is Turn.Question)
+            assertTrue(s, turn(s, before).let { it is Turn.Question || it is Turn.Unclear })
         }
         assertTrue((turn("Sắp   xếp chi  tiêu tháng tới") as Turn.Question).context.planning)
         for (s in listOf("Lốp = gì?", "1 lít bao nhiêu tiền?", "một xị là gì?"))

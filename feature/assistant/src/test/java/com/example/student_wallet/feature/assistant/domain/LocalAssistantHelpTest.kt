@@ -35,7 +35,6 @@ class LocalAssistantHelpTest {
             "Ví mình còn bao nhiêu tiền?" to "tab Ví",
             "Tháng này mình còn bao nhiêu tiền?" to "tab Ví",
             "Số dư tài khoản là bao nhiêu?" to "tab Ví",
-            "Ngân sách ăn uống còn bao nhiêu?" to "mục Ngân sách",
             "Có vượt hạn mức ngân sách chưa?" to "mục Ngân sách",
             "Mục tiêu tiết kiệm của mình được bao nhiêu rồi?" to "Ngân sách → Tiết kiệm",
         )

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,8 @@ internal fun AssistantWelcome(
     onQuickEntry: () -> Unit,
     onSpending: () -> Unit,
     onPlan: () -> Unit,
+    /** Null when the app offers no way to the scanner from here. */
+    onScan: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
@@ -106,7 +109,15 @@ internal fun AssistantWelcome(
                     onPlan,
                 )
             }, {
-                WelcomeAction(
+                // Meals at meal times, the receipt in your hand the rest of the day.
+                val mealTime = java.time.LocalTime.now().hour.let { hour -> hour in 10..13 || hour in 17..20 }
+                if (onScan != null && !mealTime) WelcomeAction(
+                    stringResource(R.string.assistant_place_receipt),
+                    Icons.Outlined.ReceiptLong,
+                    if (dark) Color(0xFFFFC384) else Color(0xFFAA541D),
+                    it,
+                    onScan,
+                ) else WelcomeAction(
                     stringResource(R.string.assistant_welcome_action_meals),
                     Icons.Outlined.RestaurantMenu,
                     if (dark) Color(0xFFFFC384) else Color(0xFFAA541D),

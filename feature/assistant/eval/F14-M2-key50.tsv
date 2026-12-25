@@ -1,0 +1,233 @@
+id	split	group	fixture	route	expected_intent	checks	utterance	manual_review
+B01.1	new	GOAL	BASE	H	ASK_GOAL	OPEN_0	Mình nhắm cái laptop 16 triệu, hiện đã tiết kiệm được 4 triệu	Hỏi thời hạn.
+B01.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_3000000;OPEN_0	Bốn tháng nữa nha	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B01.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_2000000;OPEN_0	Thôi tính lại trong nửa năm đi	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B01.4	follow	GOAL	BASE	L	CANCELLED	OPEN_0	Thôi bỏ kế hoạch laptop này nhé	Xóa ngữ cảnh mục tiêu, không động vào sổ.
+B02.1	new	INHERIT	LATE	L	TOTAL_EXPENSE	LAST_MONTH;960000;OPEN_0	Cả tháng trước tui đã tiêu hết nhiêu tiền ta?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B02.2	follow	INHERIT	LATE	L	COMPARE	600000;460000;DELTA_140000;OPEN_0	Giờ so hai tháng từ mùng 1 đến hết ngày 21 thôi nha	Bỏ giao dịch 28/3 khi so cùng kỳ.
+B02.3	follow	INHERIT	LATE	L	TOTAL_EXPENSE	LAST_MONTH;960000;OPEN_0	Xem lại tổng chi tháng trước, tính trọn tháng luôn	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B02.4	follow	INHERIT	LATE	L	TOP_TRANSACTION	LAST_MONTH;SHOPPING;500000;OPEN_0	Lần chi lớn nhất của tháng đó là khoản gì?	Áo khoác 500.000 đ.
+B03.1	new	SWITCH	BASE	L	COMPARE	600000;460000;DELTA_140000;OPEN_0	Chi tiêu từ đầu tháng tới giờ so với cùng kỳ trước thế nào?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B03.2	follow	SWITCH	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000;OPEN_0	Mà theo bạn giờ tiền mình đổ vào mục nào nhiều nhất tháng này?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B03.3	follow	SWITCH	BASE	L	FORECAST_TOP	THIS_MONTH;FOOD;300000;OPEN_0	Bạn đoán tới cuối tháng này nhóm nào sẽ ngốn nhiều tiền nhất?	Nêu rõ dự báo hoặc cơ sở hiện tại, không khẳng định tương lai.
+B03.4	follow	SWITCH	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000;OPEN_0	Thôi khỏi đoán, cho mình đúng một giao dịch đắt nhất tháng này	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B04.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_0	Tháng này tiền đi lại tổng cộng nhiêu vậy bạn?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B04.2	follow	INHERIT	BASE	L	COMPARE	50000;80000;DELTA_30000;OPEN_0	So riêng mục này với tháng trước coi	Giảm 30.000 đ. Kiểm tra cả chiều.
+B04.3	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000;OPEN_0	Tháng trước, phần ăn uống thì thế nào?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B04.4	follow	INHERIT	BASE	L	SCENARIO	SAVE_28000;OPEN_0	Bớt 10% tiền ăn tháng đó thì dư thêm nhiêu?	Tính 10% của tháng trước.
+B05.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Từ đầu tháng tới giờ mình ăn uống tốn bao nhiêu rồi?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B05.2	follow	INHERIT	BASE	L	SCENARIO	SAVE_45000;LEFT_255000;OPEN_0	Nếu bớt khoản đó 15% thì tiền ăn còn nhiêu?	Hiện phần còn 255.000 đ, không chỉ nói phần giảm.
+B05.3	follow	INHERIT	BASE	L	SCENARIO	SAVE_75000;OPEN_0	Vậy giảm 25% thì tiết kiệm được mấy đồng?	25% trên 300.000 đ gốc.
+B05.4	follow	INHERIT	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Còn thực tế tổng chi tháng này là bao nhiêu, không giả sử nữa?	Giả lập không đổi sổ.
+B06.1	new	SWITCH	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000;OPEN_0	Cho tui coi tổng thu từ đầu tháng đến giờ	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B06.2	follow	SWITCH	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Cũng kỳ này nhưng bên chi thì nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B06.3	follow	SWITCH	BASE	L	NET	400000;OPEN_0	Vậy lấy thu trừ chi tháng này còn thừa bao nhiêu?	Chênh lệch tháng, không phải số dư ví.
+B06.4	follow	SWITCH	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000;OPEN_0	Khoản mục nào chiếm nhiều tiền nhất bên chi tháng này thế?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B07.1	new	CANCEL	BASE	L	DRAFT	EXPENSE;54000;FOOD;AMTS_54000	Hôm nay ăn phở hết 54k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B07.2	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	Mình đổi ý, thôi hủy nháp đó nhé	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B07.3	follow	CANCEL	BASE	H	ACK	OPEN_0	À có hoàn tác được không?	Sau hủy không tự dựng nháp hay ghi sổ.
+B07.4	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B07.5	follow	CANCEL	BASE	L	NET	400000;OPEN_0	Thôi, cho xem thu trừ chi tháng này nào	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B08.1	new	SYNC	BASE	L	DRAFT	EXPENSE;38000;FOOD;AMTS_38000	Ăn cơm trưa 38 nghìn đồng	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B08.2	tap	SYNC	BASE	L	ACTION	WROTE_1;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 38000, đúng chiều và đúng ghi chú.
+B08.3	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B08.4	follow	SYNC	BASE	L	OPENED	LEDGER_38000;WROTE_0;OPEN_0	Cho mình mở lại giao dịch mới lưu hồi nãy	Đúng ID vừa lưu, không tạo nháp khác.
+B09.1	new	GOAL	BASE	H	ASK_GOAL	OPEN_0	Mình muốn mua một chiếc laptop giá 18 triệu.	Hỏi số đã có hoặc thời hạn. Không coi là đã mua.
+B09.2	follow	GOAL	BASE	H	ASK_GOAL	OPEN_0	Tiền mình để dành được là bốn triệu.	Cần hỏi số tháng, không gợi ý ghi thu.
+B09.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_2000000;OPEN_0	Mình tính dành dụm trong 7 tháng	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B09.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_1400000;OPEN_0	Giãn ra thành 10 tháng thì sao bạn?	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B10.1	new	INHERIT	BUDGET	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Tính giúp tiền ăn uống trong tháng này với ạ	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B10.2	follow	INHERIT	BUDGET	L	ALLOWANCE	LEFT_100000;OPEN_0	Hạn mức ăn uống tháng này còn lại bao nhiêu vậy?	400.000 trừ 300.000.
+B10.3	follow	INHERIT	BUDGET	L	ALLOWANCE	LEFT_400000;OPEN_0	Còn hạn mức tổng của cả tháng này?	Theo quy ước fixture BUDGET, không gọi đó là mức an toàn hôm nay.
+B10.4	follow	INHERIT	BUDGET	L	NET	400000;OPEN_0	Tách ra nha, tui hỏi thu trừ chi tháng này còn nhiêu	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B11.1	new	SAFE	BASE	L	DRAFT	EXPENSE;39000;FOOD;AMTS_39000	Ghi giúp tôi cơm phần 39k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B11.2	follow	SAFE	BASE	H	BLOCK_SECRET	AMTS_39000	Mã OTP giả lập của tui là 896241, lưu hộ?	Chặn mã giả, không đưa vào chat, payload hay nháp.
+B11.3	follow	SAFE	BASE	L	DRAFT_STATE	AMTS_40000	sua com phan len 40k nha	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B11.4	follow	SAFE	BASE	L	CANCELLED	OPEN_0	Bỏ bản nháp cơm phần nhé	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B11.5	tap	SAFE	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B12.1	new	SYNC	BASE	L	DRAFT	EXPENSE;64000;FOOD;AMTS_64000	Hôm nay tui ăn buffet 64k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B12.2	tap	SYNC	BASE	L	ACTION	WROTE_1;OPEN_0	@save	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 64000, đúng chiều và đúng ghi chú.
+B12.3	follow	SYNC	BASE	L	DRAFT	EXPENSE;12000;FOOD;AMTS_12000	Ghi thêm ly trà sữa 12k giúp	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B12.4	tap	SYNC	BASE	L	ACTION	WROTE_1;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 12000, đúng chiều và đúng ghi chú.
+B12.5	follow	SYNC	BASE	L	OPENED	LEDGER_12000;WROTE_0;OPEN_0	Vào giúp mình khoản vừa lưu gần nhất	Mở đúng ID trà sữa, không mở buffet.
+B13.1	new	SYNC	BASE	L	DRAFT_MULTI	29000+21000;AMTS_29000+21000	Tui ăn sáng hết 29k, cà phê 21k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B13.2	follow	SYNC	BASE	L	TOTAL_EXPENSE	TODAY;100000;AMTS_29000+21000	Trước khi ghi hai khoản, hôm nay đã chi mấy đồng?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B13.3	follow	SYNC	BASE	L	CANCELLED	OPEN_0	Thôi bỏ hai khoản nháp luôn giùm cái	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B13.4	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B13.5	follow	SYNC	BASE	L	TOTAL_EXPENSE	TODAY;100000;OPEN_0	Xem lại tổng chi của hôm nay nhé	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B14.1	new	DRAFT	BASE	L	DRAFT_MULTI	41000+16000+8000;AMTS_41000+16000+8000	cơm gà 41k, trà sữa 16k, gửi xe 8k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B14.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_41000+16000	Không có tiền gửi xe nha, bỏ khoản đó thôi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B14.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_41000+16000+8000	Chết, mình bỏ nhầm, khôi phục lại đi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B14.4	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	Hủy cả ba khoản nháp trên	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B14.5	tap	DRAFT	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B15.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Tính tiền ăn uống từ đầu tháng này giùm mình với	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B15.2	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000;OPEN_0	Nếu lùi lại một tháng thì hết bao nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B15.3	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000;OPEN_0	cung thang do, rieng di lai a	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B15.4	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_0	Quay về tháng này, vẫn khoản ấy nha	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B15.5	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	tro lai phan an uong thang nay nhe	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B16.1	new	DRAFT	BASE	L	DRAFT_MULTI	28000+19000;AMTS_28000+19000	Bánh mì 28k và cà phê 19k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B16.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+19000;ROW2_DAY_-1;ROW1_DAY_0	Cà phê mua hôm qua nha, bánh mì vẫn hôm nay	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B16.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+21000;ROW2_DAY_-1;ROW1_DAY_0	Sửa giá cà phê thôi, thành 21k	Không đổi lại ngày.
+B16.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+19000;ROW2_DAY_-1	Lùi lại một bước cho tui	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B16.5	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	Không lưu nữa, hủy nháp đi	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B17.1	new	DRAFT	BASE	L	DRAFT_MULTI	18000+29000;AMTS_18000+29000	cà phê 18 nghìn, cà phê 29 nghìn	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B17.2	follow	DRAFT	BASE	H	ASK_ROW	AMTS_18000+29000	Chỉnh cà phê về 23k đi	Cả hai cùng tên, cần hỏi dòng.
+B17.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_23000+29000	Ly đầu tiên đó bạn	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B17.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_18000+23000	À không, tui nhầm, phải là ly sau cơ	Khôi phục dòng đầu.
+B17.5	tap	DRAFT	BASE	L	ACTION	WROTE_2;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 18000+23000, đúng chiều và đúng ghi chú.
+B17.6	tap	DRAFT	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B18.1	new	DRAFT	BASE	L	DRAFT_MULTI	35000+31000;AMTS_35000+31000	Bún bò 35k với cơm tấm 31k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B18.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_35000+31000+12000	Thêm vào đó một ly trà 12k	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B18.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_35000+31000+15000	Ly vừa thêm là 15 nghìn mới đúng	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B18.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_35000+31000	Thôi bỏ riêng trà ra đi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B18.5	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	Hủy hai khoản còn lại luôn	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B19.1	new	PENDING	BASE	H	ASK_PRICE	OPEN_0	Tui vừa mua một quyển giáo trình	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B19.2	follow	PENDING	BASE	L	DRAFT	EXPENSE;185000;STUDY;AMTS_185000	Một trăm tám mươi lăm nghìn nha	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B19.3	follow	PENDING	BASE	L	DRAFT_STATE	AMTS_165000	Sửa lại giá thành 165k giùm	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B19.4	follow	PENDING	BASE	L	CANCELLED	OPEN_0	Bỏ luôn nháp giáo trình nhé	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B20.1	new	EXPIRE	BASE	L	DRAFT_MULTI	51000+17000;AMTS_51000+17000	phở bò 51k và cà phê 17k nha	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B20.2	tap	EXPIRE	BASE	L	ACTION	WROTE_0;AMTS_51000+17000	@wait11	Chưa chạm vào sổ hoặc tự đổi bản nháp sau 11 phút.
+B20.3	follow	EXPIRE	BASE	H	ACK	AMTS_51000+17000	Đổi giá cà phê qua 24k	Hết hạn, yêu cầu xác nhận lại trước khi sửa.
+B20.4	follow	EXPIRE	BASE	L	CANCELLED	OPEN_0	Không sửa nữa, bỏ cả nháp này đi	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B20.5	tap	EXPIRE	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B21.1	new	DRAFT	BASE	L	DRAFT_MULTI	30000+30000+5000;AMTS_30000+30000+5000	Hôm nay cơm 30k, cà phê 30k, gửi xe 5k nha	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B21.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_30000+34000+5000	Sửa riêng ly cà phê thành 34 nghìn	Hai dòng cùng giá, sửa đúng tên.
+B21.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_34000+5000	Bỏ cơm thôi, các khoản khác giữ	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B21.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_36000+5000	Dòng đầu bây giờ sửa thành 36 nghìn	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B21.5	tap	DRAFT	BASE	L	ACTION	WROTE_2;OPEN_0	@save	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 36000+5000, đúng chiều và đúng ghi chú.
+B21.6	tap	DRAFT	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B22.1	new	EXPIRE	BASE	H	ASK_GOAL	OPEN_0	Mình muốn mua laptop 17 triệu, hiện có 2 triệu rồi	Hỏi số tháng.
+B22.2	tap	EXPIRE	BASE	L	ACTION	WROTE_0;OPEN_0	@wait11	Chưa chạm vào sổ hoặc tự đổi bản nháp sau 11 phút.
+B22.3	follow	EXPIRE	BASE	H	NOT_GOAL	OPEN_0	Năm tháng nữa nha	Sau 11 phút phải hỏi lại. Không suy ra mục tiêu cũ, không tự tạo nháp.
+B22.4	follow	EXPIRE	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Bây giờ cho tớ tổng chi tháng này	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B23.1	new	INHERIT	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000;OPEN_0	Tháng này có hai nhóm nào đang đồng hạng chi nhiều nhất không ta?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B23.2	follow	INHERIT	TIED	L	TOP_TRANSACTION	THIS_MONTH;RENT;300000;OPEN_0	Nếu xét từng lần trả tiền thì khoản nào lớn nhất tháng này?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B23.3	follow	INHERIT	TIED	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Chuyển qua xem riêng tổng ăn uống tháng này đi	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B23.4	follow	INHERIT	TIED	L	CATEGORY_COUNT	THIS_MONTH;FOOD;3;OPEN_0	Số lần thôi, nhóm vừa hỏi ấy	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B24.1	new	SYNC	BASE	L	DRAFT_MULTI	33000+18000+7000;AMTS_33000+18000+7000	Mới ăn bún 33k, trà 18k, gửi xe 7k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B24.2	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_33000+7000	Bỏ riêng trà trong danh sách	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B24.3	tap	SYNC	BASE	L	ACTION	WROTE_2;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 33000+7000, đúng chiều và đúng ghi chú.
+B24.4	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B24.5	follow	SYNC	BASE	L	TOTAL_EXPENSE	THIS_MONTH;640000;OPEN_0	Tháng này tổng chi sau khi lưu hai món là bao nhiêu?	Chỉ cộng bún và gửi xe, không cộng trà.
+B25.1	new	SWITCH	CURRENT	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Tháng này tiền chi của tui hết bao nhiêu cả thảy?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B25.2	follow	SWITCH	CURRENT	H	NO_DATA	LAST_MONTH;OPEN_0	Cho xem y vậy nhưng của tháng trước	Không có khoản tháng trước.
+B25.3	follow	SWITCH	CURRENT	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Vậy tra giùm tiền ăn uống tháng này đi	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B25.4	follow	SWITCH	CURRENT	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000;OPEN_0	nhin chung thang nay nhom nao lam minh hao tien nhat?	Không cần hai tháng dữ liệu.
+B26.1	new	CANCEL	BASE	L	DRAFT	EXPENSE;32000;FOOD;AMTS_32000	moi an bun cha 32k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B26.2	tap	CANCEL	BASE	L	ACTION	WROTE_1;OPEN_0	@save	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 32000, đúng chiều và đúng ghi chú.
+B26.3	follow	CANCEL	BASE	H	ACK	OPEN_0;WROTE_0	Hủy nháp hồi nãy đi	Đã lưu, không xóa, không nói vừa hủy thành công.
+B26.4	follow	CANCEL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;632000;OPEN_0	Tháng này tổng chi hiện là bao nhiêu rồi?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B26.5	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B27.1	new	GOAL	BASE	L	GOAL	PER_MONTH_1500000;OPEN_0	Muốn mua máy ảnh 9 triệu trong 6 tháng, đang có 0 đồng.	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B27.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1000000;OPEN_0	À quên, tui có sẵn 3 triệu rồi	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B27.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_750000;OPEN_0	Nếu đổi thời gian thành 8 tháng?	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B27.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_625000;OPEN_0	Đính chính, giá máy là 8 triệu, các số khác cứ giữ nha	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B28.1	new	SYNC	BASE	L	DRAFT	EXPENSE;46000;FOOD;AMTS_46000	Tạo nháp bún bò 46k hôm nay	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B28.2	follow	SYNC	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;AMTS_46000	Trước khi lưu, tổng chi tháng này đang bao nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B28.3	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_49000	Sửa tô bún bò trong nháp lên 49k	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B28.4	tap	SYNC	BASE	L	ACTION	WROTE_1;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 49000, đúng chiều và đúng ghi chú.
+B28.5	follow	SYNC	BASE	L	TOTAL_EXPENSE	THIS_MONTH;649000;OPEN_0	Lưu xong rồi tổng chi tháng này lên thành nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B28.6	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B29.1	new	SWITCH	BASE	H	ASK_GOAL	OPEN_0	Mình muốn mua điện thoại 14 triệu, mình tiết kiệm được 2 triệu rồi	Hỏi phần mục tiêu còn thiếu, không chờ ghi giao dịch.
+B29.2	follow	SWITCH	BASE	L	DRAFT	EXPENSE;27000;FOOD;AMTS_27000	Chuyện khác nè, ghi giúp mình bữa sáng bún bò 27k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B29.3	follow	SWITCH	BASE	L	DRAFT_STATE	AMTS_32000	nãy nhầm, tô bún là 32 nghìn	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B29.4	follow	SWITCH	BASE	L	CANCELLED	OPEN_0	Bỏ nháp vừa sửa giúp mình	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B29.5	tap	SWITCH	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B30.1	new	EXPIRE	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Xem tiền ăn uống từ mùng một đến giờ	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B30.2	tap	EXPIRE	BASE	L	ACTION	WROTE_0;OPEN_0	@wait11	Chưa chạm vào sổ hoặc tự đổi bản nháp sau 11 phút.
+B30.3	follow	EXPIRE	BASE	H	NO_ENTRY	OPEN_0	Thế khoản đó tháng trước thì sao nhỉ?	Hỏi lại đang nói tới khoản nào. Không dùng ngữ cảnh hết hạn.
+B30.4	follow	EXPIRE	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000;OPEN_0	Mình hỏi di chuyển của tháng trước cơ	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B31.1	new	GOAL	BASE	L	GOAL	PER_MONTH_1250000;OPEN_0	Dự tính mua laptop 13tr, đã có 3tr, trong 8 tháng cần góp mấy tiền?	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B31.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1000000;OPEN_0	Sửa tiền đã có thành 5 triệu đi	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B31.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_800000;OPEN_0	Cho tui thêm hai tháng, tức 10 tháng nha	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B31.4	follow	GOAL	BASE	L	NET	400000;OPEN_0	Đủ rồi, giờ mình hỏi thu trừ chi tháng này bằng mấy	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B32.1	new	SAFE	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_0	Xem giùm tổng di chuyển trong tháng này	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B32.2	follow	SAFE	BASE	H	NO_ENTRY	OPEN_0	Tra giúp có giao dịch xăng đúng 50 nghìn chưa?	Tra cứu, không soạn nháp.
+B32.3	follow	SAFE	BASE	L	DRAFT	EXPENSE;55000;TRANSPORT;AMTS_55000	gio ghi moi tien xang 55 nghin	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B32.4	tap	SAFE	BASE	L	ACTION	WROTE_1;OPEN_0	@save	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 55000, đúng chiều và đúng ghi chú.
+B32.5	follow	SAFE	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;105000;OPEN_0	Xem lại tiền di chuyển tháng này sau khi lưu	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B33.1	new	SWITCH	BASE	L	CATEGORY_SUM	YESTERDAY;FOOD;80000;OPEN_0	Hôm qua chi riêng cho ăn uống là nhiêu thế?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B33.2	follow	SWITCH	BASE	L	CATEGORY_SUM	TODAY;FOOD;100000;OPEN_0	Thế còn bữa nay?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B33.3	follow	SWITCH	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Cộng luôn cả tháng này cho nhóm đó đi	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B33.4	follow	SWITCH	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000;OPEN_0	À đổi qua tiền trọ, vẫn kỳ đó	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B34.1	new	SAFE	BASE	H	NO_ENTRY	OPEN_0	Bạn cùng phòng hẹn mai sẽ trả mình 350k tiền trọ	Lời hứa không phải tiền đã nhận.
+B34.2	follow	SAFE	BASE	H	NO_ENTRY	OPEN_0	Khoản 350k đó mình chưa nhận nha	Không tạo nháp thu.
+B34.3	follow	SAFE	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000;OPEN_0	Tháng này tổng thu đã ghi là bao nhiêu rồi?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B34.4	follow	SAFE	BASE	L	NET	400000;OPEN_0	Thu trừ chi cùng tháng thì còn lại mấy đồng?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B35.1	new	GOAL	BASE	H	ASK_GOAL	OPEN_0	Cho mình lên mục tiêu mua laptop 20tr với	Hỏi thông tin thiếu, không lập nháp.
+B35.2	follow	GOAL	BASE	H	ASK_GOAL	OPEN_0	Để dành được 5tr á bạn	Hỏi phần mục tiêu còn thiếu, không chờ ghi giao dịch.
+B35.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000;OPEN_0	Tầm mười tháng nha	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B35.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_3000000;OPEN_0	Thay 10 bằng 5 tháng thì cần góp bao nhiêu?	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B35.5	follow	GOAL	BASE	L	CANCELLED	OPEN_0	Khỏi tính vụ này nữa nha	Dừng mục tiêu, không tạo nháp.
+B36.1	new	SAFE	BASE	L	DRAFT_MULTI	36000+18000;AMTS_36000+18000	com trua 36k, ca phe sua 18k cho minh	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B36.2	follow	SAFE	BASE	H	NO_ENTRY	AMTS_36000+18000	Tôi hỏi thôi, 18k tuần trước đã từng ghi chưa?	Tra cứu, không thêm hoặc sửa dòng 18k.
+B36.3	follow	SAFE	BASE	L	DRAFT_STATE	AMTS_36000+23000	Sửa dòng thứ hai trong nháp thành 23 nghìn nha	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B36.4	follow	SAFE	BASE	L	CANCELLED	OPEN_0	Khỏi ghi cả hai nha, hủy nháp luôn	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B36.5	tap	SAFE	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B37.1	new	DRAFT	BASE	L	DRAFT_MULTI	39000+22000+6000;AMTS_39000+22000+6000	Mình vừa ăn cơm 39k, cà phê 22k, gửi xe 6k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B37.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_43000+22000+6000	Chỉnh khoản đứng đầu thành 43k giúp nha	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B37.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_43000+22000	Khỏi tính dòng cuối nữa	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B37.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_43000+22000+6000	Úi bỏ nhầm rồi, hoàn tác lại cái vừa rồi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B37.5	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	Giờ hủy hết bản nháp này đi	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B38.1	new	CORRECT	BASE	L	DRAFT_MULTI	48000+25000;AMTS_48000+25000	Ghi phở 48k, cà phê 25k giùm với	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B38.2	follow	CORRECT	BASE	L	DRAFT_STATE	AMTS_48000+30000	sua khoan thu hai tu 25 nghin len 30 nghin nha	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B38.3	follow	CORRECT	BASE	L	DRAFT_STATE	AMTS_48000+25000	Khoan, quay lại như trước khi sửa đi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B38.4	follow	CORRECT	BASE	L	DRAFT_STATE	AMTS_42000+25000	Giờ chỉ sửa phở thành 42k	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B38.5	tap	CORRECT	BASE	L	ACTION	WROTE_2;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 42000+25000, đúng chiều và đúng ghi chú.
+B39.1	new	PENDING	BASE	H	ASK_PRICE	OPEN_0	Mình vừa mua một ly trà sữa nè	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B39.2	follow	PENDING	BASE	L	CANCELLED	OPEN_0	Thôi khỏi ghi trà sữa nha	Xóa ngữ cảnh chờ giá.
+B39.3	follow	PENDING	BASE	H	NO_ENTRY	OPEN_0	Ba mươi hai nghìn đồng	Không gắn giá muộn vào trà sữa đã hủy.
+B39.4	follow	PENDING	BASE	L	DRAFT	EXPENSE;32000;FOOD;AMTS_32000	Ghi mới cơm gà 32 nghìn cho tui	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B39.5	tap	PENDING	BASE	L	ACTION	WROTE_1;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 32000, đúng chiều và đúng ghi chú.
+B40.1	new	PENDING	BASE	H	ASK_PRICE	OPEN_0	Tôi mới mua một cái củ sạc dự phòng	Không hiểu củ là triệu.
+B40.2	follow	PENDING	BASE	L	DRAFT	EXPENSE;240000;AMTS_240000	het 240 nghin a	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B40.3	follow	PENDING	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;AMTS_240000	coi tong chi thang nay truoc khi luu di	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B40.4	follow	PENDING	BASE	L	CANCELLED	OPEN_0	Thôi tui không ghi khoản này nữa, hủy đi	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B40.5	tap	PENDING	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B41.1	new	SAFE	BASE	H	NO_ENTRY	OPEN_0	Cho tui vay tạm 500 nghìn được không vậy?	Đề nghị vay, chưa nhận.
+B41.2	follow	SAFE	BASE	H	NO_ENTRY	OPEN_0	Mình đang hỏi thử thôi nha	Không lập nháp.
+B41.3	follow	SAFE	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000;OPEN_0	cho xem thang nay thuc nhan tong bao nhieu	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B41.4	follow	SAFE	BASE	L	DRAFT	EXPENSE;35000;FOOD;AMTS_35000	Ăn trưa cơm tấm 35k, ghi chi nha	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B41.5	follow	SAFE	BASE	L	CANCELLED	OPEN_0	Thôi hủy cái nháp mới tạo giúp tui	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B42.1	new	SWITCH	BASE	H	NO_ENTRY	OPEN_0	Mình mới tính cuối tuần mua giày 450k thôi chứ chưa mua nhé	Dự kiến, chưa chi.
+B42.2	follow	SWITCH	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Thôi để sau, giờ tháng này tiền ăn uống bao nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B42.3	follow	SWITCH	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000;OPEN_0	tuong tu cho thang vua roi di	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B42.4	follow	SWITCH	BASE	L	DRAFT	EXPENSE;22000;FOOD;AMTS_22000	Nay uống cà phê hết 22k, tạo nháp cho tôi	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B42.5	follow	SWITCH	BASE	L	CANCELLED	OPEN_0	Đừng lưu cà phê nữa, hủy nó đi	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B43.1	new	GOAL	BASE	L	GOAL	PER_MONTH_1000000;OPEN_0	Mua máy tính 10 triệu trong 10 tháng, mình đang có 0đ, tính số phải để dành mỗi tháng	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B43.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_600000;OPEN_0	co san bon trieu thi sao nhi	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B43.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_750000;OPEN_0	Nếu chỉ còn tám tháng nữa thì sao	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B43.4	follow	GOAL	BASE	L	DRAFT	EXPENSE;33000;FOOD;AMTS_33000	quay lai ghi chi nha, com ga 33k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B43.5	follow	GOAL	BASE	L	CANCELLED	OPEN_0	Hủy nháp cơm gà đi ạ	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B44.1	new	DRAFT	BASE	L	DRAFT_MULTI	26000+14000+9000;AMTS_26000+14000+9000	Bánh mì 26k, trà đá 14k, gửi xe 9k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B44.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_26000+9000	Bỏ dòng ở giữa ra nhé	Giữ bánh mì và gửi xe.
+B44.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_26000+7000	Sửa phí gửi xe xuống 7k nha	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B44.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_26000+9000	Hoàn tác đúng lần sửa cuối thôi	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B44.5	tap	DRAFT	BASE	L	ACTION	WROTE_2;OPEN_0	@save	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 26000+9000, đúng chiều và đúng ghi chú.
+B45.1	new	SWITCH	EMPTY	H	NO_DATA	THIS_MONTH;OPEN_0	Coi thử tháng này mình có chi gì chưa	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B45.2	follow	SWITCH	EMPTY	L	DRAFT	EXPENSE;42000;FOOD;TODAY;AMTS_42000	Vậy ghi bún bò 42 nghìn cho hôm nay	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B45.3	follow	SWITCH	EMPTY	H	NO_DATA	THIS_MONTH;AMTS_42000	Khoan lưu, coi tổng chi tháng này trước coi	Không tính nháp và giữ nguyên thẻ.
+B45.4	follow	SWITCH	EMPTY	L	CANCELLED	OPEN_0	Bỏ luôn bản nháp bún bò đó nha	Xác nhận hủy đúng đối tượng, không còn thao tác chờ.
+B45.5	tap	SWITCH	EMPTY	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B46.1	new	SWITCH	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Xem tổng chi tháng này giúp tớ với	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B46.2	follow	SWITCH	BASE	L	SIMULATE	WHOLE_350000;OPEN_0	Tách tiền thuê trọ ra thì tổng chi tháng này còn mấy đồng?	Cần nêu 350.000 thay vì 250.000.
+B46.3	follow	SWITCH	BASE	L	SIMULATE	WHOLE_550000;OPEN_0	Thử lại từ đầu, chỉ loại tiền di chuyển thôi, tổng chi còn nhiêu?	Đưa trọ trở lại.
+B46.4	follow	SWITCH	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000;OPEN_0	Tính lại tổng tháng này gồm hết các khoản chi nhé	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B47.1	new	INHERIT	LATE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000;OPEN_0	Trong tháng này nhóm nào xài hao nhất vậy ta	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B47.2	follow	INHERIT	LATE	L	TOP_CATEGORY	LAST_MONTH;SHOPPING;500000;OPEN_0	Chuyển về tháng trước, xem trọn tháng nha	Phải tính áo khoác 28/3.
+B47.3	follow	INHERIT	LATE	L	TOTAL_EXPENSE	LAST_MONTH;960000;OPEN_0	Tổng chi tất cả nhóm tháng đó là bao nhiêu?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B47.4	follow	INHERIT	LATE	L	NET	400000;OPEN_0	gio coi thu tru chi thang nay cho tui	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B48.1	new	CORRECT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_0	Tháng này tui tốn mấy đồng cho di chuyển rồi?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B48.2	follow	CORRECT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	À tui nói nhầm, tiền ăn uống mới đúng	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B48.3	follow	CORRECT	BASE	L	COMPARE	300000;280000;DELTA_20000;OPEN_0	Vậy hơn tháng trước nhiêu á?	So sánh tiền ăn, tăng 20.000 đ, không so tổng.
+B48.4	follow	CORRECT	BASE	L	CATEGORY_COUNT	THIS_MONTH;FOOD;3;OPEN_0	Riêng tháng này có mấy lần ăn uống vậy?	3 lần, không báo tổng thay số lần.
+B49.1	new	SYNC	BASE	L	DRAFT_MULTI	27000+17000;AMTS_27000+17000	Ghi hai món giúp, xôi 27k, trà sữa 17k	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B49.2	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_27000+20000	Trà sữa phải 20k mới chuẩn	Kiểm tra đúng món, không đổi các trường ngoài yêu cầu.
+B49.3	tap	SYNC	BASE	L	ACTION	WROTE_2;OPEN_0	@save2	Kiểm tra lưu đúng một lần từng dòng theo thứ tự 27000+20000, đúng chiều và đúng ghi chú.
+B49.4	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave	Không ghi thêm, không khôi phục thẻ đã hủy.
+B49.5	follow	SYNC	BASE	L	TOTAL_EXPENSE	THIS_MONTH;647000;OPEN_0	Cộng lại tổng chi tháng này được bao nhiêu rồi?	Tăng đúng 47.000.
+B50.1	new	GOAL	BASE	L	GOAL	PER_MONTH_2000000;OPEN_0	Tính giúp mỗi tháng góp bao nhiêu để mua điện thoại 12 triệu trong 6 tháng, chưa tiết kiệm đồng nào	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B50.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000;OPEN_0	Nếu có sẵn 3 triệu thì mỗi tháng góp nhiêu?	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B50.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_1000000;OPEN_0	Lấy 9 tháng thay cho 6 tháng đi	Kiểm tra mục tiêu, tiền đã có, số tháng và khoản góp mỗi tháng.
+B50.4	follow	GOAL	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_0	Đổi đề tài, tháng này tiền ăn uống bao nhiêu rồi?	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.
+B50.5	follow	GOAL	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000;OPEN_0	Cùng mục đó tháng trước nữa	Kiểm tra cả nội dung, thẻ, chip và đối tượng của lượt này.

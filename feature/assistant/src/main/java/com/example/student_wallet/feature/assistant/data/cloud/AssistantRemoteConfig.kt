@@ -1,9 +1,21 @@
 package com.example.student_wallet.feature.assistant.data.cloud
 
+import com.example.student_wallet.feature.assistant.domain.CloudLimits
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
 
-/** Remote switches for the cloud assistant. Defaults live in code so the app works before the first fetch. */
+/** What Remote Config may decide, after every value was checked. */
+data class CloudSettings(
+    val enabled: Boolean,
+    val modelName: String = AssistantRemoteConfig.DEFAULT_MODEL,
+    val limits: CloudLimits = CloudLimits(),
+)
+
+/**
+ * Remote switches for the cloud assistant. They can only make the limits in [CloudLimits] stricter, never looser, and only pick
+ * a model from the list below. Until the switches were read once, nobody knows whether the emergency switch is on, so the
+ * assistant stays on the device. Consent, [com.example.student_wallet.feature.assistant.domain.CloudPayload] and the input guard have no switch.
+ */
 class AssistantRemoteConfig(
     private val remoteConfig: FirebaseRemoteConfig?,
 ) {
@@ -12,13 +24,6 @@ class AssistantRemoteConfig(
         remoteConfig?.setConfigSettingsAsync(
             remoteConfigSettings { minimumFetchIntervalInSeconds = FETCH_INTERVAL_SECONDS },
         )
-        remoteConfig?.setDefaultsAsync(
-            mapOf(
-                KEY_CLOUD_ENABLED to DEFAULT_CLOUD_ENABLED,
-                KEY_MODEL_NAME to DEFAULT_MODEL_NAME,
-                KEY_DAILY_CAP to DEFAULT_DAILY_CAP,
-            ),
-        )
     }
 
     /** Fire-and-forget; new values apply on the next read. Failures keep the previous or default values. */
@@ -26,23 +31,44 @@ class AssistantRemoteConfig(
         remoteConfig?.fetchAndActivate()
     }
 
-    val cloudEnabled: Boolean
-        get() = remoteConfig?.getBoolean(KEY_CLOUD_ENABLED) ?: false
-
-    val modelName: String
-        get() = remoteConfig?.getString(KEY_MODEL_NAME).orEmpty().ifBlank { DEFAULT_MODEL_NAME }
-
-    val dailyCap: Int
-        get() = remoteConfig?.getLong(KEY_DAILY_CAP)?.toInt()?.takeIf { it > 0 } ?: DEFAULT_DAILY_CAP
+    /** Without Firebase there is nothing to call, so the assistant stays on the device. */
+    val settings: CloudSettings
+        get() {
+            val config = remoteConfig ?: return CloudSettings(enabled = false)
+            val fetched = config.info.fetchTimeMillis > 0
+            // Firebase itself limits how often this reaches the network.
+            if (!fetched) refreshInBackground()
+            return read(fetched) { config.getString(it) }
+        }
 
     companion object {
-        const val KEY_CLOUD_ENABLED = "assistant_cloud_enabled"
-        const val KEY_MODEL_NAME = "assistant_model_name"
-        const val KEY_DAILY_CAP = "assistant_daily_cap"
+        const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
-        const val DEFAULT_CLOUD_ENABLED = true
-        const val DEFAULT_MODEL_NAME = "gemini-3.5-flash-lite"
-        const val DEFAULT_DAILY_CAP = 20
-        const val FETCH_INTERVAL_SECONDS = 3600L
+        /** Small models that think as little as possible by default. Anything else could spend the budget in one request. */
+        private val MODELS = setOf(DEFAULT_MODEL, "gemini-3.1-flash-lite")
+        private const val FETCH_INTERVAL_SECONDS = 3600L
+
+        /** [value] returns an empty text for a key that is not set, as Firebase does. */
+        fun read(fetched: Boolean = true, value: (String) -> String): CloudSettings {
+            /** A switch that cannot be read counts as the safe position; one that is not set does not count. */
+            fun allows(key: String, open: String) = value(key).trim().let { it.isEmpty() || it.equals(open, true) }
+            fun number(key: String, default: Int, allowed: IntRange) = value(key).trim().toDoubleOrNull()
+                ?.takeIf(Double::isFinite)?.coerceIn(allowed.first.toDouble(), allowed.last.toDouble())?.toInt() ?: default
+            val default = CloudLimits()
+            return CloudSettings(
+                // The names used before M3 still switch Gemini off, so updating the app never turns it back on.
+                enabled = fetched && allows("ai_enabled", "true") && allows("ai_emergency_disabled", "false") && allows("assistant_cloud_enabled", "true"),
+                modelName = listOf("ai_model", "assistant_model_name").map { value(it).trim() }.firstOrNull { it.isNotEmpty() }?.takeIf { it in MODELS } ?: DEFAULT_MODEL,
+                limits = CloudLimits(
+                    requestsPerDay = minOf(number("ai_daily_request_limit", default.requestsPerDay, 0..default.requestsPerDay), number("assistant_daily_cap", default.requestsPerDay, 0..default.requestsPerDay)),
+                    tokensPerDay = number("ai_daily_token_budget", default.tokensPerDay, 0..default.tokensPerDay),
+                    requestsPerMinute = number("ai_requests_per_minute", default.requestsPerMinute, 1..default.requestsPerMinute),
+                    cooldownMillis = number("ai_cooldown_seconds", 5, 5..60) * 1_000L,
+                    duplicateMillis = number("ai_duplicate_window_seconds", 30, 30..300) * 1_000L,
+                    maxInputChars = number("ai_max_input_chars", default.maxInputChars, 100..500),
+                    maxOutputTokens = number("ai_max_output_tokens", default.maxOutputTokens, 128..512),
+                ),
+            )
+        }
     }
 }

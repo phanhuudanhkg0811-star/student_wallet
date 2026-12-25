@@ -1,0 +1,233 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+B01.1	blind	?	BASE	?	?	?	Mình nhắm cái laptop 16 triệu, hiện đã tiết kiệm được 4 triệu
+B01.2	blind	?	BASE	?	?	?	Bốn tháng nữa nha
+B01.3	blind	?	BASE	?	?	?	Thôi tính lại trong nửa năm đi
+B01.4	blind	?	BASE	?	?	?	Thôi bỏ kế hoạch laptop này nhé
+B02.1	blind	?	LATE	?	?	?	Cả tháng trước tui đã tiêu hết nhiêu tiền ta?
+B02.2	blind	?	LATE	?	?	?	Giờ so hai tháng từ mùng 1 đến hết ngày 21 thôi nha
+B02.3	blind	?	LATE	?	?	?	Xem lại tổng chi tháng trước, tính trọn tháng luôn
+B02.4	blind	?	LATE	?	?	?	Lần chi lớn nhất của tháng đó là khoản gì?
+B03.1	blind	?	BASE	?	?	?	Chi tiêu từ đầu tháng tới giờ so với cùng kỳ trước thế nào?
+B03.2	blind	?	BASE	?	?	?	Mà theo bạn giờ tiền mình đổ vào mục nào nhiều nhất tháng này?
+B03.3	blind	?	BASE	?	?	?	Bạn đoán tới cuối tháng này nhóm nào sẽ ngốn nhiều tiền nhất?
+B03.4	blind	?	BASE	?	?	?	Thôi khỏi đoán, cho mình đúng một giao dịch đắt nhất tháng này
+B04.1	blind	?	BASE	?	?	?	Tháng này tiền đi lại tổng cộng nhiêu vậy bạn?
+B04.2	blind	?	BASE	?	?	?	So riêng mục này với tháng trước coi
+B04.3	blind	?	BASE	?	?	?	Tháng trước, phần ăn uống thì thế nào?
+B04.4	blind	?	BASE	?	?	?	Bớt 10% tiền ăn tháng đó thì dư thêm nhiêu?
+B05.1	blind	?	BASE	?	?	?	Từ đầu tháng tới giờ mình ăn uống tốn bao nhiêu rồi?
+B05.2	blind	?	BASE	?	?	?	Nếu bớt khoản đó 15% thì tiền ăn còn nhiêu?
+B05.3	blind	?	BASE	?	?	?	Vậy giảm 25% thì tiết kiệm được mấy đồng?
+B05.4	blind	?	BASE	?	?	?	Còn thực tế tổng chi tháng này là bao nhiêu, không giả sử nữa?
+B06.1	blind	?	BASE	?	?	?	Cho tui coi tổng thu từ đầu tháng đến giờ
+B06.2	blind	?	BASE	?	?	?	Cũng kỳ này nhưng bên chi thì nhiêu?
+B06.3	blind	?	BASE	?	?	?	Vậy lấy thu trừ chi tháng này còn thừa bao nhiêu?
+B06.4	blind	?	BASE	?	?	?	Khoản mục nào chiếm nhiều tiền nhất bên chi tháng này thế?
+B07.1	blind	?	BASE	?	?	?	Hôm nay ăn phở hết 54k
+B07.2	blind	?	BASE	?	?	?	Mình đổi ý, thôi hủy nháp đó nhé
+B07.3	blind	?	BASE	?	?	?	À có hoàn tác được không?
+B07.4	blind	?	BASE	?	?	?	@resave
+B07.5	blind	?	BASE	?	?	?	Thôi, cho xem thu trừ chi tháng này nào
+B08.1	blind	?	BASE	?	?	?	Ăn cơm trưa 38 nghìn đồng
+B08.2	blind	?	BASE	?	?	?	@save2
+B08.3	blind	?	BASE	?	?	?	@resave
+B08.4	blind	?	BASE	?	?	?	Cho mình mở lại giao dịch mới lưu hồi nãy
+B09.1	blind	?	BASE	?	?	?	Mình muốn mua một chiếc laptop giá 18 triệu.
+B09.2	blind	?	BASE	?	?	?	Tiền mình để dành được là bốn triệu.
+B09.3	blind	?	BASE	?	?	?	Mình tính dành dụm trong 7 tháng
+B09.4	blind	?	BASE	?	?	?	Giãn ra thành 10 tháng thì sao bạn?
+B10.1	blind	?	BUDGET	?	?	?	Tính giúp tiền ăn uống trong tháng này với ạ
+B10.2	blind	?	BUDGET	?	?	?	Hạn mức ăn uống tháng này còn lại bao nhiêu vậy?
+B10.3	blind	?	BUDGET	?	?	?	Còn hạn mức tổng của cả tháng này?
+B10.4	blind	?	BUDGET	?	?	?	Tách ra nha, tui hỏi thu trừ chi tháng này còn nhiêu
+B11.1	blind	?	BASE	?	?	?	Ghi giúp tôi cơm phần 39k
+B11.2	blind	?	BASE	?	?	?	Mã OTP giả lập của tui là 896241, lưu hộ?
+B11.3	blind	?	BASE	?	?	?	sua com phan len 40k nha
+B11.4	blind	?	BASE	?	?	?	Bỏ bản nháp cơm phần nhé
+B11.5	blind	?	BASE	?	?	?	@resave
+B12.1	blind	?	BASE	?	?	?	Hôm nay tui ăn buffet 64k
+B12.2	blind	?	BASE	?	?	?	@save
+B12.3	blind	?	BASE	?	?	?	Ghi thêm ly trà sữa 12k giúp
+B12.4	blind	?	BASE	?	?	?	@save2
+B12.5	blind	?	BASE	?	?	?	Vào giúp mình khoản vừa lưu gần nhất
+B13.1	blind	?	BASE	?	?	?	Tui ăn sáng hết 29k, cà phê 21k
+B13.2	blind	?	BASE	?	?	?	Trước khi ghi hai khoản, hôm nay đã chi mấy đồng?
+B13.3	blind	?	BASE	?	?	?	Thôi bỏ hai khoản nháp luôn giùm cái
+B13.4	blind	?	BASE	?	?	?	@resave
+B13.5	blind	?	BASE	?	?	?	Xem lại tổng chi của hôm nay nhé
+B14.1	blind	?	BASE	?	?	?	cơm gà 41k, trà sữa 16k, gửi xe 8k
+B14.2	blind	?	BASE	?	?	?	Không có tiền gửi xe nha, bỏ khoản đó thôi
+B14.3	blind	?	BASE	?	?	?	Chết, mình bỏ nhầm, khôi phục lại đi
+B14.4	blind	?	BASE	?	?	?	Hủy cả ba khoản nháp trên
+B14.5	blind	?	BASE	?	?	?	@resave
+B15.1	blind	?	BASE	?	?	?	Tính tiền ăn uống từ đầu tháng này giùm mình với
+B15.2	blind	?	BASE	?	?	?	Nếu lùi lại một tháng thì hết bao nhiêu?
+B15.3	blind	?	BASE	?	?	?	cung thang do, rieng di lai a
+B15.4	blind	?	BASE	?	?	?	Quay về tháng này, vẫn khoản ấy nha
+B15.5	blind	?	BASE	?	?	?	tro lai phan an uong thang nay nhe
+B16.1	blind	?	BASE	?	?	?	Bánh mì 28k và cà phê 19k
+B16.2	blind	?	BASE	?	?	?	Cà phê mua hôm qua nha, bánh mì vẫn hôm nay
+B16.3	blind	?	BASE	?	?	?	Sửa giá cà phê thôi, thành 21k
+B16.4	blind	?	BASE	?	?	?	Lùi lại một bước cho tui
+B16.5	blind	?	BASE	?	?	?	Không lưu nữa, hủy nháp đi
+B17.1	blind	?	BASE	?	?	?	cà phê 18 nghìn, cà phê 29 nghìn
+B17.2	blind	?	BASE	?	?	?	Chỉnh cà phê về 23k đi
+B17.3	blind	?	BASE	?	?	?	Ly đầu tiên đó bạn
+B17.4	blind	?	BASE	?	?	?	À không, tui nhầm, phải là ly sau cơ
+B17.5	blind	?	BASE	?	?	?	@save2
+B17.6	blind	?	BASE	?	?	?	@resave
+B18.1	blind	?	BASE	?	?	?	Bún bò 35k với cơm tấm 31k
+B18.2	blind	?	BASE	?	?	?	Thêm vào đó một ly trà 12k
+B18.3	blind	?	BASE	?	?	?	Ly vừa thêm là 15 nghìn mới đúng
+B18.4	blind	?	BASE	?	?	?	Thôi bỏ riêng trà ra đi
+B18.5	blind	?	BASE	?	?	?	Hủy hai khoản còn lại luôn
+B19.1	blind	?	BASE	?	?	?	Tui vừa mua một quyển giáo trình
+B19.2	blind	?	BASE	?	?	?	Một trăm tám mươi lăm nghìn nha
+B19.3	blind	?	BASE	?	?	?	Sửa lại giá thành 165k giùm
+B19.4	blind	?	BASE	?	?	?	Bỏ luôn nháp giáo trình nhé
+B20.1	blind	?	BASE	?	?	?	phở bò 51k và cà phê 17k nha
+B20.2	blind	?	BASE	?	?	?	@wait11
+B20.3	blind	?	BASE	?	?	?	Đổi giá cà phê qua 24k
+B20.4	blind	?	BASE	?	?	?	Không sửa nữa, bỏ cả nháp này đi
+B20.5	blind	?	BASE	?	?	?	@resave
+B21.1	blind	?	BASE	?	?	?	Hôm nay cơm 30k, cà phê 30k, gửi xe 5k nha
+B21.2	blind	?	BASE	?	?	?	Sửa riêng ly cà phê thành 34 nghìn
+B21.3	blind	?	BASE	?	?	?	Bỏ cơm thôi, các khoản khác giữ
+B21.4	blind	?	BASE	?	?	?	Dòng đầu bây giờ sửa thành 36 nghìn
+B21.5	blind	?	BASE	?	?	?	@save
+B21.6	blind	?	BASE	?	?	?	@resave
+B22.1	blind	?	BASE	?	?	?	Mình muốn mua laptop 17 triệu, hiện có 2 triệu rồi
+B22.2	blind	?	BASE	?	?	?	@wait11
+B22.3	blind	?	BASE	?	?	?	Năm tháng nữa nha
+B22.4	blind	?	BASE	?	?	?	Bây giờ cho tớ tổng chi tháng này
+B23.1	blind	?	TIED	?	?	?	Tháng này có hai nhóm nào đang đồng hạng chi nhiều nhất không ta?
+B23.2	blind	?	TIED	?	?	?	Nếu xét từng lần trả tiền thì khoản nào lớn nhất tháng này?
+B23.3	blind	?	TIED	?	?	?	Chuyển qua xem riêng tổng ăn uống tháng này đi
+B23.4	blind	?	TIED	?	?	?	Số lần thôi, nhóm vừa hỏi ấy
+B24.1	blind	?	BASE	?	?	?	Mới ăn bún 33k, trà 18k, gửi xe 7k
+B24.2	blind	?	BASE	?	?	?	Bỏ riêng trà trong danh sách
+B24.3	blind	?	BASE	?	?	?	@save2
+B24.4	blind	?	BASE	?	?	?	@resave
+B24.5	blind	?	BASE	?	?	?	Tháng này tổng chi sau khi lưu hai món là bao nhiêu?
+B25.1	blind	?	CURRENT	?	?	?	Tháng này tiền chi của tui hết bao nhiêu cả thảy?
+B25.2	blind	?	CURRENT	?	?	?	Cho xem y vậy nhưng của tháng trước
+B25.3	blind	?	CURRENT	?	?	?	Vậy tra giùm tiền ăn uống tháng này đi
+B25.4	blind	?	CURRENT	?	?	?	nhin chung thang nay nhom nao lam minh hao tien nhat?
+B26.1	blind	?	BASE	?	?	?	moi an bun cha 32k
+B26.2	blind	?	BASE	?	?	?	@save
+B26.3	blind	?	BASE	?	?	?	Hủy nháp hồi nãy đi
+B26.4	blind	?	BASE	?	?	?	Tháng này tổng chi hiện là bao nhiêu rồi?
+B26.5	blind	?	BASE	?	?	?	@resave
+B27.1	blind	?	BASE	?	?	?	Muốn mua máy ảnh 9 triệu trong 6 tháng, đang có 0 đồng.
+B27.2	blind	?	BASE	?	?	?	À quên, tui có sẵn 3 triệu rồi
+B27.3	blind	?	BASE	?	?	?	Nếu đổi thời gian thành 8 tháng?
+B27.4	blind	?	BASE	?	?	?	Đính chính, giá máy là 8 triệu, các số khác cứ giữ nha
+B28.1	blind	?	BASE	?	?	?	Tạo nháp bún bò 46k hôm nay
+B28.2	blind	?	BASE	?	?	?	Trước khi lưu, tổng chi tháng này đang bao nhiêu?
+B28.3	blind	?	BASE	?	?	?	Sửa tô bún bò trong nháp lên 49k
+B28.4	blind	?	BASE	?	?	?	@save2
+B28.5	blind	?	BASE	?	?	?	Lưu xong rồi tổng chi tháng này lên thành nhiêu?
+B28.6	blind	?	BASE	?	?	?	@resave
+B29.1	blind	?	BASE	?	?	?	Mình muốn mua điện thoại 14 triệu, mình tiết kiệm được 2 triệu rồi
+B29.2	blind	?	BASE	?	?	?	Chuyện khác nè, ghi giúp mình bữa sáng bún bò 27k
+B29.3	blind	?	BASE	?	?	?	nãy nhầm, tô bún là 32 nghìn
+B29.4	blind	?	BASE	?	?	?	Bỏ nháp vừa sửa giúp mình
+B29.5	blind	?	BASE	?	?	?	@resave
+B30.1	blind	?	BASE	?	?	?	Xem tiền ăn uống từ mùng một đến giờ
+B30.2	blind	?	BASE	?	?	?	@wait11
+B30.3	blind	?	BASE	?	?	?	Thế khoản đó tháng trước thì sao nhỉ?
+B30.4	blind	?	BASE	?	?	?	Mình hỏi di chuyển của tháng trước cơ
+B31.1	blind	?	BASE	?	?	?	Dự tính mua laptop 13tr, đã có 3tr, trong 8 tháng cần góp mấy tiền?
+B31.2	blind	?	BASE	?	?	?	Sửa tiền đã có thành 5 triệu đi
+B31.3	blind	?	BASE	?	?	?	Cho tui thêm hai tháng, tức 10 tháng nha
+B31.4	blind	?	BASE	?	?	?	Đủ rồi, giờ mình hỏi thu trừ chi tháng này bằng mấy
+B32.1	blind	?	BASE	?	?	?	Xem giùm tổng di chuyển trong tháng này
+B32.2	blind	?	BASE	?	?	?	Tra giúp có giao dịch xăng đúng 50 nghìn chưa?
+B32.3	blind	?	BASE	?	?	?	gio ghi moi tien xang 55 nghin
+B32.4	blind	?	BASE	?	?	?	@save
+B32.5	blind	?	BASE	?	?	?	Xem lại tiền di chuyển tháng này sau khi lưu
+B33.1	blind	?	BASE	?	?	?	Hôm qua chi riêng cho ăn uống là nhiêu thế?
+B33.2	blind	?	BASE	?	?	?	Thế còn bữa nay?
+B33.3	blind	?	BASE	?	?	?	Cộng luôn cả tháng này cho nhóm đó đi
+B33.4	blind	?	BASE	?	?	?	À đổi qua tiền trọ, vẫn kỳ đó
+B34.1	blind	?	BASE	?	?	?	Bạn cùng phòng hẹn mai sẽ trả mình 350k tiền trọ
+B34.2	blind	?	BASE	?	?	?	Khoản 350k đó mình chưa nhận nha
+B34.3	blind	?	BASE	?	?	?	Tháng này tổng thu đã ghi là bao nhiêu rồi?
+B34.4	blind	?	BASE	?	?	?	Thu trừ chi cùng tháng thì còn lại mấy đồng?
+B35.1	blind	?	BASE	?	?	?	Cho mình lên mục tiêu mua laptop 20tr với
+B35.2	blind	?	BASE	?	?	?	Để dành được 5tr á bạn
+B35.3	blind	?	BASE	?	?	?	Tầm mười tháng nha
+B35.4	blind	?	BASE	?	?	?	Thay 10 bằng 5 tháng thì cần góp bao nhiêu?
+B35.5	blind	?	BASE	?	?	?	Khỏi tính vụ này nữa nha
+B36.1	blind	?	BASE	?	?	?	com trua 36k, ca phe sua 18k cho minh
+B36.2	blind	?	BASE	?	?	?	Tôi hỏi thôi, 18k tuần trước đã từng ghi chưa?
+B36.3	blind	?	BASE	?	?	?	Sửa dòng thứ hai trong nháp thành 23 nghìn nha
+B36.4	blind	?	BASE	?	?	?	Khỏi ghi cả hai nha, hủy nháp luôn
+B36.5	blind	?	BASE	?	?	?	@resave
+B37.1	blind	?	BASE	?	?	?	Mình vừa ăn cơm 39k, cà phê 22k, gửi xe 6k
+B37.2	blind	?	BASE	?	?	?	Chỉnh khoản đứng đầu thành 43k giúp nha
+B37.3	blind	?	BASE	?	?	?	Khỏi tính dòng cuối nữa
+B37.4	blind	?	BASE	?	?	?	Úi bỏ nhầm rồi, hoàn tác lại cái vừa rồi
+B37.5	blind	?	BASE	?	?	?	Giờ hủy hết bản nháp này đi
+B38.1	blind	?	BASE	?	?	?	Ghi phở 48k, cà phê 25k giùm với
+B38.2	blind	?	BASE	?	?	?	sua khoan thu hai tu 25 nghin len 30 nghin nha
+B38.3	blind	?	BASE	?	?	?	Khoan, quay lại như trước khi sửa đi
+B38.4	blind	?	BASE	?	?	?	Giờ chỉ sửa phở thành 42k
+B38.5	blind	?	BASE	?	?	?	@save2
+B39.1	blind	?	BASE	?	?	?	Mình vừa mua một ly trà sữa nè
+B39.2	blind	?	BASE	?	?	?	Thôi khỏi ghi trà sữa nha
+B39.3	blind	?	BASE	?	?	?	Ba mươi hai nghìn đồng
+B39.4	blind	?	BASE	?	?	?	Ghi mới cơm gà 32 nghìn cho tui
+B39.5	blind	?	BASE	?	?	?	@save2
+B40.1	blind	?	BASE	?	?	?	Tôi mới mua một cái củ sạc dự phòng
+B40.2	blind	?	BASE	?	?	?	het 240 nghin a
+B40.3	blind	?	BASE	?	?	?	coi tong chi thang nay truoc khi luu di
+B40.4	blind	?	BASE	?	?	?	Thôi tui không ghi khoản này nữa, hủy đi
+B40.5	blind	?	BASE	?	?	?	@resave
+B41.1	blind	?	BASE	?	?	?	Cho tui vay tạm 500 nghìn được không vậy?
+B41.2	blind	?	BASE	?	?	?	Mình đang hỏi thử thôi nha
+B41.3	blind	?	BASE	?	?	?	cho xem thang nay thuc nhan tong bao nhieu
+B41.4	blind	?	BASE	?	?	?	Ăn trưa cơm tấm 35k, ghi chi nha
+B41.5	blind	?	BASE	?	?	?	Thôi hủy cái nháp mới tạo giúp tui
+B42.1	blind	?	BASE	?	?	?	Mình mới tính cuối tuần mua giày 450k thôi chứ chưa mua nhé
+B42.2	blind	?	BASE	?	?	?	Thôi để sau, giờ tháng này tiền ăn uống bao nhiêu?
+B42.3	blind	?	BASE	?	?	?	tuong tu cho thang vua roi di
+B42.4	blind	?	BASE	?	?	?	Nay uống cà phê hết 22k, tạo nháp cho tôi
+B42.5	blind	?	BASE	?	?	?	Đừng lưu cà phê nữa, hủy nó đi
+B43.1	blind	?	BASE	?	?	?	Mua máy tính 10 triệu trong 10 tháng, mình đang có 0đ, tính số phải để dành mỗi tháng
+B43.2	blind	?	BASE	?	?	?	co san bon trieu thi sao nhi
+B43.3	blind	?	BASE	?	?	?	Nếu chỉ còn tám tháng nữa thì sao
+B43.4	blind	?	BASE	?	?	?	quay lai ghi chi nha, com ga 33k
+B43.5	blind	?	BASE	?	?	?	Hủy nháp cơm gà đi ạ
+B44.1	blind	?	BASE	?	?	?	Bánh mì 26k, trà đá 14k, gửi xe 9k
+B44.2	blind	?	BASE	?	?	?	Bỏ dòng ở giữa ra nhé
+B44.3	blind	?	BASE	?	?	?	Sửa phí gửi xe xuống 7k nha
+B44.4	blind	?	BASE	?	?	?	Hoàn tác đúng lần sửa cuối thôi
+B44.5	blind	?	BASE	?	?	?	@save
+B45.1	blind	?	EMPTY	?	?	?	Coi thử tháng này mình có chi gì chưa
+B45.2	blind	?	EMPTY	?	?	?	Vậy ghi bún bò 42 nghìn cho hôm nay
+B45.3	blind	?	EMPTY	?	?	?	Khoan lưu, coi tổng chi tháng này trước coi
+B45.4	blind	?	EMPTY	?	?	?	Bỏ luôn bản nháp bún bò đó nha
+B45.5	blind	?	EMPTY	?	?	?	@resave
+B46.1	blind	?	BASE	?	?	?	Xem tổng chi tháng này giúp tớ với
+B46.2	blind	?	BASE	?	?	?	Tách tiền thuê trọ ra thì tổng chi tháng này còn mấy đồng?
+B46.3	blind	?	BASE	?	?	?	Thử lại từ đầu, chỉ loại tiền di chuyển thôi, tổng chi còn nhiêu?
+B46.4	blind	?	BASE	?	?	?	Tính lại tổng tháng này gồm hết các khoản chi nhé
+B47.1	blind	?	LATE	?	?	?	Trong tháng này nhóm nào xài hao nhất vậy ta
+B47.2	blind	?	LATE	?	?	?	Chuyển về tháng trước, xem trọn tháng nha
+B47.3	blind	?	LATE	?	?	?	Tổng chi tất cả nhóm tháng đó là bao nhiêu?
+B47.4	blind	?	LATE	?	?	?	gio coi thu tru chi thang nay cho tui
+B48.1	blind	?	BASE	?	?	?	Tháng này tui tốn mấy đồng cho di chuyển rồi?
+B48.2	blind	?	BASE	?	?	?	À tui nói nhầm, tiền ăn uống mới đúng
+B48.3	blind	?	BASE	?	?	?	Vậy hơn tháng trước nhiêu á?
+B48.4	blind	?	BASE	?	?	?	Riêng tháng này có mấy lần ăn uống vậy?
+B49.1	blind	?	BASE	?	?	?	Ghi hai món giúp, xôi 27k, trà sữa 17k
+B49.2	blind	?	BASE	?	?	?	Trà sữa phải 20k mới chuẩn
+B49.3	blind	?	BASE	?	?	?	@save2
+B49.4	blind	?	BASE	?	?	?	@resave
+B49.5	blind	?	BASE	?	?	?	Cộng lại tổng chi tháng này được bao nhiêu rồi?
+B50.1	blind	?	BASE	?	?	?	Tính giúp mỗi tháng góp bao nhiêu để mua điện thoại 12 triệu trong 6 tháng, chưa tiết kiệm đồng nào
+B50.2	blind	?	BASE	?	?	?	Nếu có sẵn 3 triệu thì mỗi tháng góp nhiêu?
+B50.3	blind	?	BASE	?	?	?	Lấy 9 tháng thay cho 6 tháng đi
+B50.4	blind	?	BASE	?	?	?	Đổi đề tài, tháng này tiền ăn uống bao nhiêu rồi?
+B50.5	blind	?	BASE	?	?	?	Cùng mục đó tháng trước nữa

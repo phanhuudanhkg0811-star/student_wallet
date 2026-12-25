@@ -21,14 +21,14 @@ class GuidedRequestTest {
             recordCloudRateLimit = {},
             modelCall = { _, instruction, text ->
                 calls++
-                assertEquals(raw, text)
-                assertTrue(instruction.contains("Previous task label only: SPENDING"))
-                assertFalse(instruction.contains("Tên bí mật"))
+                assertTrue(text.contains("\"previous_task\":\"SPENDING\""))
+                assertFalse(text.contains(raw) || "20" in text)
+                assertFalse("Tên bí mật" in text + instruction)
                 json
             },
         )
         val context = ParseContext(categories + "Tên bí mật", 0)
-        assertFalse(GeminiIntentProvider.buildSystemInstruction(context).contains("Previous task label"))
+        assertFalse("previous_task" in requireNotNull(CloudPayload.of(raw, context)).json)
         val router = IntentRouter(object : AiProvider {
             override val source = IntentSource.ON_DEVICE
             override suspend fun parse(text: String, context: ParseContext) =
