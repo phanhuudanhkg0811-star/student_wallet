@@ -90,6 +90,7 @@ class AssistantViewModelTest {
             preferences = prefs,
             clock = { requestTime },
             zoneId = zone,
+            computeDispatcher = dispatcher,
         )
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
@@ -939,6 +940,84 @@ class AssistantViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun `undo multiple steps reports exact pre-pop step count and caps when requesting more than history`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("cơm 35k, phở 40k"))
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.SendMessage("thêm trà sữa 15k"))
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.SendMessage("thêm bánh mì 20k"))
+        advanceUntilIdle()
+
+        vm.onIntent(AssistantUiIntent.SendMessage("hoàn tác 2 bước"))
+        advanceUntilIdle()
+        val exactReply = vm.uiState.value.messages.last().text
+        assertTrue(exactReply, "Đã hoàn tác 2 lần chỉnh sửa." in exactReply)
+        assertFalse(exactReply, "0 lần" in exactReply)
+        assertFalse(exactReply, "chỉ có bấy nhiêu" in exactReply)
+
+        vm.onIntent(AssistantUiIntent.SendMessage("thêm sữa chua 10k"))
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.SendMessage("hoàn tác 3 bước"))
+        advanceUntilIdle()
+        val cappedReply = vm.uiState.value.messages.last().text
+        assertTrue(cappedReply, "Đã hoàn tác 1 lần chỉnh sửa." in cappedReply)
+        assertTrue(cappedReply, "Nháp chỉ có bấy nhiêu lần sửa." in cappedReply)
+        job.cancel()
+    }
+
+    @Test
+    fun `compare periods and openSaved use bounded ledger queries instead of full observeTransactions scan`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.SendMessage("giày 350k có đáng không"))
+        advanceUntilIdle()
+        vm.onIntent(AssistantUiIntent.SendMessage("Ghi là khoản chi"))
+        advanceUntilIdle()
+        val draftMsg = vm.uiState.value.messages.last()
+        val draft = (draftMsg.cards.first() as AnswerCard.DraftTransaction).draft
+        vm.onIntent(AssistantUiIntent.OpenDraft(draftMsg.id, draft))
+        vm.onIntent(AssistantUiIntent.UpdateDraftCategory(1))
+        vm.onIntent(AssistantUiIntent.ConfirmDraft)
+        advanceUntilIdle()
+        assertEquals(1, transactionRepo.added.size)
+
+        transactionRepo.observeTransactionsCalls = 0
+        vm.onIntent(AssistantUiIntent.SendMessage("mở khoản vừa lưu"))
+        advanceUntilIdle()
+        assertEquals(0, transactionRepo.observeTransactionsCalls)
+        assertNotNull(vm.uiState.value.draft)
+        vm.onIntent(AssistantUiIntent.DismissDraft)
+        advanceUntilIdle()
+
+        onDevice.result = ProviderResult.Success(
+            AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth),
+            0.95f,
+            IntentSource.ON_DEVICE,
+        )
+        vm.onIntent(AssistantUiIntent.SendMessage("so sánh tháng này với tháng trước"))
+        advanceUntilIdle()
+        assertEquals(0, transactionRepo.observeTransactionsCalls)
+        job.cancel()
+    }
+
+    @Test
+    fun `UpdateDraftNote does not split trailing emoji surrogate pair at MAX_NOTE_LENGTH`() = runTest(dispatcher) {
+        val (vm, job) = createViewModel()
+        vm.onIntent(AssistantUiIntent.OpenDraft("msg-x", draftTx()))
+        runCurrent()
+
+        val maxNoteLength = 200
+        val note = "a".repeat(maxNoteLength - 1) + "🍜"
+        vm.onIntent(AssistantUiIntent.UpdateDraftNote(note))
+        runCurrent()
+
+        val savedNote = requireNotNull(vm.uiState.value.draft).note
+        assertEquals(maxNoteLength - 1, savedNote.length)
+        assertFalse(Character.isHighSurrogate(savedNote.last()))
+        job.cancel()
+    }
+
     private class FakeProvider(override val source: IntentSource) : AiProvider {
         var result: ProviderResult = ProviderResult.Unavailable(UnavailableReason.DISABLED)
         var calls = 0
@@ -974,13 +1053,24 @@ class AssistantViewModelTest {
         override suspend fun balanceBefore(endExclusive: Long): Long = error("Not used")
         override suspend fun categoryTotals(start: Long, endExclusive: Long): List<CategoryTotal> = error("Not used")
         override suspend fun addTransactions(rows: List<Transaction>) = rows.map { addTransaction(it) }
+        override suspend fun findActiveByIds(ids: List<Long>): List<Transaction> =
+            rows.filter { it.id in ids && !it.isDeleted }
+        override suspend fun recentActive(limit: Int): List<Transaction> =
+            if (limit <= 0) emptyList()
+            else rows.filter { !it.isDeleted }
+                .sortedWith(compareByDescending<Transaction> { it.timestampEpochMillis }.thenByDescending { it.id })
+                .take(limit)
+        var observeTransactionsCalls = 0
         val added = mutableListOf<Transaction>()
         var addGate: CompletableDeferred<Unit>? = null
         var categoriesGate: CompletableDeferred<Unit>? = null
         private val categoriesFlow = MutableStateFlow(categories)
         private val transactions = MutableStateFlow<List<Transaction>>(emptyList())
         val rows get() = transactions.value
-        override fun observeTransactions(): Flow<List<Transaction>> = transactions
+        override fun observeTransactions(): Flow<List<Transaction>> {
+            observeTransactionsCalls++
+            return transactions
+        }
         override fun observeCategories(): Flow<List<Category>> = flow {
             categoriesGate?.await()
             emitAll(categoriesFlow)
