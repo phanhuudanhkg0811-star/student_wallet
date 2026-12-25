@@ -1,5 +1,8 @@
 package com.example.student_wallet
 
+import com.example.student_wallet.core.data.local.dao.CategoryDao
+import com.example.student_wallet.core.data.local.dao.GroupDao
+import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.di.coreModule
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.export.ReportDocument
@@ -19,11 +22,13 @@ import com.example.student_wallet.core.domain.model.SafeRevertResult
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetMove
 import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.CategoryRepository
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -39,12 +44,14 @@ import com.example.student_wallet.feature.scanner.di.scannerModule
 import com.example.student_wallet.feature.security.audit.AuditJournalViewModel
 import com.example.student_wallet.feature.security.crypto.PinHasher
 import com.example.student_wallet.feature.security.di.securityModule
+import com.example.student_wallet.feature.security.ui.CategoryColorsViewModel
 import com.example.student_wallet.feature.security.widget.QuickAddWidgetViewModel
 import com.example.student_wallet.feature.transaction.di.transactionModule
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.core.error.InstanceCreationException
@@ -81,6 +88,7 @@ class KoinModulesGraphTest {
     fun `key pure-Kotlin ViewModels and singletons resolve with fake Android leaf overrides`() {
         val fakeOverrides = module {
             single<TransactionRepository> { FakeTransactionRepository() }
+            single<CategoryRepository> { FakeCategoryRepository() }
             single<SettingsRepository> { FakeSettingsRepository() }
             single<BudgetRepository> { FakeBudgetRepository() }
             single<SavingGoalRepository> { FakeSavingGoalRepository() }
@@ -105,8 +113,12 @@ class KoinModulesGraphTest {
             assertNotNull(koinApp.koin.get<MonthlyTrendsViewModel>())
             assertNotNull(koinApp.koin.get<AuditJournalViewModel>())
             assertNotNull(koinApp.koin.get<QuickAddWidgetViewModel>())
+            assertNotNull(koinApp.koin.get<CategoryColorsViewModel>())
             assertNotNull(koinApp.koin.get<PinHasher>())
             assertNotNull(koinApp.koin.get<AnswerEngine>())
+            assertNull(koinApp.koin.getOrNull<TransactionDao>())
+            assertNull(koinApp.koin.getOrNull<CategoryDao>())
+            assertNull(koinApp.koin.getOrNull<GroupDao>())
             // GroupViewModel launches on viewModelScope (Dispatchers.Main) in init, and :app test
             // dependencies do not include kotlinx-coroutines-test; verify Koin resolves all its
             // dependencies and enters GroupViewModel.<init> rather than failing DI resolution.
@@ -127,6 +139,17 @@ class KoinModulesGraphTest {
         override fun observeTransactions(): Flow<List<Transaction>> = MutableStateFlow(emptyList())
         override fun observeCategories(): Flow<List<Category>> = MutableStateFlow(emptyList())
         override suspend fun addTransaction(transaction: Transaction): Long = 1L
+    }
+
+    private class FakeCategoryRepository : CategoryRepository {
+        override fun observeCategories(): Flow<List<Category>> = MutableStateFlow(emptyList())
+        override suspend fun createCategory(
+            name: String,
+            emoji: String,
+            type: TransactionType,
+            colorHex: Long,
+        ): Result<Long> = Result.success(1L)
+        override suspend fun updateCategoryColor(categoryId: Long, colorHex: Long): Boolean = true
     }
 
     private class FakeSettingsRepository : SettingsRepository {

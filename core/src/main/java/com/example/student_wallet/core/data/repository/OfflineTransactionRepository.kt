@@ -1,11 +1,15 @@
 package com.example.student_wallet.core.data.repository
 
+import android.database.SQLException
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
+import com.example.student_wallet.core.data.local.entity.CategoryEntity
 import com.example.student_wallet.core.data.local.entity.toDomain
 import com.example.student_wallet.core.data.local.entity.toEntity
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.repository.CategoryRepository
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.TransactionEditor
@@ -16,7 +20,7 @@ import kotlinx.coroutines.flow.map
 class OfflineTransactionRepository(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
-) : TransactionRepository, TransactionEditor, ReceiptLinks, LedgerOperations {
+) : TransactionRepository, CategoryRepository, TransactionEditor, ReceiptLinks, LedgerOperations {
 
     override suspend fun addTransactions(rows: List<Transaction>): List<Long> {
         require(rows.isNotEmpty() && rows.all { it.id == 0L && it.categoryId > 0 && it.amount > 0 && !it.isDeleted })
@@ -57,6 +61,37 @@ class OfflineTransactionRepository(
     override fun observeCategories(): Flow<List<Category>> =
         categoryDao.observeAll().map { entities ->
             entities.map { it.toDomain() }
+        }
+
+    override suspend fun createCategory(
+        name: String,
+        emoji: String,
+        type: TransactionType,
+        colorHex: Long,
+    ): Result<Long> {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return Result.failure(IllegalArgumentException("Category name must not be blank"))
+        return try {
+            Result.success(
+                categoryDao.insert(
+                    CategoryEntity(
+                        name = trimmed,
+                        emoji = emoji,
+                        type = type.name,
+                        colorHex = colorHex,
+                    ),
+                ),
+            )
+        } catch (e: SQLException) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateCategoryColor(categoryId: Long, colorHex: Long): Boolean =
+        try {
+            categoryDao.updateColor(categoryId, colorHex) == 1
+        } catch (_: SQLException) {
+            false
         }
 
     override suspend fun addTransaction(transaction: Transaction): Long =
