@@ -188,6 +188,7 @@ data class GroupExpenseItemEntity(
         Index(value = ["groupId"], name = "index_group_settlements_groupId"),
         Index(value = ["fromMemberId"], name = "index_group_settlements_fromMemberId"),
         Index(value = ["toMemberId"], name = "index_group_settlements_toMemberId"),
+        Index(value = ["groupId", "settledAtMillis"], name = "index_group_settlements_groupId_settledAtMillis"),
     ],
 )
 data class GroupSettlementEntity(
