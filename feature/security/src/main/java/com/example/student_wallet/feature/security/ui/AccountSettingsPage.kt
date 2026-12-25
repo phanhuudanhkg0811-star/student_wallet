@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -137,10 +138,11 @@ internal fun AccountSettingsPage(
         } else {
             AccountProfileSection(
                 user = currentUser,
-                serverUrl = uiState.session.serverUrl,
-                isLoading = uiState.isLoading,
+                uiState = uiState,
                 onSaveProfile = viewModel::saveProfile,
                 onEnablePush = viewModel::onNotificationPermissionGranted,
+                onSendTestPush = viewModel::sendTestPush,
+                onRefreshPushStatus = viewModel::refreshPushStatus,
                 onLogout = viewModel::logout,
             )
         }
@@ -361,13 +363,19 @@ private fun AccountSignInSection(
 @Composable
 private fun AccountProfileSection(
     user: LinkedAccountUser,
-    serverUrl: String,
-    isLoading: Boolean,
+    uiState: AccountSettingsUiState,
     onSaveProfile: (displayName: String, personalProfile: PersonalProfile, bankProfile: BankProfile) -> Unit,
     onEnablePush: () -> Unit,
+    onSendTestPush: () -> Unit,
+    onRefreshPushStatus: () -> Unit,
     onLogout: () -> Unit,
 ) {
+    val serverUrl = uiState.session.serverUrl
+    val isLoading = uiState.isLoading
     val context = LocalContext.current
+    LaunchedEffect(user.id) {
+        onRefreshPushStatus()
+    }
     var displayName by remember(user.id, user.displayName) { mutableStateOf(user.displayName) }
     var phoneNumber by remember(user.id, user.personalProfile.phoneNumber) {
         mutableStateOf(user.personalProfile.phoneNumber)
@@ -493,6 +501,62 @@ private fun AccountProfileSection(
                     )
                 }
             }
+        }
+    }
+
+    // Remote Push Notification Status & 1-Tap Test Card
+    WalletSettingsCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Text(
+                text = stringResource(R.string.security_account_push_section_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+        val liveReady = uiState.isLiveStreamConnected
+        val fcmReady = uiState.isFirebaseConfigured && uiState.pushStatus.fcmConfigured
+        Text(
+            text = stringResource(
+                if (liveReady) {
+                    R.string.security_account_push_live_connected
+                } else {
+                    R.string.security_account_push_live_disconnected
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            color = if (liveReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(
+                when {
+                    fcmReady -> R.string.security_account_push_fcm_active
+                    !uiState.isFirebaseConfigured -> R.string.security_account_push_fcm_needs_app_config
+                    else -> R.string.security_account_push_fcm_needs_server_key
+                },
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = {
+                if (!pushGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    onSendTestPush()
+                }
+            },
+            enabled = !isLoading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.security_account_push_test_btn))
         }
     }
 

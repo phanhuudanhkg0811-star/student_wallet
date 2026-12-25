@@ -41,6 +41,12 @@ export const rejectSettlementSchema = z.object({
   reason: z.string().trim().min(1, "Vui lòng nhập lý do.").max(200),
 });
 
+export const remindPaymentSchema = z.object({
+  toUserId: z.number().int().positive("Thiếu thành viên cần nhắc."),
+  amount: z.number().int().positive("Số tiền phải lớn hơn 0.").max(999_000_000),
+  message: z.string().trim().max(160).optional().default(""),
+});
+
 export const addGuestMemberSchema = z.object({
   displayName: z.string().trim().min(1, "Vui lòng nhập tên thành viên.").max(60),
   contactEmail: z

@@ -121,6 +121,14 @@ internal fun LinkedGroupWorkspace(
                     onAddExpense = { showAddExpenseSheet = true },
                     onPayTransfer = { activePayTransfer = it },
                     onSettleOfflineTransfer = { activeOfflineSettleTransfer = it },
+                    onRemindTransfer = { transfer ->
+                        viewModel.remindDebtor(
+                            groupId = detail.group.id,
+                            toUserId = transfer.fromUserId,
+                            toDisplayName = transfer.fromDisplayName,
+                            amount = transfer.amount,
+                        )
+                    },
                     onInspectSettlement = { settlement ->
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
                     },

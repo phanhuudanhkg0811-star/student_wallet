@@ -445,4 +445,5 @@
     <string name="group_export_submit">ส่งออกและแชร์ %1$s</string>
     <string name="group_report_empty_expenses">ยังไม่มีรายจ่าย</string>
     <string name="group_report_all_settled">เคลียร์ยอดครบแล้ว</string>
+    <string name="group_sync_remind_payment_btn">ส่งแจ้งเตือนชำระเงิน</string>
 </resources>

@@ -3,6 +3,7 @@ package com.example.student_wallet.core.di
 import android.content.pm.ApplicationInfo
 import androidx.room.Room
 import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountLivePushClient
 import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.data.repository.RoomBankTransactionWriter
@@ -88,6 +89,12 @@ val coreModule = module {
             context = androidContext(),
             sessionStore = get(),
             authApi = get(),
+        )
+    }
+    single {
+        AccountLivePushClient(
+            sessionStore = get(),
+            pushManager = get(),
         )
     }
 }

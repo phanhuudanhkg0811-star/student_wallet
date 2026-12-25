@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -28,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,7 @@ internal fun LinkedGroupDetailContent(
     onAddExpense: () -> Unit,
     onPayTransfer: (LinkedTransferSuggestion) -> Unit,
     onSettleOfflineTransfer: (LinkedTransferSuggestion) -> Unit,
+    onRemindTransfer: (LinkedTransferSuggestion) -> Unit,
     onInspectSettlement: (LinkedSettlement) -> Unit,
 ) {
     var tab by rememberSaveable(detail.group.id) { mutableIntStateOf(0) }
@@ -361,6 +364,21 @@ internal fun LinkedGroupDetailContent(
                                                 Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                            }
+                                        }
+
+                                        transfer.isCurrentUserCreditor -> {
+                                            OutlinedButton(
+                                                onClick = { onRemindTransfer(transfer) },
+                                                enabled = !isLoading,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(44.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.group_sync_remind_payment_btn))
                                             }
                                         }
 

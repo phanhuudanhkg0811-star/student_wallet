@@ -445,4 +445,5 @@
     <string name="group_export_submit">%1$s を出力して共有</string>
     <string name="group_report_empty_expenses">まだ支出はありません</string>
     <string name="group_report_all_settled">すべて精算済み</string>
+    <string name="group_sync_remind_payment_btn">支払いリマインダーを送る</string>
 </resources>

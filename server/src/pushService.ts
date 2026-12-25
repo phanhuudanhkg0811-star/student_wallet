@@ -1,5 +1,7 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { Response } from "express";
 import { cert, getApps, initializeApp, type ServiceAccount } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import type { ServerConfig } from "./config.js";
@@ -14,9 +16,11 @@ export interface PushNotificationPayload {
 }
 
 export interface PushDispatchResult {
+  pushId: string;
   status: "SENT" | "LOGGED_ONLY" | "NO_TOKENS" | "FAILED";
   targetedUsers: number;
   deliveredTokens: number;
+  deliveredLiveStreams: number;
   detail: string;
 }
 
@@ -26,20 +30,29 @@ export interface PushSender {
     title: string;
     body: string;
     data: Record<string, string>;
-  }): Promise<{ successCount: number; invalidTokens: string[]; errorSummary: string }>;
+  }): Promise<{
+    successCount: number;
+    succeededTokens?: string[];
+    invalidTokens: string[];
+    errorSummary: string;
+  }>;
 }
 
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
 export const FCM_MULTICAST_MAX_TOKENS = 500;
 
 /**
- * Remote Push Notification service backed by Firebase Cloud Messaging (FCM HTTP v1 via firebase-admin).
- * Gracefully records `LOGGED_ONLY` when Firebase Admin credentials are not configured yet so local dev & tests never break.
+ * Dual-channel Remote Push Notification service for Linked Groups with guaranteed zero-duplicate banners:
+ * 1. Sends Firebase Cloud Messaging (FCM HTTP v1) FIRST for background/killed Android delivery.
+ * 2. Sends Live SSE Push Stream (`GET /api/auth/push/stream`) with `skipSystemBanner="true"` for any user
+ *    who already received FCM (so SSE only live-refreshes open UI without showing a second banner), and
+ *    `skipSystemBanner="false"` as automatic real-time fallback when FCM is unavailable/not configured.
  */
 export class PushService {
   private readonly db: WalletDb;
   private readonly sender: PushSender | null;
   private readonly configured: boolean;
+  private readonly sseClients = new Map<number, Set<Response>>();
 
   constructor(config: ServerConfig, db: WalletDb, customSender?: PushSender) {
     this.db = db;
@@ -81,10 +94,13 @@ export class PushService {
             },
           },
         });
+        const succeededTokens: string[] = [];
         const invalidTokens: string[] = [];
         const errors: string[] = [];
         response.responses.forEach((res, idx) => {
-          if (!res.success) {
+          if (res.success) {
+            succeededTokens.push(tokens[idx]);
+          } else {
             const code = res.error?.code || "unknown";
             if (
               code === "messaging/registration-token-not-registered" ||
@@ -97,6 +113,7 @@ export class PushService {
         });
         return {
           successCount: response.successCount,
+          succeededTokens,
           invalidTokens,
           errorSummary: errors.slice(0, 3).join("; "),
         };
@@ -106,6 +123,59 @@ export class PushService {
 
   get isFcmConfigured(): boolean {
     return this.configured;
+  }
+
+  getDeviceCountForUser(userId: number): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS cnt FROM device_push_tokens WHERE user_id = ?")
+      .get(userId) as { cnt: number };
+    return Number(row?.cnt || 0);
+  }
+
+  getLiveStreamCountForUser(userId: number): number {
+    return this.sseClients.get(userId)?.size || 0;
+  }
+
+  subscribeStream(userId: number, res: Response): () => void {
+    let set = this.sseClients.get(userId);
+    if (!set) {
+      set = new Set<Response>();
+      this.sseClients.set(userId, set);
+    }
+    set.add(res);
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(": ping\n\n");
+      } catch {
+        // Closed socket will be cleaned up on close event
+      }
+    }, 25_000);
+    heartbeat.unref();
+
+    return () => {
+      clearInterval(heartbeat);
+      const current = this.sseClients.get(userId);
+      if (current) {
+        current.delete(res);
+        if (current.size === 0) {
+          this.sseClients.delete(userId);
+        }
+      }
+    };
+  }
+
+  closeAllStreams(): void {
+    for (const clients of this.sseClients.values()) {
+      for (const res of clients) {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    this.sseClients.clear();
   }
 
   registerToken(
@@ -137,19 +207,57 @@ export class PushService {
       .run(userId, cleaned);
   }
 
+  private broadcastToLiveStreams(
+    userIds: number[],
+    basePayload: Record<string, string>,
+    fcmDeliveredUserIds: Set<number>,
+  ): number {
+    let delivered = 0;
+    for (const uid of userIds) {
+      const clients = this.sseClients.get(uid);
+      if (!clients || clients.size === 0) continue;
+      const perUserPayload: Record<string, string> = {
+        ...basePayload,
+        skipSystemBanner: fcmDeliveredUserIds.has(uid) ? "true" : "false",
+      };
+      const serialized = `event: push\ndata: ${JSON.stringify(perUserPayload)}\n\n`;
+      for (const res of Array.from(clients)) {
+        try {
+          res.write(serialized);
+          delivered++;
+        } catch {
+          clients.delete(res);
+        }
+      }
+    }
+    return delivered;
+  }
+
   async sendToUsers(
     targetUserIds: number[],
     payload: PushNotificationPayload,
   ): Promise<PushDispatchResult> {
+    const pushId = `push_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     const uniqueUserIds = Array.from(new Set(targetUserIds.filter((id) => id > 0)));
     if (uniqueUserIds.length === 0) {
       return {
+        pushId,
         status: "NO_TOKENS",
         targetedUsers: 0,
         deliveredTokens: 0,
+        deliveredLiveStreams: 0,
         detail: "Không có người nhận thông báo.",
       };
     }
+
+    const dataMap: Record<string, string> = {
+      pushId,
+      groupId: String(payload.groupId),
+      eventType: payload.eventType,
+      title: payload.title,
+      body: payload.body,
+      ...(payload.data || {}),
+    };
 
     const placeholders = uniqueUserIds.map(() => "?").join(",");
     const tokenRows = this.db
@@ -160,97 +268,86 @@ export class PushService {
       )
       .all(...uniqueUserIds) as Array<{ user_id: number; fcm_token: string }>;
 
-    const uniqueTokens = Array.from(new Set(tokenRows.map((r) => r.fcm_token)));
+    const tokenToUserId = new Map<string, number>();
+    const uniqueTokens: string[] = [];
+    for (const row of tokenRows) {
+      if (!tokenToUserId.has(row.fcm_token)) {
+        uniqueTokens.push(row.fcm_token);
+        tokenToUserId.set(row.fcm_token, Number(row.user_id));
+      }
+    }
+
+    // 1. Dispatch FCM FIRST (chunked <=500 tokens/batch) so we know which users already received a native FCM push
+    const fcmDeliveredUserIds = new Set<number>();
+    let fcmSuccessCount = 0;
+    const allInvalidTokens: string[] = [];
+    const errorSummaries: string[] = [];
+
+    if (this.sender && uniqueTokens.length > 0) {
+      for (let offset = 0; offset < uniqueTokens.length; offset += FCM_MULTICAST_MAX_TOKENS) {
+        const chunk = uniqueTokens.slice(offset, offset + FCM_MULTICAST_MAX_TOKENS);
+        try {
+          const chunkResult = await this.sender.sendEachForMulticast({
+            tokens: chunk,
+            title: payload.title,
+            body: payload.body,
+            data: dataMap,
+          });
+          fcmSuccessCount += chunkResult.successCount;
+          allInvalidTokens.push(...chunkResult.invalidTokens);
+          if (chunkResult.errorSummary) {
+            errorSummaries.push(chunkResult.errorSummary);
+          }
+
+          const succeededList =
+            chunkResult.succeededTokens ??
+            (chunkResult.successCount > 0
+              ? chunk.filter((t) => !chunkResult.invalidTokens.includes(t))
+              : []);
+          for (const okToken of succeededList) {
+            const uid = tokenToUserId.get(okToken);
+            if (uid !== undefined) {
+              fcmDeliveredUserIds.add(uid);
+            }
+          }
+        } catch (chunkErr) {
+          const msg = chunkErr instanceof Error ? chunkErr.message : String(chunkErr);
+          errorSummaries.push(msg);
+        }
+      }
+
+      const uniqueInvalidTokens = Array.from(new Set(allInvalidTokens));
+      if (uniqueInvalidTokens.length > 0) {
+        const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
+        for (const bad of uniqueInvalidTokens) {
+          delStmt.run(bad);
+        }
+      }
+    }
+
+    const fcmErrorSummary = errorSummaries.slice(0, 3).join("; ");
+
+    // 2. Broadcast over live SSE stream — skip system banner for users who already received FCM!
+    const deliveredLiveStreams = this.broadcastToLiveStreams(
+      uniqueUserIds,
+      dataMap,
+      fcmDeliveredUserIds,
+    );
+
+    const status: PushDispatchResult["status"] =
+      fcmSuccessCount > 0 || deliveredLiveStreams > 0
+        ? "SENT"
+        : !this.sender
+          ? "LOGGED_ONLY"
+          : uniqueTokens.length === 0
+            ? "NO_TOKENS"
+            : "FAILED";
+
     const now = Date.now();
     const insertLog = this.db.prepare(
       `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-
-    if (!this.sender) {
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          "LOGGED_ONLY",
-          "",
-          now,
-        );
-      }
-      return {
-        status: "LOGGED_ONLY",
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        detail: "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server).",
-      };
-    }
-
-    if (uniqueTokens.length === 0) {
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          "NO_TOKENS",
-          "",
-          now,
-        );
-      }
-      return {
-        status: "NO_TOKENS",
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        detail: "Người nhận chưa đăng ký thiết bị nhận Remote Push.",
-      };
-    }
-
-    const dataMap: Record<string, string> = {
-      groupId: String(payload.groupId),
-      eventType: payload.eventType,
-      title: payload.title,
-      body: payload.body,
-      ...(payload.data || {}),
-    };
-
-    let totalSuccessCount = 0;
-    const allInvalidTokens: string[] = [];
-    const errorSummaries: string[] = [];
-
-    for (let offset = 0; offset < uniqueTokens.length; offset += FCM_MULTICAST_MAX_TOKENS) {
-      const chunk = uniqueTokens.slice(offset, offset + FCM_MULTICAST_MAX_TOKENS);
-      try {
-        const chunkResult = await this.sender.sendEachForMulticast({
-          tokens: chunk,
-          title: payload.title,
-          body: payload.body,
-          data: dataMap,
-        });
-        totalSuccessCount += chunkResult.successCount;
-        allInvalidTokens.push(...chunkResult.invalidTokens);
-        if (chunkResult.errorSummary) {
-          errorSummaries.push(chunkResult.errorSummary);
-        }
-      } catch (chunkErr) {
-        const msg = chunkErr instanceof Error ? chunkErr.message : String(chunkErr);
-        errorSummaries.push(msg);
-      }
-    }
-
-    const uniqueInvalidTokens = Array.from(new Set(allInvalidTokens));
-    if (uniqueInvalidTokens.length > 0) {
-      const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
-      for (const bad of uniqueInvalidTokens) {
-        delStmt.run(bad);
-      }
-    }
-
-    const status = totalSuccessCount > 0 ? "SENT" : "FAILED";
-    const combinedError = errorSummaries.slice(0, 3).join("; ");
     for (const uid of uniqueUserIds) {
       insertLog.run(
         uid,
@@ -259,18 +356,29 @@ export class PushService {
         payload.title,
         payload.body,
         status,
-        combinedError,
+        fcmErrorSummary,
         now,
       );
     }
+
+    const detail =
+      fcmSuccessCount > 0
+        ? `Đã gửi FCM Remote Push tới ${fcmSuccessCount} thiết bị.`
+        : deliveredLiveStreams > 0
+          ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
+          : !this.sender
+            ? "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server)."
+            : uniqueTokens.length === 0
+              ? "Người nhận chưa đăng ký thiết bị nhận Remote Push."
+              : `Gửi FCM thất bại: ${fcmErrorSummary}`;
+
     return {
+      pushId,
       status,
       targetedUsers: uniqueUserIds.length,
-      deliveredTokens: totalSuccessCount,
-      detail:
-        status === "SENT"
-          ? `Đã gửi Remote Push tới ${totalSuccessCount} thiết bị.`
-          : `Gửi FCM thất bại: ${combinedError}`,
+      deliveredTokens: fcmSuccessCount,
+      deliveredLiveStreams,
+      detail,
     };
   }
 }

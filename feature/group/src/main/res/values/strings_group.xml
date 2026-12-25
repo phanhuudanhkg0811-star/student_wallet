@@ -463,4 +463,5 @@
     <string name="group_sync_signin_required_title">Đăng nhập để dùng nhóm liên kết</string>
     <string name="group_sync_signin_required_desc">Chủ nhóm cần đăng nhập trong Cài đặt để tạo mã mời, chia sẻ QR, bật Remote Push và thêm thành viên Online / Offline. Nhóm cục bộ (Offline) vẫn hoạt động độc lập không cần đăng nhập.</string>
     <string name="group_sync_go_to_settings_login">Đăng nhập &amp; tạo hồ sơ trong Cài đặt</string>
+    <string name="group_sync_remind_payment_btn">Nhắc thanh toán ngay</string>
 </resources>

@@ -445,4 +445,5 @@
     <string name="group_export_submit">导出并分享 %1$s</string>
     <string name="group_report_empty_expenses">暂无支出记录</string>
     <string name="group_report_all_settled">全部已结清</string>
+    <string name="group_sync_remind_payment_btn">发送付款提醒</string>
 </resources>

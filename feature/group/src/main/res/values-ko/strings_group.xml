@@ -445,4 +445,5 @@
     <string name="group_export_submit">%1$s 내보내기 및 공유</string>
     <string name="group_report_empty_expenses">아직 지출이 없습니다</string>
     <string name="group_report_all_settled">모두 정산 완료</string>
+    <string name="group_sync_remind_payment_btn">결제 알림 보내기</string>
 </resources>

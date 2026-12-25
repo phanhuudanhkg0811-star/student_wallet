@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.data.locale.AppLocaleManager
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -103,18 +105,14 @@ private object AppRoutes {
 internal fun extractPendingLinkedGroupId(rawExtra: Long): Long? =
     rawExtra.takeIf { it > 0L }
 
+private data class PushGroupTarget(
+    val groupId: Long,
+    val nonce: Long = System.nanoTime(),
+)
+
 class MainActivity : FragmentActivity() {
 
-    private var pendingLinkedGroupId by mutableStateOf<Long?>(null)
-
-    private fun captureLinkedGroupIntent(intent: Intent?) {
-        if (intent == null) return
-        val id = extractPendingLinkedGroupId(
-            intent.getLongExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID, -1L),
-        ) ?: return
-        intent.removeExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID)
-        pendingLinkedGroupId = id
-    }
+    private val pendingPushGroupTarget = MutableStateFlow<PushGroupTarget?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
@@ -123,13 +121,31 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        captureLinkedGroupIntent(intent)
+        consumePushIntent(intent)
+    }
+
+    private fun consumePushIntent(intent: Intent?) {
+        if (intent == null) return
+        val openLinked = intent.getBooleanExtra(AccountPushManager.EXTRA_OPEN_LINKED_TAB, false)
+        val extraGroupId = extractPendingLinkedGroupId(
+            intent.getLongExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID, -1L),
+        )
+        val fcmGroupId = extractPendingLinkedGroupId(
+            intent.getStringExtra("groupId")?.toLongOrNull() ?: -1L,
+        )
+        val resolvedGroupId = extraGroupId ?: fcmGroupId ?: -1L
+        if (openLinked || resolvedGroupId > 0L) {
+            pendingPushGroupTarget.value = PushGroupTarget(groupId = resolvedGroupId)
+            intent.removeExtra(AccountPushManager.EXTRA_OPEN_LINKED_TAB)
+            intent.removeExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID)
+            intent.removeExtra("groupId")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        captureLinkedGroupIntent(intent)
+        consumePushIntent(intent)
         val onboarding = getSharedPreferences("student_wallet_onboarding", MODE_PRIVATE)
         val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
@@ -140,6 +156,7 @@ class MainActivity : FragmentActivity() {
             val settings by settingsRepository.observeSettings()
                 .collectAsStateWithLifecycle(initialValue = UserSettings(language = initialLanguage))
             val lockState by appLockManager.state.collectAsStateWithLifecycle()
+            val pushTarget by pendingPushGroupTarget.collectAsStateWithLifecycle()
 
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -190,8 +207,8 @@ class MainActivity : FragmentActivity() {
                                         settings = settings,
                                         isAppLocked = lockState.isLocked,
                                         isFirstWalletVisit = isFirstWalletVisit,
-                                        pendingLinkedGroupId = pendingLinkedGroupId,
-                                        onConsumePendingLinkedGroup = { pendingLinkedGroupId = null },
+                                        pushGroupTarget = pushTarget,
+                                        onConsumePushGroupTarget = { pendingPushGroupTarget.value = null },
                                     )
                                 } else {
                                     WelcomeScreen(
@@ -236,17 +253,19 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-fun StudentWalletMainScreen(
+private fun StudentWalletMainScreen(
     settings: UserSettings,
     isAppLocked: Boolean = false,
     isFirstWalletVisit: Boolean = false,
-    pendingLinkedGroupId: Long? = null,
-    onConsumePendingLinkedGroup: () -> Unit = {},
+    pushGroupTarget: PushGroupTarget? = null,
+    onConsumePushGroupTarget: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val haptic = LocalHapticFeedback.current
     var isGroupDetailVisible by rememberSaveable { mutableStateOf(false) }
     var groupReturnToRootRequest by rememberSaveable { mutableIntStateOf(0) }
+    var pendingLinkedGroupId by rememberSaveable { mutableLongStateOf(-1L) }
+    var pendingLinkedGroupNonce by rememberSaveable { mutableLongStateOf(0L) }
     var transactionEntryRequest by rememberSaveable { mutableIntStateOf(0) }
     var openSecurityAccountRequest by rememberSaveable { mutableIntStateOf(0) }
     var pendingTransactionDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -268,9 +287,14 @@ fun StudentWalletMainScreen(
         }
     }
 
-    LaunchedEffect(pendingLinkedGroupId, isAppLocked) {
-        if (pendingLinkedGroupId != null && !isAppLocked && currentRoute != AppRoutes.GROUP) {
-            navigateToTab(AppRoutes.GROUP)
+    LaunchedEffect(pushGroupTarget?.nonce, isAppLocked) {
+        if (pushGroupTarget != null && !isAppLocked) {
+            pendingLinkedGroupId = pushGroupTarget.groupId
+            pendingLinkedGroupNonce = pushGroupTarget.nonce
+            if (currentRoute != AppRoutes.GROUP) {
+                navigateToTab(AppRoutes.GROUP)
+            }
+            onConsumePushGroupTarget()
         }
     }
 
@@ -419,7 +443,11 @@ fun StudentWalletMainScreen(
                     isAppLocked = isAppLocked,
                     returnToRootRequest = groupReturnToRootRequest,
                     pendingLinkedGroupId = pendingLinkedGroupId,
-                    onConsumePendingLinkedGroup = onConsumePendingLinkedGroup,
+                    pendingLinkedGroupNonce = pendingLinkedGroupNonce,
+                    onConsumePendingLinkedGroup = {
+                        pendingLinkedGroupId = -1L
+                        pendingLinkedGroupNonce = 0L
+                    },
                     onDetailVisibilityChanged = { isGroupDetailVisible = it },
                     onOpenVietQrPayment = {
                         navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }

@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">开户名（无音调拼音/英文）</string>
     <string name="security_account_save_profile_btn">保存个人资料与 VietQR</string>
     <string name="security_account_logout_btn">退出登录</string>
+    <string name="security_account_push_section_title">远程推送通知 (Remote Push)</string>
+    <string name="security_account_push_live_connected">实时推送通道 (SSE)：已连接 — 即时通知已就绪</string>
+    <string name="security_account_push_live_disconnected">实时推送通道 (SSE)：等待连接服务器</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase)：已启用 — 关闭应用后也能收到推送</string>
+    <string name="security_account_push_fcm_needs_app_config">后台 FCM：尚未添加 app/google-services.json（当前使用服务器实时通道）</string>
+    <string name="security_account_push_fcm_needs_server_key">后台 FCM：请在 server/.env 配置 FIREBASE_SERVICE_ACCOUNT_PATH</string>
+    <string name="security_account_push_test_btn">发送测试推送通知</string>
 </resources>

@@ -14,6 +14,7 @@ import {
   offlineConfirmSettlementSchema,
   offlineSettlementEmailSchema,
   rejectSettlementSchema,
+  remindPaymentSchema,
   sanitizeMemoText,
   submitSettlementSchema,
 } from "./groupSchemas.js";
@@ -32,6 +33,81 @@ export function registerGroupSettlementRoutes(
   deps: GroupSettlementRouteDeps,
 ): void {
   const { db, requireAuth, emailLimiter, emailService, pushService, queries } = deps;
+
+  // Creditor sends a 1-tap Remote Push payment reminder to an Online debtor in the group
+  router.post("/groups/:groupId/remind", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const groupId = Number(req.params.groupId);
+    const actorUserId = req.auth!.userId;
+    if (!Number.isInteger(groupId) || groupId <= 0 || !queries.assertMembership(groupId, actorUserId)) {
+      res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
+      return;
+    }
+
+    const parsed = remindPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin nhắc thanh toán không hợp lệ." });
+      return;
+    }
+
+    const { toUserId, amount, message } = parsed.data;
+    if (toUserId === actorUserId) {
+      res.status(400).json({ error: "Không thể tự nhắc chính mình." });
+      return;
+    }
+    if (!queries.assertMembership(groupId, toUserId)) {
+      res.status(400).json({ error: "Thành viên này không thuộc nhóm." });
+      return;
+    }
+
+    const targetUser = db
+      .prepare("SELECT display_name, is_guest FROM users WHERE id = ?")
+      .get(toUserId) as { display_name: string; is_guest: number } | undefined;
+    if (!targetUser) {
+      res.status(404).json({ error: "Không tìm thấy thành viên." });
+      return;
+    }
+    if (Number(targetUser.is_guest) === 1) {
+      res.status(400).json({
+        error: "Thành viên Offline không dùng app — vui lòng mở VietQR xác nhận tại chỗ.",
+      });
+      return;
+    }
+
+    const actor = db
+      .prepare("SELECT display_name FROM users WHERE id = ?")
+      .get(actorUserId) as { display_name: string };
+    const group = db
+      .prepare("SELECT name FROM linked_groups WHERE id = ?")
+      .get(groupId) as { name: string };
+
+    const pushBody = message
+      ? `${actor.display_name} nhắc bạn tất toán ${formatVnd(amount)}: ${message}`
+      : `${actor.display_name} yêu cầu bạn thanh toán ${formatVnd(amount)}. Chạm để mở VietQR tất toán.`;
+
+    const pushNotice = await pushService.sendToUsers([toUserId], {
+      groupId,
+      eventType: "PAYMENT_REMINDER",
+      title: `${group.name} · Nhắc thanh toán`,
+      body: pushBody,
+      data: {
+        amount: String(amount),
+        fromUserId: String(actorUserId),
+      },
+    });
+
+    queries.appendAudit(
+      groupId,
+      "PAYMENT_REMINDER_SENT",
+      actorUserId,
+      `${actor.display_name} đã gửi thông báo nhắc ${targetUser.display_name} thanh toán ${formatVnd(amount)}.`,
+      toUserId,
+    );
+
+    res.json({
+      ok: pushNotice.status === "SENT",
+      pushNotice,
+    });
+  });
 
   // Payer submits a settlement transfer (with optional VietQR memo, receipt image, transaction ref & Gmail notify)
   router.post("/groups/:groupId/settlements", requireAuth, async (req: AuthenticatedRequest, res) => {

@@ -445,4 +445,5 @@
     <string name="group_export_submit">Export &amp; share %1$s</string>
     <string name="group_report_empty_expenses">No expenses yet</string>
     <string name="group_report_all_settled">All settled up</string>
+    <string name="group_sync_remind_payment_btn">Send Payment Reminder</string>
 </resources>

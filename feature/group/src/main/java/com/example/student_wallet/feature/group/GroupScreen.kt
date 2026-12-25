@@ -68,7 +68,8 @@ fun GroupScreen(
     modifier: Modifier = Modifier,
     isAppLocked: Boolean = false,
     returnToRootRequest: Int = 0,
-    pendingLinkedGroupId: Long? = null,
+    pendingLinkedGroupId: Long = -1L,
+    pendingLinkedGroupNonce: Long = 0L,
     onConsumePendingLinkedGroup: () -> Unit = {},
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     onOpenVietQrPayment: () -> Unit = {},
@@ -115,6 +116,18 @@ fun GroupScreen(
         onDetailVisibilityChanged(detailVisible)
     }
 
+    LaunchedEffect(pendingLinkedGroupNonce, isAppLocked) {
+        if (pendingLinkedGroupNonce > 0L && !isAppLocked) {
+            groupMode = 1
+            if (pendingLinkedGroupId > 0L) {
+                syncViewModel.openGroupDetail(pendingLinkedGroupId)
+            } else {
+                syncViewModel.refreshGroups()
+            }
+            onConsumePendingLinkedGroup()
+        }
+    }
+
     LaunchedEffect(returnToRootRequest) {
         if (returnToRootRequest > 0) {
             if (groupMode == 0 && uiState.selectedGroupId != null) {
@@ -123,14 +136,6 @@ fun GroupScreen(
                 syncViewModel.closeGroupDetail()
             }
         }
-    }
-
-    LaunchedEffect(pendingLinkedGroupId, isAppLocked) {
-        val targetGroupId = pendingLinkedGroupId ?: return@LaunchedEffect
-        if (isAppLocked) return@LaunchedEffect
-        groupMode = 1
-        syncViewModel.openGroupDetail(targetGroupId)
-        onConsumePendingLinkedGroup()
     }
 
     LaunchedEffect(syncViewModel) {

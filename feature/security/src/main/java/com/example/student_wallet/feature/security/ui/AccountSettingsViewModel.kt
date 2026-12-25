@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.account.AccountApiException
 import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountLivePushClient
 import com.example.student_wallet.core.account.AccountPushManager
+import com.example.student_wallet.core.account.AccountPushStatus
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.account.LinkedAccountSession
@@ -26,6 +28,10 @@ data class AccountSettingsUiState(
     val isLoading: Boolean = false,
     val serverOnline: Boolean? = null,
     val authConfig: ServerAuthConfig = ServerAuthConfig(),
+    val isFirebaseConfigured: Boolean = false,
+    val isFcmTokenSynced: Boolean = false,
+    val isLiveStreamConnected: Boolean = false,
+    val pushStatus: AccountPushStatus = AccountPushStatus(),
     val errorMessage: String? = null,
 )
 
@@ -33,33 +39,50 @@ class AccountSettingsViewModel(
     private val sessionStore: AccountSessionStore,
     private val authApi: AccountAuthApiClient,
     private val pushManager: AccountPushManager,
+    private val livePushClient: AccountLivePushClient,
 ) : ViewModel() {
 
-    private val localState = MutableStateFlow(LocalState())
+    private val localState = MutableStateFlow(
+        LocalState(
+            isFirebaseConfigured = pushManager.isFirebaseConfigured(),
+            isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
+        ),
+    )
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     val uiState: StateFlow<AccountSettingsUiState> = combine(
         sessionStore.session,
+        livePushClient.isConnected,
         localState,
-    ) { session, local ->
+    ) { session, streamConnected, local ->
         AccountSettingsUiState(
             session = session,
             isLoading = local.isLoading,
             serverOnline = local.serverOnline,
             authConfig = local.authConfig,
+            isFirebaseConfigured = local.isFirebaseConfigured,
+            isFcmTokenSynced = local.isFcmTokenSynced,
+            isLiveStreamConnected = streamConnected,
+            pushStatus = local.pushStatus,
             errorMessage = local.errorMessage,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AccountSettingsUiState(session = sessionStore.session.value),
+        initialValue = AccountSettingsUiState(
+            session = sessionStore.session.value,
+            isFirebaseConfigured = pushManager.isFirebaseConfigured(),
+            isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
+            isLiveStreamConnected = livePushClient.isConnected.value,
+        ),
     )
 
     init {
         loadServerConfig(sessionStore.session.value.serverUrl)
         if (sessionStore.session.value.isLoggedIn) {
             refreshProfile()
+            refreshPushStatus()
         }
     }
 
@@ -113,8 +136,16 @@ class AccountSettingsViewModel(
             val normalized = sessionStore.session.value.serverUrl
             val auth = authApi.loginWithGoogle(normalized, idToken)
             sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            localState.update { it.copy(serverOnline = true, errorMessage = null) }
+            val synced = pushManager.syncDevicePushToken()
+            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            localState.update {
+                it.copy(
+                    serverOnline = true,
+                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    pushStatus = status ?: it.pushStatus,
+                    errorMessage = null,
+                )
+            }
             _messages.send("Đăng nhập Google thành công: ${auth.user.displayName}")
         }
     }
@@ -125,8 +156,16 @@ class AccountSettingsViewModel(
             val normalized = sessionStore.session.value.serverUrl
             val auth = authApi.login(normalized, email, password)
             sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            localState.update { it.copy(serverOnline = true, errorMessage = null) }
+            val synced = pushManager.syncDevicePushToken()
+            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            localState.update {
+                it.copy(
+                    serverOnline = true,
+                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    pushStatus = status ?: it.pushStatus,
+                    errorMessage = null,
+                )
+            }
             _messages.send("Đăng nhập thành công: ${auth.user.displayName}")
         }
     }
@@ -142,8 +181,16 @@ class AccountSettingsViewModel(
                 displayName = displayName,
             )
             sessionStore.saveAuth(auth.token, auth.user)
-            pushManager.syncDevicePushToken()
-            localState.update { it.copy(serverOnline = true, errorMessage = null) }
+            val synced = pushManager.syncDevicePushToken()
+            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            localState.update {
+                it.copy(
+                    serverOnline = true,
+                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    pushStatus = status ?: it.pushStatus,
+                    errorMessage = null,
+                )
+            }
             _messages.send("Tạo tài khoản thành công! Hãy cập nhật thông tin cá nhân của bạn.")
         }
     }
@@ -157,6 +204,39 @@ class AccountSettingsViewModel(
                     sessionStore.updateUser(user)
                     localState.update { it.copy(serverOnline = true) }
                 }
+        }
+    }
+
+    fun refreshPushStatus() {
+        val session = sessionStore.session.value
+        val token = session.token ?: return
+        viewModelScope.launch {
+            val synced = pushManager.syncDevicePushToken()
+            val status = runCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            localState.update {
+                it.copy(
+                    isFirebaseConfigured = pushManager.isFirebaseConfigured(),
+                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    pushStatus = status ?: it.pushStatus,
+                )
+            }
+        }
+    }
+
+    fun sendTestPush() {
+        val session = sessionStore.session.value
+        val token = session.token ?: return
+        runBusy {
+            pushManager.syncDevicePushToken()
+            val res = authApi.sendTestPush(session.serverUrl, token)
+            val status = runCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            localState.update {
+                it.copy(
+                    isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
+                    pushStatus = status ?: it.pushStatus,
+                )
+            }
+            _messages.send(res.detail)
         }
     }
 
@@ -182,7 +262,9 @@ class AccountSettingsViewModel(
 
     fun onNotificationPermissionGranted() {
         viewModelScope.launch {
-            pushManager.syncDevicePushToken()
+            val synced = pushManager.syncDevicePushToken()
+            localState.update { it.copy(isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken()) }
+            refreshPushStatus()
             _messages.send("Đã bật Remote Push Notification cho tài khoản.")
         }
     }
@@ -191,7 +273,13 @@ class AccountSettingsViewModel(
         viewModelScope.launch {
             pushManager.unregisterDevicePushToken()
             sessionStore.logout()
-            localState.update { it.copy(errorMessage = null) }
+            localState.update {
+                it.copy(
+                    isFcmTokenSynced = false,
+                    pushStatus = AccountPushStatus(),
+                    errorMessage = null,
+                )
+            }
             _messages.send("Đã đăng xuất khỏi tài khoản liên kết.")
             loadServerConfig(sessionStore.session.value.serverUrl)
         }
@@ -229,6 +317,9 @@ class AccountSettingsViewModel(
         val isLoading: Boolean = false,
         val serverOnline: Boolean? = null,
         val authConfig: ServerAuthConfig = ServerAuthConfig(),
+        val isFirebaseConfigured: Boolean = false,
+        val isFcmTokenSynced: Boolean = false,
+        val pushStatus: AccountPushStatus = AccountPushStatus(),
         val errorMessage: String? = null,
     )
 }

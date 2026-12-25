@@ -355,6 +355,15 @@ class GroupSyncViewModelTest {
             note: String,
         ): LinkedGroupDetail = error("Unused")
 
+        override suspend fun sendPaymentReminder(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            toUserId: Long,
+            amount: Long,
+            message: String,
+        ): PushNoticeResult = error("Unused")
+
         override suspend fun submitSettlement(
             serverUrl: String,
             token: String,

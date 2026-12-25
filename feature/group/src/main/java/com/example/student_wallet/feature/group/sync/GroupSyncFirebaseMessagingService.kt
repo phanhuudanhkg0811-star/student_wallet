@@ -40,11 +40,13 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
             ?: return
         val groupId = data["groupId"]?.toLongOrNull() ?: -1L
         val eventType = data["eventType"].orEmpty()
+        val pushId = data["pushId"].orEmpty()
 
         resolvePushManager()?.showSystemNotification(
             title = title,
             body = body,
             groupId = groupId,
+            pushId = pushId,
             channelName = getString(R.string.group_sync_push_channel_name),
             channelDescription = getString(R.string.group_sync_push_channel_desc),
         )
@@ -54,6 +56,7 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
                 eventType = eventType,
                 title = title,
                 body = body,
+                pushId = pushId,
             ),
         )
     }

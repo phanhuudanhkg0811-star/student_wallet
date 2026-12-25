@@ -63,7 +63,21 @@ data class AccountPushEvent(
     val eventType: String,
     val title: String,
     val body: String,
+    val pushId: String = "",
     val receivedAt: Long = System.currentTimeMillis(),
+)
+
+data class AccountPushStatus(
+    val fcmConfigured: Boolean = false,
+    val registeredFcmDevices: Int = 0,
+    val liveStreamsConnected: Int = 0,
+)
+
+data class AccountTestPushResult(
+    val ok: Boolean,
+    val detail: String,
+    val deliveredTokens: Int = 0,
+    val deliveredLiveStreams: Int = 0,
 )
 
 /**

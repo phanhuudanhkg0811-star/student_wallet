@@ -111,6 +111,29 @@ class GroupSyncApiClient(
         parseGroupDetail(obj)
     }
 
+    suspend fun sendPaymentReminder(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        toUserId: Long,
+        amount: Long,
+        message: String = "",
+    ): PushNoticeResult = withContext(ioDispatcher) {
+        val body = JSONObject().apply {
+            put("toUserId", toUserId)
+            put("amount", amount)
+            if (message.isNotBlank()) put("message", message.trim())
+        }
+        val obj = requestJson(
+            serverUrl,
+            "POST",
+            "/api/groups/$groupId/remind",
+            token = token,
+            body = body,
+        )
+        parsePushNotice(obj.optJSONObject("pushNotice") ?: JSONObject())
+    }
+
     suspend fun submitSettlement(
         serverUrl: String,
         token: String,

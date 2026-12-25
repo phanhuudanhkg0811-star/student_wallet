@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">Titulaire (sans accents)</string>
     <string name="security_account_save_profile_btn">Enregistrer le profil &amp; VietQR</string>
     <string name="security_account_logout_btn">Déconnexion</string>
+    <string name="security_account_push_section_title">Notifications Push Distantes</string>
+    <string name="security_account_push_live_connected">Flux Push en direct (SSE) : Connecté — alertes instantanées prêtes</string>
+    <string name="security_account_push_live_disconnected">Flux Push en direct (SSE) : En attente du serveur</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase) : Actif — reçu même lorsque l\'app est fermée</string>
+    <string name="security_account_push_fcm_needs_app_config">FCM arrière-plan : app/google-services.json manquant (flux direct actif)</string>
+    <string name="security_account_push_fcm_needs_server_key">FCM arrière-plan : définir FIREBASE_SERVICE_ACCOUNT_PATH dans server/.env</string>
+    <string name="security_account_push_test_btn">Envoyer une notification test</string>
 </resources>
