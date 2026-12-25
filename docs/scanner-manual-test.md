@@ -68,11 +68,15 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 
 1. Trước khi mở ngân hàng thật, tắt **Gỡ lỗi USB** trong Tùy chọn nhà phát triển. Ngân hàng từ chối chạy khi tùy chọn này bật.
 2. Từ **Ví → Quét QR**, quét mã VietQR hoặc QR nhận tiền của MoMo, ZaloPay có tài khoản ngân hàng đi kèm, chọn danh mục, nhập số tiền nếu mã chưa có, rồi bấm **Thanh toán qua ngân hàng**.
-3. Chọn ngân hàng của bạn. App nhớ lựa chọn này cho lần sau. Vuốt danh sách, bảng phải đứng yên. MB, VietinBank, ACB, BIDV và OCB có nhãn **Điền sẵn**. Vietcombank, Techcombank, TPBank và VPBank có nhãn **Quét ảnh QR**: app lưu một ảnh có sẵn số tiền vào **Ảnh → Student Wallet**, bạn vào quét QR trong ngân hàng và chọn ảnh mới nhất. App chỉ giữ một ảnh. Từ Android 9 trở xuống, hoặc khi mã gốc có thông tin không chép lại được, app chỉ sao chép số tài khoản.
+3. Chọn ngân hàng hoặc ví. Mục **Có trên máy này** chỉ liệt kê ứng dụng đã cài, còn lại nằm trong **Xem tất cả ngân hàng và ví**. App nhớ lựa chọn cho lần sau. Vuốt danh sách, bảng phải đứng yên.
+   - **Điền sẵn** (MB, VietinBank, ACB, BIDV, OCB): đi qua trang VietQR.io. Nếu vào ngân hàng không thấy điền sẵn, quay lại bấm **Không thấy điền sẵn? Dùng ảnh QR**.
+   - **Quét ảnh QR** (các ngân hàng khác, MoMo, Zalopay, ShopeePay, Viettel Money, VNPT Money): app lưu một ảnh vào **Ảnh → Student Wallet** rồi mở thẳng ứng dụng, không qua trang web. Trong đó, vào quét QR, chọn ảnh mới nhất và kiểm tra số tiền. App chỉ giữ một ảnh. Từ Android 9 trở xuống, app chỉ sao chép số tài khoản.
+   - Mã không có tài khoản ngân hàng, như VNPAY-QR, QR chuyển tới thẻ và mã MoMo kiểu cũ, được chuyển nguyên bản dưới dạng ảnh. Mã MoMo kiểu cũ chỉ mở được bằng MoMo.
+   - Danh mục được gợi ý từ lần trả trước có cùng ghi chú hoặc từ tên quán. Kiểm tra lại trước khi trả.
 4. Mã không có nội dung thì **Thêm mã đối chiếu** bật sẵn, vì VietQR.io chỉ điền được khi có nội dung chuyển. Tắt công tắc này thì ngân hàng chỉ được mở, không điền sẵn.
-5. Bấm **Mở …**. Trang VietQR.io hiện trong trình duyệt, có thể kèm quảng cáo, rồi chuyển sang ngân hàng. Kiểm tra tên người nhận, số tài khoản và số tiền. **Hủy tại đây nếu chỉ thử.**
+5. Bấm **Mở …**. Với ngân hàng điền sẵn, trang VietQR.io hiện trong trình duyệt, có thể kèm quảng cáo, rồi chuyển sang ngân hàng. Kiểm tra tên người nhận, số tài khoản và số tiền. **Hủy tại đây nếu chỉ thử.**
 6. Quay lại Student Wallet. App hỏi **Bạn đã trả … chưa?** và Ví chưa đổi. Nếu đã hủy, bấm **Chưa trả**. Nếu đã trả, bấm **Đã trả, ghi vào Ví**. Nếu Ví đã có khoản bằng số tiền trong khoảng 30 phút, app hỏi lại trước khi ghi. Nếu đã bật đọc thông báo của ngân hàng đó, app có thể nhận ra tiền ra và hiện **Ghi khoản chi này**.
-7. Trên máy không cài ngân hàng đã chọn, trang VietQR.io không chuyển được. Quay lại app, khoản chờ vẫn còn.
+7. Chọn một ngân hàng chưa cài. App báo **Chưa cài** và chỉ hiện thông tin để tự nhập.
 
 **Ngân hàng giả lập (chỉ bản debug, không có tiền thật):**
 
