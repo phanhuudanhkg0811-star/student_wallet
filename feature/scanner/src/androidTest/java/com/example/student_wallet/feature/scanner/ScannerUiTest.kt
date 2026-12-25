@@ -44,9 +44,9 @@ class ScannerUiTest {
                 )
             }
         }
-        rule.onNodeWithText(text(R.string.scanner_debt_debtor_name_label)).performTextReplacement("Gia Huy")
-        rule.onNodeWithText(text(R.string.scanner_debt_amount_label)).performTextReplacement("95000")
-        rule.onNodeWithText(text(R.string.scanner_debt_transfer_content_label)).performTextReplacement("Chia tiền mua sách")
+        rule.onNodeWithText(text(R.string.scanner_ask_who_label)).performTextReplacement("Gia Huy")
+        rule.onNodeWithText(text(R.string.scanner_ask_each_label)).performTextReplacement("95000")
+        rule.onNodeWithText(text(R.string.scanner_ask_reason_label)).performTextReplacement("Chia tiền mua sách")
         rule.runOnIdle { assertEquals(RequestForm("Gia Huy", "95000", "Chia tiền mua sách"), saved) }
     }
 

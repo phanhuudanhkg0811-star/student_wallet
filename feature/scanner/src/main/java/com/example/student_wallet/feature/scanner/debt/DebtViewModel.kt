@@ -2,6 +2,8 @@ package com.example.student_wallet.feature.scanner.debt
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import java.io.File
 import java.io.IOException
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -52,6 +55,9 @@ class DebtViewModel internal constructor(
     private val serverChecks = ServerChecks(server, now)
     private val recheck = MutableStateFlow(0)
     private var recheckedAt = Long.MIN_VALUE
+
+    /** The last payment recorded from the user's own code. */
+    private var quickId: String? = null
 
     /** Runs only while the screen is visible, because [uiState] stops collecting in the background. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -91,6 +97,10 @@ class DebtViewModel internal constructor(
             isAttaching = local.attachingId != null && local.attachingId == local.selectedId,
             pendingDelete = find(local.pendingDeleteId),
             pendingReceiptRemoval = find(local.pendingReceiptRemovalId),
+            myCode = local.myCode,
+            batch = local.batch.mapNotNull(::find),
+            recentNames = data.requests.filter { it.paymentCode != null }.sortedByDescending { it.createdAtEpochMillis }
+                .map { it.debtorName }.distinctBy { it.lowercase() }.take(RECENT_NAMES),
         )
     }
 
@@ -125,6 +135,12 @@ class DebtViewModel internal constructor(
             is DebtIntent.OpenRequest -> localState.update { it.copy(selectedId = intent.id) }
             DebtIntent.Close -> closePage()
             is DebtIntent.SetPaid -> setPaid(intent)
+            is DebtIntent.Receive -> receive(intent)
+            is DebtIntent.Undo -> undo(intent.id)
+            is DebtIntent.Asked -> markAsked(intent)
+            DebtIntent.OpenMyCode -> openMyCode()
+            is DebtIntent.ChangeMyCode -> localState.update { if (it.myCode == null) it else it.copy(myCode = intent.code) }
+            is DebtIntent.ReceiveMyCode -> receiveMyCode(intent.label)
             is DebtIntent.ConnectServer -> connectServer(intent)
             DebtIntent.DisconnectServer -> disconnectServer()
             DebtIntent.CheckServer -> checkServer()
@@ -153,7 +169,16 @@ class DebtViewModel internal constructor(
             showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
             return
         }
-        localState.update { it.copy(requestForm = prefill ?: RequestForm(), requestError = null) }
+        localState.update { it.copy(requestForm = prefill ?: DebtForms.newForm, requestError = null) }
+    }
+
+    private fun openMyCode() {
+        if (uiState.value.account == null) {
+            openAccountForm()
+            showMessage("Hãy lưu tài khoản nhận tiền trước.")
+        } else {
+            localState.update { it.copy(myCode = MyCode()) }
+        }
     }
 
     private fun closePage() {
@@ -161,7 +186,9 @@ class DebtViewModel internal constructor(
             when {
                 it.accountForm != null -> it.copy(accountForm = null, accountError = null, prefill = null)
                 it.requestForm != null -> it.copy(requestForm = null, requestError = null, prefill = null)
-                else -> it.copy(selectedId = null)
+                it.myCode != null -> it.copy(myCode = null)
+                it.selectedId != null -> it.copy(selectedId = null)
+                else -> it.copy(batch = emptyList())
             }
         }
     }
@@ -200,30 +227,28 @@ class DebtViewModel internal constructor(
             return
         }
         localState.update { it.copy(isSaving = true) }
-        val id = newId()
         viewModelScope.launch {
             try {
-                var created = false
+                var created = emptyList<RepaymentRequest>()
+                val time = now()
                 store.update { data ->
                     val codes = data.requests.mapNotNullTo(mutableSetOf()) { it.paymentCode }
-                    val code = generateSequence { "SW" + UUID.randomUUID().toString().take(8).uppercase() }
-                        .first { it !in codes }
-                    val request = data.account?.let { DebtForms.toRequest(form, it, id, now()) }
-                        ?.copy(paymentCode = code, recordInWallet = form.recordInWallet)
-                    created = request != null
-                    if (request == null) data else data.copy(requests = data.requests + request)
+                    created = data.account?.let { DebtForms.toRequests(form, it, time, newId) }.orEmpty().map { request ->
+                        val code = generateSequence { "SW" + UUID.randomUUID().toString().take(8).uppercase() }.first(codes::add)
+                        request.copy(paymentCode = code)
+                    }
+                    data.copy(requests = data.requests + created)
                 }
-                if (created) {
-                    // Opening the new request puts its QR code on screen right away.
+                if (created.isNotEmpty()) {
+                    // The next step is always sending the code, so it is put on screen right away.
+                    val single = created.singleOrNull()?.id
                     localState.update {
                         it.copy(
-                            requestForm = null,
-                            requestError = null,
-                            prefill = null,
-                            selectedId = id,
-                            tab = DebtTab.UNPAID,
+                            requestForm = null, requestError = null, prefill = null, tab = DebtTab.UNPAID,
+                            selectedId = single, batch = if (single == null) created.map { one -> one.id } else emptyList(),
                         )
                     }
+                    if (single != null) _effects.send(DebtEffect.OpenSend(single))
                 } else {
                     showMessage("Chưa có tài khoản nhận tiền.")
                 }
@@ -235,34 +260,116 @@ class DebtViewModel internal constructor(
         }
     }
 
-    private fun setPaid(intent: DebtIntent.SetPaid) {
+    private fun receive(intent: DebtIntent.Receive) {
+        val state = uiState.value
+        val request = state.unpaid.firstOrNull { it.id == intent.id } ?: return
+        val review = request.review(state.inbox, state.serverCheck?.takeIf { it.requestId == request.id }?.payment)
+        if (review.requiresCheck) {
+            localState.update { it.copy(selectedId = request.id) }
+            return
+        }
+        setPaid(
+            DebtIntent.SetPaid(
+                id = request.id,
+                paid = true,
+                recordInWallet = intent.record && request.recordInWallet && request.amount <= TransactionDrafts.MAX_AMOUNT,
+                expectedTransactionId = request.walletTransactionId,
+                notificationId = review.exact?.fingerprint,
+                seenServer = review.server,
+            ),
+        )
+    }
+
+    private fun setPaid(intent: DebtIntent.SetPaid) = change { apply(intent) }
+
+    private fun undo(id: String) = change {
+        val request = store.data.first().requests.firstOrNull { it.id == id && it.isPaid }
+        if (request != null &&
+            apply(DebtIntent.SetPaid(id, paid = false, expectedTransactionId = request.walletTransactionId)) &&
+            id == quickId
+        ) {
+            // It only existed to record a scan, so nothing is left to wait for.
+            store.update { data -> data.copy(requests = data.requests.filterNot { it.id == id }) }
+        }
+    }
+
+    private fun receiveMyCode(label: String) {
+        val account = uiState.value.account ?: return
+        val amount = localState.value.myCode?.amountText?.let(DebtForms::parseAmount) ?: return
+        change {
+            val request = RepaymentRequest(newId(), label, amount, "", account, now())
+            store.update { it.copy(requests = it.requests + request) }
+            quickId = request.id
+            if (apply(DebtIntent.SetPaid(request.id, paid = true, recordInWallet = amount <= TransactionDrafts.MAX_AMOUNT))) {
+                localState.update { it.copy(myCode = it.myCode?.copy(amountText = "")) }
+            } else {
+                store.update { data -> data.copy(requests = data.requests.filterNot { it.id == request.id }) }
+            }
+        }
+    }
+
+    private fun markAsked(intent: DebtIntent.Asked) {
+        viewModelScope.launch {
+            try {
+                store.update { data ->
+                    data.updateRequest(intent.id) {
+                        if (it.isPaid || it.paymentCode == null) it else it.copy(askedAtEpochMillis = now(), askedVia = intent.via)
+                    }
+                }
+            } catch (_: IOException) {
+                // Only the reminder line is missing. The code itself was handed over.
+            }
+        }
+    }
+
+    /** Runs one change to the payments at a time. */
+    private fun change(action: suspend () -> Unit) {
         localState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                val changed = withContext(NonCancellable) { payments.setPaid(intent, now()) }
-                if (!changed) {
-                    showMessage("Thông tin đã thay đổi. Hãy kiểm tra lại khoản thu.")
-                    recheck.update { it + 1 }
-                    return@launch
-                }
-                localState.update { it.copy(tab = if (intent.paid) DebtTab.PAID else DebtTab.UNPAID) }
-                showMessage(when {
-                    !intent.paid -> "Đã chuyển về chờ nhận."
-                    intent.recordInWallet -> "Đã nhận và ghi vào Ví."
-                    else -> "Đã nhận, không ghi vào Ví."
-                })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: AlreadyPosted) {
-                showMessage("Thông báo đã ghi vào Ví. Hãy kiểm tra giao dịch trước khi xác nhận.")
-            } catch (_: IncomeChanged) {
-                showMessage("Giao dịch đã thay đổi. Hãy kiểm tra lại trong Ví.")
-            } catch (_: Exception) {
+                action()
+            } catch (e: IOException) {
                 showMessage("Chưa cập nhật xong. Hãy kiểm tra Ví và thử lại.")
             } finally {
                 localState.update { it.copy(isSaving = false) }
             }
         }
+    }
+
+    private suspend fun apply(intent: DebtIntent.SetPaid): Boolean {
+        val request = store.data.first().requests.firstOrNull { it.id == intent.id }
+        try {
+            if (!withContext(NonCancellable) { payments.setPaid(intent, now()) }) {
+                showMessage("Thông tin đã thay đổi. Hãy kiểm tra lại khoản thu.")
+                recheck.update { it + 1 }
+                return false
+            }
+            if (intent.paid && request != null) {
+                val amount = MoneyFormatter.format(request.amount)
+                _effects.send(
+                    DebtEffect.Received(
+                        intent.id,
+                        when {
+                            !intent.recordInWallet -> "Đã nhận $amount, không ghi vào Ví."
+                            request.id == quickId -> "Đã ghi $amount vào Ví."
+                            else -> "Đã ghi $amount của ${request.debtorName} vào Ví."
+                        },
+                    ),
+                )
+            } else {
+                showMessage("Đã chuyển về chờ nhận.")
+            }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: AlreadyPosted) {
+            showMessage("Thông báo đã ghi vào Ví. Hãy kiểm tra giao dịch trước khi xác nhận.")
+        } catch (_: IncomeChanged) {
+            showMessage("Giao dịch đã thay đổi. Hãy kiểm tra lại trong Ví.")
+        } catch (_: Exception) {
+            showMessage("Chưa cập nhật xong. Hãy kiểm tra Ví và thử lại.")
+        }
+        return false
     }
 
     private fun connectServer(intent: DebtIntent.ConnectServer) {
@@ -413,7 +520,7 @@ class DebtViewModel internal constructor(
                     receipt?.let { cleanUnused(it) }
                 }
                 localState.update {
-                    if (it.selectedId == id) it.copy(selectedId = null) else it
+                    it.copy(selectedId = it.selectedId.takeIf { open -> open != id }, batch = it.batch - id)
                 }
                 showMessage("Đã xóa yêu cầu.")
             } catch (e: IOException) {
@@ -451,9 +558,12 @@ class DebtViewModel internal constructor(
         val pendingDeleteId: String? = null,
         val pendingReceiptRemovalId: String? = null,
         val serverError: String? = null,
+        val myCode: MyCode? = null,
+        val batch: List<String> = emptyList(),
     )
 
     private companion object {
         const val RECHECK_GAP_MS = 5_000L
+        const val RECENT_NAMES = 6
     }
 }

@@ -14,7 +14,11 @@ enum class DebtPage {
     LIST,
     ACCOUNT_FORM,
     REQUEST_FORM,
+    MY_CODE,
     DETAIL,
+
+    /** Codes that were just created together, to send one by one. */
+    BATCH,
 }
 
 data class DebtUiState(
@@ -42,10 +46,17 @@ data class DebtUiState(
     val isAttaching: Boolean = false,
     val pendingDelete: RepaymentRequest? = null,
     val pendingReceiptRemoval: RepaymentRequest? = null,
+    val myCode: MyCode? = null,
+    val batch: List<RepaymentRequest> = emptyList(),
+    /** Names used lately, newest first. */
+    val recentNames: List<String> = emptyList(),
 ) {
     val edited: Boolean
         get() = accountForm?.let { it != (account?.let(DebtForms::toForm) ?: AccountForm()) }
-            ?: (requestForm != null && requestForm != (prefill ?: RequestForm()))
+            ?: (requestForm != null && requestForm.typed() != (prefill ?: RequestForm()).typed())
+
+    /** Choosing how to share is no reason to ask before leaving. */
+    private fun RequestForm.typed() = copy(split = false, includeMe = true)
 
     /** Back leaves to the screen that asked for this form instead of the list, which the user never opened. */
     val leavesOnBack: Boolean
@@ -58,7 +69,9 @@ data class DebtUiState(
         get() = when {
             accountForm != null -> DebtPage.ACCOUNT_FORM
             requestForm != null -> DebtPage.REQUEST_FORM
+            myCode != null -> DebtPage.MY_CODE
             selected != null -> DebtPage.DETAIL
+            batch.isNotEmpty() -> DebtPage.BATCH
             else -> DebtPage.LIST
         }
 }
@@ -77,6 +90,19 @@ sealed interface DebtIntent {
     data object CreateRequest : DebtIntent
 
     data class OpenRequest(val id: String) : DebtIntent
+
+    data object OpenMyCode : DebtIntent
+    data class ChangeMyCode(val code: MyCode) : DebtIntent
+
+    /** Records what was just paid by scanning the user's own code. [label] stands in for the unknown payer. */
+    data class ReceiveMyCode(val label: String) : DebtIntent
+
+    /** Marks a request as received with one tap. Evidence that does not add up opens the request instead. */
+    data class Receive(val id: String, val record: Boolean = true) : DebtIntent
+    data class Undo(val id: String) : DebtIntent
+
+    /** Another app was opened to send the code. */
+    data class Asked(val id: String, val via: String) : DebtIntent
 
     /** Leaves the current form or detail page. */
     data object Close : DebtIntent
@@ -112,4 +138,8 @@ sealed interface DebtIntent {
 
 sealed interface DebtEffect {
     data class ShowMessage(val message: String) : DebtEffect
+
+    /** The payment was recorded and can still be taken back. */
+    data class Received(val id: String, val message: String) : DebtEffect
+    data class OpenSend(val id: String) : DebtEffect
 }

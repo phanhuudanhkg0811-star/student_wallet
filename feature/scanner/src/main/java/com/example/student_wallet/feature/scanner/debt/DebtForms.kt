@@ -13,11 +13,22 @@ data class AccountForm(
 )
 
 data class RequestForm(
+    /** Text of the name field. It may still hold a name that was not added to [names]. */
     val debtorName: String = "",
     val amountText: String = "",
     val content: String = "",
     val recordInWallet: Boolean = true,
+    val names: List<String> = emptyList(),
+    /** The amount is a bill to share instead of what each person owes. */
+    val split: Boolean = false,
+    val includeMe: Boolean = true,
 )
+
+/** What one person pays. The rest is either the user's own share or a few thousand dong lost to rounding. */
+data class Shares(val each: Long, val mine: Long)
+
+/** The user's own code, shown to someone standing next to them. */
+data class MyCode(val amountText: String = "")
 
 enum class AccountError(val message: String) {
     MISSING_BANK("Hãy chọn ngân hàng."),
@@ -37,6 +48,71 @@ object DebtForms {
     const val MAX_ACCOUNT_LENGTH = 19
     const val MAX_NAME_INPUT_LENGTH = 60
     const val MAX_CONTENT_INPUT_LENGTH = 100
+    const val MAX_PEOPLE = 30
+    private const val ROUND_TO = 1_000L
+
+    /** Sharing a bill is the usual reason to ask, so a form opened by hand starts there. */
+    val newForm = RequestForm(split = true)
+
+    fun splitNames(text: String): List<String> =
+        text.split(',', ';', '\n').map { it.trim().take(MAX_NAME_INPUT_LENGTH) }.filter { it.isNotEmpty() }
+
+    /** Everyone the form asks, including a name that is still being typed. */
+    fun people(form: RequestForm): List<String> =
+        (form.names + splitNames(form.debtorName)).distinctBy { it.lowercase() }.take(MAX_PEOPLE)
+
+    /**
+     * The form after the name field changed to [text]. Only names in front of a separator are finished. The keyboard may
+     * still send the old text with the next letter, so what follows the separator always stays in the field.
+     */
+    fun typeName(form: RequestForm, text: String): RequestForm {
+        val cut = text.indexOfLast { it == ',' || it == ';' || it == '\n' }
+        if (cut < 0) return form.copy(debtorName = text.take(MAX_NAME_INPUT_LENGTH))
+        return form.copy(
+            names = people(form.copy(debtorName = text.take(cut))),
+            debtorName = text.drop(cut + 1).trimStart().take(MAX_NAME_INPUT_LENGTH),
+        )
+    }
+
+    /** Adds a suggested name. It completes what was typed when that is its beginning. */
+    fun pickName(form: RequestForm, name: String): RequestForm {
+        val typed = form.debtorName.trim()
+        val kept = if (name.startsWith(typed, ignoreCase = true)) "" else typed
+        return form.copy(names = people(form.copy(debtorName = "$kept,$name")), debtorName = "")
+    }
+
+    /** Null while the amount or the people are missing, or nothing is left to share. */
+    fun shares(form: RequestForm): Shares? {
+        val amount = parseAmount(form.amountText) ?: return null
+        val people = people(form).size
+        if (people == 0) return null
+        if (!form.split) return Shares(amount, 0)
+        val exact = amount / (people + if (form.includeMe) 1 else 0)
+        val each = if (exact >= ROUND_TO) exact / ROUND_TO * ROUND_TO else exact
+        return if (each == 0L) null else Shares(each, amount - each * people)
+    }
+
+    /** One request per person, so every transfer can be told apart. Empty while [validate] reports an error. */
+    fun toRequests(
+        form: RequestForm, account: ReceivingAccount, createdAtEpochMillis: Long, newId: () -> String,
+    ): List<RepaymentRequest> {
+        if (validate(form) != null) return emptyList()
+        val each = shares(form)?.each ?: return emptyList()
+        return people(form).mapNotNull { name ->
+            toRequest(
+                RequestForm(name, each.toString(), form.content), account, newId(), createdAtEpochMillis,
+            )?.copy(recordInWallet = form.recordInWallet)
+        }
+    }
+
+    /** Text of the user's own code. Without an amount the payer types it. */
+    fun payload(account: ReceivingAccount, code: MyCode): String? = try {
+        VietQrBuilder.build(
+            VietQrRequest(account.bankBin, account.accountNumber, parseAmount(code.amountText), accountName = account.holderName),
+        )
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     // Reserve the reference and the separating space before truncating the optional note.
     fun notePreview(content: String): String = VietnameseText.toQrSafeText(
@@ -103,8 +179,8 @@ object DebtForms {
     )
 
     fun validate(form: RequestForm): RequestError? = when {
-        form.debtorName.isBlank() -> RequestError.MISSING_DEBTOR
-        parseAmount(form.amountText) == null -> RequestError.INVALID_AMOUNT
+        people(form).isEmpty() -> RequestError.MISSING_DEBTOR
+        shares(form) == null -> RequestError.INVALID_AMOUNT
         PaymentCodes.extract(notePreview(form.content)) != null -> RequestError.EXTRA_CODE
         else -> null
     }

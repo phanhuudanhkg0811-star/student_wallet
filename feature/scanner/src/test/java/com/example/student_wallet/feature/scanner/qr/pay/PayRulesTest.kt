@@ -7,6 +7,7 @@ import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.core.domain.payment.VietnamBanks
+import com.example.student_wallet.feature.scanner.debt.ChatApp
 import java.net.URI
 import java.net.URLDecoder
 import kotlinx.coroutines.test.runTest
@@ -182,9 +183,9 @@ class PayRulesTest {
     fun `every app is unique and asked for in the manifest`() {
         val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
         val asked = Regex("<package android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }.toList()
-        assertEquals(PayBanks.all.map { it.app }, asked)
+        assertEquals(PayBanks.all.map { it.app } + ChatApp.entries.map { it.app }, asked)
         assertEquals(PayBanks.all.size, PayBanks.all.map { it.id }.toSet().size)
-        assertEquals(PayBanks.all.size, asked.toSet().size)
+        assertEquals(asked.size, asked.toSet().size)
     }
 
     @Test

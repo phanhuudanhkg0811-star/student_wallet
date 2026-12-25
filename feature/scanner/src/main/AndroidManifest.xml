@@ -54,6 +54,9 @@
         <package android:name="com.finx.vikki" />
         <package android:name="com.vnpay.coopbank" />
         <package android:name="com.gpbank.app" />
+        <!-- Chat apps a payment code can be sent to. Same list as ChatApp. -->
+        <package android:name="com.zing.zalo" />
+        <package android:name="com.facebook.orca" />
     </queries>
 
     <application>

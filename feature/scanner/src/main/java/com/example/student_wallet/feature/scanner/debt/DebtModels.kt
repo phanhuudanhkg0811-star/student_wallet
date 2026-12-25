@@ -29,6 +29,9 @@ data class RepaymentRequest(
     val notificationId: String? = null,
     /** Version of the matching SePay result the user confirmed, if any. */
     val serverVersion: Int? = null,
+    /** Last time another app was opened to send the code. Whether the message was really sent is unknown. */
+    val askedAtEpochMillis: Long? = null,
+    val askedVia: String? = null,
 ) {
     val transferContent: String
         get() = if (paymentCode == null) DebtForms.qrContent(content)

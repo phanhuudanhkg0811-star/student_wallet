@@ -80,7 +80,7 @@ fun ScannerScaffold(
                             Text(data.visuals.message, Modifier.padding(start = 10.dp))
                         }
                     }
-                } else Snackbar(data)
+                } else Snackbar(data, actionColor = MaterialTheme.colorScheme.primaryContainer)
             }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

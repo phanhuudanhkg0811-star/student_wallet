@@ -19,6 +19,7 @@ object DebtCodec {
     private const val CODE_VERSION = "3"
     private const val SERVER_VERSION = "4"
     private const val LINKED_VERSION = "2"
+    private const val ASKED_VERSION = "5"
     private const val FIELD_SEPARATOR = '|'
     private const val RECORD_SEPARATOR = '\n'
     private const val ESCAPE = '\\'
@@ -60,6 +61,7 @@ object DebtCodec {
     private fun encodeRequest(request: RepaymentRequest): String = encodeRecord(
         listOf(
             when {
+                request.askedAtEpochMillis != null && request.paymentCode != null -> ASKED_VERSION
                 request.serverVersion != null -> SERVER_VERSION
                 request.paymentCode != null -> CODE_VERSION
                 request.walletTransactionId != null -> LINKED_VERSION
@@ -81,16 +83,20 @@ object DebtCodec {
                 request.paymentCode,
                 request.recordInWallet.toString(),
                 request.notificationId.orEmpty(),
-                request.serverVersion?.toString(),
+                request.serverVersion?.toString() ?: "".takeIf { request.askedAtEpochMillis != null },
+                request.askedAtEpochMillis?.toString(),
+                request.askedVia.orEmpty().takeIf { request.askedAtEpochMillis != null },
             )
         } else listOfNotNull(request.walletTransactionId?.toString()),
     )
 
     private fun decodeRequest(record: String): RepaymentRequest? {
         val linked = record.startsWith("$LINKED_VERSION$FIELD_SEPARATOR")
+        val asked = record.startsWith("$ASKED_VERSION$FIELD_SEPARATOR")
         val served = record.startsWith("$SERVER_VERSION$FIELD_SEPARATOR")
-        val coded = served || record.startsWith("$CODE_VERSION$FIELD_SEPARATOR")
+        val coded = asked || served || record.startsWith("$CODE_VERSION$FIELD_SEPARATOR")
         val fields = when {
+            asked -> decodeRecord(record, REQUEST_FIELD_COUNT + 7, ASKED_VERSION)
             served -> decodeRecord(record, REQUEST_FIELD_COUNT + 5, SERVER_VERSION)
             coded -> decodeRecord(record, REQUEST_FIELD_COUNT + 4, CODE_VERSION)
             linked -> decodeRecord(record, REQUEST_FIELD_COUNT + 1, LINKED_VERSION)
@@ -110,7 +116,10 @@ object DebtCodec {
         val code = if (coded) fields[12].takeIf(PaymentCodes::valid) ?: return null else null
         val recordInWallet = if (coded) fields[13].toBooleanStrictOrNull() ?: return null else true
         val notificationId = if (coded) fields[14].ifBlank { null } else null
-        val serverVersion = if (served) fields[15].toIntOrNull()?.takeIf { it > 0 } ?: return null else null
+        val serverVersion = if (served || (asked && fields[15].isNotEmpty())) {
+            fields[15].toIntOrNull()?.takeIf { it > 0 } ?: return null
+        } else null
+        val askedAt = if (asked) fields[16].toLongOrNull() ?: return null else null
         if ((notificationId != null || serverVersion != null) && paidAt == null) return null
         val transactionId = if (linked || (coded && fields[11].isNotEmpty())) {
             if (paidAt == null) return null
@@ -130,6 +139,8 @@ object DebtCodec {
             recordInWallet = recordInWallet,
             notificationId = notificationId,
             serverVersion = serverVersion,
+            askedAtEpochMillis = askedAt,
+            askedVia = if (asked) fields[17].ifEmpty { null } else null,
         )
     }
 
