@@ -66,6 +66,7 @@ export function createApp(
       <li><code>POST /api/groups/:groupId/guests</code> — Thêm thành viên Offline (Khách không dùng app) vào chung nhóm</li>
       <li><code>GET /api/groups/:groupId</code> — Chi tiết nhóm (hỗ trợ cả thành viên Online &amp; Offline), Min-Cash Flow kèm VietQR &amp; lịch sử kiểm chứng</li>
       <li><code>POST /api/groups/:groupId/expenses</code> — Ghi khoản chi chia chung (+ Remote Push tới thành viên Online)</li>
+      <li><code>POST /api/groups/:groupId/remind</code> — Gửi thông báo nhắc thanh toán VietQR tới thành viên Online đang nợ</li>
       <li><code>POST /api/groups/:groupId/settlements</code> — Báo đã chuyển tiền 2 chiều giữa 2 thành viên Online (+ Remote Push)</li>
       <li><code>POST /api/groups/:groupId/settlements/offline-confirm</code> — Xác nhận tất toán tại chỗ cho thành viên Offline (+ gửi Gmail biên nhận tùy chọn &amp; Remote Push tới thành viên Online)</li>
       <li><code>POST /api/groups/:groupId/settlements/:settlementId/confirm</code> — Người nhận xác nhận &amp; niêm phong SHA-256 (+ Remote Push)</li>

@@ -317,4 +317,5 @@
     <string name="group_sync_signin_required_title">Inicia sesión para grupos vinculados</string>
     <string name="group_sync_signin_required_desc">El administrador debe iniciar sesión en Ajustes para crear códigos de invitación, QR, Remote Push y gestionar miembros Online/Offline. Los grupos locales siguen funcionando sin cuenta.</string>
     <string name="group_sync_go_to_settings_login">Iniciar sesión y crear perfil en Ajustes</string>
+    <string name="group_sync_remind_payment_btn">Enviar recordatorio de pago</string>
 </resources>

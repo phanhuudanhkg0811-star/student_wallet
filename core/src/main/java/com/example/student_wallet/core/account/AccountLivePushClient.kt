@@ -128,13 +128,18 @@ class AccountLivePushClient(
         val groupId = obj.optString("groupId").toLongOrNull() ?: obj.optLong("groupId", -1L)
         val eventType = obj.optString("eventType")
         val pushId = obj.optString("pushId")
+        val skipSystemBanner = obj.optString("skipSystemBanner").equals("true", ignoreCase = true)
 
-        pushManager.showSystemNotification(
-            title = title,
-            body = body,
-            groupId = groupId,
-            pushId = pushId,
-        )
+        // When FCM already delivered natively to this user, skip showing a second SSE system banner
+        // and only emit to the in-app event bus to live-refresh any open group screen.
+        if (!skipSystemBanner) {
+            pushManager.showSystemNotification(
+                title = title,
+                body = body,
+                groupId = groupId,
+                pushId = pushId,
+            )
+        }
         AccountPushEventBus.emit(
             AccountPushEvent(
                 groupId = groupId,

@@ -317,4 +317,5 @@
     <string name="group_sync_signin_required_title">Entre para usar grupos vinculados</string>
     <string name="group_sync_signin_required_desc">O dono do grupo precisa entrar em Configurações para gerar códigos/QR de convite, Remote Push e gerenciar membros Online/Offline. Grupos locais continuam funcionando sem conta.</string>
     <string name="group_sync_go_to_settings_login">Entrar &amp; criar perfil em Configurações</string>
+    <string name="group_sync_remind_payment_btn">Enviar lembrete de pagamento</string>
 </resources>

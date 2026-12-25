@@ -317,4 +317,5 @@
     <string name="group_sync_signin_required_title">เข้าสู่ระบบเพื่อใช้กลุ่มเชื่อมต่อ</string>
     <string name="group_sync_signin_required_desc">เจ้าของกลุ่มต้องเข้าสู่ระบบในการตั้งค่าเพื่อสร้างรหัสเชิญ/QR เปิด Remote Push และจัดการสมาชิกออนไลน์/ออฟไลน์ กลุ่มในเครื่องยังใช้งานแบบออฟไลน์ได้ตามปกติ</string>
     <string name="group_sync_go_to_settings_login">เข้าสู่ระบบและสร้างโปรไฟล์ในการตั้งค่า</string>
+    <string name="group_sync_remind_payment_btn">ส่งแจ้งเตือนชำระเงิน</string>
 </resources>

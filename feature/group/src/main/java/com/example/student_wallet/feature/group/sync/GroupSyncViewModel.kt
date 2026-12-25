@@ -267,6 +267,33 @@ class GroupSyncViewModel(
         }
     }
 
+    fun remindDebtor(
+        groupId: Long,
+        toUserId: Long,
+        toDisplayName: String,
+        amount: Long,
+    ) {
+        val session = sessionStore.session.value
+        val token = session.token ?: return
+        runBusy {
+            val res = api.sendPaymentReminder(
+                serverUrl = session.serverUrl,
+                token = token,
+                groupId = groupId,
+                toUserId = toUserId,
+                amount = amount,
+            )
+            val detail = api.getGroupDetail(session.serverUrl, token, groupId)
+            localState.update { it.copy(selectedDetail = detail) }
+            val msg = if (res.status == "SENT") {
+                "Đã gửi thông báo nhắc $toDisplayName thanh toán."
+            } else {
+                "Đã ghi nhận lời nhắc $toDisplayName · ${res.detail}"
+            }
+            _effects.send(GroupSyncEffect.ShowMessage(msg))
+        }
+    }
+
     fun submitSettlement(
         groupId: Long,
         toUserId: Long,

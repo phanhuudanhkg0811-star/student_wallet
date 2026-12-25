@@ -30,16 +30,22 @@ export interface PushSender {
     title: string;
     body: string;
     data: Record<string, string>;
-  }): Promise<{ successCount: number; invalidTokens: string[]; errorSummary: string }>;
+  }): Promise<{
+    successCount: number;
+    succeededTokens?: string[];
+    invalidTokens: string[];
+    errorSummary: string;
+  }>;
 }
 
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
 
 /**
- * Dual-channel Remote Push Notification service for Linked Groups:
- * 1. Firebase Cloud Messaging (FCM HTTP v1 via firebase-admin) — wakes killed/background Android devices.
- * 2. Live SSE Push Stream (`GET /api/push/stream`) — instant real-time push over LAN/Internet even before
- *    Firebase Admin credentials are attached, deduplicated on Android via `pushId`.
+ * Dual-channel Remote Push Notification service for Linked Groups with guaranteed zero-duplicate banners:
+ * 1. Sends Firebase Cloud Messaging (FCM HTTP v1) FIRST for background/killed Android delivery.
+ * 2. Sends Live SSE Push Stream (`GET /api/auth/push/stream`) with `skipSystemBanner="true"` for any user
+ *    who already received FCM (so SSE only live-refreshes open UI without showing a second banner), and
+ *    `skipSystemBanner="false"` as automatic real-time fallback when FCM is unavailable/not configured.
  */
 export class PushService {
   private readonly db: WalletDb;
@@ -87,10 +93,13 @@ export class PushService {
             },
           },
         });
+        const succeededTokens: string[] = [];
         const invalidTokens: string[] = [];
         const errors: string[] = [];
         response.responses.forEach((res, idx) => {
-          if (!res.success) {
+          if (res.success) {
+            succeededTokens.push(tokens[idx]);
+          } else {
             const code = res.error?.code || "unknown";
             if (
               code === "messaging/registration-token-not-registered" ||
@@ -103,6 +112,7 @@ export class PushService {
         });
         return {
           successCount: response.successCount,
+          succeededTokens,
           invalidTokens,
           errorSummary: errors.slice(0, 3).join("; "),
         };
@@ -198,13 +208,18 @@ export class PushService {
 
   private broadcastToLiveStreams(
     userIds: number[],
-    eventPayload: Record<string, string>,
+    basePayload: Record<string, string>,
+    fcmDeliveredUserIds: Set<number>,
   ): number {
     let delivered = 0;
-    const serialized = `event: push\ndata: ${JSON.stringify(eventPayload)}\n\n`;
     for (const uid of userIds) {
       const clients = this.sseClients.get(uid);
       if (!clients || clients.size === 0) continue;
+      const perUserPayload: Record<string, string> = {
+        ...basePayload,
+        skipSystemBanner: fcmDeliveredUserIds.has(uid) ? "true" : "false",
+      };
+      const serialized = `event: push\ndata: ${JSON.stringify(perUserPayload)}\n\n`;
       for (const res of Array.from(clients)) {
         try {
           res.write(serialized);
@@ -243,10 +258,6 @@ export class PushService {
       ...(payload.data || {}),
     };
 
-    // 1. Always fan out instantly over live SSE push stream for connected Android devices
-    const deliveredLiveStreams = this.broadcastToLiveStreams(uniqueUserIds, dataMap);
-
-    // 2. Also dispatch via Firebase Cloud Messaging (FCM) for background/killed devices
     const placeholders = uniqueUserIds.map(() => "?").join(",");
     const tokenRows = this.db
       .prepare(
@@ -256,136 +267,105 @@ export class PushService {
       )
       .all(...uniqueUserIds) as Array<{ user_id: number; fcm_token: string }>;
 
-    const tokens = tokenRows.map((r) => r.fcm_token);
+    const tokenToUserId = new Map<string, number>();
+    const tokens: string[] = [];
+    for (const row of tokenRows) {
+      tokens.push(row.fcm_token);
+      tokenToUserId.set(row.fcm_token, Number(row.user_id));
+    }
+
+    // 1. Dispatch FCM FIRST so we know exactly which users already received a native FCM push
+    const fcmDeliveredUserIds = new Set<number>();
+    let fcmSuccessCount = 0;
+    let fcmErrorSummary = "";
+
+    if (this.sender && tokens.length > 0) {
+      try {
+        const sendResult = await this.sender.sendEachForMulticast({
+          tokens,
+          title: payload.title,
+          body: payload.body,
+          data: dataMap,
+        });
+        fcmSuccessCount = sendResult.successCount;
+        fcmErrorSummary = sendResult.errorSummary;
+
+        const succeededList =
+          sendResult.succeededTokens ??
+          (sendResult.successCount > 0
+            ? tokens.filter((t) => !sendResult.invalidTokens.includes(t))
+            : []);
+        for (const okToken of succeededList) {
+          const uid = tokenToUserId.get(okToken);
+          if (uid !== undefined) {
+            fcmDeliveredUserIds.add(uid);
+          }
+        }
+
+        if (sendResult.invalidTokens.length > 0) {
+          const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
+          for (const bad of sendResult.invalidTokens) {
+            delStmt.run(bad);
+          }
+        }
+      } catch (err) {
+        fcmErrorSummary = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    // 2. Broadcast over live SSE stream — skip system banner for users who already received FCM!
+    const deliveredLiveStreams = this.broadcastToLiveStreams(
+      uniqueUserIds,
+      dataMap,
+      fcmDeliveredUserIds,
+    );
+
+    const status: PushDispatchResult["status"] =
+      fcmSuccessCount > 0 || deliveredLiveStreams > 0
+        ? "SENT"
+        : !this.sender
+          ? "LOGGED_ONLY"
+          : tokens.length === 0
+            ? "NO_TOKENS"
+            : "FAILED";
+
     const now = Date.now();
     const insertLog = this.db.prepare(
       `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-
-    if (!this.sender) {
-      const status = deliveredLiveStreams > 0 ? "SENT" : "LOGGED_ONLY";
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          status,
-          "",
-          now,
-        );
-      }
-      return {
-        pushId,
+    for (const uid of uniqueUserIds) {
+      insertLog.run(
+        uid,
+        payload.groupId,
+        payload.eventType,
+        payload.title,
+        payload.body,
         status,
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        deliveredLiveStreams,
-        detail:
-          deliveredLiveStreams > 0
-            ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
-            : "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server).",
-      };
+        fcmErrorSummary,
+        now,
+      );
     }
 
-    if (tokens.length === 0) {
-      const status = deliveredLiveStreams > 0 ? "SENT" : "NO_TOKENS";
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          status,
-          "",
-          now,
-        );
-      }
-      return {
-        pushId,
-        status,
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        deliveredLiveStreams,
-        detail:
-          deliveredLiveStreams > 0
-            ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
-            : "Người nhận chưa đăng ký thiết bị nhận Remote Push.",
-      };
-    }
+    const detail =
+      fcmSuccessCount > 0
+        ? `Đã gửi FCM Remote Push tới ${fcmSuccessCount} thiết bị.`
+        : deliveredLiveStreams > 0
+          ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
+          : !this.sender
+            ? "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server)."
+            : tokens.length === 0
+              ? "Người nhận chưa đăng ký thiết bị nhận Remote Push."
+              : `Gửi FCM thất bại: ${fcmErrorSummary}`;
 
-    try {
-      const sendResult = await this.sender.sendEachForMulticast({
-        tokens,
-        title: payload.title,
-        body: payload.body,
-        data: dataMap,
-      });
-
-      if (sendResult.invalidTokens.length > 0) {
-        const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
-        for (const bad of sendResult.invalidTokens) {
-          delStmt.run(bad);
-        }
-      }
-
-      const status =
-        sendResult.successCount > 0 || deliveredLiveStreams > 0 ? "SENT" : "FAILED";
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          status,
-          sendResult.errorSummary,
-          now,
-        );
-      }
-      return {
-        pushId,
-        status,
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: sendResult.successCount,
-        deliveredLiveStreams,
-        detail:
-          sendResult.successCount > 0
-            ? `Đã gửi FCM Remote Push tới ${sendResult.successCount} thiết bị.`
-            : deliveredLiveStreams > 0
-              ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị.`
-              : `Gửi FCM thất bại: ${sendResult.errorSummary}`,
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const status = deliveredLiveStreams > 0 ? "SENT" : "FAILED";
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          status,
-          msg,
-          now,
-        );
-      }
-      return {
-        pushId,
-        status,
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        deliveredLiveStreams,
-        detail:
-          deliveredLiveStreams > 0
-            ? `Đã đẩy qua kênh trực tiếp (${deliveredLiveStreams} thiết bị); FCM lỗi: ${msg}`
-            : `Lỗi gửi FCM: ${msg}`,
-      };
-    }
+    return {
+      pushId,
+      status,
+      targetedUsers: uniqueUserIds.length,
+      deliveredTokens: fcmSuccessCount,
+      deliveredLiveStreams,
+      detail,
+    };
   }
 }
 

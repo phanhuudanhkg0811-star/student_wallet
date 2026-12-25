@@ -317,4 +317,5 @@
     <string name="group_sync_signin_required_title">Für verknüpfte Gruppen anmelden</string>
     <string name="group_sync_signin_required_desc">Gruppenleiter müssen sich in den Einstellungen anmelden, um Einladungscodes, QR-Sharing, Remote Push und Online-/Offline-Mitglieder zu verwalten. Lokale Gruppen funktionieren weiterhin offline.</string>
     <string name="group_sync_go_to_settings_login">In Einstellungen anmelden &amp; Profil erstellen</string>
+    <string name="group_sync_remind_payment_btn">Zahlungserinnerung senden</string>
 </resources>

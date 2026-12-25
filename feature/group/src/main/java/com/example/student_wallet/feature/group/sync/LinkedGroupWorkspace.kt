@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -131,6 +132,14 @@ internal fun LinkedGroupWorkspace(
                     onAddExpense = { showAddExpenseSheet = true },
                     onPayTransfer = { activePayTransfer = it },
                     onSettleOfflineTransfer = { activeOfflineSettleTransfer = it },
+                    onRemindTransfer = { transfer ->
+                        viewModel.remindDebtor(
+                            groupId = detail.group.id,
+                            toUserId = transfer.fromUserId,
+                            toDisplayName = transfer.fromDisplayName,
+                            amount = transfer.amount,
+                        )
+                    },
                     onInspectSettlement = { settlement ->
                         activeProofSettlement = settlement
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
@@ -630,6 +639,7 @@ private fun LinkedGroupDetailContent(
     onAddExpense: () -> Unit,
     onPayTransfer: (LinkedTransferSuggestion) -> Unit,
     onSettleOfflineTransfer: (LinkedTransferSuggestion) -> Unit,
+    onRemindTransfer: (LinkedTransferSuggestion) -> Unit,
     onInspectSettlement: (LinkedSettlement) -> Unit,
 ) {
     var tab by rememberSaveable(detail.group.id) { mutableIntStateOf(0) }
@@ -929,6 +939,21 @@ private fun LinkedGroupDetailContent(
                                                 Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                            }
+                                        }
+
+                                        transfer.isCurrentUserCreditor -> {
+                                            OutlinedButton(
+                                                onClick = { onRemindTransfer(transfer) },
+                                                enabled = !isLoading,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(44.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                            ) {
+                                                Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.group_sync_remind_payment_btn))
                                             }
                                         }
 

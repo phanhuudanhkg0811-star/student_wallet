@@ -317,4 +317,5 @@
     <string name="group_sync_signin_required_title">Connectez-vous pour les groupes liés</string>
     <string name="group_sync_signin_required_desc">Le créateur du groupe doit se connecter dans Paramètres pour créer un code/QR d\'invitation, activer le Remote Push et gérer les membres en ligne ou hors ligne. Les groupes locaux restent utilisables hors ligne.</string>
     <string name="group_sync_go_to_settings_login">Se connecter &amp; créer un profil</string>
+    <string name="group_sync_remind_payment_btn">Envoyer un rappel de paiement</string>
 </resources>
