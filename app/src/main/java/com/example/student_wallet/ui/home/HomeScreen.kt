@@ -131,10 +131,7 @@ private fun HomeScreenContent(
     }
     val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
     val recentItems = remember(transactions, categoryColors, today, zone) {
-        transactions.asSequence()
-            .filterNot { it.isDeleted }
-            .sortedByDescending { it.timestampEpochMillis }
-            .take(3)
+        recentHomeTransactions(transactions, today, zone)
             .map { transaction ->
                 val dateTime = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(zone)
                 val timeLabel = if (dateTime.toLocalDate() == today) {
@@ -216,6 +213,20 @@ private fun HomeScreenContent(
 }
 
 internal data class HomeSpendingCategory(val id: Long?, val label: String, val amount: Long)
+
+internal fun recentHomeTransactions(
+    transactions: List<Transaction>,
+    today: LocalDate,
+    zone: ZoneId,
+    limit: Int = 3,
+): List<Transaction> {
+    val endOfTodayExclusive = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return transactions.asSequence()
+        .filter { !it.isDeleted && it.timestampEpochMillis < endOfTodayExclusive }
+        .sortedByDescending { it.timestampEpochMillis }
+        .take(limit)
+        .toList()
+}
 
 internal fun monthlyHomeSpending(
     transactions: List<Transaction>,

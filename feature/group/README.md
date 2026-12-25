@@ -1,6 +1,6 @@
 # Module `:feature:group` — Nguyen Anh Thai
 
-Chứa giao diện và logic cho **Chia tiền nhóm và tất toán nợ** theo phong cách Finora Emerald (tích hợp với Room v3 trong `:core`, DI qua `groupModule` trong Koin, và MVI qua `GroupViewModel`):
+Chứa giao diện và logic cho **Chia tiền nhóm và tất toán nợ** theo phong cách Finora Emerald (tích hợp với Room v4 trong `:core`, DI qua `groupModule` trong Koin, và MVI qua `GroupViewModel`):
 
 ## Tính năng đã triển khai
 

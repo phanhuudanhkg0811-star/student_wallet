@@ -23,7 +23,6 @@ mlkitText = "19.0.2"
 mlkitBarcode = "18.3.1"
 coil = "3.3.0"
 lottie = "6.7.1"
-vico = "3.3.1"
 
 firebaseBom = "35.2.0"
 googleServices = "4.6.0"
@@ -88,7 +87,6 @@ mlkit-text-recognition = { group = "com.google.android.gms", name = "play-servic
 mlkit-barcode-scanning = { group = "com.google.android.gms", name = "play-services-mlkit-barcode-scanning", version.ref = "mlkitBarcode" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
-vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
 
 # Firebase (versions managed by the BoM)
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
