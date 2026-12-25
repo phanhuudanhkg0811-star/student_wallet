@@ -240,6 +240,7 @@ class GroupSyncApiClient(
 
     suspend fun sendOfflineSettlementEmail(
         serverUrl: String,
+        token: String,
         recipientEmail: String,
         groupName: String,
         fromName: String,
@@ -257,7 +258,13 @@ class GroupSyncApiClient(
             put("currency", currency)
             put("note", note)
         }
-        val obj = requestJson(serverUrl, "POST", "/api/notifications/settlement-email", body = body)
+        val obj = requestJson(
+            serverUrl = serverUrl,
+            method = "POST",
+            path = "/api/notifications/settlement-email",
+            token = token,
+            body = body,
+        )
         val notice = obj.getJSONObject("emailNotice")
         parseEmailNotice(notice, obj.optString("verificationHash"))
     }
