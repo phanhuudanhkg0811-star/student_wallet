@@ -24,7 +24,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import com.example.student_wallet.feature.scanner.capture.ReceiptCaptureRoute
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
+import com.example.student_wallet.feature.scanner.debt.DebtForms
 import com.example.student_wallet.feature.scanner.debt.DebtPaymentRoute
+import com.example.student_wallet.feature.scanner.debt.RequestForm
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryRoute
 import com.example.student_wallet.feature.scanner.qr.QrScanRoute
 import com.example.student_wallet.feature.scanner.receipt.ReceiptImageViewer
@@ -38,6 +40,30 @@ object ScannerRoutes {
     const val QR = "scanner/qr"
     const val LIBRARY = "scanner/library"
     const val DEBT = "scanner/debt"
+
+    private const val ARG_AMOUNT = "amount"
+    private const val ARG_CONTENT = "content"
+    internal const val DEBT_PATTERN = "$DEBT?$ARG_AMOUNT={$ARG_AMOUNT}&$ARG_CONTENT={$ARG_CONTENT}"
+
+    /**
+     * [DEBT] with a new request already filled in for the user to check. Nothing is created by opening it, and values the form
+     * would not accept are left empty.
+     */
+    fun debtRequest(amount: Long?, content: String?): String = listOfNotNull(
+        amount?.let { "$ARG_AMOUNT=$it" },
+        content?.takeIf(String::isNotBlank)?.let { "$ARG_CONTENT=${Uri.encode(it)}" },
+    ).joinToString("&").let { if (it.isEmpty()) DEBT else "$DEBT?$it" }
+
+    internal val debtArguments = listOf(ARG_AMOUNT, ARG_CONTENT).map { name ->
+        navArgument(name) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        }
+    }
+
+    internal fun debtPrefillOf(arguments: Bundle?): RequestForm? =
+        DebtForms.prefill(arguments?.getString(ARG_AMOUNT), arguments?.getString(ARG_CONTENT))
 
     private const val REVIEW_BASE = "scanner/review"
     private const val ARG_IMAGE_PATH = "imagePath"
@@ -116,7 +142,9 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
             snackbarHostState = rememberSaveFeedback(entry),
         )
     }
-    composable(ScannerRoutes.DEBT) { DebtPaymentRoute(onBack = back) }
+    composable(ScannerRoutes.DEBT_PATTERN, arguments = ScannerRoutes.debtArguments) { entry ->
+        DebtPaymentRoute(prefill = ScannerRoutes.debtPrefillOf(entry.arguments), onBack = back)
+    }
 }
 
 @Composable

@@ -114,4 +114,16 @@ class DebtFormsTest {
 
         assertNull(DebtForms.payload(broken))
     }
+
+    @Test
+    fun prefillKeepsOnlyWhatTheFormAccepts() {
+        assertEquals(RequestForm(amountText = "150000", content = "Tiền ăn tối"), DebtForms.prefill("150000", " Tiền ăn tối "))
+        for (amount in listOf("0", "-150000", "1.5", "abc", "1000000000000", "99999999999999999999", "")) {
+            assertNull(amount, DebtForms.prefill(amount, null))
+            assertEquals(amount, RequestForm(content = "Tiền ăn"), DebtForms.prefill(amount, "Tiền ăn"))
+        }
+        assertNull(DebtForms.prefill(null, "  "))
+        assertEquals(DebtForms.MAX_CONTENT_INPUT_LENGTH, DebtForms.prefill(null, "a".repeat(500))?.content?.length)
+        assertEquals("Tiền ăn", DebtForms.prefill(null, "Tiền\n ăn\t")?.content)
+    }
 }

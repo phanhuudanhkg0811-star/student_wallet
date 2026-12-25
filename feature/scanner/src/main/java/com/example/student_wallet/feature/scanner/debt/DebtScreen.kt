@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun DebtPaymentRoute(onBack: () -> Unit) {
+fun DebtPaymentRoute(prefill: RequestForm? = null, onBack: () -> Unit) {
     val viewModel: DebtViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -69,6 +69,16 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
             viewModel.onIntent(
                 DebtIntent.AttachReceipt(requestId) { store -> store.importFromUri(uri) },
             )
+        }
+    }
+
+    // Offered once: turning the phone or coming back must not bring a form back that was already created or left.
+    var prefillUsed by rememberSaveable { mutableStateOf(false) }
+    val ready = !state.isLoading && !state.loadFailed
+    LaunchedEffect(ready) {
+        if (ready && !prefillUsed && prefill != null) {
+            prefillUsed = true
+            viewModel.onIntent(DebtIntent.StartRequest(prefill))
         }
     }
 
@@ -117,7 +127,7 @@ private fun DebtPaymentContent(
     val page = state.page
     val exit = com.example.student_wallet.feature.scanner.common.ui.rememberDraftExit(
         state.edited, state.isSaving || state.isAttaching,
-    ) { if (page == DebtPage.LIST) onBack() else onIntent(DebtIntent.Close) }
+    ) { if (state.leavesOnBack) onBack() else onIntent(DebtIntent.Close) }
     BackHandler(enabled = page != DebtPage.LIST, onBack = exit)
 
     ScannerScaffold(
