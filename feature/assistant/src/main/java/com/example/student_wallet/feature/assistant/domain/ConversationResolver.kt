@@ -244,7 +244,7 @@ internal object ConversationResolver {
         if (amounts.isEmpty() && Regex("""\b(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin)\s+(?:lit (?:nuoc|xang|dau)|lop xe|chai (?:nuoc|sua)|cu khoai)\b""").containsMatchIn(s) &&
             !Regex("""\b(?:bao nhieu|lich su|thang nay|thang truoc)\b""").containsMatchIn(s))
             return Turn.Question("Mình hiểu đây là số lượng. Bạn đã trả tổng cộng bao nhiêu?", ConversationContext(missingAmount = raw))
-        val period = VietnameseDateParser.period(raw)
+        val period = NamedDays.period(raw, ctx.now, ctx.zone) ?: VietnameseDateParser.period(raw)
         val planReply = ctx.planning && (s in listOf("0", "khong") ||
             amounts.isNotEmpty() && !purchase.containsMatchIn(s) &&
             (amounts.singleOrNull()?.let { text.original.removeRange(it.start, it.endExclusive).isBlank() } == true ||

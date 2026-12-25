@@ -19,14 +19,16 @@ internal object LedgerReply {
         if (text.length !in MIN_CHARS..MAX_CHARS) return null
         val used = linkedSetOf<BriefFigure>()
         var current: Period? = null
+        // "Cuối tuần từ 19/12 đến 20/12" is copied from what was sent. Those are the only digits that may be there.
+        val days = (brief.asked as? Period.Days)?.name
         val sentences = SENTENCE.split(text).map(String::trim).filter(String::isNotEmpty).map { raw ->
             val ids = PLACEHOLDER.findAll(raw).map { it.groupValues[1] }.toList()
             // An unknown figure, or one written out, makes the rest just as doubtful.
             if (ids.any { it !in brief.figures && it !in brief.names }) return null
-            val plain = PLACEHOLDER.replace(raw, " ")
+            val plain = PLACEHOLDER.replace(raw, " ").let { if (days == null) it else it.replace(days, " ", ignoreCase = true) }
             if (plain.any(Char::isDigit) || !AdviceText.harmless(plain, said)) return null
             val named = PLACEHOLDER.replace(raw) { hit -> brief.names[hit.groupValues[1]] ?: hit.value }
-            if (!claimsHold(named, brief)) return null
+            if (!claimsHold(named, brief) || !silenceHolds(named, brief)) return null
             val out = StringBuilder()
             var from = 0
             for (hit in PLACEHOLDER.findAll(named)) {
@@ -34,7 +36,7 @@ internal object LedgerReply {
                 val before = named.substring(from, hit.range.first)
                 val after = named.substring(hit.range.last + 1).let { rest -> rest.substring(0, PLACEHOLDER.find(rest)?.range?.first ?: rest.length) }
                 if (!fits(figure, before, after, brief)) return null
-                val mentioned = figure.period?.let { period -> period(named, hit.range.first, if (figure.id.startsWith("change.")) COMPARED else setOf(period)) }
+                val mentioned = if (days != null && figure.period == brief.asked && named.contains(days, ignoreCase = true)) true else figure.period?.let { period -> period(named, hit.range.first, if (figure.id.startsWith("change.")) COMPARED else setOf(period)) }
                 if (mentioned == false) return null
                 out.append(before).append(value(figure, money))
                 // "Bạn chi 755.000 đ" right after a sentence about today has to say that this is the whole month.
@@ -122,6 +124,17 @@ internal object LedgerReply {
         return true
     }
 
+    /** "Hôm đó bạn chưa ghi khoản nào" has to be true of the days it speaks about. */
+    private fun silenceHolds(sentence: String, brief: LedgerBrief): Boolean {
+        val words = Words(PLACEHOLDER.replace(sentence, " ")).items
+        val clause = words[(NOTHING.hits(words).firstOrNull() ?: return true).first].clause
+        val near = words.filter { it.clause == clause }
+        val period = VietnameseDateParser.findPeriods(sentence).firstOrNull()?.period ?: brief.asked ?: return true
+        val side = if (MONEY_IN.matches(near) && !MONEY_OUT.matches(near)) BriefFigure.Side.IN else BriefFigure.Side.OUT
+        val named = categories(sentence.split(',', ';').firstOrNull { NOTHING.matches(Words(it).items) }.orEmpty(), brief)
+        return brief.figures.values.filter { it.period == period && it.side == side && !it.id.startsWith("${LedgerBrief.BEFORE}.") && !it.id.startsWith("change.") && (named.isEmpty() || it.category in named) }.all { it.value == 0L }
+    }
+
     private fun position(sentence: String, category: String): Int = sentence.indices.firstOrNull { end -> CategoryKeywordMatcher.match(sentence.substring(0, end + 1), listOf(category), TransactionType.EXPENSE) != null || sentence.substring(0, end + 1).contains(category, ignoreCase = true) } ?: sentence.length
 
     private const val MIN_CHARS = 10
@@ -139,6 +152,7 @@ internal object LedgerReply {
     /** A change belongs to both months it compares. */
     private val COMPARED = setOf<Period>(Period.ThisMonth, Period.LastMonth)
     private val SAME_DAYS = Cues("cùng kỳ", "cùng ngày", "cùng số ngày", "cùng thời điểm", "tới ngày này")
+    private val NOTHING = Cues("không có ghi chép", "chưa ghi khoản", "không ghi khoản", "chưa có khoản", "không có khoản", "chưa ghi gì", "không ghi gì", "chưa có ghi chép")
     private val DENYING = Cues("chưa", "không", "chẳng", "đâu")
     private val UNSURE = Cues("chưa nói được", "không nói được", "chưa biết", "không biết", "chưa rõ", "không rõ", "chưa chắc", "chưa thể nói", "không thể nói")
     private val ADVISING = Cues("nên", "thử", "hãy", "muốn", "để", "cần", "có thể", "thể", "giúp", "nếu", "tránh")

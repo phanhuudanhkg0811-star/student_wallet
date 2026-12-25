@@ -88,6 +88,14 @@ class LedgerReplyTest {
         assertTrue(about.json, "\"about\":\"asked\"" in about.json)
         assertNull(read("Tuần này bạn đã chi {week.out}.", about))
         assertEquals("Bạn đã chi 240.000 đ (cuối tuần từ 21/11 đến 22/11).", read("Bạn đã chi {asked.out}.", about))
+        // Word for word what Gemini wrote, with the days copied from the question.
+        assertEquals("Cuối tuần từ 21/11 đến 22/11 bạn đã xài 240.000 đ, chủ yếu là tiền ăn với 240.000 đ. Cố lên bạn nhé!",
+            read("Cuối tuần từ 21/11 đến 22/11 bạn đã xài {asked.out}, chủ yếu là tiền ăn với {asked.food}. Cố lên bạn nhé!", about))
+        assertNull(read("Ngày 5/11 bạn đã xài {asked.out}.", about))
+        assertNull(read("Hôm đó bạn không có ghi chép nào.", about))
+        val quiet = LedgerBrief.of(totals + ("asked" to emptyList()), null, weekend, 0, 28, 30)
+        assertEquals("Hôm đó bạn không có ghi chép nào.", read("Hôm đó bạn không có ghi chép nào.", quiet))
+        assertNull(read("Hôm nay bạn chưa ghi khoản chi nào.", quiet))
         val today = LedgerBrief.of(totals, null, Period.Today, 0, 28, 30)
         assertNull(read("Tháng này bạn đã chi {month.out}.", today))
         assertEquals("Hôm nay bạn chi 55.000 đ, cả tháng này 1.205.000 đ.", read("Hôm nay bạn chi {today.out}, cả tháng này {month.out}.", today))

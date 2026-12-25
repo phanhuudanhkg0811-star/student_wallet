@@ -77,7 +77,8 @@ internal object FollowUp {
     private fun sameOperation(subject: ConversationContext, period: Period, category: String, fresh: Boolean): Turn = when {
         subject.scenario != null && subject.scenario.excluded == null && subject.scenario.slices.size == 1 ->
             subject.scenario.copy(slices = listOf(Slice(category, percent = subject.scenario.slices.single().percent)), period = period)
-        subject.analysis?.kind == AnalysisKind.ALLOWANCE -> subject.analysis.copy(category = category)
+        // A limit is for the month; "hôm 12 ăn gì" asks what was spent that day.
+        subject.analysis?.kind == AnalysisKind.ALLOWANCE && (fresh || period == Period.ThisMonth) -> subject.analysis.copy(category = category)
         subject.comparing && fresh -> LedgerDecision.compare(period, category) ?: Turn.Query(SpendingQuery(period, categoryName = category))
         subject.lastQuery is CountTransactions -> Turn.Query(CountTransactions(period, TransactionType.EXPENSE, category))
         subject.lastQuery is TopTransactions -> Turn.Query(TopTransactions(period, TransactionType.EXPENSE, category))

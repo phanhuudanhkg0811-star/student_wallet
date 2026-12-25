@@ -14,6 +14,10 @@ internal object NamedDays {
     /** [range] is the place in the original text. [period] is null for a day that has not come yet or does not exist. */
     data class Hit(val range: IntRange, val period: Period?)
 
+    /** The days [raw] names, for the rules that otherwise read only "hôm nay", "tuần trước" and the like. */
+    fun period(raw: String, now: Long, zone: java.time.ZoneId): Period? = if (now <= 0) null else
+        find(FoldedText(raw), java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()).firstNotNullOfOrNull { it.period }
+
     fun find(text: FoldedText, today: LocalDate): List<Hit> {
         val hits = mutableListOf<Hit>()
         fun add(match: MatchResult, period: Period?) {

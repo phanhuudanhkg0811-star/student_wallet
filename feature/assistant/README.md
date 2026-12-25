@@ -53,6 +53,8 @@ ledger. This is the only case in which figures leave the phone, and only by that
 | Same guards, consent, limits and single request as every other question | `IntentRouter.askLedger`, `GeminiIntentProvider.askLedger` |
 | Gemini writes `{month.out}` where a figure goes. The device fills in the exact amount and checks days, side, category, more or less, and over the limit. One mismatch and the reply is not shown | `LedgerReply` |
 
+A question takes about 780 to 890 tokens (ten real requests on 2026-12-26, made-up ledger, `gemini-3.5-flash-lite`, 1.5 to 4.9 seconds).
+
 What the check cannot see is a wrong reading of the question itself. The figures used are therefore listed with their days in a
 card, and the chat carries a line that the assistant can be wrong. When Gemini fails, the device reply above still stands.
 

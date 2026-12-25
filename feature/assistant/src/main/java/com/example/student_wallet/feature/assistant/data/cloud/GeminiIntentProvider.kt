@@ -250,11 +250,11 @@ internal class GeminiIntentProvider(
             categories, own1, own2 = the user's own ones, missing = nothing spent. month.left = in minus out, month.short = out beyond in. change = month against before. budget is for this month.
 
             intent: ANSWER, also when only part of it can be answered; NO_DATA if the totals do not hold what they ask, such as one entry, a shop or other days; OTHER if it is not about their money.
-            text: 1-3 short, warm, natural Vietnamese sentences to "bạn". Answer exactly what they asked, in the first sentence, for the days they meant.
+            text: 1-3 short, warm, natural Vietnamese sentences to "bạn", always with full diacritics even if they typed none. Answer exactly what they asked, in the first sentence, for the days they meant.
             Write each figure as its key in braces, {today.out}, {month.food}, {month.left}, {change.food}, {budget.left}, {budget.used}, {month.days_left};
             the app puts the amount and its unit there. Every key must exist above. Never write digits, amounts or counts in words, never add, subtract or
             divide, never compare unless change, budget or two given figures show it. Name the days and the category next to each figure.
-            {own1} alone is that category's name. No budget means you cannot say whether they are over it: say so and use in and out instead.
+            How much more they can spend is about budget.left or budget.over, else month.left. {own1} alone is that category's name. No budget means you cannot say whether they are over it: say so and use in and out instead.
             If entries is 0 say nothing is recorded, not that nothing was spent. days_without_entry of 3 or more: the totals may be incomplete, say it.
             No advice unless they ask for it. No judging, no investing, borrowing or links, no promise to do anything in the app.
         """.trimIndent()

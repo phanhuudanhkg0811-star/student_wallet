@@ -82,7 +82,14 @@ class IntentRouter(
         val inScope = open || guessed || CloudInputGuard.isFinanceRequest(text, context.categoryNames)
         val unfamiliar = frame.unfamiliar || frame.conditional
         if (!complexRequest && !unfamiliar && local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
-            val intent = local.intent
+            // The parser does not know what today is, so it took "cuối tuần rồi" for last week.
+            val intent = (frame.period as? Period.Days)?.let { days ->
+                when (val read = local.intent) {
+                    is AssistantIntent.SpendingQuery -> read.copy(period = days, assumedPeriod = false)
+                    is AssistantIntent.TopCategories -> read.copy(period = days, assumedPeriod = false)
+                    else -> null
+                }
+            } ?: local.intent
             // A total is an answer only when the sentence asks for nothing else.
             val unsupportedTotal = intent is AssistantIntent.SpendingQuery && !frame.hasAmount && !frame.totalAnswers || (intent is AssistantIntent.SpendingQuery && intent.categoryName == null || intent is AssistantIntent.TopCategories) && !inScope
             if (!unsupportedTotal && intent !is AssistantIntent.Unknown && !(open && intent == AssistantIntent.Help)) {

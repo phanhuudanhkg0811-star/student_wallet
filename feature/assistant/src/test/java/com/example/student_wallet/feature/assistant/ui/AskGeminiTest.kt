@@ -116,6 +116,14 @@ class AskGeminiTest {
         assertEquals(700, JSONObject(chat.world.payloads.single()).getJSONObject("ledger").getJSONObject("asked").getInt("out"))
     }
 
+    /** The device has to mean the same days as the button under its reply. */
+    @Test fun theDeviceReadsNamedDaysEverywhere() = chat { chat ->
+        assertTrue(chat.say("cuối tuần rồi xài gì mà nhiều vậy").text.startsWith("Cuối tuần từ 21/11 đến 22/11"))
+        assertTrue(chat.say("hôm nay còn được tiêu bao nhiêu").text.isNotEmpty())
+        val day = chat.say("hôm 18 tui ăn gì")
+        assertTrue(day.text, day.text.startsWith("Thứ tư 18/11 bạn đã chi 700.000 đ cho Ăn uống"))
+    }
+
     @Test fun consentIsAskedFirstAndARefusalKeepsTheButton() = chat(consent = false) { chat ->
         val device = chat.say("tổng kết ví nay")
         chat.ask()
