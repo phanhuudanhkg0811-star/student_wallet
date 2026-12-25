@@ -76,6 +76,9 @@ class LedgerReplyTest {
         // Without a limit only more spent than earned can be called too much.
         assertEquals("Tháng này bạn chưa chi vượt thu nhập.", read("Tháng này bạn chưa chi vượt thu nhập.", noBudget))
         assertNull(read("Tháng này bạn chi vượt thu nhập rồi.", noBudget))
+        val unsure = "Bạn chưa đặt hạn mức nên mình chưa nói được là lố hay chưa."
+        assertEquals(unsure, read(unsure, noBudget))
+        assertNull(read("Bạn chưa đặt hạn mức mà đã lố rồi.", noBudget))
     }
 
     @Test fun nothingToCompareWithMeansNoComparison() {

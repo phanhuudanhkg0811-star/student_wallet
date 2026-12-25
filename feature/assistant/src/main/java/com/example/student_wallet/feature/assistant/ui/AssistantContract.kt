@@ -34,7 +34,7 @@ data class ChatMessage(
     val parts: List<AnswerPart> = emptyList(),
     /** Confirms that something was written, for the tick that plays once. */
     val saved: Boolean = false,
-    /** What was asked, when the device answered and the user may have Gemini read the question again with the totals of the ledger. */
+    /** What was asked, when no totals went to Gemini for this reply and the user may have Gemini read the question again with the totals of the ledger. */
     val question: String? = null,
 )
 

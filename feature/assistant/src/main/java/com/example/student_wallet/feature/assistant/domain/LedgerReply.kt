@@ -94,9 +94,11 @@ internal object LedgerReply {
         val words = Words(PLACEHOLDER.replace(sentence, " ")).items
         fun advised(at: Int) = words.subList(maxOf(0, at - 3), at).any { it.clause == words[at].clause && ADVISING.isWord(it) }
         fun denied(at: Int) = words.subList(maxOf(0, at - 3), at).any { it.clause == words[at].clause && DENYING.isWord(it) }
+        // "chưa nói được là lố hay chưa" leaves it open and states nothing.
+        fun open(hit: IntRange) = words.getOrNull(hit.last + 1)?.let { it.clause == words[hit.last].clause && it.folded == "hay" } == true || UNSURE.matches(words.take(hit.first).filter { it.clause == words[hit.first].clause })
         val named = categories(sentence, brief)
         for ((cues, more) in listOf(MORE to true, LESS to false)) for (hit in cues.hits(words)) {
-            if (advised(hit.first)) continue
+            if (advised(hit.first) || open(hit)) continue
             val holds = if (named.size == 2 && hit.count() > 1) {
                 // "Ăn uống nhiều hơn đi lại": two categories next to each other instead of two months.
                 val (first, second) = named.sortedBy { name -> position(sentence, name) }.map { name -> brief.figures.values.filter { it.category == name && it.id.startsWith("${LedgerBrief.MONTH}.") }.sumOf { it.value } }
@@ -105,7 +107,7 @@ internal object LedgerReply {
             if (holds == denied(hit.first)) return false
         }
         for (hit in OVER.hits(words)) {
-            if (advised(hit.first) || words.take(hit.first).any { CONDITION.isWord(it) }) continue
+            if (advised(hit.first) || open(hit) || words.take(hit.first).any { CONDITION.isWord(it) }) continue
             val earned = brief.amount(LedgerBrief.MONTH, "in") ?: 0
             val spent = brief.amount(LedgerBrief.MONTH, "out") ?: 0
             val over = if (EARNED.matches(words)) (earned > 0).takeIf { it }?.let { spent > earned } else brief.budget?.let { it.left < 0 } ?: (earned > 0).takeIf { it }?.let { spent > earned }
@@ -132,6 +134,7 @@ internal object LedgerReply {
     private val COMPARED = setOf<Period>(Period.ThisMonth, Period.LastMonth)
     private val SAME_DAYS = Cues("cùng kỳ", "cùng số ngày", "cùng thời điểm", "tới ngày này")
     private val DENYING = Cues("chưa", "không", "chẳng", "đâu")
+    private val UNSURE = Cues("chưa nói được", "không nói được", "chưa biết", "không biết", "chưa rõ", "không rõ", "chưa chắc", "chưa thể nói", "không thể nói")
     private val ADVISING = Cues("nên", "thử", "hãy", "muốn", "để", "cần", "có thể", "thể", "giúp", "nếu", "tránh")
     private val CONDITION = Cues("nếu", "tránh", "kẻo", "để")
 }

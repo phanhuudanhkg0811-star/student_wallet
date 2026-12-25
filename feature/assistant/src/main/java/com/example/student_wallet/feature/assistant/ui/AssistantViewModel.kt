@@ -1278,7 +1278,7 @@ class AssistantViewModel(
                     routingDetail = detail ?: routingDetail(result),
                     timestampEpochMillis = clock(),
                     parts = answer.parts,
-                    question = question.takeIf { mayAskAgain(answer, result) },
+                    question = question.takeIf { mayAskAgain(answer) },
                 ),
             )
         }
@@ -1289,9 +1289,8 @@ class AssistantViewModel(
         carriedHold = null
     }
 
-    /** The device replied to a question about the ledger, and nothing is open that a second reply would get in the way of. */
-    private fun mayAskAgain(answer: AssistantAnswer, result: RouteResult): Boolean = insights != null && result.source == IntentSource.ON_DEVICE && !result.cloudUsed &&
-        answer.status in setOf(ReplyStatus.ANSWERED, ReplyStatus.ASKED, ReplyStatus.NO_DATA, ReplyStatus.NOT_UNDERSTOOD) && conversation.topic in setOf(Topic.NONE, Topic.LEDGER, Topic.SCENARIO) &&
+    /** This was a question about the ledger, answered without Gemini seeing any figure, and nothing is open that a second reply would get in the way of. */
+    private fun mayAskAgain(answer: AssistantAnswer): Boolean = insights != null && answer.status in setOf(ReplyStatus.ANSWERED, ReplyStatus.ASKED, ReplyStatus.NO_DATA, ReplyStatus.NOT_UNDERSTOOD) && conversation.topic in setOf(Topic.NONE, Topic.LEDGER, Topic.SCENARIO) &&
         answer.cards.none { it is AnswerCard.DraftTransaction || it is AnswerCard.Batch || it is AnswerCard.Plan }
 
     /** The one category an answer points out, which "nhóm đó" can mean next. A tie points out none. */
