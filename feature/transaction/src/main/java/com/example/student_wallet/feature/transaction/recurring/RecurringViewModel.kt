@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 
 internal data class ScheduleAction(val busy: Boolean = false, val failed: Boolean = false, val added: Int = 0)
 
-internal class RecurringViewModel(private val store: RecurringStore) : ViewModel() {
+internal class RecurringViewModel(private val store: RecurringScheduleStore) : ViewModel() {
     private val mutableAction = MutableStateFlow(ScheduleAction())
     val action = mutableAction.asStateFlow()
     val schedules = store.schedules.catch {
