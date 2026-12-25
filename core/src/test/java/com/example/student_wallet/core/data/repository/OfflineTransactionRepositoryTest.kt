@@ -1,5 +1,6 @@
 package com.example.student_wallet.core.data.repository
 
+import android.database.SQLException
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.data.local.entity.CategoryEntity
@@ -148,6 +149,62 @@ class OfflineTransactionRepositoryTest {
         assertFalse(transactions[0].isDeleted)
     }
 
+    @Test
+    fun `createCategory trims name inserts via CategoryDao and returns generated id`() = runTest {
+        val result = repository.createCategory(
+            name = "  Coffee  ",
+            emoji = "☕",
+            type = TransactionType.EXPENSE,
+            colorHex = 0xFF00654CL,
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(1L, result.getOrNull())
+        val inserted = categoryDao.items.value.single()
+        assertEquals("Coffee", inserted.name)
+        assertEquals("☕", inserted.emoji)
+        assertEquals("EXPENSE", inserted.type)
+        assertEquals(0xFF00654CL, inserted.colorHex)
+    }
+
+    @Test
+    fun `createCategory returns failure for blank name without invoking dao and on SQLException`() = runTest {
+        val blankResult = repository.createCategory(
+            name = "   ",
+            emoji = "🏷️",
+            type = TransactionType.EXPENSE,
+            colorHex = 0xFF00654CL,
+        )
+        assertTrue(blankResult.isFailure)
+        assertTrue(blankResult.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(0, categoryDao.insertCalls)
+
+        val sqlFailure = SQLException("insert failed")
+        categoryDao.insertException = sqlFailure
+        val dbResult = repository.createCategory(
+            name = "Rent",
+            emoji = "🏠",
+            type = TransactionType.EXPENSE,
+            colorHex = 0xFF3A7495L,
+        )
+        assertTrue(dbResult.isFailure)
+        assertEquals(sqlFailure, dbResult.exceptionOrNull())
+        assertEquals(1, categoryDao.insertCalls)
+    }
+
+    @Test
+    fun `updateCategoryColor returns true only when one row updated and false on SQLException`() = runTest {
+        categoryDao.updateColorResult = 1
+        assertTrue(repository.updateCategoryColor(categoryId = 3L, colorHex = 0xFF9B731FL))
+
+        categoryDao.updateColorResult = 0
+        assertFalse(repository.updateCategoryColor(categoryId = 3L, colorHex = 0xFF9B731FL))
+
+        categoryDao.updateColorResult = 1
+        categoryDao.updateColorException = SQLException("update failed")
+        assertFalse(repository.updateCategoryColor(categoryId = 3L, colorHex = 0xFF9B731FL))
+    }
+
     private fun runBlockingThrow(block: suspend () -> Unit) {
         kotlinx.coroutines.runBlocking { block() }
     }
@@ -246,6 +303,11 @@ class OfflineTransactionRepositoryTest {
 
     private class FakeCategoryDao : CategoryDao {
         val items = MutableStateFlow<List<CategoryEntity>>(emptyList())
+        var nextId = 1L
+        var insertCalls = 0
+        var insertException: SQLException? = null
+        var updateColorResult = 0
+        var updateColorException: SQLException? = null
 
         override fun observeAll(): Flow<List<CategoryEntity>> = items
 
@@ -253,14 +315,20 @@ class OfflineTransactionRepositoryTest {
             items.value.find { it.type == type && it.name == name }
 
         override suspend fun insert(category: CategoryEntity): Long {
-            items.value = items.value + category
-            return category.id
+            insertCalls++
+            insertException?.let { throw it }
+            val id = if (category.id == 0L) nextId++ else category.id
+            items.value = items.value + category.copy(id = id)
+            return id
         }
 
         override suspend fun insertAll(categories: List<CategoryEntity>) {
             items.value = items.value + categories
         }
 
-        override suspend fun updateColor(id: Long, colorHex: Long): Int = 0
+        override suspend fun updateColor(id: Long, colorHex: Long): Int {
+            updateColorException?.let { throw it }
+            return updateColorResult
+        }
     }
 }

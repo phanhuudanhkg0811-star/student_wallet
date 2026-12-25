@@ -19,6 +19,7 @@ import com.example.student_wallet.core.data.local.MIGRATION_3_4
 import com.example.student_wallet.core.data.repository.OfflineGroupRepository
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.export.ReportExporter
+import com.example.student_wallet.core.domain.repository.CategoryRepository
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
@@ -47,24 +48,24 @@ val coreModule = module {
     single<LedgerOperations> { get<OfflineTransactionRepository>() }
     single<BudgetRepository> { get<RoomBudgetRepository>() }
     single<SavingGoalRepository> { get<RoomBudgetRepository>() }
-    single { get<AppDatabase>().transactionDao() }
-    single { get<AppDatabase>().categoryDao() }
-    single { get<AppDatabase>().groupDao() }
 
     single {
+        val db = get<AppDatabase>()
         OfflineTransactionRepository(
-            transactionDao = get(),
-            categoryDao = get(),
+            transactionDao = db.transactionDao(),
+            categoryDao = db.categoryDao(),
         )
     }
     single<TransactionRepository> { get<OfflineTransactionRepository>() }
+    single<CategoryRepository> { get<OfflineTransactionRepository>() }
     single<ReceiptLinks> { get<OfflineTransactionRepository>() }
     single<TransactionEditor> { get<OfflineTransactionRepository>() }
 
     single<GroupRepository> {
+        val db = get<AppDatabase>()
         OfflineGroupRepository(
-            database = get(),
-            groupDao = get(),
+            database = db,
+            groupDao = db.groupDao(),
         )
     }
 
