@@ -1,10 +1,9 @@
 package com.example.student_wallet.feature.group.sync
 
 import com.example.student_wallet.core.account.AccountAuthApiClient
-import com.example.student_wallet.core.account.AccountSessionStore
+import com.example.student_wallet.core.network.WalletHttpClient
+import com.example.student_wallet.core.network.WalletHttpException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,6 +23,8 @@ class GroupSyncApiClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val allowCleartext: Boolean = false,
 ) {
+
+    private val httpClient = WalletHttpClient(allowCleartext = allowCleartext)
 
     suspend fun listGroups(
         serverUrl: String,
@@ -276,49 +277,13 @@ class GroupSyncApiClient(
         path: String,
         token: String? = null,
         body: JSONObject? = null,
-    ): JSONObject {
-        val base = try {
-            AccountSessionStore.requireAllowedServerUrl(serverUrl, allowCleartext)
-        } catch (e: IllegalArgumentException) {
-            throw GroupSyncApiException(0, e.message ?: "HTTPS required")
-        }
-        val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-            if (!token.isNullOrBlank()) {
-                setRequestProperty("Authorization", "Bearer $token")
-            }
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            }
-        }
-        try {
-            if (body != null) {
-                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                    writer.write(body.toString())
-                }
-            }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val json = runCatching { JSONObject(raw) }.getOrNull()
-            if (code !in 200..299) {
-                val msg = json?.optString("error")?.takeIf { it.isNotBlank() }
-                    ?: "Server error ($code)"
-                throw GroupSyncApiException(code, msg)
-            }
-            return json ?: JSONObject()
-        } finally {
-            connection.disconnect()
-        }
+    ): JSONObject = try {
+        httpClient.requestJson(serverUrl, method, path, token, body)
+    } catch (e: WalletHttpException) {
+        throw GroupSyncApiException(e.statusCode, e.message ?: "Server error")
     }
 
     companion object {
-        private const val CONNECT_TIMEOUT_MS = 10_000
-        private const val READ_TIMEOUT_MS = 15_000
         private val inviteUriRegex = Regex("""[?&]code=([A-Za-z0-9-]+)""", RegexOption.IGNORE_CASE)
 
         fun parseInviteCode(raw: String): String {
