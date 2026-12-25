@@ -73,7 +73,10 @@ object VietnameseAmountParser {
     // Never drop an invalid price while retaining the other rows of the same command.
     private val explicitPrice = Regex("""(?<![\p{L}\d])\d+(?:[.,]\d+)*\s*(?:nghin|ngan|trieu|tr|k|vnd|dong|d)(?:\d+)?\b""")
     internal fun hasRejectedPrice(text: FoldedText, matches: List<AmountMatch>): Boolean =
-        explicitPrice.findAll(text.folded).filterNot { SpokenMoney.isCompound(text.folded.substring(it.range.first)) }.any { token ->
+        explicitPrice.findAll(text.folded).filterNot { token ->
+            // "ngày 17 đóng tiền trọ" pays rent on a day; it names no price of 17 đồng.
+            SpokenMoney.isCompound(text.folded.substring(token.range.first)) || text.lower.substring(text.originalRange(token.range.first, token.range.last + 1)).endsWith("đóng")
+        }.any { token ->
             val span = text.originalRange(token.range.first, token.range.last + 1)
             matches.none { it.start <= span.first && it.endExclusive > span.last }
         } || NUMBER.findAll(text.folded).any { number ->

@@ -29,6 +29,8 @@ internal object FollowUp {
         val cuts = FinanceRequests.rate(com.example.student_wallet.feature.assistant.data.rules.FoldedText.fold(raw)) != null || "%" in raw
         if (frame.hypothetical && cuts || "%" in raw || points && FinanceRequests.cutsPart(raw)) return hypothetical(raw, frame, ctx, subject, points, pointed)
         if (subject == null) return null
+        // "tổng kết ví" is complete without the last question, and two categories next to each other are not about its one figure.
+        if (frame.summary && frame.periods.isEmpty() || frame.expenseCategories.size > 1 && !points) return null
         val earlier = subject.period ?: return null
         val period = frame.period ?: earlier
         val category = named ?: pointed

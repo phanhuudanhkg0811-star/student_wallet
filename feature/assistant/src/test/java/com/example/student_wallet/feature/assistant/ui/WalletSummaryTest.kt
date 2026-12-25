@@ -94,6 +94,21 @@ class WalletSummaryTest {
         assertFalse("tạm xét" in reply("chi tiêu tháng này").text)
     }
 
+    @Test fun aSummaryDoesNotContinueTheLastQuestion() = runTest {
+        val (_, all) = replies("tổng kết ví nay", "tổng kết ví")
+        assertTrue(all.text, all.text.startsWith("Bạn chưa nêu kỳ nên mình tạm xét tháng này. Tháng này thu 5.000.000 đ"))
+        val (_, both) = replies("hôm nay ăn uống hết bao nhiêu", "ăn nhiều hơn hay đi lại nhiều hơn")
+        assertFalse(both.text, "Di chuyển" in both.text)
+    }
+
+    @Test fun payingOnADayIsNoPriceOfThatNumber() = runTest {
+        // Whether it was paid already is asked, with a button to record it; the amount itself is understood.
+        val paid = reply("ngày 17 đóng tiền trọ 2tr")
+        assertEquals(paid.text, ReplyStatus.ASKED, paid.status)
+        assertFalse(paid.text, "Kiểm tra lại từng số tiền" in paid.text)
+        assertTrue(reply("đóng tiền trọ 2tr").cards.first() is AnswerCard.DraftTransaction)
+    }
+
     @Test fun anEmptyDayIsNotFilledWithTheMonth() = runTest {
         val empty = reply("tổng kết ví nay", rows = ledger.take(2))
         assertEquals("Hôm nay sổ chưa có khoản nào. Bạn có quên ghi không?", empty.text)
