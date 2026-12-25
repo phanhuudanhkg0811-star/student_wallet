@@ -1,5 +1,6 @@
 package com.example.student_wallet.core.di
 
+import android.content.pm.ApplicationInfo
 import androidx.room.Room
 import com.example.student_wallet.core.account.AccountAuthApiClient
 import com.example.student_wallet.core.account.AccountPushManager
@@ -75,7 +76,11 @@ val coreModule = module {
     }
 
     single { AccountSessionStore(context = androidContext()) }
-    single { AccountAuthApiClient() }
+    single {
+        AccountAuthApiClient(
+            allowCleartext = (androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+        )
+    }
     single {
         AccountPushManager(
             context = androidContext(),

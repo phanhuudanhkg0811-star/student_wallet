@@ -35,8 +35,12 @@ class GroupSyncApiClientTest {
             AccountSessionStore.normalizeServerUrl("   "),
         )
         assertEquals(
-            "http://192.168.1.10:3000",
+            "https://192.168.1.10:3000",
             AccountSessionStore.normalizeServerUrl("192.168.1.10:3000/"),
+        )
+        assertEquals(
+            "http://192.168.1.10:3000",
+            AccountSessionStore.normalizeServerUrl("192.168.1.10:3000/", allowCleartext = true),
         )
         assertEquals(
             "https://wallet-sync.onrender.com",
