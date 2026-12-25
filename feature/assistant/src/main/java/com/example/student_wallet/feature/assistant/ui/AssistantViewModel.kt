@@ -13,6 +13,7 @@ import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngin
 import com.example.student_wallet.feature.assistant.domain.Turn
 import com.example.student_wallet.feature.assistant.domain.ContextHint
 import com.example.student_wallet.feature.assistant.domain.GuidedRequest
+import com.example.student_wallet.feature.assistant.domain.comparedRanges
 import com.example.student_wallet.feature.assistant.domain.toDateRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,6 +30,7 @@ import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.data.rules.Words
 import com.example.student_wallet.feature.assistant.AppDestination
@@ -74,6 +76,8 @@ import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswe
 import com.example.student_wallet.feature.assistant.domain.answer.NextSteps
 import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -85,6 +89,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
 internal const val DRAFT_CATEGORY_REQUIRED = "Vui lòng chọn danh mục."
@@ -104,6 +109,7 @@ class AssistantViewModel(
     /** Whether this copy of the app is set up for Gemini and it is not switched off for everyone. */
     private val cloudConfigured: () -> Boolean = { true },
     private val online: () -> Boolean = { true },
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private var places: Set<AppPlace> = emptySet()
 
@@ -257,7 +263,7 @@ class AssistantViewModel(
                 }
             }
             is AssistantUiIntent.UpdateDraftCategory -> updateDraft { it.copy(categoryId = intent.categoryId, error = null) }
-            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.take(MAX_NOTE_LENGTH)) }
+            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.takeSafeChars(MAX_NOTE_LENGTH)) }
             is AssistantUiIntent.UpdateDraftPaymentMethod -> updateDraft { it.copy(paymentMethod = intent.method) }
             AssistantUiIntent.ConfirmDraft -> confirmDraft()
             AssistantUiIntent.DismissDraft -> localState.update {
@@ -519,7 +525,7 @@ class AssistantViewModel(
     private suspend fun advised(plan: AdvicePlan, question: SemanticRequest, text: String, now: Long, again: Boolean = false): Advised {
         val currency = settingsRepository.observeSettings().first().currency
         val stated = GoalSlots(text).let { said -> said.income?.let { Stated(it, said.mandatory) } }
-        val evidence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val evidence = withContext(computeDispatcher) {
             requireNotNull(insights).evidence(plan.tools + listOfNotNull(AdviceTool.PERIOD_COMPARISON.takeIf { Ask.FIND_CAUSE in question.asks && it !in plan.tools && plan.tools.size < AdvicePlan.MAX_TOOLS }), adviceRange(question, plan), now, zoneId, conversation.goal, question.categories, question.untouched)
         }
         val messages = localState.value.messages
@@ -919,6 +925,7 @@ class AssistantViewModel(
     /** Text and any cards for a change to the draft; the old card gives way to a new one below it. */
     private fun revise(turn: Turn, rows: List<Transaction>, before: List<Transaction>, said: String): AssistantAnswer {
         val id = conversation.draftMessageId
+        val availableUndoSteps = conversation.undo.size
         val row = when (turn) {
             is Turn.Edit -> turn.index
             is Turn.Append -> rows.lastIndex
@@ -943,7 +950,10 @@ class AssistantViewModel(
         localState.update { it.copy(canUndo = conversation.canUndo) }
         val prompt = when {
             turn == Turn.Undo -> "Đã hoàn tác chỉnh sửa."
-            turn is Turn.UndoSteps -> conversation.undo.size.let { done -> "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." + if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else "" }
+            turn is Turn.UndoSteps -> availableUndoSteps.let { done ->
+                "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." +
+                    if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else ""
+            }
             rows.isEmpty() -> "Đã bỏ các dòng nháp. Sổ vẫn giữ nguyên."
             rows.size == before.size - 1 -> before.first { it !in rows || before.count(it::equals) > rows.count(it::equals) }.let { gone ->
                 "Đã cập nhật nháp, bỏ ${gone.note.ifBlank { gone.categoryName }} ${MoneyFormatter.format(gone.amount)}, còn ${rows.size} khoản."
@@ -990,7 +1000,7 @@ class AssistantViewModel(
             is Turn.Reasoned -> {
                 val goal = conversation.goal
                 remember(conversation.after(turn))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
+                withContext(computeDispatcher) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
             }
             is Turn.Rethink -> error("Handled before")
             is Turn.Cancel -> cancel(turn, categories, now, route, money)
@@ -1061,7 +1071,7 @@ class AssistantViewModel(
             }
             is Turn.Goal -> {
                 remember(conversation.after(turn))
-                val reading = if (turn.missing != null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val reading = if (turn.missing != null) null else withContext(computeDispatcher) {
                     insights?.evidence(listOf(AdviceTool.SAVING_GOAL), Period.ThisMonth, now, zoneId, turn)?.reading
                 }
                 ScenarioMath.goal(turn, money).let { it.copy(text = it.text + ScenarioMath.goalRoom(turn, reading?.usualLeft, reading?.monthsSeen ?: 0, money)) }
@@ -1069,7 +1079,7 @@ class AssistantViewModel(
             is Turn.Analysis, is Turn.Plan, Turn.Recurring, is Turn.Scenario -> {
                 remember(conversation.after(turn))
                 if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) allowance(turn, now, money)?.let { return it }
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                withContext(computeDispatcher) {
                     requireNotNull(insights).answer(turn, categories, now, zoneId, money)
                 }
             }
@@ -1098,8 +1108,8 @@ class AssistantViewModel(
     private suspend fun openSaved(ids: List<Long>): AssistantAnswer {
         val shown = localState.value.messages.flatMap { it.cards }.flatMap { card -> when (card) { is AnswerCard.DraftTransaction -> listOf(card.draft); is AnswerCard.TransactionList -> card.items; else -> emptyList() } }.associateBy { it.id }
         // After a restore the same id can be someone else's entry. An edited one still shares its price, note or time.
-        val rows = transactionRepository.observeTransactions().first().filter { row ->
-            row.id in ids && !row.isDeleted && shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
+        val rows = (ledger?.findActiveByIds(ids) ?: transactionRepository.observeTransactions().first().filter { it.id in ids && !it.isDeleted }).filter { row ->
+            shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
         }
         val message = localState.value.messages.lastOrNull { m -> m.cards.any { it is AnswerCard.DraftTransaction && it.draft.id in ids || it is AnswerCard.TransactionList && it.items.any { row -> row.id in ids } } }
         return when {
@@ -1130,6 +1140,24 @@ class AssistantViewModel(
         val transactions = when {
             !needsData || intent is AssistantIntent.AddTransaction -> emptyList()
             ledger != null && period != null -> period.toDateRange(now, zoneId).let { ledger.between(it.startInclusive, it.endExclusive) }
+            ledger != null && intent is AssistantIntent.ComparePeriods -> {
+                val pairs = listOf(Period.ThisMonth to Period.LastMonth, Period.ThisWeek to Period.LastWeek)
+                val aligned = (intent.current to intent.previous).takeIf { it in pairs }
+                    ?.let { comparedRanges(intent.current, now, zoneId, intent.throughDay, intent.wholePrevious) }
+                val curRange = aligned?.current ?: intent.current.toDateRange(now, zoneId)
+                val prevRange = aligned?.previous ?: intent.previous.toDateRange(now, zoneId)
+                (ledger.between(curRange.startInclusive, curRange.endExclusive) +
+                    ledger.between(prevRange.startInclusive, prevRange.endExclusive))
+                    .distinctBy { it.id }
+            }
+            ledger != null && intent is AssistantIntent.TopChange -> {
+                val ranges = comparedRanges(intent.current, now, zoneId, intent.throughDay)
+                (ledger.between(ranges.current.startInclusive, ranges.current.endExclusive) +
+                    ledger.between(ranges.previous.startInclusive, ranges.previous.endExclusive))
+                    .distinctBy { it.id }
+            }
+            ledger != null && intent is AssistantIntent.RecentTransactions ->
+                ledger.recentActive(intent.limit.coerceIn(1, 50)) ?: transactionRepository.observeTransactions().first()
             else -> transactionRepository.observeTransactions().first()
         }
         val currency = if (needsData) settingsRepository.observeSettings().first().currency else uiState.value.currency
@@ -1262,8 +1290,13 @@ class AssistantViewModel(
         }
         viewModelScope.launch {
             try {
-                val stored = transactionRepository.observeTransactions().first()
-                    .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                val found = ledger?.findActiveByIds(listOf(transaction.id))
+                val stored = if (found != null) {
+                    found.firstOrNull()
+                } else {
+                    transactionRepository.observeTransactions().first()
+                        .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                }
                 if (stored == null) {
                     _effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
                 } else if (localState.value.draft == null) {
@@ -1297,7 +1330,7 @@ class AssistantViewModel(
             categoryId = category?.id ?: 0,
             categoryName = category?.name.orEmpty(),
             categoryEmoji = category?.emoji.orEmpty(),
-            note = note.take(MAX_NOTE_LENGTH),
+            note = note.takeSafeChars(MAX_NOTE_LENGTH),
             paymentMethod = PaymentMethod.CASH,
             timestampEpochMillis = clock(),
         )
