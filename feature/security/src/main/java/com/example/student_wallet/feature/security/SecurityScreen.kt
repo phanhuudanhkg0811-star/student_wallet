@@ -252,50 +252,52 @@ fun SecurityScreen(
         modifier = modifier,
     )
 
-    uiState.activePinDialog?.let { mode ->
-        PinSetupSheet(
-            mode = mode,
-            externalError = uiState.pinDialogError,
-            isProcessing = uiState.isProcessingPin,
-            onDismiss = { viewModel.onIntent(SecurityIntent.DismissPinDialog) },
-            onSubmitCreate = { newPin -> viewModel.onIntent(SecurityIntent.SubmitCreatePin(newPin)) },
-            onSubmitChange = { oldPin, newPin ->
-                viewModel.onIntent(SecurityIntent.SubmitChangePin(oldPin, newPin))
-            },
-            onSubmitDisable = { currentPin ->
-                viewModel.onIntent(SecurityIntent.SubmitDisablePin(currentPin))
-            },
-        )
-    }
+    if (!isAppLocked) {
+        uiState.activePinDialog?.let { mode ->
+            PinSetupSheet(
+                mode = mode,
+                externalError = uiState.pinDialogError,
+                isProcessing = uiState.isProcessingPin,
+                onDismiss = { viewModel.onIntent(SecurityIntent.DismissPinDialog) },
+                onSubmitCreate = { newPin -> viewModel.onIntent(SecurityIntent.SubmitCreatePin(newPin)) },
+                onSubmitChange = { oldPin, newPin ->
+                    viewModel.onIntent(SecurityIntent.SubmitChangePin(oldPin, newPin))
+                },
+                onSubmitDisable = { currentPin ->
+                    viewModel.onIntent(SecurityIntent.SubmitDisablePin(currentPin))
+                },
+            )
+        }
 
-    when (val backupDialog = uiState.activeBackupDialog) {
-        BackupDialogState.CreatePassphrase -> {
-            BackupCreateSheet(
-                isBusy = uiState.isBackupBusy,
-                externalError = uiState.backupDialogError,
-                onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
-                onSaveToDevice = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.RequestSaveBackup(passphrase))
-                },
-                onShareFile = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.RequestShareBackup(passphrase))
-                },
-            )
+        when (val backupDialog = uiState.activeBackupDialog) {
+            BackupDialogState.CreatePassphrase -> {
+                BackupCreateSheet(
+                    isBusy = uiState.isBackupBusy,
+                    externalError = uiState.backupDialogError,
+                    onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
+                    onSaveToDevice = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.RequestSaveBackup(passphrase))
+                    },
+                    onShareFile = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.RequestShareBackup(passphrase))
+                    },
+                )
+            }
+            is BackupDialogState.RestoreFlow -> {
+                BackupRestoreSheet(
+                    fileName = backupDialog.fileName,
+                    preview = backupDialog.preview,
+                    isBusy = uiState.isBackupBusy,
+                    externalError = uiState.backupDialogError,
+                    onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
+                    onInspectWithPassphrase = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase(passphrase))
+                    },
+                    onConfirmRestore = { viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup) },
+                )
+            }
+            null -> Unit
         }
-        is BackupDialogState.RestoreFlow -> {
-            BackupRestoreSheet(
-                fileName = backupDialog.fileName,
-                preview = backupDialog.preview,
-                isBusy = uiState.isBackupBusy,
-                externalError = uiState.backupDialogError,
-                onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
-                onInspectWithPassphrase = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase(passphrase))
-                },
-                onConfirmRestore = { viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup) },
-            )
-        }
-        null -> Unit
     }
 }
 

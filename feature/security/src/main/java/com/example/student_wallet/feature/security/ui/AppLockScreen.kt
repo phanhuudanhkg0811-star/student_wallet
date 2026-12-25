@@ -2,6 +2,7 @@ package com.example.student_wallet.feature.security.ui
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -62,6 +63,7 @@ fun AppLockOverlayRoute(
     appLockManager: AppLockManager = koinInject(),
 ) {
     val state by appLockManager.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.isLocked) { /* Consume back gesture while locked */ }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
