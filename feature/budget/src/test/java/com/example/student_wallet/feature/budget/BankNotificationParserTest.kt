@@ -51,4 +51,30 @@ class BankNotificationParserTest {
         assertEquals("com trua", parse("-35.000 VND Ref SX12AB34CD SX00000000 ND: com trua")!!.note)
         assertEquals("", parse("+35.000 VND Ref SX12AB34CD")!!.note)
     }
+
+    @Test fun `mixed thousand separators rejected while consistent separators accepted`() {
+        assertNull(parse("TK giam 1,000.000 VND"))
+        assertNull(parse("TK tang 1.000,000 VND"))
+        assertEquals(1_000_000L, parse("TK giam 1,000,000 VND")!!.amount)
+        assertEquals(1_000_000L, parse("TK giam 1.000.000 VND")!!.amount)
+    }
+
+    @Test fun `combineNotificationText supplies direction from title and avoids duplication`() {
+        val combined = BankNotificationParser.combineNotificationText("Biến động giảm", "50.000 VND")!!
+        val draft = parse(combined)!!
+        assertEquals(50_000L, draft.amount)
+        assertEquals(BankDirection.EXPENSE, draft.direction)
+        assertEquals("TK giam 50.000 VND", BankNotificationParser.combineNotificationText("TK giam", "TK giam 50.000 VND"))
+        assertEquals("50.000 VND", BankNotificationParser.combineNotificationText(null, "  50.000 VND  "))
+        assertEquals("Biến động giảm", BankNotificationParser.combineNotificationText("  Biến động giảm ", "   "))
+    }
+
+    @Test fun `takeSafeChars does not split trailing emoji surrogate pair`() {
+        val emoji = "\uD83D\uDE00"
+        val text = "a".repeat(499) + emoji + "b"
+        val truncated = text.takeSafeChars(500)
+        assertEquals(499, truncated.length)
+        assertFalse(Character.isHighSurrogate(truncated.last()))
+        assertEquals("a".repeat(498) + emoji, ("a".repeat(498) + emoji + "b").takeSafeChars(500))
+    }
 }
