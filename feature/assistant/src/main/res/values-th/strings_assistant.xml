@@ -22,22 +22,6 @@
     <string name="assistant_mascot_greeting_evening_action">แนะนำเมนูสบายกระเป๋า</string>
     <string name="assistant_mascot_greeting_night_title">ยังไม่นอนเหรอ? 🌙</string>
     <string name="assistant_mascot_greeting_night_action">สรุปยอดกระเป๋าวันนี้กัน</string>
-    <string name="assistant_mascot_checkin_bought_title">เพิ่งซื้ออะไรมาหรือเปล่า? 👀</string>
-    <string name="assistant_mascot_checkin_bought_action">บอกเรามา เดี๋ยวช่วยจดให้</string>
-    <string name="assistant_mascot_checkin_wallet_ok_title">วันนี้กระเป๋าโอเคไหม? 💚</string>
-    <string name="assistant_mascot_checkin_wallet_ok_action">ถามเช็กรายจ่ายกับเราได้เลย</string>
-    <string name="assistant_mascot_checkin_meal_title">เริ่มหิวหรือยัง? 🍜</string>
-    <string name="assistant_mascot_checkin_meal_action">แนะนำเมนูพอดีงบ</string>
-    <string name="assistant_mascot_checkin_streak_title">รักษาสถิติการจดไว้นะ! 🔥</string>
-    <string name="assistant_mascot_checkin_streak_action">แชตจดไวใน 3 วิ</string>
-    <string name="assistant_mascot_checkin_plan_title">อยากจัดสมดุลงบเดือนนี้ไหม?</string>
-    <string name="assistant_mascot_checkin_plan_action">ให้เราช่วยคำนวณให้นะ ✨</string>
-    <string name="assistant_mascot_checkin_meal_now_title">ได้เวลากินข้าวแล้ว! 🍱</string>
-    <string name="assistant_mascot_checkin_meal_now_action">แนะนำเมนูอร่อยประหยัด</string>
-    <string name="assistant_mascot_checkin_bought_meal_title">กินเสร็จอย่าลืมจดนะ! ✍️</string>
-    <string name="assistant_mascot_checkin_bought_meal_action">บอกเรา เดี๋ยวบันทึกให้ทันที</string>
-    <string name="assistant_mascot_checkin_wallet_meal_title">วันนี้ใช้ไปเท่าไรแล้ว?</string>
-    <string name="assistant_mascot_checkin_wallet_meal_action">ถามเราเช็กกระเป๋าเลย</string>
     <string name="assistant_mascot_checkin_budget_tip_title">งบเดือนนี้ยังไหวอยู่ไหม?</string>
     <string name="assistant_mascot_checkin_budget_tip_action">ขอเคล็ดลับประหยัดจากเรา 🎯</string>
     <string name="assistant_mascot_checkin_budget_plan_title">ให้ช่วยแนะนำแบ่งงบไหม?</string>
@@ -62,7 +46,6 @@
     <string name="assistant_input_send_desc">ส่ง</string>
     <string name="assistant_chip_undo">เลิกทำการแก้ไข</string>
     <string name="assistant_chip_meal_suggestions">แนะนำเมนู</string>
-    <string name="assistant_chip_restart">เริ่มใหม่</string>
     <string name="assistant_suggestion_spending_this_month">รายจ่ายเดือนนี้</string>
     <string name="assistant_suggestion_compare_last_month">เทียบกับเดือนที่แล้ว</string>
     <string name="assistant_suggestion_lunch_35k">ข้าวกลางวัน 35k</string>
@@ -76,9 +59,11 @@
     <string name="assistant_message_report">รายงานคำตอบ</string>
     <string name="assistant_message_options">ตัวเลือก</string>
     <string name="assistant_source_on_device">บนเครื่อง</string>
-    <string name="assistant_source_cloud">Gemini · คำนวณบนเครื่อง</string>
+    <string name="assistant_source_cloud">Gemini</string>
+    <string name="assistant_source_cloud_and_ledger">Gemini + ข้อมูลบนเครื่อง</string>
+    <string name="assistant_source_cloud_saved">คำแนะนำ Gemini ที่บันทึกไว้</string>
     <string name="assistant_source_detail_action">ดูวิธีประมวลผลคำถาม</string>
-    <string name="assistant_source_on_device_default_detail">คำถามนี้ประมวลผลบนอุปกรณ์ของคุณโดยตรง</string>
+    <string name="assistant_source_on_device_default_detail">คำถามนี้ประมวลผลบนเครื่องโดยตรงและไม่ใช้สิทธิ์ Gemini</string>
     <string name="assistant_action_understood">เข้าใจแล้ว</string>
     <string name="assistant_thinking_cloud">Gemini กำลังวิเคราะห์…</string>
     <string name="assistant_thinking_local">กำลังตรวจสอบ…</string>
@@ -115,6 +100,7 @@
     <string name="assistant_batch_confirm_title">บันทึก %1$d รายการลงสมุด?</string>
     <string name="assistant_batch_save_all">บันทึกทั้งหมด</string>
     <string name="assistant_batch_review_again">ตรวจสอบอีกครั้ง</string>
+    <string name="assistant_draft_cancel">ยกเลิกแบบร่าง</string>
     <string name="assistant_action_collapse">ย่อ</string>
     <string name="assistant_evidence_compare_count">เทียบ %1$d รายการ</string>
     <string name="assistant_evidence_showing_count">กำลังแสดง %1$d / %2$d รายการ</string>
@@ -138,10 +124,12 @@
     <string name="assistant_action_apply">ใช้งาน</string>
 
     <!-- Dialogs & Draft Transaction Sheet -->
-    <string name="assistant_consent_title">ใช้ Gemini สำหรับคำถามซับซ้อน?</string>
-    <string name="assistant_consent_message">เมื่อต้องใช้ Gemini แอปจะส่งเฉพาะข้อความคำถามปัจจุบันเท่านั้น ประวัติแชต หมวดหมู่ และรายการของคุณยังอยู่บนเครื่อง ตัวกรองตรวจจับข้อมูลอ่อนไหวได้เพียงบางส่วน โปรดหลีกเลี่ยงการใส่เลขบัญชี เบอร์โทร หรือข้อมูลส่วนตัว</string>
-    <string name="assistant_consent_confirm">ตกลง</string>
+    <string name="assistant_consent_title">อนุญาตให้ผู้ช่วยใช้ Gemini หรือไม่</string>
+    <string name="assistant_consent_message">สำหรับคำถามปลายเปิด Gemini อาจอ่านคำถามของคุณและแนะนำสิ่งที่ลองทำได้ แอปจะซ่อนจำนวนเงิน และจะไม่ส่งทั้งประโยคเมื่อพบชื่อคน ที่อยู่ หรือเรื่องส่วนตัว Google อาจใช้เนื้อหานี้เพื่อปรับปรุงผลิตภัณฑ์\n\nหากไม่เปิดใช้ คุณยังใช้ผู้ช่วยบนเครื่องได้ตามปกติ</string>
+    <string name="assistant_consent_confirm">อนุญาตให้ใช้ Gemini</string>
     <string name="assistant_consent_decline">ใช้บนเครื่องเท่านั้น</string>
+    <string name="assistant_consent_more">ดูข้อมูลเพิ่มเติม</string>
+    <string name="assistant_consent_details">สิ่งที่ส่ง: คำถามด้วยคำพูดของคุณ หลังจากแอปตรวจสอบและแทนจำนวนเงินกับระยะเวลาด้วยป้ายเช่น [INCOME] หากประโยคอาจมีเรื่องส่วนตัว แอปจะส่งเพียงรหัสประเภทคำถามและคำทั่วไปไม่กี่คำ เมื่อคุณถามต่อ หัวข้อของคำแนะนำล่าสุดจะถูกส่งไปด้วย\n\nสิ่งที่ไม่ส่ง: จำนวนเงิน ยอดคงเหลือ รายการ บันทึก หมวดที่คุณสร้างเอง รูปภาพ และข้อความเก่า ตัวเลขคำนวณบนเครื่อง\n\nการตรวจสอบเป็นแบบอัตโนมัติและอาจพลาดได้ โปรดอย่าพิมพ์ข้อมูลที่ละเอียดอ่อน ในระดับฟรี ผู้ตรวจสอบของ Google อาจอ่านสิ่งที่ส่งได้ ฟีเจอร์นี้สำหรับผู้มีอายุ 18 ปีขึ้นไป คุณปิดสิทธิ์นี้ได้ทุกเมื่อในจัดการผู้ช่วย</string>
     <string name="assistant_draft_title_confirm">ยืนยันรายการ</string>
     <string name="assistant_draft_title_edit">แก้ไขรายการ</string>
     <string name="assistant_type_expense">จ่าย</string>
@@ -207,11 +195,37 @@
     <string name="assistant_quick_stats_cut_food_20" formatted="false">ถ้าลดค่าอาหารเดือนนี้ 20% ล่ะ?</string>
     <string name="assistant_quick_stats_plan_next_month">วางแผนเดือนถัดไป</string>
     <string name="assistant_quick_stats_cloud_usage">Gemini วันนี้ · %1$d/%2$d ครั้ง</string>
-    <string name="assistant_quick_stats_cloud_remaining">เหลือ %1$d ครั้งบนเครื่อง · รวมครั้งที่ผิดพลาด</string>
-    <string name="assistant_quick_stats_tokens_recorded">บันทึกแล้ว %1$d โทเคนวันนี้</string>
-    <string name="assistant_quick_stats_tokens_none">ยังไม่มีข้อมูลโทเคนวันนี้</string>
+    <string name="assistant_quick_stats_cloud_remaining">เหลือประมาณ %1$d ครั้ง · รวมครั้งที่ผิดพลาด</string>
+    <string name="assistant_quick_stats_cloud_reset">เริ่มนับใหม่เวลาเที่ยงคืนตามเวลาเวียดนาม</string>
     <string name="assistant_quick_stats_use_cloud_toggle">ใช้ Gemini สำหรับคำถามซับซ้อน</string>
     <string name="assistant_quick_stats_share_label_toggle">ส่งป้ายกำกับงานก่อนหน้าในเซสชันนี้</string>
     <string name="assistant_quick_stats_share_label_desc">ตัวเลือกนี้เพิ่มเฉพาะป้ายกำกับเช่น “รายจ่าย” หรือ “วางแผนงบ” ไม่ส่งข้อความเก่าหรือข้อมูลในสมุด</string>
-    <string name="assistant_quick_stats_use_cloud_desc">เมื่อเปิด คำถามซับซ้อนจะถูกส่งไปให้ Gemini ช่วยจำแนก โปรดลบข้อมูลส่วนตัวก่อนส่ง</string>
+
+    <!-- Quick chat, management and places -->
+    <string name="assistant_open_full">ขยาย</string>
+    <string name="assistant_menu">ตัวเลือกผู้ช่วย</string>
+    <string name="assistant_new_chat">แชทใหม่</string>
+    <string name="assistant_new_chat_title">ล้างแชทนี้ไหม</string>
+    <string name="assistant_new_chat_message">ฉบับร่างที่ยังไม่บันทึกจะหายไปด้วย รายการที่บันทึกแล้วยังอยู่</string>
+    <string name="assistant_new_chat_confirm">ล้าง</string>
+    <string name="assistant_new_message">ข้อความใหม่</string>
+    <string name="assistant_quick_title">ให้ช่วยอะไรดี</string>
+    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_suggestion_safe">ยังใช้ได้อีกเท่าไร</string>
+    <string name="assistant_place_scanner">เปิดหน้าสแกน</string>
+    <string name="assistant_place_receipt">สแกนใบเสร็จ</string>
+    <string name="assistant_place_qr">สแกน QR</string>
+    <string name="assistant_place_library">คลังใบเสร็จ</string>
+    <string name="assistant_place_payment">เก็บเงินด้วย QR</string>
+    <string name="assistant_place_budget">เปิดงบประมาณ</string>
+    <string name="assistant_show_figures">ดูตัวเลข</string>
+    <string name="assistant_manage_title">จัดการผู้ช่วย</string>
+    <string name="assistant_cloud_ready">พร้อมตอบคำถามยาก</string>
+    <string name="assistant_cloud_off">ปิดอยู่ ผู้ช่วยยังทำงานบนเครื่อง</string>
+    <string name="assistant_cloud_used_up">ใช้ครบแล้ววันนี้ คำถามบนเครื่องยังใช้ได้</string>
+    <string name="assistant_cloud_offline">ไม่มีเครือข่าย คำถามบนเครื่องยังใช้ได้</string>
+    <string name="assistant_cloud_not_ready">แอปนี้ยังไม่ได้เชื่อมต่อ Gemini</string>
+    <string name="assistant_manage_sent">Gemini ได้รับอะไรบ้าง</string>
+    <string name="assistant_manage_history">แชท</string>
+    <string name="assistant_manage_history_desc">อยู่ในหน่วยความจำชั่วคราวและหายไปเมื่อปิดแอป</string>
 </resources>

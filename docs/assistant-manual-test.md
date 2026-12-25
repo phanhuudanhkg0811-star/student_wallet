@@ -6,7 +6,7 @@ F14 giúp ghi thu chi, hỏi số liệu trong sổ và thử phân bổ ngân s
 
 ## 1. Test nhanh trong 3 phút
 
-1. Từ **Ví**, chạm robot xanh → **Thống kê nhanh**. Kéo xuống cuối, ghi lại số lượt đã dùng, hạn mức hôm nay, token nếu có và trạng thái **Dùng Gemini cho câu khó**. Nếu chưa từng chọn quyền, app có thể hỏi ở câu khó đầu tiên. Quay về chat.
+1. Từ **Ví**, chạm robot xanh → **Mở rộng** → menu ⋮ → **Quản lý trợ lý**, ghi lại số lượt đã dùng, hạn mức hôm nay, token nếu có và trạng thái **Dùng Gemini cho câu khó**. Nếu chưa từng chọn quyền, app có thể hỏi ở câu khó đầu tiên. Quay về chat.
 2. Gõ `Mua tủ lạnh 10tr, buffet 100k`. Kiểm tra hai dòng, hai danh mục, tổng **10.100.000 đ**, nhãn **Trên máy**.
 3. Gõ `Sửa buffet thành 150k`. Tổng phải thành **10.150.000 đ**. Chọn **Kiểm tra & lưu 2 khoản → Xem lại** để giữ sổ demo sạch. **Lưu tất cả** sẽ thay đổi sổ thật.
 4. Gõ `Tháng này ăn uống hết bao nhiêu?` rồi `Còn tháng trước thì sao?`. Danh mục vẫn là Ăn uống. Kỳ thay đổi. Kỳ trống phải báo thiếu dữ liệu tương ứng.
@@ -15,6 +15,17 @@ F14 giúp ghi thu chi, hỏi số liệu trong sổ và thử phân bổ ngân s
 7. Nếu muốn thử dịch vụ thật, bật mạng và dùng **một** câu ở mục 4, ưu tiên G01. So sánh số lượt trước và sau. Chỉ dùng dữ liệu giả.
 
 **Khi thầy hỏi vì sao nhiều câu hiện Trên máy**, có thể trả lời “Các câu phổ biến được xử lý bằng luật để dùng được khi mất mạng. Khi câu tài chính còn mơ hồ và người dùng đồng ý, Gemini đề xuất ý định theo cấu trúc JSON. App kiểm tra lại rồi tự tính bằng các giao dịch trong Room.”
+
+## Bổ sung: chat nhanh và mở màn từ trợ lý
+
+1. Mở app. Robot chào một lần. Sang tab khác rồi quay lại, robot không chào nữa.
+2. Chạm robot, chọn `Bún bò 35k, cà phê 25k`, bấm Gửi. Có hai khoản, tổng **60.000 đ**. Bấm **Mở rộng**, nháp vẫn còn.
+3. Gõ `Quét hóa đơn giúp mình`, `Quét mã QR`, `Xem lại hóa đơn`. Mỗi câu mở đúng màn. Back về đúng cuộc trò chuyện.
+4. Gõ `Tạo QR thu 150k tiền ăn tối`. Form Thu nợ có sẵn **150.000 đ** và **Tiền ăn tối**, tên người trả để trống. Chưa có mã nào được tạo cho đến khi bấm **Tạo mã VietQR**.
+5. Đặt hạn mức ở Ngân sách rồi hỏi `Hôm nay mình còn được tiêu bao nhiêu?`. Số mỗi ngày phải bằng số ở màn Ngân sách.
+6. Tắt mạng, hỏi `Làm sao để tiết kiệm hơn khi hay đi cà phê?`. Có gợi ý, nhãn **Trên máy**, nói rõ lý do.
+
+**Hạn chế đã biết:** bộ lọc riêng tư có thể bỏ sót tên người gõ thường, không dấu. Khi thử Gemini, đừng nhập tên người thật.
 
 ## 2. Đọc đúng mức độ kiểm chứng
 
@@ -167,7 +178,7 @@ Chỉ dùng mẫu giả. Tắt quyền Gemini khi thử dữ liệu nhạy cảm
 | Mã | Thử nghiệm | Kết quả cần kiểm tra | Bằng chứng |
 | --- | --- | --- | --- |
 | Q01 | Chưa chọn quyền → nhập G01 → từ chối → thử G05 | Không gọi model khi chưa đồng ý. Lần sau không hỏi lại nếu lựa chọn đã lưu. Vẫn có thể chọn danh mục thủ công. | UT |
-| Q02 | Cho phép tại hộp thoại rồi gửi câu khó. Tắt lại trong Thống kê nhanh | Lần đồng ý tiếp tục xử lý câu đang chờ. Sau khi tắt, câu khó mới không dùng Gemini. | UT cho hộp thoại, CẦN THỬ công tắc |
+| Q02 | Cho phép tại hộp thoại rồi gửi câu khó. Tắt lại trong Quản lý trợ lý | Lần đồng ý tiếp tục xử lý câu đang chờ. Sau khi tắt, câu khó mới không dùng Gemini. | UT cho hộp thoại, CẦN THỬ công tắc |
 | Q03 | Tắt cả Wi-Fi và dữ liệu di động rồi thử N02 và G01 | N02 hoạt động. Nếu cloud được phép, G01 có thể báo ngoại tuyến và giữ nháp. Không tăng bộ đếm do mất mạng trước khi giữ lượt. Khôi phục mạng sau thử. | AVD 2.0 cho N02, UT cho offline |
 | Q04 | Lỗi lưu đồng ý hoặc lịch sử quota không đọc được | Không gửi câu lên model, tránh kẹt trạng thái chờ. | UT |
 | Q05 | Gửi lại câu giống hệt ngay lập tức, rồi kiểm tra biến thể hoa thường và khoảng trắng bằng test quota | Bỏ qua lần bấm lặp nhanh. Không giữ thêm lượt cloud trong khoảng chặn lặp. | UT |

@@ -170,4 +170,17 @@ class RuleBasedIntentParserTest {
         assertTrue(r.confidence <= 0.3f)
         assertTrue(parse("").intent is AssistantIntent.Unknown)
     }
+
+    @Test
+    fun `who pays decides between income and expense`() {
+        for (text in listOf("Công ty vừa trả lương cho mình 5 triệu đồng", "Huy trả tui 120k", "quán trả lương 3 triệu", "Lan chuyển lại mình 50k", "Ghi thu 5.000.000đ tiền lương"))
+            assertEquals(text, TransactionType.INCOME, add(text).type)
+        for (text in listOf("trả lương cho nhân viên 5 triệu", "Mình trả An 50k", "trả tiền cơm 40k", "gửi mẹ 1tr", "gửi tiền về cho mẹ 1 triệu", "hôm qua trả 90k tiền điện"))
+            assertEquals(text, TransactionType.EXPENSE, add(text).type)
+    }
+
+    @Test
+    fun `advice or a bare question mark is not confidently a total`() {
+        for (text in listOf("Mình nên chi cho nhóm nào trước, xem sổ giúp", "Tiền ra có đang đổi hướng không?")) assertTrue(text, parse(text).confidence < 0.75f)
+    }
 }

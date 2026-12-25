@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.student_wallet.feature.assistant.AssistantHost
 import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.ui.components.FloatingDancingMascot
 import com.example.student_wallet.feature.assistant.ui.components.MascotPose
@@ -69,6 +70,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
 
+/** Enough to look alive after it appears without keeping the screen drawing. */
+private const val RESTING_BLINKS = 6
 private const val BUDGET_ALERT_CHANNEL = "budget_threshold_alerts"
 private data class BudgetNotice(val key: String, val message: String?)
 private data class LauncherBubble(
@@ -78,6 +81,10 @@ private data class LauncherBubble(
     val isAlert: Boolean = false,
 )
 
+/**
+ * The robot over the wallet. It greets once when the user comes back to the app, points out a budget alert, and otherwise
+ * stands still. A tap opens a small chat over the current screen; [onOpenAssistant] leads to the full one with the same chat.
+ */
 @Composable
 fun AssistantLauncher(
     visible: Boolean,
@@ -87,56 +94,51 @@ fun AssistantLauncher(
     onOpenAssistant: () -> Unit,
     onOpenMealSuggestions: () -> Unit,
     onOpenBudget: () -> Unit,
+    host: AssistantHost = AssistantHost(),
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val notifications = remember(context) { context.getSystemService(NotificationManager::class.java) }
     var inForeground by remember { mutableStateOf(false) }
     var session by remember { mutableIntStateOf(0) }
-    var greetedSession by remember { mutableIntStateOf(-1) }
+    // Saveable, so turning the phone or coming back from another tab does not greet a second time.
+    var greeted by rememberSaveable { mutableStateOf(false) }
+    var tippedSession by rememberSaveable { mutableIntStateOf(-1) }
     var activePrompt by remember { mutableStateOf<MascotPrompt?>(null) }
-    var checkInCounter by rememberSaveable { mutableIntStateOf(0) }
     var latestNotice by remember { mutableStateOf<BudgetNotice?>(null) }
     var openedNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var nudgedNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    var quickChat by rememberSaveable { mutableStateOf(false) }
     val motionEnabled = rememberAssistantMotionEnabled(inForeground && visible)
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         session++
         inForeground = true
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { inForeground = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        inForeground = false
+        // A rotation stops the screen as well, but it is not leaving the app.
+        if (context.findActivity()?.isChangingConfigurations != true) greeted = false
+    }
 
-    // Initial greeting + periodic friendly check-ins while the mascot is visible in foreground.
-    LaunchedEffect(inForeground, visible, isHome, isBudgetOpen, session) {
-        if (!inForeground || !visible) {
-            activePrompt = null
-            return@LaunchedEffect
+    LaunchedEffect(inForeground, visible, isHome, isBudgetOpen) {
+        activePrompt = null
+        if (!inForeground || !visible) return@LaunchedEffect
+        val prompt = when {
+            isHome && !greeted -> {
+                greeted = true
+                MascotCheckInPrompts.greetingForHour(hour = LocalTime.now().hour, isFirstWalletVisit = isFirstWalletVisit, session = session)
+            }
+            isBudgetOpen && tippedSession != session -> {
+                tippedSession = session
+                MascotCheckInPrompts.budgetTip(session)
+            }
+            else -> return@LaunchedEffect
         }
         try {
-            if (isHome && greetedSession != session) {
-                greetedSession = session
-                delay(650)
-                activePrompt = MascotCheckInPrompts.greetingForHour(
-                    hour = LocalTime.now().hour,
-                    isFirstWalletVisit = isFirstWalletVisit,
-                    session = session,
-                )
-                delay(4_600)
-                activePrompt = null
-            }
-
-            while (isActive) {
-                delay(14_000)
-                val step = checkInCounter++
-                activePrompt = MascotCheckInPrompts.nextCheckIn(
-                    step = step,
-                    isBudgetOpen = isBudgetOpen,
-                    hour = LocalTime.now().hour,
-                )
-                delay(5_200)
-                activePrompt = null
-            }
+            delay(650)
+            activePrompt = prompt
+            delay(4_600)
         } finally {
             activePrompt = null
         }
@@ -161,18 +163,23 @@ fun AssistantLauncher(
         }
     }
 
+    // Leaving for another screen or locking the app takes the sheet along.
     if (!visible) return
 
-    val notice = latestNotice?.takeIf { inForeground && !isBudgetOpen && it.key != openedNotice }
-    val shownPrompt = if (notice == null && inForeground) activePrompt else null
-    // Only update cueKey on a new non-null notice/prompt so hiding the bubble never snaps a dance mid-hop.
-    var activeCueKey by remember { mutableStateOf<String?>(null) }
-    val incomingCueKey = notice?.key ?: shownPrompt?.key
-    LaunchedEffect(incomingCueKey) {
-        if (incomingCueKey != null) {
-            activeCueKey = incomingCueKey
-        }
+    if (quickChat) {
+        QuickChatSheet(
+            host = host,
+            onExpand = {
+                quickChat = false
+                onOpenAssistant()
+            },
+            onDismiss = { quickChat = false },
+        )
     }
+
+    val notice = latestNotice?.takeIf { inForeground && !isBudgetOpen && it.key != openedNotice }
+    val shownPrompt = if (notice == null && inForeground && !quickChat) activePrompt else null
+    val cue = notice?.key ?: shownPrompt?.key
 
     var pose by remember { mutableStateOf(MascotPose.IDLE) }
     val jumpDp = remember { Animatable(0f) }
@@ -181,84 +188,19 @@ fun AssistantLauncher(
     val squashFactor = remember { Animatable(0f) }
     val sparkleProgress = remember { Animatable(0f) }
 
-    // Continuous lively dance, hop, wave, and idle groove choreography.
-    LaunchedEffect(motionEnabled, activeCueKey, session) {
+    // One wave when there is something to say, then a few blinks, then rest. Nothing runs while it is out of sight.
+    LaunchedEffect(motionEnabled, cue != null, notice?.key) {
         pose = MascotPose.IDLE
-        jumpDp.snapTo(0f)
-        swayDp.snapTo(0f)
-        tiltDeg.snapTo(0f)
-        squashFactor.snapTo(0f)
-        sparkleProgress.snapTo(0f)
+        for (value in listOf(jumpDp, swayDp, tiltDeg, squashFactor, sparkleProgress)) value.snapTo(0f)
         if (!motionEnabled) return@LaunchedEffect
-
-        // 1. Attention bounce when a new budget alert pops up
-        if (notice != null && notice.key != nudgedNotice) {
-            nudgedNotice = notice.key
-            playWaveHop(
-                setPose = { pose = it },
-                jumpDp = jumpDp,
-                swayDp = swayDp,
-                tiltDeg = tiltDeg,
-                squashFactor = squashFactor,
-                sparkleProgress = sparkleProgress,
-            )
-        } else if (shownPrompt != null) {
-            // 2. Cheerful wave + mini dance whenever asking/checking in on the user
-            playWaveHop(
-                setPose = { pose = it },
-                jumpDp = jumpDp,
-                swayDp = swayDp,
-                tiltDeg = tiltDeg,
-                squashFactor = squashFactor,
-                sparkleProgress = sparkleProgress,
-            )
-        }
-
-        // 3. Continuous alternating routines so the mascot always feels alive
-        var routine = 0
-        while (isActive) {
-            // Soft floating breath + natural blink between dance moves
-            playGentleGroove(
-                setPose = { pose = it },
-                jumpDp = jumpDp,
-                tiltDeg = tiltDeg,
-                squashFactor = squashFactor,
-            )
-            delay(950)
-
-            when (routine % 4) {
-                0 -> playHappyDance(
-                    setPose = { pose = it },
-                    jumpDp = jumpDp,
-                    swayDp = swayDp,
-                    tiltDeg = tiltDeg,
-                    squashFactor = squashFactor,
-                    sparkleProgress = sparkleProgress,
-                )
-                1 -> playDoubleHop(
-                    setPose = { pose = it },
-                    jumpDp = jumpDp,
-                    tiltDeg = tiltDeg,
-                    squashFactor = squashFactor,
-                    sparkleProgress = sparkleProgress,
-                )
-                2 -> playCuriousPeek(
-                    setPose = { pose = it },
-                    jumpDp = jumpDp,
-                    swayDp = swayDp,
-                    tiltDeg = tiltDeg,
-                )
-                else -> playWaveHop(
-                    setPose = { pose = it },
-                    jumpDp = jumpDp,
-                    swayDp = swayDp,
-                    tiltDeg = tiltDeg,
-                    squashFactor = squashFactor,
-                    sparkleProgress = sparkleProgress,
-                )
-            }
-            routine++
-            delay(1_150)
+        val fresh = notice != null && notice.key != nudgedNotice
+        if (fresh) nudgedNotice = notice.key
+        if (fresh || shownPrompt != null) playWaveHop({ pose = it }, jumpDp, swayDp, tiltDeg, squashFactor, sparkleProgress)
+        repeat(RESTING_BLINKS) {
+            delay(5_000)
+            pose = MascotPose.BLINK
+            delay(140)
+            pose = MascotPose.IDLE
         }
     }
 
@@ -291,7 +233,7 @@ fun AssistantLauncher(
             activePrompt = null
             when (targetAction) {
                 MascotPromptAction.OPEN_MEAL_SUGGESTIONS -> onOpenMealSuggestions()
-                MascotPromptAction.OPEN_ASSISTANT -> onOpenAssistant()
+                MascotPromptAction.OPEN_ASSISTANT -> quickChat = true
             }
         }
     }
@@ -351,7 +293,7 @@ fun AssistantLauncher(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         activePrompt = null
-                        onOpenAssistant()
+                        quickChat = true
                     },
                 ),
             contentAlignment = Alignment.BottomCenter,
@@ -368,162 +310,6 @@ fun AssistantLauncher(
                 spriteSize = 66.dp,
             )
         }
-    }
-}
-
-private suspend fun playGentleGroove(
-    setPose: (MascotPose) -> Unit,
-    jumpDp: Animatable<Float, *>,
-    tiltDeg: Animatable<Float, *>,
-    squashFactor: Animatable<Float, *>,
-) = coroutineScope {
-    launch { jumpDp.animateTo(3.2f, tween(520, easing = FastOutSlowInEasing)) }
-    launch { tiltDeg.animateTo(3.5f, tween(520, easing = FastOutSlowInEasing)) }
-    launch { squashFactor.animateTo(-0.22f, tween(520, easing = FastOutSlowInEasing)) }
-    delay(540)
-    setPose(MascotPose.BLINK)
-    delay(135)
-    setPose(MascotPose.IDLE)
-    launch { jumpDp.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
-    launch { tiltDeg.animateTo(-2.5f, tween(520, easing = FastOutSlowInEasing)) }
-    launch { squashFactor.animateTo(0.18f, tween(520, easing = FastOutSlowInEasing)) }
-    delay(540)
-    launch { tiltDeg.animateTo(0f, tween(240)) }
-    launch { squashFactor.animateTo(0f, tween(240)) }
-}
-
-private suspend fun playHappyDance(
-    setPose: (MascotPose) -> Unit,
-    jumpDp: Animatable<Float, *>,
-    swayDp: Animatable<Float, *>,
-    tiltDeg: Animatable<Float, *>,
-    squashFactor: Animatable<Float, *>,
-    sparkleProgress: Animatable<Float, *>,
-) = coroutineScope {
-    val sparkleJob = launch {
-        sparkleProgress.snapTo(0f)
-        sparkleProgress.animateTo(1f, tween(1_250, easing = FastOutSlowInEasing))
-        sparkleProgress.snapTo(0f)
-    }
-
-    // Beat 1: squash -> sway-hop left with WAVE
-    squashFactor.animateTo(0.85f, tween(110))
-    setPose(MascotPose.WAVE)
-    coroutineScope {
-        launch { squashFactor.animateTo(-0.55f, tween(180)) }
-        launch { jumpDp.animateTo(8.5f, tween(180, easing = FastOutSlowInEasing)) }
-        launch { swayDp.animateTo(-5f, tween(180, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(-12f, tween(180, easing = FastOutSlowInEasing)) }
-    }
-    coroutineScope {
-        launch { jumpDp.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
-        launch { squashFactor.animateTo(0.75f, tween(160)) }
-        launch { swayDp.animateTo(0f, tween(160)) }
-    }
-
-    // Beat 2: sway-hop right with happy ^_^ eyes
-    setPose(MascotPose.BLINK)
-    coroutineScope {
-        launch { squashFactor.animateTo(-0.55f, tween(180)) }
-        launch { jumpDp.animateTo(9.5f, tween(180, easing = FastOutSlowInEasing)) }
-        launch { swayDp.animateTo(5f, tween(180, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(12f, tween(180, easing = FastOutSlowInEasing)) }
-    }
-    coroutineScope {
-        launch { jumpDp.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
-        launch { squashFactor.animateTo(0.70f, tween(160)) }
-        launch { swayDp.animateTo(0f, tween(160)) }
-    }
-
-    // Beat 3: playful mini-hop left -> settle center
-    setPose(MascotPose.WAVE)
-    coroutineScope {
-        launch { squashFactor.animateTo(-0.35f, tween(160)) }
-        launch { jumpDp.animateTo(6f, tween(160, easing = FastOutSlowInEasing)) }
-        launch { swayDp.animateTo(-3f, tween(160)) }
-        launch { tiltDeg.animateTo(-8f, tween(160)) }
-    }
-    coroutineScope {
-        launch { jumpDp.animateTo(0f, spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium)) }
-        launch { swayDp.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)) }
-        launch { tiltDeg.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)) }
-        launch { squashFactor.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)) }
-    }
-    setPose(MascotPose.IDLE)
-    sparkleJob.join()
-}
-
-private suspend fun playDoubleHop(
-    setPose: (MascotPose) -> Unit,
-    jumpDp: Animatable<Float, *>,
-    tiltDeg: Animatable<Float, *>,
-    squashFactor: Animatable<Float, *>,
-    sparkleProgress: Animatable<Float, *>,
-) = coroutineScope {
-    val sparkleJob = launch {
-        sparkleProgress.snapTo(0f)
-        sparkleProgress.animateTo(1f, tween(920, easing = FastOutSlowInEasing))
-        sparkleProgress.snapTo(0f)
-    }
-
-    // Hop 1: big joyful leap
-    squashFactor.animateTo(0.95f, tween(110))
-    setPose(MascotPose.BLINK)
-    coroutineScope {
-        launch { squashFactor.animateTo(-0.75f, tween(190)) }
-        launch { jumpDp.animateTo(13.5f, tween(190, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(6f, tween(190)) }
-    }
-    coroutineScope {
-        launch { jumpDp.animateTo(0f, tween(175, easing = FastOutSlowInEasing)) }
-        launch { squashFactor.animateTo(0.85f, tween(175)) }
-        launch { tiltDeg.animateTo(-4f, tween(175)) }
-    }
-
-    // Hop 2: follow-up wave hop
-    setPose(MascotPose.WAVE)
-    coroutineScope {
-        launch { squashFactor.animateTo(-0.45f, tween(160)) }
-        launch { jumpDp.animateTo(8.5f, tween(160, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(9f, tween(160)) }
-    }
-    coroutineScope {
-        launch { jumpDp.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
-        launch { squashFactor.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)) }
-        launch { tiltDeg.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)) }
-    }
-    setPose(MascotPose.IDLE)
-    sparkleJob.join()
-}
-
-private suspend fun playCuriousPeek(
-    setPose: (MascotPose) -> Unit,
-    jumpDp: Animatable<Float, *>,
-    swayDp: Animatable<Float, *>,
-    tiltDeg: Animatable<Float, *>,
-) = coroutineScope {
-    coroutineScope {
-        launch { swayDp.animateTo(-3.5f, tween(280, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(-9f, tween(280, easing = FastOutSlowInEasing)) }
-        launch { jumpDp.animateTo(2.5f, tween(280)) }
-    }
-    delay(260)
-    setPose(MascotPose.BLINK)
-    delay(120)
-    setPose(MascotPose.IDLE)
-    delay(110)
-    setPose(MascotPose.BLINK)
-    delay(120)
-    setPose(MascotPose.IDLE)
-    coroutineScope {
-        launch { swayDp.animateTo(3.5f, tween(340, easing = FastOutSlowInEasing)) }
-        launch { tiltDeg.animateTo(8f, tween(340, easing = FastOutSlowInEasing)) }
-    }
-    delay(260)
-    coroutineScope {
-        launch { swayDp.animateTo(0f, tween(260)) }
-        launch { tiltDeg.animateTo(0f, tween(260)) }
-        launch { jumpDp.animateTo(0f, tween(260)) }
     }
 }
 
@@ -571,12 +357,7 @@ private suspend fun playWaveHop(
 
 @Composable
 private fun localizedMascotPrompt(prompt: MascotPrompt): Pair<String, String> {
-    val baseKey = if (prompt.key.startsWith("checkin_")) {
-        prompt.key.substringBeforeLast('_')
-    } else {
-        prompt.key
-    }
-    return when (baseKey) {
+    return when (prompt.key) {
         "greeting_first_visit" -> stringResource(R.string.assistant_mascot_greeting_first_visit_title) to
             stringResource(R.string.assistant_mascot_greeting_first_visit_action)
         "greeting_morning" -> stringResource(R.string.assistant_mascot_greeting_morning_title) to
@@ -589,22 +370,6 @@ private fun localizedMascotPrompt(prompt: MascotPrompt): Pair<String, String> {
             stringResource(R.string.assistant_mascot_greeting_evening_action)
         "greeting_night" -> stringResource(R.string.assistant_mascot_greeting_night_title) to
             stringResource(R.string.assistant_mascot_greeting_night_action)
-        "checkin_bought" -> stringResource(R.string.assistant_mascot_checkin_bought_title) to
-            stringResource(R.string.assistant_mascot_checkin_bought_action)
-        "checkin_wallet_ok" -> stringResource(R.string.assistant_mascot_checkin_wallet_ok_title) to
-            stringResource(R.string.assistant_mascot_checkin_wallet_ok_action)
-        "checkin_meal" -> stringResource(R.string.assistant_mascot_checkin_meal_title) to
-            stringResource(R.string.assistant_mascot_checkin_meal_action)
-        "checkin_streak" -> stringResource(R.string.assistant_mascot_checkin_streak_title) to
-            stringResource(R.string.assistant_mascot_checkin_streak_action)
-        "checkin_plan" -> stringResource(R.string.assistant_mascot_checkin_plan_title) to
-            stringResource(R.string.assistant_mascot_checkin_plan_action)
-        "checkin_meal_now" -> stringResource(R.string.assistant_mascot_checkin_meal_now_title) to
-            stringResource(R.string.assistant_mascot_checkin_meal_now_action)
-        "checkin_bought_meal" -> stringResource(R.string.assistant_mascot_checkin_bought_meal_title) to
-            stringResource(R.string.assistant_mascot_checkin_bought_meal_action)
-        "checkin_wallet_meal" -> stringResource(R.string.assistant_mascot_checkin_wallet_meal_title) to
-            stringResource(R.string.assistant_mascot_checkin_wallet_meal_action)
         "checkin_budget_tip" -> stringResource(R.string.assistant_mascot_checkin_budget_tip_title) to
             stringResource(R.string.assistant_mascot_checkin_budget_tip_action)
         "checkin_budget_plan" -> stringResource(R.string.assistant_mascot_checkin_budget_plan_title) to

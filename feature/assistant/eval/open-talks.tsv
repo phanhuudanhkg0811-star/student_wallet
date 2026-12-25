@@ -1,0 +1,57 @@
+id	expected	said
+A.1	CLOUD	Bạn nghĩ tôi đang tiêu quá tay không?
+A.2	CLOUD	Vậy khoản nào nên giảm trước?
+A.3	LOCAL:360.000	Nếu giảm nó 20%?
+A.4	LOCAL:1.120.000	Thế còn tháng trước?
+A.5	DRAFT:1	Thôi ghi giúp bún bò 35k
+A.6	LOCAL	Hủy nháp đi
+B.1	LOCAL:4.200.000	Chi tiêu tháng này
+B.2	CLOUD	Vì sao mình cứ hết tiền sớm vậy?
+B.3	LOCAL:1.800.000	Tháng này ăn uống hết bao nhiêu?
+B.4	LOCAL:180.000	Bớt 10% thì sao?
+C.1	LOCAL	Muốn mua laptop mà vẫn đủ tiền đi chơi, làm sao giờ?
+C.2	LOCAL	12 triệu
+C.3	LOCAL	chưa có gì
+C.4	LOCAL:2.000.000	6 tháng
+C.5	LOCAL:1.500.000	8 tháng thì sao?
+C.6	LOCAL	dừng mục tiêu
+D.1	DRAFT:2	bún bò 35k, cà phê 20k
+D.2	CLOUD:DRAFT:2	Mình có đang tiêu hoang quá không?
+D.3	DRAFT:1	bỏ cà phê
+D.4	LOCAL	hủy nháp
+E.1	CLOUD	Làm sao để dành tiền mà vẫn thoải mái?
+E.2	LOCAL:600.000	Tháng này giải trí bao nhiêu?
+E.3	LOCAL:700.000	Còn tháng trước?
+F.1	CLOUD	Có khoản nào âm thầm ngốn tiền mình không?
+F.2	LOCAL	Khoản Ăn uống lớn nhất tháng này
+F.3	LOCAL:180.000	Nếu giảm 10%?
+F.4	CLOUD	Có cách nào giảm mà vẫn ăn ngon không?
+G.1	LOCAL:1.500.000	Tháng này tiền trọ bao nhiêu?
+G.2	CLOUD	Tiền trọ cố định rồi thì nên tiết kiệm ở đâu?
+G.3	LOCAL	Dự báo cuối tháng
+H.1	CLOUD	Nhận xét cách tiêu tiền của mình đi
+H.2	LOCAL	Cảm ơn nha
+H.3	LOCAL:800.000	Tháng này thu trừ chi còn bao nhiêu?
+I.1	DRAFT:1	trà sữa 45k
+I.2	DRAFT:1	sửa thành 40k
+I.3	CLOUD:DRAFT:1	Mình hay mua linh tinh, làm sao bớt?
+I.4	DRAFT:1	hoàn tác
+I.5	LOCAL	hủy nháp
+K.1	CLOUD	Tháng tới nên chia tiền thế nào?
+K.2	LOCAL	Lập kế hoạch tháng tới
+K.3	LOCAL	Hủy
+L.1	CLOUD	Vì sao thu nhập vẫn vậy mà không còn dư?
+L.2	LOCAL	Nhóm nào tăng nhiều nhất?
+L.3	LOCAL	Còn nhóm nào giảm nhiều nhất?
+N.1	LOCAL:1.800.000	Tiền mình bay đi đâu hết rồi?
+N.2	LOCAL:900.000	Giảm nó một nửa thì được bao nhiêu?
+O.1	LOCAL:4.200.000	Tháng này tiêu bao nhiêu?
+O.2	CLOUD	Vậy có nhiều quá không?
+O.3	LOCAL:1.500.000	Còn tiền trọ thì sao?
+R.1	CLOUD	Tôi nên giảm tiền ăn hay giải trí trước?
+R.2	LOCAL	Ý mình là tháng này tiêu nhiều nhất vào gì
+R.3	DRAFT:1	vừa đổ xăng 50k
+R.4	LOCAL	hủy nháp
+U.1	CLOUD	Mình có tiêu quá nhiều không?
+U.2	LOCAL	bắt đầu lại
+U.3	LOCAL	Nếu giảm nó 20%?

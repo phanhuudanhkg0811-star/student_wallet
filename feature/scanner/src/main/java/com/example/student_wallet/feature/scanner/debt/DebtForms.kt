@@ -57,6 +57,12 @@ object DebtForms {
     fun parseAmount(amountText: String): Long? =
         amountText.takeIf { text -> text.all { it in '0'..'9' } }?.toLongOrNull()?.takeIf { it in 1..VietQrBuilder.MAX_AMOUNT }
 
+    /** A new request with what another screen already knows. Null when nothing of it can be used. */
+    fun prefill(amount: String?, content: String?): RequestForm? = RequestForm(
+        amountText = amount?.takeIf { it.isNotEmpty() }?.let(::parseAmount)?.toString().orEmpty(),
+        content = content.orEmpty().filterNot(Char::isISOControl).trim().take(MAX_CONTENT_INPUT_LENGTH).trim(),
+    ).takeIf { it != RequestForm() }
+
     /** The transfer content exactly as it is written into the QR code. */
     fun qrContent(content: String): String =
         VietnameseText.toQrSafeText(content, VietQrBuilder.MAX_CONTENT_LENGTH)

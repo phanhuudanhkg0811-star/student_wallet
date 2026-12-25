@@ -5,7 +5,12 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.DateRange
+import com.example.student_wallet.feature.assistant.domain.Fact
+import com.example.student_wallet.feature.assistant.domain.FactUnit
+import com.example.student_wallet.feature.assistant.domain.FinanceTools
+import com.example.student_wallet.feature.assistant.domain.Metric
 import com.example.student_wallet.feature.assistant.domain.Period
+import com.example.student_wallet.feature.assistant.domain.comparedRanges
 import com.example.student_wallet.feature.assistant.domain.label
 import com.example.student_wallet.feature.assistant.domain.toDateRange
 import java.text.Normalizer
@@ -36,11 +41,15 @@ class LocalAnswerEngine : AnswerEngine {
             is AssistantIntent.SpendingQuery -> ctx.spending(intent)
             is AssistantIntent.TopCategories -> ctx.topCategories(intent)
             is AssistantIntent.ComparePeriods -> ctx.compare(intent)
+            is AssistantIntent.TopTransactions -> ctx.topTransactions(intent)
+            is AssistantIntent.CountTransactions -> ctx.count(intent)
+            is AssistantIntent.TopChange -> ctx.topChange(intent)
+            AssistantIntent.ForecastTop -> ctx.forecastTop()
             is AssistantIntent.RecentTransactions -> ctx.recent(intent)
             is AssistantIntent.AddTransaction -> ctx.draft(intent)
             AssistantIntent.Help -> AssistantAnswer(HELP_TEXT)
-            is com.example.student_wallet.feature.assistant.domain.GuidedRequest, is AssistantIntent.Report, AssistantIntent.PlanBudget,
-            is AssistantIntent.Unknown -> AssistantAnswer(UNKNOWN_TEXT)
+            is com.example.student_wallet.feature.assistant.domain.GuidedRequest, is com.example.student_wallet.feature.assistant.domain.AdvicePlan, is AssistantIntent.Report, AssistantIntent.PlanBudget,
+            is AssistantIntent.Unknown -> AssistantAnswer(UNKNOWN_TEXT, status = ReplyStatus.NOT_UNDERSTOOD)
         }
     }
 
@@ -52,7 +61,10 @@ class LocalAnswerEngine : AnswerEngine {
         val money: (Long) -> String,
     ) {
         fun inPeriod(period: Period, type: TransactionType, categoryName: String?): List<Transaction> {
-            val range = period.toDateRange(now, zoneId)
+            return inRange(period.toDateRange(now, zoneId), type, categoryName)
+        }
+
+        fun inRange(range: DateRange, type: TransactionType, categoryName: String?): List<Transaction> {
             val key = categoryName?.takeIf { it.isNotBlank() }?.let(::normalize)
             return transactions.filter {
                 it.type == type &&
@@ -83,9 +95,10 @@ class LocalAnswerEngine : AnswerEngine {
                     return AssistantAnswer(
                         "${label.capitalized()} bạn chưa ghi khoản $expense nào.",
                         if (canRecordToday) listOf(AnswerCard.RecordFirstExpense(category)) else emptyList(),
+                        ReplyStatus.NO_DATA,
                     )
                 }
-                return AssistantAnswer("${label.capitalized()} bạn chưa có khoản $verb nào$forCategory.")
+                return AssistantAnswer("${label.capitalized()} bạn chưa có khoản $verb nào$forCategory.", status = ReplyStatus.NO_DATA)
             }
             val total = items.sumOf { it.amount }
             val text = "${label.capitalized()} bạn đã $verb ${money(total)}$forCategory (${items.size} giao dịch)."
@@ -95,50 +108,145 @@ class LocalAnswerEngine : AnswerEngine {
             if (category == null) {
                 cards += AnswerCard.CategoryBreakdown(title = "Theo danh mục", items = breakdown(items, limit = 5))
             }
-            return AssistantAnswer(text, cards)
+            return AssistantAnswer(text, cards, facts = listOf(Fact("total", total), Fact("count", items.size.toLong(), FactUnit.COUNT)))
         }
 
         fun topCategories(intent: AssistantIntent.TopCategories): AssistantAnswer {
             val items = inPeriod(intent.period, TransactionType.EXPENSE, null)
             val label = intent.period.label()
-            if (items.isEmpty()) {
-                return AssistantAnswer("${label.capitalized()} bạn chưa có khoản chi nào.")
-            }
+            if (items.isEmpty()) return nothing("${label.capitalized()} bạn chưa có khoản chi nào.")
             val shares = breakdown(items, limit = intent.limit.coerceAtLeast(1))
             val top = shares.first()
-            val text = "${label.capitalized()} bạn chi nhiều nhất cho ${top.emoji} ${top.name}: " +
+            val tied = FinanceTools.leaders(breakdown(items, limit = Int.MAX_VALUE)) { it.amount }
+            val alone = if (intent.tieAsked && tied.size == 1) "Không có nhóm nào đồng hạng. " else ""
+            val text = if (tied.size > 1) {
+                "${label.capitalized()} ${tied.joinToString(" và ") { it.name }} đồng hạng chi nhiều nhất, mỗi nhóm ${money(top.amount)}."
+            } else "${label.capitalized()} bạn chi nhiều nhất cho ${top.emoji} ${top.name}: " +
                 "${money(top.amount)} (${percent(top.ratio * 100.0)}% tổng chi)."
             return AssistantAnswer(
-                text,
-                listOf(AnswerCard.CategoryBreakdown(title = "Chi nhiều nhất $label", items = shares)),
+                assumption(intent.assumedPeriod, label) + alone + text,
+                // Every group in a tie is shown, even when that is more than the number asked for.
+                listOf(AnswerCard.CategoryBreakdown(title = "Chi nhiều nhất $label", items = breakdown(items, limit = maxOf(shares.size, tied.size)))),
+                facts = listOf(Fact("top_category", top.amount), Fact("tied", tied.size.toLong(), FactUnit.COUNT)),
+            )
+        }
+
+        private fun assumption(assumed: Boolean, label: String) = if (assumed) "Bạn chưa nêu kỳ nên mình tạm xét $label. " else ""
+
+        private fun nothing(text: String) = AssistantAnswer(text, status = ReplyStatus.NO_DATA)
+
+        fun topTransactions(intent: AssistantIntent.TopTransactions): AssistantAnswer {
+            val label = intent.period.label()
+            val verb = verbOf(intent.type)
+            val scope = intent.categoryName?.let { " ${displayCategory(it, intent.type)}" }.orEmpty()
+            val items = inPeriod(intent.period, intent.type, intent.categoryName)
+                .sortedWith(compareByDescending<Transaction> { it.amount }.thenByDescending { it.timestampEpochMillis })
+            val top = items.firstOrNull() ?: return nothing("${label.capitalized()} bạn chưa có khoản $verb$scope nào.")
+            val tied = FinanceTools.leaders(items) { it.amount }
+            val shown = items.take(maxOf(intent.limit, tied.size).coerceIn(1, 10))
+            val date = Instant.ofEpochMilli(top.timestampEpochMillis).atZone(zoneId).toLocalDate()
+            val text = when {
+                tied.size > 1 -> "${label.capitalized()} có ${tied.size} khoản $verb$scope cùng lớn nhất, mỗi khoản ${money(top.amount)}."
+                else -> "Khoản $verb$scope lớn nhất $label là ${top.note.ifBlank { top.categoryName }}: ${money(top.amount)}, " +
+                    "ngày ${date.dayOfMonth}/${date.monthValue}."
+            }
+            return AssistantAnswer(assumption(intent.assumedPeriod, label) + text,
+                listOf(AnswerCard.TransactionList("Khoản $verb$scope lớn nhất $label", shown)), facts = listOf(Fact("largest", top.amount)))
+        }
+
+        fun count(intent: AssistantIntent.CountTransactions): AssistantAnswer {
+            val label = intent.period.label()
+            val verb = verbOf(intent.type)
+            val category = intent.categoryName?.let { displayCategory(it, intent.type) }
+            val items = inPeriod(intent.period, intent.type, intent.categoryName)
+            if (items.isEmpty()) return nothing("${label.capitalized()} bạn chưa ghi khoản ${category ?: verb} nào.")
+            val total = items.sumOf { it.amount }
+            return AssistantAnswer(
+                "${label.capitalized()} có ${items.size} giao dịch ${category ?: verb}, tổng ${money(total)}.",
+                listOf(AnswerCard.Summary(total, category ?: "Tổng $verb", label.capitalized(), items.size)),
+                facts = listOf(Fact("count", items.size.toLong(), FactUnit.COUNT), Fact("total", total)),
+            )
+        }
+
+        fun topChange(intent: AssistantIntent.TopChange): AssistantAnswer {
+            val ranges = comparedRanges(intent.current, now, zoneId, intent.throughDay)
+            fun totals(range: DateRange) = breakdown(inRange(range, TransactionType.EXPENSE, null), Int.MAX_VALUE).associate { it.name to it.amount }
+            val current = totals(ranges.current)
+            val previous = totals(ranges.previous)
+            val label = intent.current.label()
+            val (before, window) = when (intent.current) {
+                Period.ThisWeek -> "tuần trước" to "${ranges.days} ngày đầu tuần"
+                Period.Today -> "hôm qua" to "cả ngày"
+                else -> "tháng trước" to "${ranges.days} ngày đầu tháng"
+            }
+            if (current.isEmpty() && previous.isEmpty()) return nothing("Cả $label và $before bạn đều chưa có khoản chi nào để so sánh.")
+            if (previous.isEmpty()) return nothing("${before.capitalized()} chưa có dữ liệu cùng kỳ để so sánh. ${label.capitalized()} bạn đã chi ${money(current.values.sum())}.")
+            val changes = (current.keys + previous.keys).map { it to FinanceTools.Change(previous[it] ?: 0L, current[it] ?: 0L).delta }
+                .filter { if (intent.increase) it.second > 0 else it.second < 0 }
+                .sortedWith(compareByDescending<Pair<String, Long>> { abs(it.second) }.thenBy { it.first })
+            val word = if (intent.increase) "tăng" else "giảm"
+            val (name, delta) = changes.firstOrNull()
+                ?: return AssistantAnswer("Không có nhóm chi nào $word so với $before, tính cùng $window.")
+            return AssistantAnswer(
+                "$name $word nhiều nhất, ${if (intent.increase) "thêm" else "bớt"} ${money(abs(delta))} so với $before. Tính cùng $window.",
+                listOf(AnswerCard.Analysis("Nhóm chi $word nhiều nhất", changes.take(5).map { (category, change) ->
+                    Metric(category, change, "${money(previous[category] ?: 0L)} → ${money(current[category] ?: 0L)}")
+                })),
+                facts = listOf(Fact("top_change", delta)),
+            )
+        }
+
+        fun forecastTop(): AssistantAnswer {
+            val shares = breakdown(inPeriod(Period.ThisMonth, TransactionType.EXPENSE, null), Int.MAX_VALUE)
+            val top = shares.firstOrNull()
+                ?: return nothing("Tháng này bạn chưa ghi khoản chi nào nên mình chưa có cơ sở để dự đoán nhóm tốn nhất.")
+            val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
+            val left = today.lengthOfMonth() - today.dayOfMonth
+            val gap = shares.getOrNull(1)?.let { ", hơn ${it.name} ${money(top.amount - it.amount)}" }.orEmpty()
+            val outlook = if (left == 0) "Hôm nay là ngày cuối tháng."
+                else "Tháng này còn $left ngày, mình chưa đủ dữ liệu để dự đoán nhóm đứng đầu cuối tháng."
+            return AssistantAnswer(
+                "Tính đến hôm nay, ${top.name} đang đứng đầu với ${money(top.amount)}$gap. $outlook",
+                listOf(AnswerCard.CategoryBreakdown("Đang chi nhiều nhất tháng này", shares.take(3))),
+                facts = listOf(Fact("current_leader", top.amount), Fact("days_left", left.toLong(), FactUnit.COUNT)),
             )
         }
 
         fun compare(intent: AssistantIntent.ComparePeriods): AssistantAnswer {
-            val current = inPeriod(intent.current, TransactionType.EXPENSE, intent.categoryName).sumOf { it.amount }
-            val previous = inPeriod(intent.previous, TransactionType.EXPENSE, intent.categoryName).sumOf { it.amount }
+            // Only a running period and the one right before it can be lined up day by day.
+            val pairs = listOf(Period.ThisMonth to Period.LastMonth, Period.ThisWeek to Period.LastWeek)
+            val aligned = (intent.current to intent.previous).takeIf { it in pairs }
+                ?.let { comparedRanges(intent.current, now, zoneId, intent.throughDay, intent.wholePrevious) }
+            fun total(range: DateRange) = inRange(range, intent.type, intent.categoryName).sumOf { it.amount }
+            val current = total(aligned?.current ?: intent.current.toDateRange(now, zoneId))
+            val previous = total(aligned?.previous ?: intent.previous.toDateRange(now, zoneId))
             val curLabel = intent.current.label()
             val prevLabel = intent.previous.label()
+            val verb = verbOf(intent.type)
             val forCategory = intent.categoryName
                 ?.takeIf { it.isNotBlank() }
-                ?.let { " cho ${displayCategory(it, TransactionType.EXPENSE)}" }
+                ?.let { " cho ${displayCategory(it, intent.type)}" }
                 .orEmpty()
-            if (current == 0L && previous == 0L) {
-                return AssistantAnswer(
-                    "Cả $curLabel và $prevLabel bạn đều chưa có khoản chi nào$forCategory để so sánh.",
-                )
+            val basis = when {
+                aligned == null -> ""
+                intent.wholePrevious -> " ${prevLabel.capitalized()} tính trọn kỳ."
+                else -> " Tính cùng ${aligned.days} ngày đầu ${if (intent.current == Period.ThisWeek) "tuần" else "tháng"}."
             }
-            val delta = if (previous == 0L) null else (current - previous) * 100.0 / previous
+            if (current == 0L && previous == 0L) {
+                return nothing("Cả $curLabel và $prevLabel bạn đều chưa có khoản $verb nào$forCategory để so sánh.")
+            }
+            val change = FinanceTools.Change(previous, current)
+            val delta = change.percent
             val text = when {
                 delta == null ->
-                    "${curLabel.capitalized()} bạn đã chi ${money(current)}$forCategory. " +
-                        "${prevLabel.capitalized()} chưa có dữ liệu chi tiêu để so sánh."
+                    "${curLabel.capitalized()} bạn đã $verb ${money(current)}$forCategory. " +
+                        "${prevLabel.capitalized()} chưa có dữ liệu $verb cùng kỳ để so sánh."
                 current == previous ->
-                    "${curLabel.capitalized()} bạn chi ${money(current)}$forCategory, bằng đúng $prevLabel."
+                    "${curLabel.capitalized()} bạn $verb ${money(current)}$forCategory, bằng đúng $prevLabel.$basis"
                 else -> {
                     val direction = if (current > previous) "tăng" else "giảm"
-                    "${curLabel.capitalized()} bạn chi ${money(current)}$forCategory, " +
-                        "$direction ${percent(abs(delta))}% so với $prevLabel (${money(previous)})."
+                    "${curLabel.capitalized()} bạn $verb ${money(current)}$forCategory, " +
+                        "$direction ${money(abs(change.delta))} (${percent(abs(delta))}%) so với $prevLabel (${money(previous)}).$basis"
                 }
             }
             val card = AnswerCard.Comparison(
@@ -148,7 +256,8 @@ class LocalAnswerEngine : AnswerEngine {
                 previousAmount = previous,
                 deltaPercent = delta,
             )
-            return AssistantAnswer(text, listOf(card))
+            return AssistantAnswer(text, listOf(card), if (delta == null) ReplyStatus.NO_DATA else ReplyStatus.ANSWERED,
+                listOf(Fact("current", current), Fact("previous", previous), Fact("change", change.delta)))
         }
 
         fun recent(intent: AssistantIntent.RecentTransactions): AssistantAnswer {
@@ -160,6 +269,7 @@ class LocalAnswerEngine : AnswerEngine {
             if (items.isEmpty()) {
                 return AssistantAnswer(
                     "Bạn chưa có giao dịch nào. Thử nói \"bún bò 35k\" để ghi khoản đầu tiên nhé.",
+                    status = ReplyStatus.NO_DATA,
                 )
             }
             return AssistantAnswer(

@@ -96,7 +96,7 @@ class ConversationResolverTest {
         assertEquals(Turn.Plan(6000000, 0), turn("0", second.context))
         assertEquals(Turn.Plan(6000000, 1000000), turn("Lập kế hoạch thu nhập 6tr, tiết kiệm 1tr"))
         assertNull(turn("buffet 100k", second.context))
-        assertEquals(ConversationContext(), (turn("Hủy", second.context) as Turn.Question).context)
+        assertEquals(Turn.Cancel(Cancelled.PLAN), turn("Hủy", second.context))
         assertTrue(turn("7tr", second.context) is Turn.Question)
     }
 
@@ -140,5 +140,52 @@ class ConversationResolverTest {
     @Test fun outlierThresholdRequiresEightSamples() {
         assertNull(FinancialInsightEngine.upperFence(List(7) { 100L }))
         assertEquals(100.0, FinancialInsightEngine.upperFence(List(8) { 100L })!!, 0.0)
+    }
+
+    @Test fun oneInstructionChangesOneRow() {
+        val rows = listOf(row("Cơm", 35000), row("Cà phê", 20000), row("Gửi xe", 5000, 3))
+        val ctx = ConversationContext(draftMessageId = "m", now = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), zone = zone)
+        fun apply(text: String) = when (val turn = turn(text, ctx, rows)) {
+            is Turn.Edit -> rows.toMutableList().also { it[turn.index] = turn.row }
+            is Turn.Revised -> turn.rows
+            else -> error("$text -> $turn")
+        }
+        assertEquals(listOf(35000L, 25000L, 5000L), apply("cafe là 25k mới đúng").map { it.amount })
+        assertEquals(listOf(40000L, 20000L, 5000L), apply("cơm 40k chứ không phải 35k").map { it.amount })
+        assertEquals(listOf(35000L, 20000L), apply("bỏ mục cuối").map { it.amount })
+        assertEquals(listOf(35000L, 20000L), apply("không ghi tiền giữ xe nữa").map { it.amount })
+        assertEquals(PaymentMethod.MOMO, apply("gửi xe trả bằng momo")[2].paymentMethod)
+        assertEquals(listOf(1L, 0L, 0L), apply("bữa cơm là hôm qua").map { (ctx.now - it.timestampEpochMillis) / 86_400_000 })
+        assertEquals(15000L, (turn("thêm trà sữa 15k", ctx, rows) as Turn.Append).rows.single().amount)
+        // Two rows fit, so nothing changes.
+        assertTrue(turn("đổi cà phê thành 30k", ctx, rows + row("Cà phê", 35000)) is Turn.Question)
+        // A question, a new income and a loan leave the draft alone.
+        assertTrue(turn("tháng này tiêu bao nhiêu", ctx, rows) is Turn.Query)
+        assertNull(turn("mẹ gửi 300k", ctx, rows))
+    }
+
+    @Test fun undoNeedsSomethingToUndo() {
+        val ctx = ConversationContext(draftMessageId = "m", undo = listOf(emptyList()))
+        for (text in listOf("khôi phục dòng vừa bỏ", "lấy lại tiền gửi xe hồi nãy", "bỏ nhầm rồi", "quay lại trước khi xóa")) assertEquals(text, Turn.Undo, turn(text, ctx, listOf(row("Cơm", 35000))))
+        assertNotEquals(Turn.Undo, turn("lấy lại tiền gửi xe hồi nãy", ConversationContext(), emptyList()))
+    }
+
+    @Test fun answeringWhatAnAmountWasFor() {
+        val asked = turn("giày 350k có đáng không") as Turn.Question
+        val saved = (turn(EntryGate.AS_EXPENSE, asked.context) as Turn.Drafts).entries.rows.single()
+        assertEquals(350000L, saved.amount)
+        assertEquals(TransactionType.EXPENSE, saved.type)
+        assertEquals(TransactionType.INCOME, (turn(EntryGate.AS_INCOME, asked.context) as Turn.Drafts).entries.rows.single().type)
+        assertEquals(Turn.Cancel(Cancelled.ENTRY), turn(EntryGate.SKIP, asked.context))
+    }
+
+    @Test fun aPeriodAloneRepeatsTheQuestion() {
+        val now = LocalDate.of(2026, 4, 21).atTime(18, 0).atZone(zone).toInstant().toEpochMilli()
+        fun follow(text: String, last: AssistantIntent) = (turn(text, ConversationContext(lastQuery = last, now = now, zone = zone)) as? Turn.Query)?.intent
+        val top = AssistantIntent.TopCategories(Period.ThisMonth)
+        for (text in listOf("nhầm, ý là tháng trước", "xem giống vậy nhưng của tháng trước", "tháng 3 thì sao", "kỳ trước thì nhóm nào", "lùi một tháng thì sao"))
+            assertEquals(text, AssistantIntent.TopCategories(Period.LastMonth), follow(text, top))
+        assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth, categoryName = Names.TRANSPORT),
+            follow("không phải ăn uống mà là đi lại", AssistantIntent.SpendingQuery(Period.ThisMonth, categoryName = Names.FOOD)))
     }
 }

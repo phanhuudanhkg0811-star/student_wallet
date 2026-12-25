@@ -243,8 +243,10 @@ fun StudentWalletMainScreen(
         WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
+    val assistantHost = rememberAssistantHost(navController) { navigateToTab(AppRoutes.BUDGET) }
     val assistant: @Composable () -> Unit = {
         AssistantLauncher(
+            host = assistantHost,
             visible = showAssistantFab,
             isHome = currentRoute == AppRoutes.HOME,
             isBudgetOpen = currentRoute == AppRoutes.BUDGET,
@@ -420,6 +422,7 @@ fun StudentWalletMainScreen(
                 }),
             ) { entry ->
                 AssistantScreen(
+                    host = assistantHost,
                     openMealSuggestionsOnEntry = entry.arguments?.getBoolean(AppRoutes.SHOW_MEAL_SUGGESTIONS) == true,
                     onBack = { navController.popBackStack() },
                 )

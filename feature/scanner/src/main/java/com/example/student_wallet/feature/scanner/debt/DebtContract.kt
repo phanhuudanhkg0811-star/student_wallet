@@ -34,6 +34,8 @@ data class DebtUiState(
     val accountError: AccountError? = null,
     val requestForm: RequestForm? = null,
     val requestError: RequestError? = null,
+    /** What the form was opened with from another screen, until it is created or left. */
+    val prefill: RequestForm? = null,
     val isSaving: Boolean = false,
     val selected: RepaymentRequest? = null,
     val linkedTransaction: Transaction? = null,
@@ -43,7 +45,12 @@ data class DebtUiState(
 ) {
     val edited: Boolean
         get() = accountForm?.let { it != (account?.let(DebtForms::toForm) ?: AccountForm()) }
-            ?: (requestForm != null && requestForm != RequestForm())
+            ?: (requestForm != null && requestForm != (prefill ?: RequestForm()))
+
+    /** Back leaves to the screen that asked for this form instead of the list, which the user never opened. */
+    val leavesOnBack: Boolean
+        get() = page == DebtPage.LIST || prefill != null && page != DebtPage.DETAIL
+
     val unpaidTotal: Long get() = unpaid.sumOf { it.amount }
     val paidTotal: Long get() = paid.sumOf { it.amount }
 
@@ -65,6 +72,7 @@ sealed interface DebtIntent {
     data object SaveAccount : DebtIntent
 
     data object NewRequest : DebtIntent
+    data class StartRequest(val form: RequestForm) : DebtIntent
     data class ChangeRequestForm(val form: RequestForm) : DebtIntent
     data object CreateRequest : DebtIntent
 

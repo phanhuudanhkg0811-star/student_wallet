@@ -64,17 +64,33 @@ object IntentJsonMapper {
                     categoryName = category,
                 )
             }
+            "TOP_TRANSACTIONS" -> AssistantIntent.TopTransactions(
+                period = periodOrThisMonth(obj) ?: return unknown,
+                type = parseType(obj.optStringOrNull("type")) ?: TransactionType.EXPENSE,
+                categoryName = category,
+                limit = (obj.optLongOrNull("limit") ?: 1L).coerceIn(1L, 10L).toInt(),
+                assumedPeriod = !obj.has("period"),
+            )
+            "COUNT_TRANSACTIONS" -> AssistantIntent.CountTransactions(
+                period = parsePeriod(obj.optStringOrNull("period"), obj) ?: return unknown,
+                type = parseType(obj.optStringOrNull("type")) ?: TransactionType.EXPENSE,
+                categoryName = category,
+            )
+            // The direction is read from the sentence by GroundedIntent, not trusted from the model.
+            "TOP_CHANGE" -> AssistantIntent.TopChange()
+            "FORECAST_TOP" -> AssistantIntent.ForecastTop
             "TOP_CATEGORIES" -> {
-                val period = parsePeriod(obj.optStringOrNull("period"), obj) ?: return unknown
+                val period = periodOrThisMonth(obj) ?: return unknown
                 AssistantIntent.TopCategories(
                     period = period,
                     limit = (obj.optLongOrNull("limit") ?: 3L).coerceIn(1L, 20L).toInt(),
+                    assumedPeriod = !obj.has("period"),
                 )
             }
             "COMPARE_PERIODS" -> {
                 val current = parsePeriod(obj.optStringOrNull("period"), obj) ?: return unknown
                 val previous = parsePeriod(obj.optStringOrNull("previous_period"), obj) ?: return unknown
-                AssistantIntent.ComparePeriods(current, previous, category)
+                AssistantIntent.ComparePeriods(current, previous, category, parseType(obj.optStringOrNull("type")) ?: TransactionType.EXPENSE)
             }
             "RECENT_TRANSACTIONS" -> AssistantIntent.RecentTransactions(
                 limit = (obj.optLongOrNull("limit") ?: 5L).coerceIn(1L, 20L).toInt(),
@@ -99,6 +115,9 @@ object IntentJsonMapper {
 
     private fun parsePayment(value: String?): PaymentMethod? =
         PaymentMethod.entries.firstOrNull { it.name == value?.uppercase() }
+
+    private fun periodOrThisMonth(obj: JSONObject): Period? =
+        if (obj.has("period")) parsePeriod(obj.optStringOrNull("period"), obj) else Period.ThisMonth
 
     private fun parsePeriod(code: String?, obj: JSONObject): Period? = when (code?.uppercase()) {
         "TODAY" -> Period.Today

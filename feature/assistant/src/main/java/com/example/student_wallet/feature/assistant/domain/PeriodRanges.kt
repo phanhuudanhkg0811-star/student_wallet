@@ -39,6 +39,28 @@ fun Period.toDateRange(nowEpochMillis: Long, zoneId: ZoneId): DateRange {
     return DateRange(start.startOfDayMillis(zoneId), endExclusive.startOfDayMillis(zoneId))
 }
 
+/** Two equally long windows so an unfinished month is never compared with a finished one. */
+internal data class ComparedRanges(val current: DateRange, val previous: DateRange, val days: Int)
+
+internal fun comparedRanges(
+    current: Period, nowEpochMillis: Long, zoneId: ZoneId, throughDay: Int? = null, wholePrevious: Boolean = false,
+): ComparedRanges {
+    val today = Instant.ofEpochMilli(nowEpochMillis).atZone(zoneId).toLocalDate()
+    val (start, before) = when (current) {
+        Period.ThisWeek -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).let { it to it.minusWeeks(1) }
+        Period.Today -> today to today.minusDays(1)
+        else -> today.withDayOfMonth(1).let { it to it.minusMonths(1) }
+    }
+    val elapsed = (today.toEpochDay() - start.toEpochDay() + 1).toInt()
+    val days = if (current == Period.ThisMonth && throughDay != null) minOf(elapsed, throughDay) else elapsed
+    val previousEnd = if (wholePrevious) start else minOf(before.plusDays(days.toLong()), start)
+    return ComparedRanges(
+        DateRange(start.startOfDayMillis(zoneId), start.plusDays(days.toLong()).startOfDayMillis(zoneId)),
+        DateRange(before.startOfDayMillis(zoneId), previousEnd.startOfDayMillis(zoneId)),
+        days,
+    )
+}
+
 /** Lower-case Vietnamese label used inside sentences, e.g. "tháng này". */
 fun Period.label(): String = when (this) {
     Period.Today -> "hôm nay"

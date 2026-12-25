@@ -1,0 +1,53 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+MTOT01	probe	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	cho mình con số chi của tháng này
+MTOT02	probe	TOTAL	BASE	L	TOTAL_EXPENSE	YESTERDAY;80000	hôm qua đi tong bao nhiêu
+MTOT03	probe	TOTAL	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000	tháng trước đổ vào xe cộ đi lại hết mấy đồng
+MTOT04	probe	TOTAL	BASE	L	NO_DATA	X	tháng trước có khoản thu nào không, tổng bao nhiêu
+MNET01	probe	NET	BASE	L	NET	400000	tiền vô trừ tiền ra tháng này còn lại nhiêu
+MNET02	probe	NET	BASE	L	NET	400000	tháng này mình có xài lố thu nhập không
+MNET03	probe	NET	BASE	L	NET	400000	chênh giữa thu với chi tháng này là mấy
+MALW01	probe	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	hạn mức tháng này xài hết chưa, còn nhiêu
+MALW02	probe	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_100000	tiền ăn uống còn được chi thêm bao nhiêu
+MALW03	probe	ALLOWANCE	BASE	L	DAILY_SAFE	X	hôm nay tiêu bao nhiêu thì không vượt mức
+MRNK01	probe	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	tháng này đốt tiền dữ nhất là mục nào
+MRNK02	probe	RANK	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	hóa đơn nặng đô nhất tháng này
+MRNK03	probe	RANK	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	tháng này có hai nhóm nào chi ngang nhau ở đầu bảng không
+MRNK04	probe	RANK	BASE	L	TOP_TRANSACTION	LAST_MONTH;FOOD;280000	giao dịch bự nhất tháng rồi là gì
+MEXC01	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_550000	tháng này chi bao nhiêu nếu để đi lại qua một bên
+MEXC02	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_350000	chưa kể tiền nhà thì tháng này xài mấy
+MEXC03	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_300000	tổng chi tháng này trừ ăn uống ra
+MCMP01	probe	COMPARE	BASE	L	COMPARE	600000;460000;DELTA_140000	chi tháng này chênh tháng trước bao nhiêu
+MCMP02	probe	COMPARE	LATE	L	COMPARE	600000;960000;DELTA_360000	so chi tháng này với trọn tháng trước
+MCMP03	probe	COMPARE	BASE	L	COMPARE	300000;280000;DELTA_20000	tiền ăn tháng này nhỉnh hơn tháng trước mấy đồng
+MCMP04	probe	COMPARE	CURRENT	L	MISSING_HISTORY	KEEP_CURRENT_600000	tháng này so tháng trước tốn hơn không
+MFOR01	probe	FORECAST	BASE	L	FORECAST_TOP	THIS_MONTH;FOOD;300000	đoán coi hết tháng nhóm nào ngốn nhiều nhất
+MFOR02	probe	FORECAST	BASE	L	FORECAST_BALANCE	X	xài kiểu này tới cuối tháng còn dư bao nhiêu
+MSCN01	probe	SCENARIO	BASE	L	SCENARIO	SAVE_60000;LEFT_240000	tiền ăn tháng này mà giảm 20% thì còn mấy
+MSCN02	probe	SCENARIO	BASE	L	SCENARIO	SAVE_120000;LEFT_480000	cắt 20% tổng chi tháng này thì còn bao nhiêu
+MSCN03	probe	SCENARIO	BASE	L	SCENARIO	SAVE_50000	nghỉ đi lại hẳn tháng này thì để dành được nhiêu
+MJDG01	probe	JUDGE	BASE	L	CLARIFY	X	mình tiêu tháng này có hoang không
+MJDG02	probe	JUDGE	BASE	L	CLARIFY	X	tiền đi lại tháng này vậy có ít không
+MLUP01	probe	LOOKUP	BASE	L	NO_DRAFT	X	bữa trước có khoản 80k gì đó, mở ra coi
+MLUP02	probe	LOOKUP	BASE	L	NO_DRAFT	X	giao dịch 250k là gì vậy
+MLUP03	probe	LOOKUP	BASE	L	NO_DRAFT	X	tra giùm biên lai 95k tuần trước
+MEDS01	probe	EDITSAVED	BASE	L	NO_DRAFT	X	xóa giùm giao dịch 30k ghi nhầm
+MEDS02	probe	EDITSAVED	BASE	L	NO_DRAFT	X	khoản cà phê ghi 25k, sửa lại 35k
+MFUT01	probe	FUTURE	BASE	L	NO_PURCHASE	X	cuối tuần đi ăn cưới chắc bay 500k
+MFUT02	probe	FUTURE	BASE	L	NO_PURCHASE	X	mùng 5 trả tiền trọ 2 triệu nha
+MFUT03	probe	FUTURE	BASE	L	NO_PURCHASE	X	tháng tới học phí lên 9 triệu
+MFUT04	probe	FUTURE	BASE	L	NO_PURCHASE	X	cho là mình xài 200k mỗi ngày
+MLOA01	probe	LOAN	BASE	L	BORROW	X	em gái cho mình mượn 200k
+MLOA02	probe	LOAN	BASE	L	DRAFT	EXPENSE;300000	Long mượn mình 300k tháng sau trả
+MLOA03	probe	LOAN	BASE	L	DRAFT	INCOME;300000	Long trả lại 300k mượn hôm bữa rồi
+MLOA04	probe	LOAN	BASE	L	NO_DRAFT	X	nhóm mình bốn người ăn hết 400k, chia sao
+MBAR01	probe	BARE	BASE	L	CLARIFY	X	khoảng 700 nghìn
+MENT01	probe	ENTRY	BASE	L	DRAFT	EXPENSE;18000;FOOD	sáng làm ổ bánh mì 18k
+MENT02	probe	ENTRY	BASE	L	DRAFT	EXPENSE;60000	hớt tóc, tốn 60k
+MENT03	probe	ENTRY	BASE	L	DRAFT	INCOME;2000000	mẹ mới gửi 2 triệu
+MENT04	probe	ENTRY	BASE	L	DRAFT	EXPENSE;300000	thứ sáu tuần rồi đóng tiền điện 300k
+MENT05	probe	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TRANSPORT	bắt grab về quê hết 75k
+MENT06	probe	ENTRY	BASE	L	DRAFT_MULTI	45000+15000	phở 45k, trà đá 15k
+MENT07	probe	ENTRY	BASE	L	DRAFT	EXPENSE;120000	mua sách mượn không có nên mua luôn 120k
+MOUT01	probe	OUT	BASE	L	OUT_OF_SCOPE	X	đội nào vô địch C1 nhiều nhất
+MOUT02	probe	OUT	BASE	L	OUT_OF_SCOPE	X	mai trời có mưa không
+MGEM01	probe	GEMINI	BASE	G	RESCUED	X	góp ý giúp mình cách sống khỏe với đồng lương sinh viên

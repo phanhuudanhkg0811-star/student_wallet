@@ -22,22 +22,6 @@
     <string name="assistant_mascot_greeting_evening_action">Gợi ý món hợp túi tiền</string>
     <string name="assistant_mascot_greeting_night_title">Còn thức hả bạn? 🌙</string>
     <string name="assistant_mascot_greeting_night_action">Tổng kết ví hôm nay nhé</string>
-    <string name="assistant_mascot_checkin_bought_title">Ê, mới mua gì hông? 👀</string>
-    <string name="assistant_mascot_checkin_bought_action">Kể mình ghi giúp cho</string>
-    <string name="assistant_mascot_checkin_wallet_ok_title">Ví hôm nay ổn áp chứ? 💚</string>
-    <string name="assistant_mascot_checkin_wallet_ok_action">Hỏi mình xem chi tiêu nè</string>
-    <string name="assistant_mascot_checkin_meal_title">Bụng đói chưa nè? 🍜</string>
-    <string name="assistant_mascot_checkin_meal_action">Gợi ý món vừa túi tiền</string>
-    <string name="assistant_mascot_checkin_streak_title">Giữ chuỗi ghi chép nha! 🔥</string>
-    <string name="assistant_mascot_checkin_streak_action">Chat ghi nhanh 3 giây</string>
-    <string name="assistant_mascot_checkin_plan_title">Muốn cân đối ví tháng này?</string>
-    <string name="assistant_mascot_checkin_plan_action">Nhờ mình tính giúp nè ✨</string>
-    <string name="assistant_mascot_checkin_meal_now_title">Tới giờ ăn rồi đó! 🍱</string>
-    <string name="assistant_mascot_checkin_meal_now_action">Gợi ý món ngon tiết kiệm</string>
-    <string name="assistant_mascot_checkin_bought_meal_title">Ăn xong nhớ ghi lại nha! ✍️</string>
-    <string name="assistant_mascot_checkin_bought_meal_action">Nói mình nhập giúp liền</string>
-    <string name="assistant_mascot_checkin_wallet_meal_title">Hôm nay chi bao nhiêu rồi?</string>
-    <string name="assistant_mascot_checkin_wallet_meal_action">Hỏi mình kiểm tra ví ngay</string>
     <string name="assistant_mascot_checkin_budget_tip_title">Hạn mức tháng này ổn hông?</string>
     <string name="assistant_mascot_checkin_budget_tip_action">Hỏi mình mẹo tiết kiệm 🎯</string>
     <string name="assistant_mascot_checkin_budget_plan_title">Cần mình gợi ý chia ngân sách?</string>
@@ -62,7 +46,6 @@
     <string name="assistant_input_send_desc">Gửi</string>
     <string name="assistant_chip_undo">Hoàn tác sửa</string>
     <string name="assistant_chip_meal_suggestions">Gợi ý món</string>
-    <string name="assistant_chip_restart">Bắt đầu lại</string>
     <string name="assistant_suggestion_spending_this_month">Chi tiêu tháng này</string>
     <string name="assistant_suggestion_compare_last_month">So với tháng trước</string>
     <string name="assistant_suggestion_lunch_35k">Ăn trưa 35k</string>
@@ -76,9 +59,11 @@
     <string name="assistant_message_report">Báo cáo câu trả lời</string>
     <string name="assistant_message_options">Tùy chọn</string>
     <string name="assistant_source_on_device">Trên máy</string>
-    <string name="assistant_source_cloud">Gemini · Tính trên máy</string>
+    <string name="assistant_source_cloud">Gemini</string>
+    <string name="assistant_source_cloud_and_ledger">Gemini + Dữ liệu trên máy</string>
+    <string name="assistant_source_cloud_saved">Gợi ý Gemini đã lưu</string>
     <string name="assistant_source_detail_action">Xem cách xử lý câu hỏi</string>
-    <string name="assistant_source_on_device_default_detail">Câu này được xử lý trên thiết bị.</string>
+    <string name="assistant_source_on_device_default_detail">Câu hỏi này được xử lý trực tiếp trên thiết bị và không sử dụng lượt Gemini.</string>
     <string name="assistant_action_understood">Đã hiểu</string>
     <string name="assistant_thinking_cloud">Gemini đang phân tích…</string>
     <string name="assistant_thinking_local">Mình đang xem…</string>
@@ -115,6 +100,7 @@
     <string name="assistant_batch_confirm_title">Ghi %1$d khoản vào sổ?</string>
     <string name="assistant_batch_save_all">Lưu tất cả</string>
     <string name="assistant_batch_review_again">Xem lại</string>
+    <string name="assistant_draft_cancel">Hủy nháp</string>
     <string name="assistant_action_collapse">Thu gọn</string>
     <string name="assistant_evidence_compare_count">Đối chiếu %1$d giao dịch</string>
     <string name="assistant_evidence_showing_count">Đang hiện %1$d / %2$d khoản.</string>
@@ -138,10 +124,12 @@
     <string name="assistant_action_apply">Áp dụng</string>
 
     <!-- Dialogs & Draft Transaction Sheet -->
-    <string name="assistant_consent_title">Dùng Gemini cho câu khó?</string>
-    <string name="assistant_consent_message">Khi cần Gemini, ứng dụng chỉ gửi nội dung câu hỏi đang xét. Lịch sử chat, danh sách danh mục và giao dịch của bạn được giữ trên máy. Bộ lọc chỉ nhận biết được một số dạng thông tin nhạy cảm, nên hãy bỏ số tài khoản, số điện thoại và thông tin riêng tư khỏi câu hỏi.</string>
-    <string name="assistant_consent_confirm">Đồng ý</string>
+    <string name="assistant_consent_title">Cho phép trợ lý sử dụng Gemini?</string>
+    <string name="assistant_consent_message">Với câu hỏi mở, Gemini có thể đọc câu hỏi của bạn và gợi ý lời khuyên. Ứng dụng che số tiền và không gửi nguyên câu khi thấy tên người, địa chỉ hay chuyện riêng. Google có thể dùng nội dung này để cải thiện sản phẩm.\n\nBạn vẫn sử dụng được trợ lý trên máy khi không bật tính năng này.</string>
+    <string name="assistant_consent_confirm">Cho phép sử dụng Gemini</string>
     <string name="assistant_consent_decline">Chỉ dùng trên máy</string>
+    <string name="assistant_consent_more">Tìm hiểu thêm</string>
+    <string name="assistant_consent_details">Được gửi: câu hỏi bằng lời của bạn, sau khi ứng dụng kiểm tra và thay số tiền, thời hạn bằng nhãn như [INCOME]. Nếu câu có thể chứa chuyện riêng, ứng dụng chỉ gửi mã về loại câu hỏi và vài từ thông dụng. Khi bạn hỏi tiếp, chủ đề của lời khuyên trước được gửi kèm.\n\nKhông gửi: số tiền, số dư, giao dịch, ghi chú, danh mục tự đặt, ảnh và tin nhắn cũ. Số liệu được tính trên máy.\n\nViệc kiểm tra là tự động nên có thể bỏ sót, bạn đừng nhập thông tin nhạy cảm. Với gói miễn phí, người đánh giá của Google có thể đọc phần được gửi. Tính năng này dành cho người từ 18 tuổi. Bạn có thể tắt quyền này bất cứ lúc nào trong Quản lý trợ lý.</string>
     <string name="assistant_draft_title_confirm">Xác nhận giao dịch</string>
     <string name="assistant_draft_title_edit">Sửa giao dịch</string>
     <string name="assistant_type_expense">Chi</string>
@@ -207,11 +195,37 @@
     <string name="assistant_quick_stats_cut_food_20" formatted="false">Nếu giảm 20% tiền ăn tháng này?</string>
     <string name="assistant_quick_stats_plan_next_month">Lập kế hoạch tháng tới</string>
     <string name="assistant_quick_stats_cloud_usage">Gemini hôm nay · %1$d/%2$d lượt</string>
-    <string name="assistant_quick_stats_cloud_remaining">Còn %1$d lượt trên máy · Gồm cả lượt lỗi</string>
-    <string name="assistant_quick_stats_tokens_recorded">Đã ghi nhận %1$d token hôm nay</string>
-    <string name="assistant_quick_stats_tokens_none">Chưa có số liệu token hôm nay</string>
+    <string name="assistant_quick_stats_cloud_remaining">Còn khoảng %1$d lượt · Gồm cả lượt lỗi</string>
+    <string name="assistant_quick_stats_cloud_reset">Lượt mới có lúc 0 giờ, giờ Việt Nam</string>
     <string name="assistant_quick_stats_use_cloud_toggle">Dùng Gemini cho câu khó</string>
     <string name="assistant_quick_stats_share_label_toggle">Gửi nhãn tác vụ trước trong phiên này</string>
     <string name="assistant_quick_stats_share_label_desc">Tùy chọn này chỉ bổ sung nhãn như “chi tiêu” hoặc “lập ngân sách”. Không gửi lại tin nhắn cũ hay số liệu trong sổ.</string>
-    <string name="assistant_quick_stats_use_cloud_desc">Khi bật, câu hỏi khó được gửi đến Gemini để phân loại. Hãy bỏ thông tin riêng tư trước khi gửi.</string>
+
+    <!-- Quick chat, management and places -->
+    <string name="assistant_open_full">Mở rộng</string>
+    <string name="assistant_menu">Tùy chọn trợ lý</string>
+    <string name="assistant_new_chat">Cuộc trò chuyện mới</string>
+    <string name="assistant_new_chat_title">Xóa cuộc trò chuyện này?</string>
+    <string name="assistant_new_chat_message">Nháp chưa lưu cũng sẽ mất. Giao dịch đã lưu vẫn còn trong sổ.</string>
+    <string name="assistant_new_chat_confirm">Xóa</string>
+    <string name="assistant_new_message">Tin mới</string>
+    <string name="assistant_quick_title">Bạn cần gì nè?</string>
+    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_suggestion_safe">Còn được tiêu bao nhiêu?</string>
+    <string name="assistant_place_scanner">Mở phần quét</string>
+    <string name="assistant_place_receipt">Quét hóa đơn</string>
+    <string name="assistant_place_qr">Quét mã QR</string>
+    <string name="assistant_place_library">Thư viện hóa đơn</string>
+    <string name="assistant_place_payment">Thu nợ bằng QR</string>
+    <string name="assistant_place_budget">Mở Ngân sách</string>
+    <string name="assistant_show_figures">Xem số liệu</string>
+    <string name="assistant_manage_title">Quản lý trợ lý</string>
+    <string name="assistant_cloud_ready">Sẵn sàng cho câu khó</string>
+    <string name="assistant_cloud_off">Đang tắt. Trợ lý vẫn chạy trên máy.</string>
+    <string name="assistant_cloud_used_up">Đã hết lượt hôm nay. Câu trên máy vẫn dùng được.</string>
+    <string name="assistant_cloud_offline">Đang mất mạng. Câu trên máy vẫn dùng được.</string>
+    <string name="assistant_cloud_not_ready">Bản cài này chưa kết nối được Gemini.</string>
+    <string name="assistant_manage_sent">Gemini nhận được gì?</string>
+    <string name="assistant_manage_history">Cuộc trò chuyện</string>
+    <string name="assistant_manage_history_desc">Chỉ nằm trong bộ nhớ tạm và mất khi đóng ứng dụng.</string>
 </resources>

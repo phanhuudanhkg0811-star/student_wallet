@@ -50,10 +50,11 @@ object VietnameseAmountParser {
         "ngay", "hom", "tuan", "thang", "nam", "gio", "phut", "lan", "nguoi", "cai", "ly", "coc",
         "to", "phan", "cuon", "quyen", "bat", "goi", "chai", "lon", "hop", "ve", "buoi", "suat",
         "tiet", "mon", "giao", "danh", "khoan", "muc", "trang", "ban", "dua", "con", "chiec", "doi",
-        "lit", "xi", "canh", "km", "kg", "g", "tr", "trieu", "k", "nghin", "ngan",
+        "lit", "xi", "canh", "km", "kg", "g", "tr", "trieu", "k", "nghin", "ngan", "ty",
     )
     private val CANH_MONEY_CONTEXT = Regex("""\b(?:het|ton|tieu|xai|chi|mat|tra)\s+$""")
-    private val CANH_COUNT_CONTEXT = setOf("hoa", "cay", "la", "hong")
+    /** "phòng 1205", "biển số 5921", "năm 2026": a label, not an amount. */
+    private val IDENTIFIER = Regex("""\b(?:phong|bien so|so nha|so xe|nam|lop|ma|tuyen|xe buyt|kenh|trang|bai|quoc lo|tang|toa|ghe|khoa|size|doi may|model)(?: so)?\s+$""")
 
     fun parse(text: String): Long? = find(text)?.amount
 
@@ -72,7 +73,7 @@ object VietnameseAmountParser {
     // Never drop an invalid price while retaining the other rows of the same command.
     private val explicitPrice = Regex("""(?<![\p{L}\d])\d+(?:[.,]\d+)*\s*(?:nghin|ngan|trieu|tr|k|vnd|dong|d)(?:\d+)?\b""")
     internal fun hasRejectedPrice(text: FoldedText, matches: List<AmountMatch>): Boolean =
-        explicitPrice.findAll(text.folded).any { token ->
+        explicitPrice.findAll(text.folded).filterNot { SpokenMoney.isCompound(text.folded.substring(it.range.first)) }.any { token ->
             val span = text.originalRange(token.range.first, token.range.last + 1)
             matches.none { it.start <= span.first && it.endExclusive > span.last }
         } || NUMBER.findAll(text.folded).any { number ->
@@ -114,8 +115,19 @@ object VietnameseAmountParser {
             }
             merged += hit to strength
         }
-        return merged.filter { it.first.amount in 1..MAX_AMOUNT }
+        return merged.filter { it.first.amount in 1..MAX_AMOUNT }.map { (hit, strength) -> hit.copy(endExclusive = withCurrency(text, hit.endExclusive)) to strength }
     }
+
+    /** "38 nghìn đồng": the currency belongs to the price, unless it starts another word ("đồng nghiệp"). */
+    private fun withCurrency(text: FoldedText, end: Int): Int {
+        val hit = CURRENCY.find(text.original.substring(end)) ?: return end
+        val folded = FoldedText.fold(text.original.substring(0, end)).length
+        val at = end + hit.range.last + 1
+        return if (SpokenMoney.isUnit(text, folded + hit.value.length - hit.value.trimStart().length, folded + hit.value.length, "dong")) at else end
+    }
+    private val CURRENCY = Regex("""(?iu)^\s*(?:đồng|dong|vnd|vnđ)(?![\p{L}\d])""")
+
+    private fun start(m: MatchResult) = m.range.first
 
     private fun parseAt(text: FoldedText, m: MatchResult): Triple<Long, Int, Strength>? {
         val s = text.folded
@@ -125,19 +137,21 @@ object VietnameseAmountParser {
         val unit = UNITS.firstOrNull { u ->
             s.startsWith(u.word, pos) && boundaryAfter(s, pos + u.word.length, u.allowsTail)
         }
+        if (unit != null && !SpokenMoney.isUnit(text, pos, pos + unit.word.length, unit.word)) return null
         if (unit == null) {
             val number = parseNumber(m.value, decimalAllowed = false) ?: return null
             if (number < 1000.0 || number != Math.floor(number)) return null
             if (startsWithWord(s, skipSpaces(s, afterNumber), COUNTER_WORDS)) return null
+            // Without a unit only round prices count: "120000" but not "phòng 1205", "mã sinh viên 23127" or "5000 bước".
+            if (IDENTIFIER.containsMatchIn(s.take(m.range.first)) || number % 500 != 0.0 || !SpokenMoney.canFollowPrice(text.original.drop(text.originalRange(start(m), afterNumber).last + 1).trimStart())) return null
             return Triple(number.toLong(), afterNumber, Strength.PLAIN)
         }
         if (SpokenMoney.isQuantity(text, m.range.first, pos + unit.word.length, unit.word)) return null
         if (unit.word == "canh") {
+            // "20 cành" is 20.000 đ; a handful, or anything about plants, is branches.
             val before = s.substring(0, m.range.first)
-            val after = skipSpaces(s, pos + unit.word.length)
-            if (!CANH_MONEY_CONTEXT.containsMatchIn(before) || startsWithWord(s, after, CANH_COUNT_CONTEXT)) {
-                return null
-            }
+            val few = (m.value.toLongOrNull() ?: 0) < 10 && !CANH_MONEY_CONTEXT.containsMatchIn(before)
+            if (few || SpokenMoney.plant.containsMatchIn(before)) return null
         }
         val number = parseNumber(m.value, decimalAllowed = unit.multiplier > 1) ?: return null
         var multiplier = unit.multiplier.toDouble()

@@ -124,6 +124,67 @@ class DebtViewModelTest {
     }
 
     @Test
+    fun aPrefilledRequestWaitsForTheUserAndIsCreatedOnce() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val viewModel = createViewModel()
+        val prefill = requireNotNull(DebtForms.prefill("150000", "Tiền ăn tối"))
+
+        send(viewModel, DebtIntent.StartRequest(prefill))
+
+        val opened = viewModel.uiState.value
+        assertEquals(DebtPage.REQUEST_FORM, opened.page)
+        assertEquals(RequestForm(amountText = "150000", content = "Tiền ăn tối"), opened.requestForm)
+        assertFalse(opened.edited)
+        assertTrue(opened.leavesOnBack)
+        assertTrue(store.state.value.requests.isEmpty())
+
+        // The payer is never guessed, so the button alone creates nothing.
+        send(viewModel, DebtIntent.CreateRequest)
+        assertEquals(RequestError.MISSING_DEBTOR, viewModel.uiState.value.requestError)
+        assertTrue(store.state.value.requests.isEmpty())
+
+        send(viewModel, DebtIntent.ChangeRequestForm(prefill.copy(debtorName = "Bình", amountText = "160000")))
+        assertTrue(viewModel.uiState.value.edited)
+        viewModel.onIntent(DebtIntent.CreateRequest)
+        viewModel.onIntent(DebtIntent.CreateRequest)
+        advanceUntilIdle()
+
+        val created = store.state.value.requests.single()
+        assertEquals(160_000L, created.amount)
+        assertFalse(created.isPaid)
+        assertEquals(DebtPage.DETAIL, viewModel.uiState.value.page)
+        assertFalse(viewModel.uiState.value.leavesOnBack)
+    }
+
+    @Test
+    fun aPrefilledRequestWaitsForTheAccount() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        val prefill = requireNotNull(DebtForms.prefill("150000", null))
+
+        send(viewModel, DebtIntent.StartRequest(prefill))
+        assertEquals(DebtPage.ACCOUNT_FORM, viewModel.uiState.value.page)
+        assertTrue(viewModel.uiState.value.leavesOnBack)
+
+        send(viewModel, DebtIntent.ChangeAccountForm(AccountForm("970436", "0123456789", "Nguyễn Văn A")))
+        send(viewModel, DebtIntent.SaveAccount)
+        assertEquals(prefill, viewModel.uiState.value.requestForm)
+        assertTrue(store.state.value.requests.isEmpty())
+    }
+
+    @Test
+    fun aRequestStartedByHandAfterAPrefilledOneIsEmpty() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val viewModel = createViewModel()
+
+        send(viewModel, DebtIntent.StartRequest(requireNotNull(DebtForms.prefill("150000", "Tiền ăn"))))
+        send(viewModel, DebtIntent.Close)
+        send(viewModel, DebtIntent.NewRequest)
+
+        assertEquals(RequestForm(), viewModel.uiState.value.requestForm)
+        assertFalse(viewModel.uiState.value.leavesOnBack)
+    }
+
+    @Test
     fun creatingARequestStoresItAndShowsItsCode() = runTest(dispatcher) {
         store.state.value = DebtData(account = account)
         val viewModel = createViewModel()

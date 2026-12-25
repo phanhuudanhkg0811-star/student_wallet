@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,14 +54,20 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.domain.IntentSource
+import com.example.student_wallet.feature.assistant.domain.answer.PartKind
+import com.example.student_wallet.feature.assistant.ui.AssistantMood
 import com.example.student_wallet.feature.assistant.ui.ChatMessage
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import com.example.student_wallet.feature.assistant.ui.ChatRole
 import kotlin.math.PI
 import kotlin.math.sin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ChatBubble(
+internal fun ChatBubble(
     message: ChatMessage,
     currency: CurrencyOption,
     onOpenDraft: (Transaction) -> Unit,
@@ -70,6 +77,7 @@ fun ChatBubble(
     draftActionModifier: Modifier = Modifier,
     busy: Boolean = false,
     motion: Boolean = true,
+    mood: AssistantMood = AssistantMood.IDLE,
     send: (com.example.student_wallet.feature.assistant.ui.AssistantUiIntent) -> Unit = {},
 ) {
     val isUser = message.role == ChatRole.USER
@@ -83,16 +91,7 @@ fun ChatBubble(
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!isUser) {
-                val tilt = remember(message.id) { Animatable(0f) }
-                val question = message.cards.any { it is AnswerCard.Choices }
-                LaunchedEffect(message.id, motion) {
-                    if (motion && (question || message.cards.isNotEmpty())) {
-                        tilt.animateTo(if (question) -10f else 6f, tween(160))
-                        tilt.animateTo(0f, tween(220))
-                    } else tilt.snapTo(0f)
-                }
-                AssistantMascot(Modifier.size(36.dp).graphicsLayer { rotationZ = tilt.value },
-                    if (question && motion) MascotPose.WAVE else MascotPose.IDLE)
+                MoodMascot(mood, motion, Modifier.size(36.dp))
             }
             Box(Modifier.weight(1f, fill = false)) {
                 Surface(
@@ -112,7 +111,8 @@ fun ChatBubble(
                         ),
                 ) {
                     Text(
-                        text = message.text,
+                        // What the user reads first is how much.
+                        text = if (isUser) AnnotatedString(message.text) else remember(message.text) { withAmounts(message.text) },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
@@ -155,6 +155,7 @@ fun ChatBubble(
                         motion = motion,
                         card = card,
                         currency = currency,
+                        secondary = message.parts.any { it.kind == PartKind.ADVICE },
                         onOpenDraft = onOpenDraft,
                         onStartExpense = onStartExpense,
                         draftActionModifier = draftActionModifier,
@@ -167,22 +168,32 @@ fun ChatBubble(
     }
 }
 
+/** Amounts in bold and never split between two lines: "300.000 đ", "+12 $". */
+internal fun withAmounts(text: String): AnnotatedString = buildAnnotatedString {
+    append(AMOUNT.replace(text) { it.value.replace(' ', '\u00A0') })
+    for (hit in AMOUNT.findAll(text)) addStyle(SpanStyle(fontWeight = FontWeight.Bold), hit.range.first, hit.range.last + 1)
+}
+
+private val AMOUNT = Regex("""[-−+]?[$€₫]?\d[\d.,]*\s?(?:đ(?!\p{L})|₫|\$|€)|[$€₫]\d[\d.,]*""")
+
 @Composable
 fun SourceBadge(source: IntentSource, modifier: Modifier = Modifier, detail: String? = null) {
     var showDetail by remember { mutableStateOf(false) }
     val (label, icon) = when (source) {
         IntentSource.ON_DEVICE -> stringResource(R.string.assistant_source_on_device) to Icons.Outlined.PhoneAndroid
         IntentSource.CLOUD -> stringResource(R.string.assistant_source_cloud) to Icons.Filled.AutoAwesome
+        IntentSource.CLOUD_SAVED -> stringResource(R.string.assistant_source_cloud_saved) to Icons.Outlined.History
+        IntentSource.CLOUD_AND_LEDGER -> stringResource(R.string.assistant_source_cloud_and_ledger) to Icons.Filled.AutoAwesome
     }
     val detailClickLabel = stringResource(R.string.assistant_source_detail_action)
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (source == IntentSource.CLOUD) {
+        color = if (source != IntentSource.ON_DEVICE) {
             MaterialTheme.colorScheme.tertiaryContainer
         } else {
             MaterialTheme.colorScheme.secondaryContainer
         },
-        contentColor = if (source == IntentSource.CLOUD) {
+        contentColor = if (source != IntentSource.ON_DEVICE) {
             MaterialTheme.colorScheme.onTertiaryContainer
         } else {
             MaterialTheme.colorScheme.onSecondaryContainer

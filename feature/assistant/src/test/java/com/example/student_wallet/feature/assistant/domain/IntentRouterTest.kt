@@ -12,7 +12,9 @@ import org.junit.Test
 class IntentRouterTest {
 
     private val context = ParseContext(categoryNames = listOf("Ăn uống"), nowEpochMillis = 0L)
-    private val question = "Tóm tắt các khoản chi trong thời gian gần đây"
+    private val question = "Mình nên bớt nhóm chi nào trước?"
+    /** Not open-ended, so only how sure the device is decides. */
+    private val plain = "Tóm tắt các khoản chi trong thời gian gần đây"
     private val unknown = AssistantIntent.Unknown(question)
     private val localIntent = AssistantIntent.SpendingQuery(Period.ThisMonth)
     private val cloudIntent = AssistantIntent.TopCategories(Period.ThisMonth)
@@ -41,7 +43,7 @@ class IntentRouterTest {
     @Test
     fun `confident on-device result skips cloud`() = runTest {
         val cloud = cloud()
-        val result = IntentRouter(local(0.9f), cloud).route(question, context, CloudAccess.ALLOWED)
+        val result = IntentRouter(local(0.9f), cloud).route(plain, context, CloudAccess.ALLOWED)
         assertEquals(localIntent, result.intent)
         assertEquals(IntentSource.ON_DEVICE, result.source)
         assertFalse(result.cloudUsed)
@@ -63,8 +65,17 @@ class IntentRouterTest {
     @Test
     fun `threshold is inclusive`() = runTest {
         val cloud = cloud()
-        val result = IntentRouter(local(0.75f), cloud).route(question, context, CloudAccess.ALLOWED)
+        val result = IntentRouter(local(0.75f), cloud).route(plain, context, CloudAccess.ALLOWED)
         assertEquals(IntentSource.ON_DEVICE, result.source)
+        assertEquals(0, cloud.calls)
+    }
+
+    @Test
+    fun `not being understood is not a reason to call the cloud`() = runTest {
+        val cloud = cloud()
+        val result = IntentRouter(local(0.4f), cloud).route(plain, context, CloudAccess.ALLOWED)
+        assertEquals(AssistantIntent.Unknown(plain), result.intent)
+        assertNull(result.cloudFallbackReason)
         assertEquals(0, cloud.calls)
     }
 
@@ -208,5 +219,21 @@ class IntentRouterTest {
             .route("Tiền trọ tháng này hết bao nhiêu?", housing, CloudAccess.ALLOWED)
         assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth, categoryName = CategoryKeywordMatcher.HOUSING), result.intent)
         assertEquals(0, cloud.calls)
+    }
+
+    @Test
+    fun `a missing category is asked on the device and never sent to the cloud`() = runTest {
+        val cloud = cloud()
+        val result = IntentRouter(RuleBasedIntentParser(), cloud).route("đám cưới bạn 500k", context, CloudAccess.ALLOWED)
+        assertEquals(500_000L, (result.intent as AssistantIntent.AddTransaction).amount)
+        assertNull((result.intent as AssistantIntent.AddTransaction).categoryName)
+        assertEquals(0, cloud.calls)
+    }
+
+    @Test
+    fun `rankings about other topics are not answered from the ledger`() = runTest {
+        val text = "Ai ghi bàn nhiều nhất Ngoại hạng Anh"
+        val result = IntentRouter(RuleBasedIntentParser(), cloud()).route(text, context, CloudAccess.ALLOWED)
+        assertEquals(AssistantIntent.Unknown(text), result.intent)
     }
 }

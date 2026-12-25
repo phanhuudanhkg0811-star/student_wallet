@@ -7,7 +7,12 @@ import com.example.student_wallet.feature.assistant.data.rules.PhraseSet
 import com.example.student_wallet.feature.assistant.data.rules.RuleBasedIntentParser
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseDateParser
+import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import com.example.student_wallet.feature.assistant.domain.ConversationContext
+import com.example.student_wallet.feature.assistant.domain.EntryGate
+import com.example.student_wallet.feature.assistant.domain.RankTarget
+import com.example.student_wallet.feature.assistant.domain.SemanticFrame
 import com.example.student_wallet.feature.assistant.domain.Period
 import com.example.student_wallet.feature.assistant.domain.AnalysisKind
 
@@ -20,11 +25,14 @@ internal object GroundedIntent {
 
         val text = FoldedText(raw)
         val local = parser.parseText(raw, categoryNames).intent
+        // Fields are checked against the sentence, not against what the device rules made of it.
+        val frame = SemanticFrame(raw, categoryNames)
         val periodMatches = VietnameseDateParser.findPeriods(text)
         val periods = periodMatches.map { it.period }
         val unknown = AssistantIntent.Unknown(raw)
         val category = CategoryKeywordMatcher.match(text, categoryNames)
         return when (intent) {
+            is com.example.student_wallet.feature.assistant.domain.AdvicePlan -> intent // Checked by CloudReplyCheck.
             is com.example.student_wallet.feature.assistant.domain.GuidedRequest -> intent // Every fragment was checked by GuidedRequestMapper.
             is AssistantIntent.Report -> {
                 val requested = periods.singleOrNull() ?: Period.ThisMonth
@@ -32,13 +40,14 @@ internal object GroundedIntent {
                     AnalysisKind.CASH_FLOW -> Regex("""\b(?:thu.+chi|vao.+ra|du ra|am hay du|thu chi|rong)\b""")
                     AnalysisKind.INSIGHTS -> Regex("""\b(?:do dau|nguyen nhan|keo .+ len|doi len|phinh|tang|giam|bien dong)\b""")
                     AnalysisKind.FORECAST -> Regex("""\b(?:cuoi thang|cam cu|tru duoc|keo dai|du dung|se con|con lai moi ngay)\b""")
+                    AnalysisKind.ALLOWANCE -> return unknown // Never proposed by the model; see LedgerDecision.
                     AnalysisKind.UNUSUAL -> Regex("""\b(?:la thuong|khac la|vuot xa|khac han|bat thuong|dot bien|ngoai le)\b""")
                 }
                 intent.takeIf {
                     periods.size <= 1 && requested == intent.period &&
                         (it.kind == AnalysisKind.CASH_FLOW || requested == Period.ThisMonth) &&
                         VietnameseAmountParser.find(text) == null && category == null &&
-                        !UNSUPPORTED_DATE.containsMatchIn(text.folded) && evidence.containsMatchIn(text.folded)
+                        !UNSUPPORTED_DATE.containsMatchIn(text.folded) && evidence.containsMatchIn(text.folded) && !frame.highest
                 } ?: unknown
             }
             AssistantIntent.PlanBudget -> intent.takeIf {
@@ -49,29 +58,42 @@ internal object GroundedIntent {
             } ?: unknown
             is AssistantIntent.AddTransaction ->
                 if (intent.categoryName != null && intent.categoryName !in categoryNames) unknown
-                else validateTransaction(intent, local, text, periods) ?: unknown
+                else validateTransaction(intent, raw, categoryNames, frame, text, periods) ?: unknown
             is AssistantIntent.SpendingQuery ->
-                intent.takeIf { validSpending(it, local, text, periods, category) } ?: unknown
-            is AssistantIntent.TopCategories ->
+                intent.takeIf { !frame.highest && !frame.comparison && !frame.counting && !frame.future && !frame.nextPeriod && validSpending(it, text, periods, category) } ?: unknown
+            is AssistantIntent.TopCategories -> intent.takeIf {
+                (frame.ranking || frame.asksWhichGroup) && !frame.rising && !frame.falling && !looksAhead(frame) && periodHolds(it.period, it.assumedPeriod, frame) &&
+                    (frame.target != RankTarget.TRANSACTION) && (category == null || frame.namesGroups) && it.limit == (frame.limit ?: 3)
+            } ?: unknown
+            is AssistantIntent.TopTransactions -> intent.takeIf {
+                frame.ranking && !frame.rising && !frame.falling && !looksAhead(frame) && periodHolds(it.period, it.assumedPeriod, frame) &&
+                    !frame.namesGroups && typeHolds(it.type, frame) && categoryHolds(it.categoryName, it.type, frame) && it.limit == (frame.limit ?: 1)
+            } ?: unknown
+            is AssistantIntent.CountTransactions -> intent.takeIf {
+                (frame.counting || HOW_MANY.matches(text)) && !frame.ranking && it.period == frame.period && !frame.unsupportedPeriod &&
+                    typeHolds(it.type, frame) && categoryHolds(it.categoryName, it.type, frame)
+            } ?: unknown
+            is AssistantIntent.TopChange -> if (frame.ranking && frame.rising != frame.falling && !frame.unsupportedPeriod && !frame.nextPeriod &&
+                frame.periods.all { it == Period.ThisMonth || it == Period.LastMonth }
+            ) AssistantIntent.TopChange(Period.ThisMonth, frame.rising, frame.throughDay) else unknown
+            AssistantIntent.ForecastTop -> intent.takeIf {
+                frame.ranking && frame.future && !frame.nextPeriod && !frame.unsupportedPeriod && frame.target != RankTarget.TRANSACTION &&
+                    frame.periods.all { it == Period.ThisMonth }
+            } ?: unknown
+            is AssistantIntent.ComparePeriods -> {
+                val running = (intent.current to intent.previous) in RUNNING_PAIRS
+                val named = periods.toSet() == setOf(intent.current, intent.previous)
                 intent.takeIf {
-                    local is AssistantIntent.TopCategories && FINANCE.matches(text) && category == null &&
-                        !UNSUPPORTED_DATE.containsMatchIn(text.folded) &&
-                        it.period == periods.singleOrNull() && it.limit == local.limit
-                } ?: unknown
-            is AssistantIntent.ComparePeriods ->
-                intent.takeIf {
-                    local is AssistantIntent.ComparePeriods && periods.size == 2 &&
-                        !UNSUPPORTED_DATE.containsMatchIn(text.folded) &&
-                        (FINANCE.matches(text) || isBareComparison(text, periodMatches.map { it.start until it.endExclusive })) &&
-                        it.current == local.current && it.previous == local.previous &&
-                        it.current != it.previous && validCategory(it.categoryName, category, text)
-                } ?: unknown
-            is AssistantIntent.RecentTransactions ->
-                intent.takeIf {
-                    local is AssistantIntent.RecentTransactions && TRANSACTIONS.matches(text) &&
-                        category == null && !UNSUPPORTED_DATE.containsMatchIn(text.folded) &&
-                        periods.isEmpty() && it.limit == local.limit
-                } ?: unknown
+                    it.current != it.previous && (named || running && frame.comparison && periods.isNotEmpty()) &&
+                        periods.all { p -> p == it.current || p == it.previous } && !frame.unsupportedPeriod && !frame.nextPeriod && !frame.why && !frame.ranking &&
+                        (named || FINANCE.matches(text) || isBareComparison(text, periodMatches.map { p -> p.start until p.endExclusive })) &&
+                        typeHolds(it.type, frame) && categoryHolds(it.categoryName, it.type, frame)
+                }?.copy(wholePrevious = frame.wholePrevious, throughDay = frame.throughDay) ?: unknown
+            }
+            is AssistantIntent.RecentTransactions -> intent.takeIf {
+                frame.recent && TRANSACTIONS.matches(text) && category == null && !frame.unsupportedPeriod &&
+                    periods.isEmpty() && it.limit == (frame.limit ?: 5)
+            } ?: unknown
             AssistantIntent.Help -> if (local == AssistantIntent.Help) intent else unknown
             is AssistantIntent.Unknown -> intent
         }
@@ -79,11 +101,15 @@ internal object GroundedIntent {
 
     private fun validateTransaction(
         proposed: AssistantIntent.AddTransaction,
-        local: AssistantIntent,
+        raw: String,
+        categoryNames: List<String>,
+        frame: SemanticFrame,
         text: FoldedText,
         periods: List<Period>,
     ): AssistantIntent.AddTransaction? {
-        val draft = local as? AssistantIntent.AddTransaction ?: return null
+        if (frame.hypothetical || frame.intending || frame.highest || frame.comparison || '?' in raw || ActionRequests.answer(raw, categoryNames) != null ||
+            EntryGate.check(raw, categoryNames, ConversationContext(), null) != null) return null
+        val draft = parser.transactionFields(raw, categoryNames) ?: return null
         val amount = VietnameseAmountParser.find(text) ?: return null
         val remainder = text.original.replaceRange(amount.start, amount.endExclusive, " ")
         if (amount.amount != proposed.amount || VietnameseAmountParser.find(remainder) != null) return null
@@ -104,7 +130,6 @@ internal object GroundedIntent {
 
     private fun validSpending(
         proposed: AssistantIntent.SpendingQuery,
-        local: AssistantIntent,
         text: FoldedText,
         periods: List<Period>,
         category: String?,
@@ -124,16 +149,24 @@ internal object GroundedIntent {
         val outgoing = EXPENSE.matches(text)
         if (incoming && outgoing) return false
         val type = when {
-            local is AssistantIntent.SpendingQuery && incoming -> TransactionType.INCOME
-            local is AssistantIntent.SpendingQuery && (outgoing || category != null) -> TransactionType.EXPENSE
-            (local is AssistantIntent.Unknown || local is AssistantIntent.SpendingQuery) &&
-                INFLOW.matches(text) -> TransactionType.INCOME
-            (local is AssistantIntent.Unknown || local is AssistantIntent.SpendingQuery) &&
-                OUTFLOW.matches(text) -> TransactionType.EXPENSE
+            incoming || INFLOW.matches(text) -> TransactionType.INCOME
+            outgoing || OUTFLOW.matches(text) || category != null -> TransactionType.EXPENSE
             else -> return false
         }
         return proposed.type == type
     }
+
+    private fun looksAhead(frame: SemanticFrame) = frame.nextPeriod || frame.unsupportedPeriod || frame.future && (frame.period ?: Period.ThisMonth) == Period.ThisMonth
+
+    /** A period in the reply must be in the sentence; without one only this month is accepted, and it is labelled as assumed. */
+    private fun periodHolds(proposed: Period, assumed: Boolean, frame: SemanticFrame) =
+        if (frame.periods.isEmpty()) assumed && proposed == Period.ThisMonth else !assumed && frame.period == proposed
+
+    private fun typeHolds(proposed: TransactionType, frame: SemanticFrame) =
+        proposed == if (frame.income && !frame.spending) TransactionType.INCOME else TransactionType.EXPENSE
+
+    private fun categoryHolds(proposed: String?, type: TransactionType, frame: SemanticFrame) =
+        if (type == TransactionType.INCOME) proposed == null else proposed == frame.expenseCategory && !frame.unknownCategory
 
     private fun validCategory(proposed: String?, expected: String?, text: FoldedText): Boolean =
         proposed == expected && (expected != null || !CATEGORY_FILTER.containsMatchIn(text.folded))
@@ -145,6 +178,10 @@ internal object GroundedIntent {
         return BARE_COMPARISON.matches(words)
     }
 
+    private val RUNNING_PAIRS = listOf(
+        Period.ThisMonth to Period.LastMonth, Period.ThisWeek to Period.LastWeek, Period.Today to Period.Yesterday,
+    )
+    private val HOW_MANY = PhraseSet("mấy", "bao nhiêu", "nhiêu")
     private const val MAX_NOTE_LENGTH = 100
     private val CATEGORY_FILTER = Regex("""\b(?:chi(?: tieu| phi)?\s+(?:cho|vao)|xai\s+(?:cho|vao)|tien\s+cho|khoan\s+cho|danh muc)\s+(?!(?:nao|gi)\b)\w""")
     private val UNSUPPORTED_DATE = Regex("""\b(?:ngay\s*\d{1,2}|thang\s*\d{1,2}|nam\s*(?:nay|ngoai|truoc|\d{4})|thu\s*[2-7]|chu nhat|cuoi tuan|ngay mai|hom sau|\d{1,2}\s*/\s*\d{1,2})\b""")

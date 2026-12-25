@@ -22,22 +22,6 @@
     <string name="assistant_mascot_greeting_evening_action">推荐高性价比美食</string>
     <string name="assistant_mascot_greeting_night_title">还没睡呀？ 🌙</string>
     <string name="assistant_mascot_greeting_night_action">来总结一下今天的账本吧</string>
-    <string name="assistant_mascot_checkin_bought_title">嘿，刚买了什么呀？ 👀</string>
-    <string name="assistant_mascot_checkin_bought_action">告诉我，我来帮你记账</string>
-    <string name="assistant_mascot_checkin_wallet_ok_title">今天钱包还稳吗？ 💚</string>
-    <string name="assistant_mascot_checkin_wallet_ok_action">问我查查消费情况吧</string>
-    <string name="assistant_mascot_checkin_meal_title">肚子饿了吗？ 🍜</string>
-    <string name="assistant_mascot_checkin_meal_action">推荐符合预算的美食</string>
-    <string name="assistant_mascot_checkin_streak_title">保持连续记账哦！ 🔥</string>
-    <string name="assistant_mascot_checkin_streak_action">聊天 3 秒快速记账</string>
-    <string name="assistant_mascot_checkin_plan_title">想规划本月收支吗？</string>
-    <string name="assistant_mascot_checkin_plan_action">让我帮你算一算 ✨</string>
-    <string name="assistant_mascot_checkin_meal_now_title">到饭点啦！ 🍱</string>
-    <string name="assistant_mascot_checkin_meal_now_action">推荐好吃又省钱的餐食</string>
-    <string name="assistant_mascot_checkin_bought_meal_title">吃完别忘了记一笔！ ✍️</string>
-    <string name="assistant_mascot_checkin_bought_meal_action">说一声我马上帮你录</string>
-    <string name="assistant_mascot_checkin_wallet_meal_title">今天花了多少钱？</string>
-    <string name="assistant_mascot_checkin_wallet_meal_action">立刻问我查查账本</string>
     <string name="assistant_mascot_checkin_budget_tip_title">本月限额还够用吗？</string>
     <string name="assistant_mascot_checkin_budget_tip_action">向我讨教省钱妙招 🎯</string>
     <string name="assistant_mascot_checkin_budget_plan_title">需要我建议如何分配预算吗？</string>
@@ -62,7 +46,6 @@
     <string name="assistant_input_send_desc">发送</string>
     <string name="assistant_chip_undo">撤销修改</string>
     <string name="assistant_chip_meal_suggestions">餐食推荐</string>
-    <string name="assistant_chip_restart">重新开始</string>
     <string name="assistant_suggestion_spending_this_month">本月支出</string>
     <string name="assistant_suggestion_compare_last_month">与上月对比</string>
     <string name="assistant_suggestion_lunch_35k">午餐 35k</string>
@@ -76,9 +59,11 @@
     <string name="assistant_message_report">反馈回答问题</string>
     <string name="assistant_message_options">选项</string>
     <string name="assistant_source_on_device">本机处理</string>
-    <string name="assistant_source_cloud">Gemini · 本机计算</string>
+    <string name="assistant_source_cloud">Gemini</string>
+    <string name="assistant_source_cloud_and_ledger">Gemini + 本机数据</string>
+    <string name="assistant_source_cloud_saved">已保存的 Gemini 建议</string>
     <string name="assistant_source_detail_action">查看问题处理方式</string>
-    <string name="assistant_source_on_device_default_detail">此问题已在本机完成处理。</string>
+    <string name="assistant_source_on_device_default_detail">此问题直接在本机处理，未使用 Gemini 次数。</string>
     <string name="assistant_action_understood">知道了</string>
     <string name="assistant_thinking_cloud">Gemini 正在分析…</string>
     <string name="assistant_thinking_local">正在查看…</string>
@@ -115,6 +100,7 @@
     <string name="assistant_batch_confirm_title">将 %1$d 笔记录写入账本？</string>
     <string name="assistant_batch_save_all">全部保存</string>
     <string name="assistant_batch_review_again">重新检查</string>
+    <string name="assistant_draft_cancel">放弃草稿</string>
     <string name="assistant_action_collapse">收起</string>
     <string name="assistant_evidence_compare_count">对照 %1$d 笔交易</string>
     <string name="assistant_evidence_showing_count">当前显示 %1$d / %2$d 笔。</string>
@@ -138,10 +124,12 @@
     <string name="assistant_action_apply">应用</string>
 
     <!-- Dialogs & Draft Transaction Sheet -->
-    <string name="assistant_consent_title">使用 Gemini 处理复杂问题？</string>
-    <string name="assistant_consent_message">需要调用 Gemini 时，应用仅发送当前问题内容。聊天记录、分类列表与交易明细均保留在本机。过滤器仅能识别部分敏感信息，请勿在问题中包含账号、手机号等个人隐私。</string>
-    <string name="assistant_consent_confirm">同意</string>
+    <string name="assistant_consent_title">允许助手使用 Gemini？</string>
+    <string name="assistant_consent_message">遇到开放式问题时，Gemini 可以阅读你的问题并给出建议。应用会隐藏金额；如果发现人名、地址或私人内容，就不会发送原句。Google 可能会使用这些内容改进产品。\n\n不开启此功能时，本机助手仍可正常使用。</string>
+    <string name="assistant_consent_confirm">允许使用 Gemini</string>
     <string name="assistant_consent_decline">仅在本机使用</string>
+    <string name="assistant_consent_more">了解更多</string>
+    <string name="assistant_consent_details">会发送：你用自己的话写的问题。发送前应用会先检查，并把金额和期限换成 [INCOME] 之类的标签。如果句子可能包含私人内容，则只发送问题类型的代码和几个常用词。继续追问时，会附上上一条建议的主题。\n\n不会发送：金额、余额、交易、备注、自定义分类、照片和以前的消息。数字在本机计算。\n\n检查是自动进行的，可能会有遗漏，请不要输入敏感信息。在免费层级中，Google 的审核人员可能会阅读发送的内容。此功能面向年满 18 岁的用户。你可以随时在管理助手中关闭此权限。</string>
     <string name="assistant_draft_title_confirm">确认交易</string>
     <string name="assistant_draft_title_edit">编辑交易</string>
     <string name="assistant_type_expense">支出</string>
@@ -207,11 +195,37 @@
     <string name="assistant_quick_stats_cut_food_20" formatted="false">本月餐饮减少 20% 会怎样？</string>
     <string name="assistant_quick_stats_plan_next_month">制定下月预算计划</string>
     <string name="assistant_quick_stats_cloud_usage">今日 Gemini 用量 · %1$d/%2$d 次</string>
-    <string name="assistant_quick_stats_cloud_remaining">本机剩余 %1$d 次 · 含出错次数</string>
-    <string name="assistant_quick_stats_tokens_recorded">今日已记录 %1$d 个 Token</string>
-    <string name="assistant_quick_stats_tokens_none">今日暂无 Token 数据</string>
+    <string name="assistant_quick_stats_cloud_remaining">约剩 %1$d 次 · 含出错次数</string>
+    <string name="assistant_quick_stats_cloud_reset">越南时间零点重置</string>
     <string name="assistant_quick_stats_use_cloud_toggle">对复杂问题使用 Gemini</string>
     <string name="assistant_quick_stats_share_label_toggle">发送本次会话的上一步任务标签</string>
     <string name="assistant_quick_stats_share_label_desc">此选项仅附加如“支出”或“制定预算”等任务标签，不会发送历史聊天记录或账本数据。</string>
-    <string name="assistant_quick_stats_use_cloud_desc">开启后，复杂问题将发送至 Gemini 进行意图分类。发送前请移除个人隐私信息。</string>
+
+    <!-- Quick chat, management and places -->
+    <string name="assistant_open_full">展开</string>
+    <string name="assistant_menu">助手选项</string>
+    <string name="assistant_new_chat">新对话</string>
+    <string name="assistant_new_chat_title">清除此对话？</string>
+    <string name="assistant_new_chat_message">未保存的草稿也会丢失，已保存的交易仍会保留。</string>
+    <string name="assistant_new_chat_confirm">清除</string>
+    <string name="assistant_new_message">新消息</string>
+    <string name="assistant_quick_title">需要什么？</string>
+    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_suggestion_safe">还能花多少？</string>
+    <string name="assistant_place_scanner">打开扫描</string>
+    <string name="assistant_place_receipt">扫描小票</string>
+    <string name="assistant_place_qr">扫描二维码</string>
+    <string name="assistant_place_library">小票库</string>
+    <string name="assistant_place_payment">用二维码收款</string>
+    <string name="assistant_place_budget">打开预算</string>
+    <string name="assistant_show_figures">查看数据</string>
+    <string name="assistant_manage_title">管理助手</string>
+    <string name="assistant_cloud_ready">可回答较难的问题</string>
+    <string name="assistant_cloud_off">已关闭，本机助手仍可使用。</string>
+    <string name="assistant_cloud_used_up">今日次数已用完，本机问题仍可使用。</string>
+    <string name="assistant_cloud_offline">无网络连接，本机问题仍可使用。</string>
+    <string name="assistant_cloud_not_ready">此安装未连接 Gemini。</string>
+    <string name="assistant_manage_sent">Gemini 会收到什么？</string>
+    <string name="assistant_manage_history">对话</string>
+    <string name="assistant_manage_history_desc">仅保存在内存中，关闭应用后消失。</string>
 </resources>

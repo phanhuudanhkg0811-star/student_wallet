@@ -8,6 +8,8 @@ import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.ParseContext
 import com.example.student_wallet.feature.assistant.domain.Period
 import com.example.student_wallet.feature.assistant.domain.ProviderResult
+import com.example.student_wallet.feature.assistant.domain.SemanticFrame
+import com.example.student_wallet.feature.assistant.domain.SemanticFrame.Companion.ADVICE
 
 /**
  * On-device keyword parser. Fast and offline; returns a low confidence when unsure so the router
@@ -26,8 +28,16 @@ class RuleBasedIntentParser : AiProvider {
         return ProviderResult.Success(intent, confidence, source)
     }
 
-    private fun classify(raw: String, categoryNames: List<String>): Pair<AssistantIntent, Float> {
+    /** The transaction fields of a sentence, whatever kind of sentence the rules think it is. */
+    internal fun transactionFields(raw: String, categoryNames: List<String>): AssistantIntent.AddTransaction? {
         val text = FoldedText(raw.trim())
+        val amount = VietnameseAmountParser.find(text) ?: return null
+        return addTransaction(text, amount, categoryNames).first as? AssistantIntent.AddTransaction
+    }
+
+    private fun classify(raw: String, categoryNames: List<String>): Pair<AssistantIntent, Float> {
+        // "không hỏi dự báo, hỏi tháng này tiêu bao nhiêu": only what the user stands by is classified.
+        val text = FoldedText(SemanticFrame.asserted(raw).ifBlank { raw }.trim())
         if (text.folded.isBlank()) return AssistantIntent.Unknown(raw) to 0.1f
 
         val amount = VietnameseAmountParser.find(text)
@@ -75,6 +85,12 @@ class RuleBasedIntentParser : AiProvider {
     ): Pair<AssistantIntent, Float> {
         val period = periods.firstOrNull()?.period
         val confidence = when {
+            // Advice, or a question mark alone, is not a request for this month's total.
+            ADVICE.matches(Words(text.original).items) || !top && !recent && !compare && !WEAK_QUESTION.matches(text) &&
+                !STRONG_QUESTION_WORDS.matches(text) && (period == null || !SPEND_VERBS.matches(text) && !INCOME_QUERY.matches(text)) -> 0.4f
+            // "bao nhiêu" says nothing about money going out rather than coming in.
+            !compare && !top && !recent && !SPEND_VERBS.matches(text) && !INCOME_QUERY.matches(text) && !SPENDING_TOPIC.matches(text) &&
+                CategoryKeywordMatcher.match(text, categoryNames) == null -> 0.4f
             BALANCE_QUERY.matches(text) -> 0.4f // savings / balance / net: not expressible yet
             period == null && UNSUPPORTED_PERIOD.containsMatchIn(text.folded) -> 0.45f // "tháng 10", "năm nay"
             period != null -> 0.92f
@@ -95,7 +111,7 @@ class RuleBasedIntentParser : AiProvider {
         if (recent && period == null) {
             val limit = RECENT_LIMIT.find(text.folded)?.groupValues?.get(1)?.toIntOrNull()
                 ?.takeIf { it in 1..50 } ?: 5
-            return AssistantIntent.RecentTransactions(limit) to 0.9f
+            return AssistantIntent.RecentTransactions(limit) to minOf(confidence, 0.9f).let { if (it == 0.75f) 0.9f else it }
         }
         val income = INCOME_QUERY.matches(text) && !SPEND_VERBS.matches(text)
         val type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
@@ -125,13 +141,19 @@ class RuleBasedIntentParser : AiProvider {
         p == Period.Yesterday || p == Period.LastWeek || p == Period.LastMonth
 
     private fun addTransaction(
-        text: FoldedText,
-        amount: AmountMatch,
+        typed: FoldedText,
+        found: AmountMatch,
         categoryNames: List<String>,
     ): Pair<AssistantIntent, Float> {
-        val income = (INCOME_ADD.matches(text) ||
+        // Only what was bought or received decides the type, the category and the note.
+        val core = FoldedText(EntryText.core(typed.original))
+        val same = VietnameseAmountParser.findAllAmounts(core.original).firstOrNull { it.amount == found.amount }
+        val text = if (same == null) typed else core
+        val amount = same ?: found
+        val direction = MoneyDirection.of(text.original, categoryNames).type
+        val income = direction == TransactionType.INCOME || direction == null && (PAID_TO_ME.containsMatchIn(text.folded) || (INCOME_ADD.matches(text) ||
             (CategoryKeywordMatcher.hasIncomeKeyword(text) && !RIDE_TO_WORK.containsMatchIn(text.folded))) &&
-            !EXPENSE_OVERRIDE.matches(text)
+            !EXPENSE_OVERRIDE.matches(text) && !SENDS_MONEY.containsMatchIn(text.folded))
         val type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
 
         val nonTopUp = PAY_TOPUP.findAll(text)
@@ -144,7 +166,9 @@ class RuleBasedIntentParser : AiProvider {
             else -> PaymentMethod.CASH
         }
 
-        val dayMatch = VietnameseDateParser.findDayOffset(text)
+        // "trả lại 100k mượn tuần trước": the date belongs to the loan, not to this payment.
+        val dated = LOAN_DATE.find(text.folded)?.let { FoldedText(text.folded.removeRange(it.range)) }
+        val dayMatch = if (dated == null) VietnameseDateParser.findDayOffset(text) else null
         val category = CategoryKeywordMatcher.match(text, categoryNames, type)
 
         val removed = mutableListOf(amount.start until amount.endExclusive)
@@ -166,14 +190,14 @@ class RuleBasedIntentParser : AiProvider {
         var confidence = if (category != null) 0.92f else 0.6f
         // Several amounts ("bún 30k, trà đá 3k") or a weekday/absolute date the rules cannot place.
         if (VietnameseAmountParser.findExplicit(text).size > 1) confidence = minOf(confidence, 0.5f)
-        if (dayMatch == null && VAGUE_DATE.containsMatchIn(text.folded)) confidence = minOf(confidence, 0.5f)
+        if (dayMatch == null && VAGUE_DATE.containsMatchIn((dated ?: text).folded)) confidence = minOf(confidence, 0.5f)
         return intent to confidence
     }
 
     private fun buildNote(original: String, removed: List<IntRange>): String {
         val chars = original.toCharArray()
         for (r in removed) for (i in r) if (i in chars.indices) chars[i] = ' '
-        var words = String(chars)
+        var words = String(chars).replace(PAYING, " ").replace(DOUBTS, "")
             .replace(Regex("""[,;:!?()\[\]]"""), " ")
             .split(Regex("""\s+"""))
             .map { it.trim('.', '-', '+', '/') }
@@ -183,6 +207,12 @@ class RuleBasedIntentParser : AiProvider {
         while (words.isNotEmpty() && words.last().lowercase() in EDGE_WORDS) words = words.dropLast(1)
         val joined = words.joinToString(" ")
         return joined.replaceFirstChar { it.uppercaseChar() }
+    }
+
+    /** A weekday or a day of the month next to an entry: a real date, but not one the rules can work out. */
+    internal fun namesUnreadableDate(raw: String): Boolean {
+        val text = FoldedText(raw)
+        return VietnameseDateParser.findPeriods(text).isEmpty() && VietnameseDateParser.dayOffset(text.folded) == null && VAGUE_DATE.containsMatchIn(text.folded)
     }
 
     private companion object {
@@ -218,6 +248,7 @@ class RuleBasedIntentParser : AiProvider {
         val SPEND_VERBS = PhraseSet(
             "tiêu", "chi", "chi tiêu", "xài", "xai", "tốn", "hết", "mất", "chi phí", "trả", "mua",
         )
+        val SPENDING_TOPIC = PhraseSet("chi tiêu", "tiêu pha", "tiền ra", "tổng", "thống kê", "báo cáo", "tổng kết", "ngốn", "đốt", "hao", "bay")
         val FINANCE_CONTEXT = PhraseSet(
             "tiền", "tiêu", "chi", "xài", "tốn", "thu", "nhận", "lương", "giao dịch", "khoản", "danh mục",
             "ví", "ngân sách",
@@ -228,10 +259,17 @@ class RuleBasedIntentParser : AiProvider {
         )
         val INCOME_ADD = PhraseSet(
             "nhận", "nhan", "lương", "được cho", "=thu", "thu nhập", "thu được", "thu tiền", "mẹ gửi",
-            "học bổng", "kiếm được", "=bán", "bán được", "tiền về", "hoàn tiền", "được tặng", "trúng",
+            "học bổng", "kiếm được", "=bán", "bán được", "tiền về", "hoàn tiền", "được tặng", "=trúng", "trung so", "trung thuong", "nhặt được", "lấy được", "lượm được", "thắng được",
             "ba chuyển", "mẹ chuyển", "bố chuyển",
         )
         val EXPENSE_OVERRIDE = PhraseSet("gửi mẹ", "gửi ba", "gửi bố", "trả lương", "chuyển cho", "trả nợ")
+        /** Someone other than the speaker pays: "công ty trả lương cho mình", "An trả tui 50k". */
+        val PAID_TO_ME = Regex(
+            """\b(?!(?:da|vua|moi|phai|can|se|toi|tui|minh|em|tao|hom|nay|qua|roi)\b)[a-z]+ (?:(?:da|vua|moi) )?(?:tra|phat|chuyen|gui|ck|chuyen khoan)(?: lai)?(?: (?!cho\b)[^\s,.;]+){0,4}? (?:cho )?(?:minh|tui|toi)\b(?! (?:ban|nguoi|tien))|\b(?:cong ty|sep|chu quan|cho lam|quan) (?:(?:da|vua|moi) )?(?:tra|phat|chuyen|gui) luong\b""",
+        )
+        /** The sentence opens with the speaker sending money, whoever is named later. */
+        val SENDS_MONEY = Regex("""^(?:(?:da|moi|vua|minh|tui|toi|em|hom qua|hom nay|sang nay|toi qua) )*(?:gui|bieu|nop)\b(?!.*\bcho (?:minh|tui|toi)\b)""")
+        val LOAN_DATE = Regex("""\b(?:muon|vay|no) (?:hoi |luc |tu )?(?:hom|bua|tuan|thang|ngay) \w+(?: \w+)?""")
         val RIDE_TO_WORK = Regex(
             """\b(?:dat|di|bat|goi)\s+(?:xe\s+)?(?:grab(?:bike|car)?|be|taxi|gojek|xanh sm|buyt|bus|om|xe)\s+(?:di|toi|den(?:\s+cho)?)\s+lam them\b""",
         )
@@ -252,14 +290,18 @@ class RuleBasedIntentParser : AiProvider {
             "hết", "het", "mất", "tốn", "ton", "giá", "gia", "là", "la", "khoảng", "khoang", "tầm", "tam", "cỡ",
             "và", "va", "với", "voi", "bằng", "bang", "qua", "trả", "tra", "tiêu", "tieu", "xài", "xai",
             "được", "duoc", "dc", "lúc", "luc", "vào", "vao", "ở", "nhé", "nhe", "nè", "ne", "rồi", "roi",
-            "thanh", "toán", "ví",
+            "ví", "nha", "nghen", "giúp", "giùm", "dùm", "hộ", "đồng", "ạ", "á", "cho", "mua", "đó", "đã", "xong", "bay", "tròn",
         )
+        /** "thanh toán" at the end only says how; "môn toán" is what was bought. */
+        val PAYING = Regex("""(?iu)\s+(?:(?:đã\s+)?thanh toán|(?:hết\s+)?tất cả|cả thảy|hết thảy|tổng cộng|tổng)\s*$""")
+        /** "giày có đáng không" was a question first; once it is recorded only the shoes remain. */
+        val DOUBTS = Regex("""(?iu)\s+(?:có\s+)?(?:nên|đáng|mắc|đắt|cao|hợp lý)(?:\s+\p{L}+){0,2}\s+(?:không|ko|hông|hong)\s*$""")
         val LEADING_WORDS = setOf(
-            "mình", "minh", "tôi", "tui", "tao", "em", "vừa", "vua", "đã", "mới", "moi", "ghi", "thêm", "them",
+            "mình", "minh", "tôi", "tui", "tao", "em", "vừa", "vua", "đã", "mới", "moi", "ghi", "thêm", "them", "một", "mot", "vậy", "giờ", "nay", "à",
         )
 
         /** Mentions the rules cannot represent precisely; they lower confidence so the cloud can take over. */
-        val VAGUE_DATE = Regex("""\b(?:thu\s*[2-7]|t[2-7]|chu nhat|cn|cuoi tuan|dau tuan|tuan truoc|ngay\s*\d{1,2}|\d{1,2}\s*/\s*\d{1,2})\b""")
+        val VAGUE_DATE = Regex("""\b(?:thu\s*[2-7]\b(?!\s*(?:trieu|tr|cu|k|nghin|ngan|tram)\b|[.,]\d)|t[2-7]|chu nhat|cn|cuoi tuan|dau tuan|tuan truoc|ngay\s*\d{1,2}|\d{1,2}\s*/\s*\d{1,2})\b""")
         val UNSUPPORTED_PERIOD = Regex("""\b(?:thang\s*\d{1,2}|nam nay|nam ngoai|nam truoc|ca nam|hoc ky|ky nay|dau thang|cuoi thang|bua gio|dao nay)\b""")
     }
 }

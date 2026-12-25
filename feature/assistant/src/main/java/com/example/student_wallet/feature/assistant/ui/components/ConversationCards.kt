@@ -93,12 +93,13 @@ internal fun BatchCard(
             },
         )
     }
+    CancelDraftButton(!busy) { send(AssistantUiIntent.CancelDraft(id)) }
     if (review) AlertDialog(
         onDismissRequest = { review = false },
         title = { Text(stringResource(R.string.assistant_batch_confirm_title, rows.size)) },
         text = { Text(summary) },
         confirmButton = {
-            Button(onClick = { review = false; send(AssistantUiIntent.SaveBatch(id)) }) {
+            Button(onClick = { review = false; send(AssistantUiIntent.SaveBatch(id, rows)) }) {
                 Text(stringResource(R.string.assistant_batch_save_all))
             }
         },
@@ -108,6 +109,13 @@ internal fun BatchCard(
             }
         },
     )
+}
+
+@Composable
+internal fun CancelDraftButton(enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.assistant_draft_cancel))
+    }
 }
 
 @Composable
@@ -143,7 +151,12 @@ internal fun EvidenceCard(card: AnswerCard.Evidence, currency: CurrencyOption) {
 }
 
 @Composable
-internal fun AnalysisCard(card: AnswerCard.Analysis, currency: CurrencyOption) {
+internal fun AnalysisCard(card: AnswerCard.Analysis, currency: CurrencyOption, folded: Boolean = false) {
+    var open by rememberSaveable(card.title) { mutableStateOf(!folded) }
+    if (folded) TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(if (open) R.string.assistant_action_collapse else R.string.assistant_show_figures))
+    }
+    if (!open) return
     Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     val largest = card.rows.maxOfOrNull { abs(it.amount) }?.coerceAtLeast(1) ?: 1
     card.rows.forEach { metric ->

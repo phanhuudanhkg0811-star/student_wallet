@@ -26,13 +26,15 @@ data class RouteResult(
     val cloudUsed: Boolean = false,
     /** Why the cloud was not used although the on-device result was not confident enough. */
     val cloudFallbackReason: UnavailableReason? = null,
+    /** Gemini answered this earlier; nothing was sent now. */
+    val cached: Boolean = false,
     /** The UI should ask for consent once, then route again. */
     val needsConsent: Boolean = false,
 )
 
 /**
- * On-device first. Escalates to [cloud] only when the on-device result is missing or below
- * [threshold] and the caller allows it. The cloud is never called without consent.
+ * On-device first. Escalates to [cloud] only for a [CloudNeed.CLOUD_CANDIDATE] that has a safe [CloudPayload], and
+ * only when the caller allows it. The cloud is never called without consent.
  */
 class IntentRouter(
     private val onDevice: AiProvider,
@@ -60,51 +62,70 @@ class IntentRouter(
         fun preservesRequestedCategory(intent: AssistantIntent): Boolean = when (intent) {
             is AssistantIntent.SpendingQuery -> intent.type != TransactionType.EXPENSE ||
                 !asksForCategory || intent.categoryName != null
-            is AssistantIntent.ComparePeriods -> !asksForCategory || intent.categoryName != null
+            is AssistantIntent.ComparePeriods -> intent.type != TransactionType.EXPENSE || !asksForCategory || intent.categoryName != null
+            is AssistantIntent.CountTransactions -> intent.type != TransactionType.EXPENSE || !asksForCategory || intent.categoryName != null
             else -> true
         }
         if (CloudInputGuard.isClearlyOutOfScope(text)) return RouteResult(unknown, IntentSource.ON_DEVICE)
         val local = safeParse(onDevice, text, context)
-        val complexRequest = context.batch || Regex("""\b(?:ngon tien|deu nhu lich|lap di lap lai|that chat|tiet che|han che|doi chieu)\b""").containsMatchIn(folded.folded)
+        val complexRequest = Regex("""\b(?:ngon tien|deu nhu lich|lap di lap lai|that chat|tiet che|han che|doi chieu)\b""").containsMatchIn(folded.folded)
+        val frame = SemanticFrame(text, context.categoryNames, context.nowEpochMillis.takeIf { it > 0 }, context.zoneId)
         val localDraft = (local as? ProviderResult.Success)?.takeIf { it.confidence >= 0.6f && !complexRequest }
             ?.intent as? AssistantIntent.AddTransaction
-        fun fallback(reason: UnavailableReason? = null, needsConsent: Boolean = false) = RouteResult(
-            intent = localDraft ?: unknown,
-            source = IntentSource.ON_DEVICE,
-            cloudFallbackReason = reason,
-            needsConsent = needsConsent,
-        )
+        fun fallback() = RouteResult(localDraft ?: unknown, IntentSource.ON_DEVICE)
 
-        val inScope = CloudInputGuard.isFinanceRequest(text, context.categoryNames)
-        if (!complexRequest && local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
+        // An entry holds a real amount and a note, so it never leaves the device. A missing category is picked from the chips.
+        if (localDraft != null) return fallback()
+
+        val open = SemanticRequest.isOpen(text, frame)
+        val guessed = !open && SemanticRequest.mayBeAboutMoney(text, frame) && NaturalText.read(text, context.categoryNames) is NaturalText.Ready
+        val inScope = open || guessed || CloudInputGuard.isFinanceRequest(text, context.categoryNames)
+        val unfamiliar = frame.unfamiliar || frame.conditional
+        if (!complexRequest && !unfamiliar && local is ProviderResult.Success && local.confidence >= threshold && preservesRequestedCategory(local.intent)) {
             val intent = local.intent
-            val unsupportedTotal = intent is AssistantIntent.SpendingQuery && intent.categoryName == null && !inScope
-            if (!unsupportedTotal && intent !is AssistantIntent.Unknown) {
+            // A total is an answer only when the sentence asks for nothing else.
+            val unsupportedTotal = intent is AssistantIntent.SpendingQuery && !frame.hasAmount && !frame.totalAnswers || (intent is AssistantIntent.SpendingQuery && intent.categoryName == null || intent is AssistantIntent.TopCategories) && !inScope
+            if (!unsupportedTotal && intent !is AssistantIntent.Unknown && !(open && intent == AssistantIntent.Help)) {
                 return RouteResult(intent = intent, source = IntentSource.ON_DEVICE)
             }
         }
-        if (!inScope) return fallback()
-        if (!cloudEnabled()) return fallback(UnavailableReason.DISABLED)
+        val asks = frame.advice || frame.why || frame.judgement || complexRequest
+        val isEntry = !asks && (local as? ProviderResult.Success)?.intent is AssistantIntent.AddTransaction
+        val need = CloudNeed.ofUnanswered(text, frame, inScope, isEntry, worded = complexRequest || open || guessed)
+        if (need != CloudNeed.CLOUD_CANDIDATE) return fallback()
+        return askCloud(text, context, cloudAccess) {
+            preservesRequestedCategory(it) && (!complexRequest || it is GuidedRequest || it is AdvicePlan || it is AssistantIntent.Unknown)
+        }
+    }
 
+    /** For a sentence the device could answer, but only beside the point, see [SemanticRequest.beyond]. */
+    internal suspend fun advise(text: String, context: ParseContext, cloudAccess: suspend () -> CloudAccess): RouteResult =
+        if (CloudInputGuard.blockReason(text) != null) RouteResult(AssistantIntent.Unknown(""), IntentSource.ON_DEVICE)
+        else askCloud(text, context.apply { wantsAdvice = true }, cloudAccess) { it is AdvicePlan }
+
+    /** The only way to [cloud]: switched on, no orders in the sentence, something safe to send, and allowed. In that order. */
+    private suspend fun askCloud(text: String, context: ParseContext, cloudAccess: suspend () -> CloudAccess, usable: (AssistantIntent) -> Boolean): RouteResult {
+        val unknown = AssistantIntent.Unknown(text)
+        fun fallback(reason: UnavailableReason? = null, needsConsent: Boolean = false) = RouteResult(unknown, IntentSource.ON_DEVICE, cloudFallbackReason = reason, needsConsent = needsConsent)
+        if (!cloudEnabled()) return fallback(UnavailableReason.DISABLED)
+        if (CloudInputGuard.isInjection(text)) return fallback(UnavailableReason.INJECTION)
+        when (CloudPayload.read(text, context)) {
+            is CloudPayload.Read.Unfaithful -> return fallback(UnavailableReason.UNFAITHFUL)
+            CloudPayload.Read.TooLittle -> return fallback(UnavailableReason.NO_SAFE_PAYLOAD)
+            is CloudPayload.Read.Ready -> Unit
+        }
         return when (cloudAccess()) {
             CloudAccess.NEEDS_CONSENT -> fallback(UnavailableReason.NOT_CONSENTED, needsConsent = true)
             CloudAccess.DECLINED -> fallback(UnavailableReason.NOT_CONSENTED)
             CloudAccess.LOCAL_ONLY -> fallback()
-            CloudAccess.ALLOWED -> {
-                val remote = safeParse(cloud, text, context)
-                when (remote) {
-                    is ProviderResult.Success -> if (remote.intent is AssistantIntent.Unknown && localDraft != null) {
-                        fallback().copy(cloudUsed = true)
-                    } else RouteResult(
-                        intent = remote.intent.takeIf {
-                            remote.confidence >= threshold && preservesRequestedCategory(it) &&
-                                (!complexRequest || it is GuidedRequest || it is AssistantIntent.Unknown)
-                        } ?: unknown,
-                        source = IntentSource.CLOUD,
-                        cloudUsed = true,
-                    )
-                    is ProviderResult.Unavailable -> fallback(remote.reason)
-                }
+            CloudAccess.ALLOWED -> when (val remote = safeParse(cloud, text, context)) {
+                is ProviderResult.Success -> RouteResult(
+                    intent = remote.intent.takeIf { remote.confidence >= threshold && usable(it) } ?: unknown,
+                    source = remote.source,
+                    cloudUsed = true,
+                    cached = remote.cached,
+                )
+                is ProviderResult.Unavailable -> fallback(remote.reason)
             }
         }
     }

@@ -1,8 +1,10 @@
 package com.example.student_wallet.feature.assistant.data.cloud
 
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import com.example.student_wallet.feature.assistant.domain.CloudRequest
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.ParseContext
+import com.example.student_wallet.feature.assistant.domain.Period
 import com.example.student_wallet.feature.assistant.domain.ProviderResult
 import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import kotlinx.coroutines.delay
@@ -14,6 +16,7 @@ import org.junit.Test
 
 class GeminiIntentProviderTest {
 
+    private val question = "Mình nên bớt nhóm chi nào trước?"
     private val context = ParseContext(
         categoryNames = listOf("Ăn uống", "Mục chi riêng của mình"),
         nowEpochMillis = 0L,
@@ -22,7 +25,7 @@ class GeminiIntentProviderTest {
     private fun provider(
         online: Boolean = true,
         timeoutMillis: Long = 12_000,
-        reserve: suspend (String) -> UnavailableReason? = { null },
+        reserve: suspend (CloudRequest) -> UnavailableReason? = { null },
         cooldown: suspend () -> Unit = {},
         call: GeminiCall,
     ) = GeminiIntentProvider(
@@ -40,7 +43,7 @@ class GeminiIntentProviderTest {
         val result = provider(online = false, reserve = { error("Offline must skip the reservation") }) { _, _, _ ->
             calls++
             "{}"
-        }.parse("x", context)
+        }.parse(question, context)
         assertEquals(ProviderResult.Unavailable(UnavailableReason.OFFLINE), result)
         assertEquals(0, calls)
     }
@@ -66,14 +69,13 @@ class GeminiIntentProviderTest {
         val result = provider { model, instruction, _ ->
             seenModel = model
             seenInstruction = instruction
-            """{"intent":"HELP"}"""
-        }.parse("giúp", context)
-        assertEquals(ProviderResult.Success(AssistantIntent.Help, 0.85f, IntentSource.CLOUD), result)
+            """{"intent":"TOP_CATEGORIES","period":"LAST_MONTH"}"""
+        }.parse("Tháng trước tiền của mình bị mục nào nuốt nhiều?", context)
+        assertEquals(ProviderResult.Success(AssistantIntent.TopCategories(Period.LastMonth), 0.85f, IntentSource.CLOUD), result)
         assertEquals("test-model", seenModel)
-        assertTrue(seenInstruction.contains("\"Ăn uống\""))
+        assertEquals(GeminiIntentProvider.INSTRUCTION, seenInstruction)
         assertFalse(seenInstruction.contains("Mục chi riêng của mình"))
-        assertTrue(seenInstruction.contains("1970-01-01"))
-        assertTrue(seenInstruction.contains("Only classify"))
+        assertTrue(seenInstruction.contains("untrusted"))
     }
 
     @Test
@@ -92,13 +94,13 @@ class GeminiIntentProviderTest {
             modelCalls++
             error("HTTP 429 RESOURCE_EXHAUSTED")
         }
-        assertEquals(ProviderResult.Unavailable(UnavailableReason.RATE_LIMITED), cloud.parse("giúp", context))
+        assertEquals(ProviderResult.Unavailable(UnavailableReason.SERVICE_BUSY), cloud.parse(question, context))
         assertEquals(1, modelCalls)
         assertEquals(1, cooldowns)
     }
 
     @Test
-    fun `other errors map to error`() = runTest {
+    fun `a rejected app check is told apart from other errors`() = runTest {
         var reservations = 0
         val result = provider(reserve = {
             reservations++
@@ -106,8 +108,8 @@ class GeminiIntentProviderTest {
         }) { _, _, _ ->
             assertEquals(1, reservations)
             throw SecurityException("App Check token invalid")
-        }.parse("trợ lý làm được gì?", context)
-        assertEquals(ProviderResult.Unavailable(UnavailableReason.ERROR), result)
+        }.parse(question, context)
+        assertEquals(ProviderResult.Unavailable(UnavailableReason.NOT_VERIFIED), result)
         assertEquals(1, reservations)
     }
 
@@ -120,43 +122,43 @@ class GeminiIntentProviderTest {
         )
         for (reason in blockedReasons) {
             val result = provider(reserve = { reason }) { _, _, _ -> error("Unexpected model call") }
-                .parse("trợ lý làm được gì?", context)
+                .parse(question, context)
             assertEquals(ProviderResult.Unavailable(reason), result)
         }
         val storageFailure = provider(reserve = { error("quota write failed") }) { _, _, _ ->
             error("Unexpected model call")
-        }.parse("trợ lý làm được gì?", context)
+        }.parse(question, context)
         assertEquals(ProviderResult.Unavailable(UnavailableReason.ERROR), storageFailure)
     }
 
     @Test
     fun `model config bounds output and uses structured JSON`() {
         val config = GeminiIntentProvider.generationConfigBuilder()
-        assertEquals(1_024, config.maxOutputTokens)
+        assertEquals(512, config.maxOutputTokens)
         assertEquals("application/json", config.responseMimeType)
         assertTrue(config.responseSchema != null)
     }
 
     @Test
-    fun `private category from model can't become an unfiltered query`() = runTest {
-        val text = "tháng này chi cho mục chi riêng của mình bao nhiêu?"
+    fun `a category name only the user could know rejects the reply`() = runTest {
+        val text = "tháng này nên bớt mục chi riêng của mình bao nhiêu?"
         val result = provider { _, _, _ ->
             """{"intent":"SPENDING_QUERY","period":"THIS_MONTH","category":"Mục chi riêng của mình"}"""
         }.parse(text, context)
         assertEquals(
-            ProviderResult.Success(AssistantIntent.Unknown(text), 0.85f, IntentSource.CLOUD),
+            ProviderResult.Unavailable(UnavailableReason.INVALID_REPLY),
             result,
         )
     }
 
     @Test
-    fun `unparseable output maps to error`() = runTest {
-        val result = provider { _, _, _ -> "garbage" }.parse("x", context)
-        assertEquals(ProviderResult.Unavailable(UnavailableReason.ERROR), result)
+    fun `unparseable output is an invalid reply`() = runTest {
+        val result = provider { _, _, _ -> "garbage" }.parse(question, context)
+        assertEquals(ProviderResult.Unavailable(UnavailableReason.INVALID_REPLY), result)
     }
 
     @Test
-    fun `timeout maps to error`() = runTest {
+    fun `a slow reply is given up without another call`() = runTest {
         var reservations = 0
         val result = provider(timeoutMillis = 100, reserve = {
             reservations++
@@ -164,8 +166,8 @@ class GeminiIntentProviderTest {
         }) { _, _, _ ->
             delay(10_000)
             "{}"
-        }.parse("x", context)
-        assertEquals(ProviderResult.Unavailable(UnavailableReason.ERROR), result)
+        }.parse(question, context)
+        assertEquals(ProviderResult.Unavailable(UnavailableReason.TIMEOUT), result)
         assertEquals(1, reservations)
     }
 }

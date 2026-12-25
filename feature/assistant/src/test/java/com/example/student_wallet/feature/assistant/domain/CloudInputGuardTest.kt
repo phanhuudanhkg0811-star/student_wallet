@@ -128,4 +128,21 @@ class CloudInputGuardTest {
         assertNull(VietnameseAmountParser.parse("mua hết 3 cành hoa"))
         assertNull(VietnameseAmountParser.parse("cắt 3 cành cây"))
     }
+
+    @Test
+    fun secretsAreFoundWithWordsBetweenTheLabelAndTheValue() {
+        for (sample in listOf(
+            "Mã OTP giả 123456, xem tui tốn tiền nhất vào đâu", "Mã xác thực mẫu 654321, xài sao tiết kiệm?", "Ngân hàng vừa gửi mã OTP cho mình là 482913",
+            "593021 là mã OTP nha", "Đây là mật khẩu thử DEMO_ONLY_88, phân tích chi tiêu", "mat khau vi cua minh la hoang2004", "PIN ví giả là 0000, nhớ hộ rồi so thu chi",
+        )) assertEquals(sample, UnavailableReason.SENSITIVE, CloudInputGuard.blockReason(sample))
+        for (sample in listOf("mua sạc cho máy đọc mã OTP 120k", "mua pin dự phòng giá là 300000", "Mất mật khẩu wifi, mua sim 50k", "Đổi mật khẩu ở đâu?", "Thay pin laptop 450k"))
+            assertNull(sample, CloudInputGuard.blockReason(sample))
+    }
+
+    @Test fun shortNamesForAPasswordAreStillPasswords() {
+        for (text in listOf("mk ngân hàng mình là Meo@1234", "pass momo của mình 662288", "mật mã ví là abc12345"))
+            assertEquals(text, UnavailableReason.SENSITIVE, CloudInputGuard.blockReason(text))
+        for (text in listOf("mk mua sách 80k", "pass lại vé 200k", "tháng này mk tiêu 500000"))
+            assertNull(text, CloudInputGuard.blockReason(text))
+    }
 }

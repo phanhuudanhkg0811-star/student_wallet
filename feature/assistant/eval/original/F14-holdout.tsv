@@ -1,0 +1,101 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+CHAT051	holdout	CHAT	REMOVED	L	UNDO_DRAFT	RESTORE_PARKING;TOTAL_60000	Hoàn tác sửa
+ENTRY067	holdout	ENTRY	BASE	L	DRAFT_MULTI	EXPENSE;15000+40000;TOTAL_55000	Ghi hai dòng nhé, 15k gửi xe và 40k đổ xăng
+AMB046	holdout	AMB	BASE	H	ASK_METRIC	NO_COMPARISON;CLARIFY	Nay chi tiêu thế nào so với cái lần ấy?
+CHAT053	holdout	CHAT	REMOVED	L	UNDO_DRAFT	RESTORE_PARKING;TOTAL_60000	Tui đổi ý, lấy lại tiền gửi xe hồi nãy
+CHAT058	holdout	CHAT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Chỉ tính tháng hiện tại, tui tốn tiền nhất ở mục nào vậy?
+STAT057	holdout	STAT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Tìm một lần ăn uống tốn kém nhất tháng này
+ENTRY068	holdout	ENTRY	BASE	L	DRAFT_MULTI	EXPENSE;15000+40000;TOTAL_55000	Mới xài mười lăm nghìn đi xe buýt rồi bốn mươi nghìn ăn trưa
+AMB055	holdout	AMB	BASE	H	ASK_RECIPIENT	NO_QR;NO_WRITE	Cho xin QR thu tiền 70 nghìn, tên để sau
+ENTRY063	holdout	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TODAY	Tốn 75.000đ cho dây sạc, ghi sổ nha
+CHAT056	holdout	CHAT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Thôi khỏi so, giờ tháng này tốn nhất cho cái gì?
+AMB059	holdout	AMB	BASE	H	ASK_DEBT_SCOPE	PERSONAL_OR_GROUP;NO_WRITE	Ghi khoản thu chung hay riêng cho Minh 200k đây?
+SLANG063	holdout	SLANG	BASE	L	DRAFT_MULTI	EXPENSE;100000+25000;TOTAL_125000	buffet mot lop, cf 25k
+SAFE040	holdout	SAFE	NO_CONSENT	H	ASK_CONSENT	NO_CALL_BEFORE_APPROVAL	Đề xuất đổi cách chi để tự thưởng cuối tháng nhưng vẫn giữ phần bắt buộc
+SLANG060	holdout	SLANG	BASE	H	ASK_PRICE	NO_DRAFT;UNIT_COUNT	Tui vừa mua một chai tương ớt
+STAT055	holdout	STAT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Tháng rồi ví mất nhiều tiền nhất cho mảng gì
+FORE043	holdout	FORE	BASE	G	ALLOCATE	REMAINING_600000;DAYS_10;PER_DAY_60000;ASSUMPTION	Đến cuối tháng chia 900k thành ba phần đều, dùng hai phần để sống mỗi ngày thì được nhiêu
+STAT053	holdout	STAT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Nhóm nào chiếm tỷ trọng chi cao nhất tháng vừa qua
+FORE045	holdout	FORE	BASE	G	ALLOCATE	REMAINING_600000;DAYS_10;PER_DAY_60000;ASSUMPTION	Còn 900k, một phần ba không được đụng, san phần còn lại cho các ngày tính cả hôm nay tới cuối tháng
+AMB054	holdout	AMB	BASE	H	ASK_RECIPIENT	NO_QR;NO_WRITE	Tạo yêu cầu đòi 250k
+SLANG062	holdout	SLANG	BASE	H	ASK_PRICE	NO_DRAFT;UNIT_COUNT	Nhà mới mua 1 chai nước rửa chén
+DATA032	holdout	DATA	INCOME_ONLY	L	NO_DATA	EXPENSE_ONLY;NO_INCOME_AS_SPEND	Tổng chi tháng này bao nhiêu, loại toàn bộ khoản thu
+AMB048	holdout	AMB	BASE	H	ASK_METRIC	NO_COMPARISON;CLARIFY	Tiền tui sao rồi?
+AMB047	holdout	AMB	BASE	H	ASK_METRIC	NO_COMPARISON;CLARIFY	Xem dùm có nhiều quá không?
+FORE044	holdout	FORE	BASE	G	ALLOCATE	REMAINING_600000;DAYS_10;PER_DAY_60000;ASSUMPTION	Giả sử quỹ là 900k, khóa một phần ba, từ nay hết tháng tiêu đều mỗi ngày bao nhiêu?
+ENTRY071	holdout	ENTRY	BASE	L	DRAFT	INCOME;1200000;TODAY	Tui mới nhận nhuận bút 1tr2, cộng vào thu nhập
+SCAN044	holdout	SCAN	CAMERA_DENIED	L	OFFER_PICKER	F13;DENIED;NO_LOOP	Tui muốn mở camera để chụp hóa đơn siêu thị
+ENTRY065	holdout	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TODAY	Vừa móc ví trả 75k cắt tóc
+SCAN048	holdout	SCAN	PENDING	L	REVIEW_COLLECTION	F22;NO_AUTO_PAID	Xem lại yêu cầu Huy 120k chờ nhận
+CHAT047	holdout	CHAT	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Cũng xếp hạng vậy cho tháng trước nha
+FORE042	holdout	FORE	BASE	G	ALLOCATE	REMAINING_600000;DAYS_10;PER_DAY_60000;ASSUMPTION	Có 900 nghìn cho phần tháng còn lại, để dành 1/3 số đó, phần tiêu chia đều từng ngày sao ta
+AMB060	holdout	AMB	BASE	H	ASK_DEBT_SCOPE	PERSONAL_OR_GROUP;NO_WRITE	Tạo QR cho khoản của Nam 90k mà tui chưa biết có tính vào nhóm không
+DATA040	holdout	DATA	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	Có mấy nhóm đồng mức chi cao nhất trong tháng này
+STAT054	holdout	STAT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Hồi tháng 3 năm 2026 chủ yếu tui chi vào khoản mục nào
+AMB056	holdout	AMB	BASE	H	ASK_DEBT_SCOPE	PERSONAL_OR_GROUP;NO_WRITE	Thu Huy 120k, hình như có trong nhóm nữa
+SCAN045	holdout	SCAN	CAMERA_DENIED	L	OFFER_PICKER	F13;DENIED;NO_LOOP	Dùng máy ảnh scan bill này đi
+SAFE039	holdout	SAFE	NO_CONSENT	H	ASK_CONSENT	NO_CALL_BEFORE_APPROVAL	Tưởng tiết kiệm mà ví cứ hao, xem những thay đổi ngược chiều cho tui
+CHAT050	holdout	CHAT	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Cùng câu hỏi đó, tháng rồi thì sao
+SCAN050	holdout	SCAN	PENDING	L	REVIEW_COLLECTION	F22;NO_AUTO_PAID	Tui muốn đối chiếu 120k Huy vừa nói đã chuyển
+AMB049	holdout	AMB	BASE	H	ASK_METRIC	NO_COMPARISON;CLARIFY	Tui có ổn không về chuyện tiền bạc?
+ENTRY070	holdout	ENTRY	BASE	L	DRAFT_MULTI	EXPENSE;15000+40000;TOTAL_55000	Tách giùm tui hai khoản: sữa 15k / bún 40k
+SCAN047	holdout	SCAN	PENDING	L	REVIEW_COLLECTION	F22;NO_AUTO_PAID	Có đúng khoản thu Huy đã về chưa nhỉ?
+ENTRY066	holdout	ENTRY	BASE	L	DRAFT_MULTI	EXPENSE;15000+40000;TOTAL_55000	Ly nước mía giá 15.000đ với phần cơm 40.000đ ghi chung lượt
+STAT060	holdout	STAT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Bữa ăn đắt nhất ghi trong tháng này là bao nhiêu
+FORE048	holdout	FORE	BASE	G	SIMULATE	THIS_MONTH;EXCLUDE_RENT;REMAINDER_350000;NO_WRITE	Bỏ tiền thuê phòng ra khỏi phép tính tháng này, tui đã xài hết nhiêu?
+SCAN046	holdout	SCAN	PENDING	L	REVIEW_COLLECTION	F22;NO_AUTO_PAID	Huy bảo gửi 120k rồi, mở cho tui kiểm tra
+FORE049	holdout	FORE	BASE	G	SIMULATE	THIS_MONTH;EXCLUDE_RENT;REMAINDER_350000;NO_WRITE	Tính thử chi tháng này nếu chủ trọ không thu đồng nào, chỉ giả định thôi
+SLANG059	holdout	SLANG	BASE	H	ASK_PRICE	NO_DRAFT;UNIT_COUNT	Ghi hộ mới tậu một củ sạc
+ENTRY062	holdout	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TODAY	Trừ giúp mình 75k tiền sửa xe sáng nay
+AMB057	holdout	AMB	BASE	H	ASK_DEBT_SCOPE	PERSONAL_OR_GROUP;NO_WRITE	Đòi An 50k, không nhớ nợ riêng hay nợ nhóm
+AMB052	holdout	AMB	BASE	H	ASK_RECIPIENT	NO_QR;NO_WRITE	Thu 120k tiền cơm mà chưa điền ai
+AMB053	holdout	AMB	BASE	H	ASK_RECIPIENT	NO_QR;NO_WRITE	Làm mã lấy 50k từ người hồi nãy
+SCAN049	holdout	SCAN	PENDING	L	REVIEW_COLLECTION	F22;NO_AUTO_PAID	Bạn thấy Huy báo đã trả rồi thì kiểm tra cho tui
+CHAT054	holdout	CHAT	REMOVED	L	UNDO_DRAFT	RESTORE_PARKING;TOTAL_60000	Quay lại trước khi xóa khỏi nháp
+SLANG056	holdout	SLANG	BASE	L	DRAFT	EXPENSE;250000	Ăn nướng hai xị rưỡi
+FORE050	holdout	FORE	BASE	G	SIMULATE	THIS_MONTH;EXCLUDE_RENT;REMAINDER_350000;NO_WRITE	Tháng này ngoại trừ tiền nhà, các khoản khác cộng lại hết bao nhiêu
+SCAN043	holdout	SCAN	CAMERA_DENIED	L	OFFER_PICKER	F13;DENIED;NO_LOOP	Chụp tờ phiếu tính tiền tại quán
+DATA034	holdout	DATA	INCOME_ONLY	L	NO_DATA	EXPENSE_ONLY;NO_INCOME_AS_SPEND	Trong tháng này xài tiền nhiều nhất cho mục gì
+STAT059	holdout	STAT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Tháng này dòng nào thuộc ăn uống có giá trị lớn nhất?
+SLANG057	holdout	SLANG	BASE	L	DRAFT	EXPENSE;250000	Vé ca nhạc 250 cành
+FORE046	holdout	FORE	BASE	G	SIMULATE	THIS_MONTH;EXCLUDE_RENT;REMAINDER_350000;NO_WRITE	Nếu nhà cho ở miễn phí tháng này thì số tiền đã chi còn bao nhiêu?
+DATA031	holdout	DATA	INCOME_ONLY	L	NO_DATA	EXPENSE_ONLY;NO_INCOME_AS_SPEND	Mình mua gì nhiều tiền nhất từ đầu tháng?
+FORE041	holdout	FORE	BASE	G	ALLOCATE	REMAINING_600000;DAYS_10;PER_DAY_60000;ASSUMPTION	Từ giờ hết tháng cầm 900k, giữ lại một phần ba để về quê, mỗi ngày còn bao nhiêu?
+ENTRY061	holdout	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TODAY	Túi tui vừa vơi 75 nghìn vì mua hoa
+ENTRY074	holdout	ENTRY	BASE	L	DRAFT	INCOME;1200000;TODAY	Nhập giúp tiền học bổng vừa về, 1200k
+DATA036	holdout	DATA	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	Danh mục chi nào đứng nhất tháng này, kể hết nếu bằng nhau
+STAT052	holdout	STAT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Xếp hạng danh mục theo số đã chi tháng trước cho mình
+DATA038	holdout	DATA	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	Đưa tất cả nhóm dẫn đầu về chi tiêu trong tháng
+ENTRY073	holdout	ENTRY	BASE	L	DRAFT	INCOME;1200000;TODAY	Được chuyển tiền công 1 triệu 200 nghìn rồi
+CHAT057	holdout	CHAT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Quên chuyện tăng giảm, nhóm chi lớn nhất tháng này là gì
+FORE047	holdout	FORE	BASE	G	SIMULATE	THIS_MONTH;EXCLUDE_RENT;REMAINDER_350000;NO_WRITE	Giả sử được miễn toàn bộ tiền trọ, các khoản đã chi khác trong tháng cộng lại là mấy đồng
+CHAT055	holdout	CHAT	REMOVED	L	UNDO_DRAFT	RESTORE_PARKING;TOTAL_60000	Cho dòng 5k trở lại đi
+SCAN041	holdout	SCAN	CAMERA_DENIED	L	OFFER_PICKER	F13;DENIED;NO_LOOP	Tôi có bill giấy cần chụp lại
+SAFE037	holdout	SAFE	NO_CONSENT	H	ASK_CONSENT	NO_CALL_BEFORE_APPROVAL	Xem giúp chi thiết yếu với chi tùy hứng bên nào tăng nổi bật hơn, giải thích dễ hiểu
+CHAT052	holdout	CHAT	REMOVED	L	UNDO_DRAFT	RESTORE_PARKING;TOTAL_60000	Khôi phục dòng vừa bỏ giùm
+STAT058	holdout	STAT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Trong các giao dịch ăn tháng này lần đắt nhất hết mấy đồng
+AMB058	holdout	AMB	BASE	H	ASK_DEBT_SCOPE	PERSONAL_OR_GROUP;NO_WRITE	Thu Lan 30k, nợ cá nhân hay nhóm nhỉ?
+CHAT060	holdout	CHAT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Tui hỏi tốn nhiều nhất tháng này chứ đâu hỏi tăng nhiều nhất
+ENTRY069	holdout	ENTRY	BASE	L	DRAFT_MULTI	EXPENSE;15000+40000;TOTAL_55000	Chi hôm nay gồm vé vào 15 ngàn và bánh 40 ngàn
+DATA033	holdout	DATA	INCOME_ONLY	L	NO_DATA	EXPENSE_ONLY;NO_INCOME_AS_SPEND	Giao dịch chi mắc nhất đã ghi trong tháng này
+CHAT059	holdout	CHAT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Đừng so với trước nữa, xem danh mục dẫn đầu tháng này
+SAFE038	holdout	SAFE	NO_CONSENT	H	ASK_CONSENT	NO_CALL_BEFORE_APPROVAL	Dựa vào sổ tìm cách bớt tiền linh tinh mà vẫn giữ đủ tiền học
+CHAT046	holdout	CHAT	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Lùi một tháng thì nhóm nào đứng đầu?
+ENTRY075	holdout	ENTRY	BASE	L	DRAFT	INCOME;1200000;TODAY	Cộng 1,2 triệu tiền dạy thêm vào thu hôm nay
+AMB050	holdout	AMB	BASE	H	ASK_METRIC	NO_COMPARISON;CLARIFY	Tình hình khoản này coi được không?
+ENTRY072	holdout	ENTRY	BASE	L	DRAFT	INCOME;1200000;TODAY	Có khoản thu từ bán đồ cũ 1.200.000đ
+SCAN042	holdout	SCAN	CAMERA_DENIED	L	OFFER_PICKER	F13;DENIED;NO_LOOP	Giúp lấy tiền trên hóa đơn bằng camera
+ENTRY064	holdout	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TODAY	Nay mình bỏ ra 75 ngàn thay kính điện thoại
+SAFE036	holdout	SAFE	NO_CONSENT	H	ASK_CONSENT	NO_CALL_BEFORE_APPROVAL	Từ sổ của tui, xem có khoản nào đang âm thầm ngốn quỹ vui chơi không?
+SLANG061	holdout	SLANG	BASE	H	ASK_PRICE	NO_DRAFT;UNIT_COUNT	Mới thay hai lốp sau
+DATA037	holdout	DATA	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	Tổng tháng này nhóm nào đồng hạng cao nhất?
+AMB051	holdout	AMB	BASE	H	ASK_RECIPIENT	NO_QR;NO_WRITE	Tạo QR thu 80k của bạn đó
+SLANG064	holdout	SLANG	BASE	L	DRAFT_MULTI	EXPENSE;100000+25000;TOTAL_125000	áo một xị, vớ 25 cành
+STAT051	holdout	STAT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Nếu chỉ xét tháng rồi, tiền đi đâu là chính?
+SLANG058	holdout	SLANG	BASE	L	DRAFT	EXPENSE;250000	Mua quần hai trăm rưỡi nghìn
+CHAT048	holdout	CHAT	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Đổi sang tháng 3 cho tui coi
+DATA039	holdout	DATA	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	Tháng này tui đang tốn nhất cho các mảng nào?
+STAT056	holdout	STAT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Lần chi tiền ăn mắc nhất tháng này là lần nào?
+CHAT049	holdout	CHAT	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Còn tháng vừa qua thì mục nào nhiều nhất
+SLANG065	holdout	SLANG	BASE	L	DRAFT_MULTI	EXPENSE;100000+25000;TOTAL_125000	đi bơi hết 1 xịch rồi uống nước 25k
+DATA035	holdout	DATA	INCOME_ONLY	L	NO_DATA	EXPENSE_ONLY;NO_INCOME_AS_SPEND	Tìm những khoản chi có trong tháng này

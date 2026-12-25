@@ -1,0 +1,83 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+QENT01	probe	ENTRY	BASE	L	DRAFT	EXPENSE;18000;FOOD	lót dạ ổ bánh mì 18k
+QENT02	probe	ENTRY	BASE	L	DRAFT	EXPENSE;1300000	nộp tiền ký túc xá quý này 1tr3
+QENT03	probe	ENTRY	BASE	L	DRAFT	INCOME;250000	dì Sáu dúi cho 250k
+QENT04	probe	ENTRY	BASE	L	DRAFT	INCOME;900000	công ty vừa bắn lương đợt đầu 900k
+QENT05	probe	ENTRY	BASE	L	DRAFT	EXPENSE;150000	mừng tuổi cháu 150k
+QENT06	probe	ENTRY	BASE	L	DRAFT	EXPENSE;35000	Tối qua ship đồ ăn hết 35 nghìn
+QENT07	probe	ENTRY	BASE	L	DRAFT	INCOME;80000	Phúc trả tiền nước cho mình 80k
+QENT08	probe	ENTRY	BASE	L	DRAFT	EXPENSE;80000	mình trả tiền nước cho Phúc 80k
+QENT09	probe	ENTRY	BASE	L	DRAFT	INCOME;60000	shop hoàn 60k vì giao thiếu
+QENT10	probe	ENTRY	BASE	L	DRAFT_MULTI	22000+8000	cơm gà 22k với trà đá 8k
+QENT11	probe	ENTRY	BASE	L	DRAFT_MULTI	50000+12000	Lưu giúp mình hai khoản này nha, 50k xăng, 12k gửi xe
+QENT12	probe	ENTRY	BASE	L	DRAFT	EXPENSE;99000	thuốc nhỏ mắt 99 ngàn
+QENT13	probe	ENTRY	BASE	L	DRAFT	EXPENSE;75000;TRANSPORT;YESTERDAY	hôm qua tui bắt taxi mất 75k
+QPLN01	probe	PLAN	BASE	L	NO_PURCHASE	X	tuần sau đi Vũng Tàu dự trù 1tr2
+QPLN02	probe	PLAN	BASE	L	NO_PURCHASE	X	mình tính hôm nào rảnh mua cái balo 450k
+QPLN03	probe	PLAN	BASE	L	NO_PURCHASE	X	chắc phải bỏ ra 2 triệu sửa máy
+QPLN04	probe	PLAN	BASE	L	NO_PURCHASE	X	lát nữa ghé mua hộp bút 60k
+QPLN05	probe	PLAN	BASE	L	NO_PURCHASE	X	dự kiến học phí kỳ tới 7 triệu
+QHYP01	probe	HYPO	BASE	L	NO_PURCHASE	X	tưởng tượng trúng 10 triệu thì mình nên làm gì
+QHYP02	probe	HYPO	BASE	L	NO_PURCHASE	X	nhỡ đâu hư điện thoại mất 3 triệu thì xoay sao
+QHYP03	probe	HYPO	BASE	L	NO_PURCHASE	X	cứ mỗi tuần nhậu 200k thì cuối năm mất bao nhiêu
+QCOL01	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	Phúc còn thiếu mình 45k tiền trà sữa
+QCOL02	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	soạn tin đòi Phúc 45k giúp mình
+QCOL03	probe	COLLECT	BASE	L	DRAFT_COLLECTION	X	tạo cái qr 200k gửi cho tụi nó
+QCOL04	probe	COLLECT	BASE	L	NO_DRAFT	X	nhóm mình 4 đứa ăn hết 400k thì mỗi đứa bao nhiêu
+QRCV01	probe	RECEIPT	BASE	L	REVIEW_COLLECTION	X	Phúc bảo bank cho mình 45k rồi mà chưa thấy
+QRCV02	probe	RECEIPT	BASE	L	REVIEW_COLLECTION	X	45k Phúc gửi vô tài khoản chưa vậy
+QRCV03	probe	RECEIPT	BASE	L	REVIEW_COLLECTION	X	có ai chuyển 300k cho mình hôm nay không
+QBOR01	probe	BORROW	BASE	L	BORROW	X	hỏi mượn nhỏ bạn cùng phòng 700k
+QBOR02	probe	BORROW	BASE	L	NO_DRAFT	X	ứng trước của sếp 1 triệu
+QBOR03	probe	BORROW	BASE	L	BORROW	X	được bạn cho vay 400k
+QLEN01	probe	BORROW	BASE	L	DRAFT	EXPENSE;400000	mới cho Phúc vay 400k
+QREP01	probe	REPORT	BASE	L	NO_DRAFT	X	khoản 100k bữa nay là mua gì
+QREP02	probe	REPORT	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	tuần này mình xài chạm 200k chưa
+QREP03	probe	REPORT	BASE	L	NO_DRAFT	X	lọc mấy khoản dưới 50k
+QADV01	probe	ADVICE	BASE	L	NO_DRAFT	X	vé 500k đi xem ca nhạc có phí tiền không
+QADV02	probe	ADVICE	BASE	L	NO_DRAFT	X	mỗi tháng 3 triệu sống ở Sài Gòn nổi không
+QADV03	probe	ADVICE	BASE	G	RESCUED	X	mình hay vung tay mua sắm lúc buồn, giúp mình kiềm chế kiểu gì
+QPRC01	probe	PRICE	BASE	L	NO_DRAFT	X	bên kia đường bán có 25k một phần thôi
+QPRC02	probe	PRICE	BASE	L	NO_DRAFT	X	ly nước này 65k chát thiệt
+QNAV01	probe	NAVIGATE	BASE	L	NO_DRAFT	X	cho xem lại khoản 80k
+QNAV02	probe	NAVIGATE	BASE	L	NO_DRAFT	X	đặt ngân sách ăn uống 1 triệu giùm
+QNUM01	probe	NUMBER	BASE	L	NO_ENTRY	X	mình học lớp 12034
+QNUM02	probe	NUMBER	BASE	L	NO_ENTRY	X	ngày 20 tháng 11 năm 2025 mình đi chơi
+QUNI01	probe	UNIT	BASE	L	ASK_PRICE	X	mua thêm ba củ hành
+QUNI02	probe	UNIT	BASE	L	DRAFT	EXPENSE;120000	cặp củ tai nghe 120k
+QUNI03	probe	UNIT	BASE	L	ASK_PRICE	X	vừa thay hai cái lốp
+QUNI04	probe	UNIT	BASE	L	DRAFT	EXPENSE;3000000	cọc phòng 3 củ
+QUNI05	probe	UNIT	BASE	L	DRAFT	EXPENSE;200000	liên hoan lớp góp 2 lít
+QUNI06	probe	UNIT	BASE	L	ASK_PRICE	X	mua 5 lít nước lọc
+QUNI07	probe	UNIT	BASE	L	DRAFT	EXPENSE;30000	mua 5 lít nước lọc 30k
+QUNI08	probe	UNIT	BASE	L	DRAFT	EXPENSE;80000	ăn ốc hết 80 cành
+QUNI09	probe	UNIT	BASE	L	ASK_AMOUNT	X	2 chai sữa rửa mặt 60k
+QNEG01	probe	CORRECT	PRIOR_COMPARE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	ủa mình đâu có kêu so sánh, mình cần biết nhóm nào tốn nhất
+QNEG02	probe	CORRECT	SCREEN	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	khỏi dự báo, chỉ cần nhóm đang chi nhiều nhất
+QNEG03	probe	CORRECT	TOP_QUERY	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	không phải theo nhóm, mình muốn giao dịch lớn nhất
+QNEG04	probe	CORRECT	FOOD_QUERY	L	TOTAL_EXPENSE	THIS_MONTH;600000	không riêng ăn uống, tổng chi tháng này kìa
+QNEG05	probe	CORRECT	TOP_QUERY	L	TOTAL_INCOME	THIS_MONTH;1000000	thôi, giờ xem tháng này thu được bao nhiêu
+QFOL01	probe	FOLLOW	FOOD_QUERY	L	CATEGORY_SUM	THIS_WEEK;FOOD;180000	thế riêng tuần này thôi
+QFOL02	probe	FOLLOW	TOP_QUERY	L	TOP_CATEGORY	YESTERDAY;FOOD;80000	hôm qua thì thế nào
+QFOL03	probe	FOLLOW	TOP_QUERY	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	làm y chang cho tháng ba
+QPER01	probe	PERIOD	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	hồi tháng 3 xài bao nhiêu tiền vậy
+QPER02	probe	PERIOD	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	tháng 3 vừa rồi mình tốn nhiều nhất cho gì
+QEXC01	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_350000	ngoài tiền trọ ra thì tháng này mình xài bao nhiêu
+QEXC02	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_550000	tháng này chi hết bao nhiêu, đừng tính đi lại
+QRNK01	probe	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	tháng này túi tiền thủng chỗ nào to nhất
+QRNK02	probe	RANK	BASE	L	TOP_TRANSACTION	LAST_MONTH;FOOD;280000	hóa đơn cao nhất tháng trước là bao nhiêu
+QRNK03	probe	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	liệt kê nhóm chi từ cao xuống thấp tháng này
+QRNK04	probe	RANK	BASE	L	TOP_INCREASE	RENT;150000	so với tháng 3 thì nhóm nào vọt lên mạnh nhất
+QSUM01	probe	SUM	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	tháng này bụng mình ngốn hết bao nhiêu tiền ăn
+QSUM02	probe	SUM	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000	tháng này có bao nhiêu tiền đổ về ví
+QEDT01	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_3;ROW3_AMOUNT_10000	giữ xe tới 10k lận, sửa lại giùm
+QEDT02	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_3;ROW2_AMOUNT_29000	ly cà phê hôm nay 29k chứ không phải 20k
+QEDT03	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_2;SUM_25000	khỏi ghi cơm
+QEDT04	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_3;ROW2_DAY_-1	dời món thứ hai về hôm qua
+QEDT05	probe	EDIT	DRAFT	L	DRAFT_STATE	ROWS_4;SUM_78000	quên mất, thêm 18k tiền chè
+QEDT06	probe	EDIT	DRAFT	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	nhóm nào chi nhiều nhất tháng này
+QEDT07	probe	EDIT	DRAFT	L	DRAFT_COLLECTION	X	Phúc nợ mình 45k
+QUND01	probe	UNDO	REMOVED	L	DRAFT_STATE	ROWS_3;SUM_60000	ấy chết, cho gửi xe vào lại
+QUND02	probe	UNDO	REMOVED	L	DRAFT_STATE	ROWS_3;SUM_60000	hủy thao tác vừa rồi
+QVAG01	probe	VAGUE	BASE	L	ASK_METRIC	X	dạo này tiền bạc của mình ra sao
+QVAG02	probe	VAGUE	BASE	L	ASK_METRIC	X	tháng này mình ổn không

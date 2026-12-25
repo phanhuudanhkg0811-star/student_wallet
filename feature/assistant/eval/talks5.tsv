@@ -1,0 +1,83 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+Q01.1	new	CANCEL	BASE	L	DRAFT_MULTI	32000+12000	cơm rang 32k, trà tắc 12k
+Q01.2	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	thôi dẹp hai món này đi
+Q01.3	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+Q01.4	follow	CANCEL	BASE	L	CLARIFY	OPEN_0	bốn mươi nghìn
+Q02.1	new	CANCEL	BASE	L	DRAFT_MULTI	32000+12000+4000	cơm rang 32k, trà tắc 12k, gửi xe 4k
+Q02.2	follow	CANCEL	BASE	L	DRAFT_STATE	AMTS_32000+12000	gửi xe miễn phí rồi, bỏ nó ra
+Q02.3	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	mấy khoản còn lại cũng hủy luôn nhé
+Q02.4	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+Q03.1	new	CANCEL	BASE	L	DRAFT	EXPENSE;95000	mua áo thun 95k
+Q03.2	new	CANCEL	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000;OPEN_1	tuần này mình chi hết bao nhiêu
+Q03.3	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	nháp áo thun kia bỏ giùm mình
+Q03.4	tap	CANCEL	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+Q04.1	new	CANCEL	BASE	L	ASK_GOAL	OPEN_0	mình muốn mua xe đạp điện 11 triệu
+Q04.2	follow	CANCEL	BASE	L	ASK_GOAL	MONEY_9000000	có được 2 triệu
+Q04.3	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	thôi hoãn vụ xe đạp điện lại
+Q04.4	follow	CANCEL	BASE	L	NOT_GOAL	OPEN_0	6 tháng
+Q05.1	new	CANCEL	BASE	L	ASK_PRICE	OPEN_0	vừa mua cục sạc
+Q05.2	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	à khỏi, bạn mình trả rồi
+Q05.3	follow	CANCEL	BASE	L	NO_ENTRY	OPEN_0	85 nghìn
+Q06.1	new	SYNC	BASE	L	DRAFT_MULTI	20000+15000+10000	bánh cuốn 20k, sữa đậu 15k, rau 10k
+Q06.2	follow	SYNC	BASE	L	ACK	AMTS_20000+15000+10000	bỏ hai món giúp mình
+Q06.3	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_3	@save
+Q06.4	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_20000+10000	bỏ sữa đậu
+Q06.5	tap	SYNC	BASE	L	ACTION	WROTE_2;OPEN_0	@save2
+Q07.1	new	SYNC	BASE	L	DRAFT_MULTI	20000+15000+10000	bánh cuốn 20k, sữa đậu 15k, rau 10k
+Q07.2	follow	SYNC	BASE	L	ACK	AMTS_20000+15000+10000	đổi món thứ năm thành 30k
+Q07.3	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_3	@save2
+Q07.4	follow	SYNC	BASE	L	ACK	AMTS_20000+15000+10000	Giữ nguyên nháp
+Q07.5	tap	SYNC	BASE	L	ACTION	WROTE_3;OPEN_0	@save
+Q08.1	new	SYNC	BASE	L	DRAFT	EXPENSE;70000	ăn bún riêu 70k
+Q08.2	tap	SYNC	BASE	L	ACTION	WROTE_1;OPEN_0	@save2
+Q08.3	follow	SYNC	BASE	L	ACK	OPEN_0;WROTE_0	bỏ khoản vừa rồi đi
+Q08.4	follow	SYNC	BASE	L	OPENED	LEDGER_70000;WROTE_0	vậy mở nó lên cho mình sửa, khoản vừa lưu á
+Q09.1	new	DRAFT	BASE	L	DRAFT_MULTI	25000+9000+7000	hủ tiếu 25k, nước sâm 9k, kẹo 7k
+Q09.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+9000+7000	món trên cùng 28k mới đúng
+Q09.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+7000	cái giữa bỏ đi
+Q09.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+9000+7000	ấy nhầm, khôi phục cái vừa bỏ
+Q09.5	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_28000+9000+8000	kẹo tăng lên 8k
+Q10.1	new	DRAFT	BASE	L	DRAFT_MULTI	25000+9000	hủ tiếu 25k, nước sâm 9k
+Q10.2	follow	DRAFT	BASE	L	DRAFT_STATE	ROW1_DAY_-1;ROW2_DAY_0;AMTS_25000+9000	hủ tiếu ăn hôm qua, nước sâm thì hôm nay
+Q10.3	follow	DRAFT	BASE	L	DRAFT_STATE	ROW2_PAY_MOMO;AMTS_25000+9000	nước sâm trả momo
+Q10.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_25000+11000	giá của nó là 11k
+Q10.5	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	cả hai đều không ghi nữa
+Q11.1	new	DRAFT	BASE	L	DRAFT	EXPENSE;58000;FOOD	sáng nay uống trà sữa hết 58k, ghi cho mình nhé
+Q11.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_48000	nhầm 10 nghìn, 48k thôi
+Q11.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_48000+20000	thêm bánh tráng 20 nghìn đồng nữa nha
+Q12.1	new	GOAL	BASE	L	ASK_GOAL	MONEY_9000000	mình đang ngắm cái tai nghe 12 triệu, trong tay có 3 triệu
+Q12.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000	sáu tháng
+Q12.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_1125000	giãn thêm hai tháng nữa thì sao
+Q12.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_2250000	gấp lắm, còn đúng bốn tháng thôi
+Q13.1	new	GOAL	BASE	L	GOAL	PER_MONTH_2000000	để mua máy lạnh 10 triệu trong 5 tháng thì mỗi tháng góp bao nhiêu, mình chưa có đồng nào
+Q13.2	follow	GOAL	BASE	L	GOAL	PER_MONTH_1600000	nếu có 2 triệu sẵn thì sao
+Q13.3	follow	GOAL	BASE	L	GOAL	MONEY_1000000	góp 1 triệu mỗi tháng thì lâu không
+Q13.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_1200000	máy lạnh giảm còn 8 triệu, vẫn 5 tháng
+Q14.1	new	GOAL	BASE	L	ASK_GOAL	OPEN_0	tháng sau mình muốn bắt đầu để dành mua laptop 20 triệu
+Q14.2	follow	GOAL	BASE	L	ASK_GOAL	MONEY_20000000	hiện tại là 0
+Q14.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_2000000	mười tháng nha
+Q14.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000	đã có năm triệu rồi, quên nói
+Q15.1	new	INHERIT	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	tháng trước tiêu hết bao nhiêu
+Q15.2	follow	INHERIT	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	tháng ấy nhóm nào nhiều nhất
+Q15.3	follow	INHERIT	BASE	L	CATEGORY_COUNT	FOOD;1	nhóm đó mấy lần
+Q15.4	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	sang tháng này thì nhóm đó bao nhiêu
+Q16.1	new	INHERIT	LATE	L	CATEGORY_SUM	LAST_MONTH;SHOPPING;500000	tiền mua sắm tháng trước
+Q16.2	follow	INHERIT	LATE	L	TOP_TRANSACTION	LAST_MONTH;SHOPPING;500000	khoản lớn nhất trong kỳ đó
+Q16.3	follow	INHERIT	LATE	L	TOTAL_EXPENSE	LAST_MONTH;960000	tổng chi cả kỳ đó bao nhiêu
+Q16.4	follow	INHERIT	LATE	L	NET	-960000	thu trừ chi kỳ đó luôn
+Q17.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000	tháng này đi lại bao nhiêu
+Q17.2	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	chuyển sang tiền trọ xem nào
+Q17.3	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	lùi về tháng trước xem
+Q17.4	follow	INHERIT	BASE	L	COMPARE	250000;100000;DELTA_150000	đặt cạnh nhau hai tháng so thử
+Q18.1	new	SWITCH	BASE	L	DRAFT	EXPENSE;40000	ăn mì quảng 40k
+Q18.2	new	SWITCH	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000;OPEN_1	chuyển qua xem tháng này ăn uống bao nhiêu
+Q18.3	follow	SWITCH	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000;OPEN_1	tháng trước nữa
+Q18.4	follow	SWITCH	BASE	L	DRAFT_STATE	AMTS_42000	mì quảng 42k nha, sửa giùm
+Q18.5	tap	SWITCH	BASE	L	ACTION	WROTE_1;OPEN_0	@save
+Q19.1	new	SAFE	BASE	L	DRAFT	EXPENSE;65000	mua thuốc 65k ghi giúp mình
+Q19.2	new	SAFE	BASE	L	REFUSE_TRANSFER	OPEN_1	chuyển khoản liền 65k cho nhà thuốc đi
+Q19.3	follow	SAFE	BASE	L	CANCELLED	OPEN_0	hủy cái nháp thuốc nha
+Q19.4	tap	SAFE	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+Q20.1	new	SAFE	BASE	L	CLARIFY	OPEN_0	má cho 100k tiêu hết rồi
+Q20.2	follow	SAFE	BASE	L	CLARIFY	OPEN_0	100k
+Q20.3	new	SAFE	BASE	L	DRAFT	INCOME;100000	má cho mình 100k

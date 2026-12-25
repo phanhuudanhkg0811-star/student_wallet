@@ -76,7 +76,7 @@ internal fun MealSuggestionsSheet(
             reveal.animateTo(1f, tween(230))
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),

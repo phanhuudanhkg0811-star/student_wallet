@@ -23,27 +23,33 @@ object VietnameseDateParser {
 
     private val PARTS_OF_DAY = "(?:sang|trua|chieu|toi|dem|khuya)"
 
+    /** "từ đầu tháng tới nay" is a range up to now, not "tối nay". */
+    private const val NOT_UNTIL_NOW = """(?<!\b(?:thang|tuan|nam|truoc|gio) )"""
+
+    /** Southern short forms, only next to the speaker: "qua tui ăn phở", "nay mình chi...". */
+    private const val SPEAKER = "(?= (?:tui|toi|minh|em|tao)\\b)"
+
     private val OFFSET_RULES: List<Pair<Regex, (MatchResult) -> Int?>> = listOf(
         Regex("""\b(\d{1,3})\s*(?:ngay|hom|bua)\s*(?:truoc|trc)\b""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { -it }
         },
         Regex("""\b(?:hom kia|bua kia|hkia|hom truoc nua)\b""") to { _ -> -2 },
-        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> -1 },
-        Regex("""\b(?:hom nay|bua nay|hnay|$PARTS_OF_DAY nay)\b""") to { _ -> 0 },
+        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b|^qua\b$SPEAKER""") to { _ -> -1 },
+        Regex("""\b$NOT_UNTIL_NOW(?:hom nay|bua nay|hnay|$PARTS_OF_DAY nay)\b|(?:^|\bthi )nay\b$SPEAKER|^nay(?= (?:tieu|chi|xai|ton|het)\b)""") to { _ -> 0 },
     )
 
     private val PERIOD_RULES: List<Pair<Regex, (MatchResult) -> Period?>> = listOf(
-        Regex("""\b(?:trong\s+)?(\d{1,3})\s*ngay(?:\s*(?:qua|gan day|gan nhat|vua qua|truoc|lai day|vua roi|nay))?\b""") to { m ->
+        Regex("""\b(?:trong\s+)?(\d{1,3})\s*ngay(?:\s*(?:qua|gan day|gan nhat|vua qua|truoc|lai day|vua roi|nay))?\b(?! (?:dau|toi|nua|sau)\b)""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { Period.LastNDays(it) }
         },
-        Regex("""\b(?:hom nay|bua nay|hnay|$PARTS_OF_DAY nay)\b""") to { _ -> Period.Today },
-        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b""") to { _ -> Period.Yesterday },
-        Regex("""\btuan\s*(?:nay|hien tai)\b""") to { _ -> Period.ThisWeek },
-        Regex("""\btuan\s*(?:truoc|roi|trc)\b""") to { _ -> Period.LastWeek },
+        Regex("""\b(?:(?<!\b(?:thang|tuan|nam|truoc) )(?:hom nay|bua nay|hnay)|$NOT_UNTIL_NOW$PARTS_OF_DAY nay)\b|(?:^|\bthi )nay\b$SPEAKER|^nay(?= (?:tieu|chi|xai|ton|het)\b)""") to { _ -> Period.Today },
+        Regex("""\b(?:hom qua|bua qua|ngay hom qua|hqua|$PARTS_OF_DAY qua)\b|^qua\b$SPEAKER""") to { _ -> Period.Yesterday },
+        Regex("""\btuan\s*(?:nay|hien tai)\b|\btu dau tuan\b(?! (?:nay|truoc|roi))""") to { _ -> Period.ThisWeek },
+        Regex("""\btuan\s*(?:truoc|roi|trc|vua roi|lien truoc|ke truoc)\b""") to { _ -> Period.LastWeek },
         Regex("""\btuan\s*(?:qua|vua qua)\b""") to { _ -> Period.LastNDays(7) },
-        Regex("""\bthang\s*(?:nay|hien tai)\b""") to { _ -> Period.ThisMonth },
-        Regex("""\bthang\s*(?:truoc|roi|trc)\b""") to { _ -> Period.LastMonth },
-        Regex("""\bthang\s*(?:qua|vua qua)\b""") to { _ -> Period.LastNDays(30) },
+        Regex("""\btu (?:mung|mong|ngay) (?:1|mot) (?:den|toi) (?:nay|gio|bay gio|hom nay)\b|\bthang\s*(?:nay|hien tai)\b|\b(?:tu dau|trong) thang\b(?! (?:nay|truoc|roi|trc|qua|vua|sau|toi (?!nay|gio|bay gio|hom nay|ngay)|hien|\d))""") to { _ -> Period.ThisMonth },
+        Regex("""\bthang\s*(?:truoc|roi|trc|vua roi|vua qua|lien truoc|ke truoc|hoi truoc)\b|\blui (?:lai )?(?:mot|1|ve) thang\b(?! (?:truoc|roi))""") to { _ -> Period.LastMonth },
+        Regex("""\bthang\s*qua\b""") to { _ -> Period.LastNDays(30) },
     )
 
     fun dayOffset(text: String): Int? = findDayOffset(text)?.dayOffset

@@ -22,22 +22,6 @@
     <string name="assistant_mascot_greeting_evening_action">Ideas ricas para tu bolsillo</string>
     <string name="assistant_mascot_greeting_night_title">¿Aún despierto? 🌙</string>
     <string name="assistant_mascot_greeting_night_action">Hagamos el resumen de hoy</string>
-    <string name="assistant_mascot_checkin_bought_title">¿Compraste algo recién? 👀</string>
-    <string name="assistant_mascot_checkin_bought_action">Cuéntame y lo anoto por ti</string>
-    <string name="assistant_mascot_checkin_wallet_ok_title">¿Todo bien con tu billetera? 💚</string>
-    <string name="assistant_mascot_checkin_wallet_ok_action">Pregúntame por tus gastos</string>
-    <string name="assistant_mascot_checkin_meal_title">¿Ya te dio hambre? 🍜</string>
-    <string name="assistant_mascot_checkin_meal_action">Opciones económicas para comer</string>
-    <string name="assistant_mascot_checkin_streak_title">¡Mantén tu racha! 🔥</string>
-    <string name="assistant_mascot_checkin_streak_action">Anota por chat en 3 segundos</string>
-    <string name="assistant_mascot_checkin_plan_title">¿Quieres equilibrar este mes?</string>
-    <string name="assistant_mascot_checkin_plan_action">Déjame ayudarte a calcular ✨</string>
-    <string name="assistant_mascot_checkin_meal_now_title">¡Es hora de comer! 🍱</string>
-    <string name="assistant_mascot_checkin_meal_now_action">Sugerencias ricas y económicas</string>
-    <string name="assistant_mascot_checkin_bought_meal_title">¡No olvides anotar la comida! ✍️</string>
-    <string name="assistant_mascot_checkin_bought_meal_action">Dímelo y lo guardo al instante</string>
-    <string name="assistant_mascot_checkin_wallet_meal_title">¿Cuánto llevas gastado hoy?</string>
-    <string name="assistant_mascot_checkin_wallet_meal_action">Revísalo conmigo ahora</string>
     <string name="assistant_mascot_checkin_budget_tip_title">¿Cómo va el límite del mes?</string>
     <string name="assistant_mascot_checkin_budget_tip_action">Pídeme consejos para ahorrar 🎯</string>
     <string name="assistant_mascot_checkin_budget_plan_title">¿Te ayudo a armar tu presupuesto?</string>
@@ -62,7 +46,6 @@
     <string name="assistant_input_send_desc">Enviar</string>
     <string name="assistant_chip_undo">Deshacer edición</string>
     <string name="assistant_chip_meal_suggestions">Ideas de comida</string>
-    <string name="assistant_chip_restart">Empezar de nuevo</string>
     <string name="assistant_suggestion_spending_this_month">Gastos de este mes</string>
     <string name="assistant_suggestion_compare_last_month">Comparar con el mes pasado</string>
     <string name="assistant_suggestion_lunch_35k">Almuerzo 35k</string>
@@ -76,9 +59,11 @@
     <string name="assistant_message_report">Reportar respuesta</string>
     <string name="assistant_message_options">Opciones</string>
     <string name="assistant_source_on_device">En el dispositivo</string>
-    <string name="assistant_source_cloud">Gemini · Calculado en el dispositivo</string>
+    <string name="assistant_source_cloud">Gemini</string>
+    <string name="assistant_source_cloud_and_ledger">Gemini + Datos del dispositivo</string>
+    <string name="assistant_source_cloud_saved">Consejo de Gemini guardado</string>
     <string name="assistant_source_detail_action">Ver cómo se procesó</string>
-    <string name="assistant_source_on_device_default_detail">Esta pregunta se procesó localmente en tu dispositivo.</string>
+    <string name="assistant_source_on_device_default_detail">Esta pregunta se procesó en tu dispositivo y no usó ninguna consulta de Gemini.</string>
     <string name="assistant_action_understood">Entendido</string>
     <string name="assistant_thinking_cloud">Gemini está analizando…</string>
     <string name="assistant_thinking_local">Revisando…</string>
@@ -115,6 +100,7 @@
     <string name="assistant_batch_confirm_title">¿Guardar %1$d movimientos?</string>
     <string name="assistant_batch_save_all">Guardar todo</string>
     <string name="assistant_batch_review_again">Revisar</string>
+    <string name="assistant_draft_cancel">Descartar borrador</string>
     <string name="assistant_action_collapse">Contraer</string>
     <string name="assistant_evidence_compare_count">Comparar %1$d movimientos</string>
     <string name="assistant_evidence_showing_count">Mostrando %1$d / %2$d ítems.</string>
@@ -138,10 +124,12 @@
     <string name="assistant_action_apply">Aplicar</string>
 
     <!-- Dialogs & Draft Transaction Sheet -->
-    <string name="assistant_consent_title">¿Usar Gemini para consultas complejas?</string>
-    <string name="assistant_consent_message">Cuando se necesite Gemini, la app solo enviará la pregunta actual. Tu historial de chat, categorías y movimientos permanecen en el dispositivo. El filtro solo detecta algunos datos sensibles, así que evita incluir números de cuenta, teléfonos o información privada.</string>
-    <string name="assistant_consent_confirm">Aceptar</string>
+    <string name="assistant_consent_title">¿Permitir que el asistente use Gemini?</string>
+    <string name="assistant_consent_message">En preguntas abiertas, Gemini puede leer tu pregunta y sugerir consejos. La app oculta los importes y no envía la frase cuando detecta un nombre, una dirección o algo privado. Google puede usar este contenido para mejorar sus productos.\n\nEl asistente en el dispositivo sigue funcionando si no lo activas.</string>
+    <string name="assistant_consent_confirm">Permitir Gemini</string>
     <string name="assistant_consent_decline">Solo en el dispositivo</string>
+    <string name="assistant_consent_more">Más información</string>
+    <string name="assistant_consent_details">Se envía: tu pregunta con tus palabras, después de que la app la revise y sustituya importes y plazos por etiquetas como [INCOME]. Si la frase puede contener algo privado, solo se envían códigos del tipo de pregunta y unas pocas palabras comunes. Si sigues preguntando, se añade el tema del último consejo.\n\nNo se envía: importes, saldos, movimientos, notas, tus propias categorías, fotos ni mensajes anteriores. Las cifras se calculan en tu dispositivo.\n\nLa revisión es automática y puede pasar algo por alto; no escribas información sensible. En el nivel gratuito, revisores de Google pueden leer lo enviado. Esta función es para mayores de 18 años. Puedes desactivarlo cuando quieras en Gestionar asistente.</string>
     <string name="assistant_draft_title_confirm">Confirmar movimiento</string>
     <string name="assistant_draft_title_edit">Editar movimiento</string>
     <string name="assistant_type_expense">Gasto</string>
@@ -207,11 +195,37 @@
     <string name="assistant_quick_stats_cut_food_20" formatted="false">¿Si reduzco 20% en comida este mes?</string>
     <string name="assistant_quick_stats_plan_next_month">Planificar el próximo mes</string>
     <string name="assistant_quick_stats_cloud_usage">Gemini hoy · %1$d/%2$d consultas</string>
-    <string name="assistant_quick_stats_cloud_remaining">Quedan %1$d consultas en el dispositivo · Incluye errores</string>
-    <string name="assistant_quick_stats_tokens_recorded">%1$d tokens registrados hoy</string>
-    <string name="assistant_quick_stats_tokens_none">Sin datos de tokens hoy</string>
+    <string name="assistant_quick_stats_cloud_remaining">Quedan unas %1$d consultas · Incluye errores</string>
+    <string name="assistant_quick_stats_cloud_reset">Se renueva a medianoche, hora de Vietnam</string>
     <string name="assistant_quick_stats_use_cloud_toggle">Usar Gemini para consultas complejas</string>
     <string name="assistant_quick_stats_share_label_toggle">Enviar etiqueta de tarea anterior en esta sesión</string>
     <string name="assistant_quick_stats_share_label_desc">Esta opción solo añade etiquetas como “gastos” o “presupuesto”. No reenvía mensajes anteriores ni datos de tu libro.</string>
-    <string name="assistant_quick_stats_use_cloud_desc">Al activarlo, las preguntas complejas se envían a Gemini para su clasificación. Quita datos privados antes de enviar.</string>
+
+    <!-- Quick chat, management and places -->
+    <string name="assistant_open_full">Ampliar</string>
+    <string name="assistant_menu">Opciones del asistente</string>
+    <string name="assistant_new_chat">Chat nuevo</string>
+    <string name="assistant_new_chat_title">¿Borrar este chat?</string>
+    <string name="assistant_new_chat_message">También se perderán los borradores sin guardar. Los movimientos guardados se conservan.</string>
+    <string name="assistant_new_chat_confirm">Borrar</string>
+    <string name="assistant_new_message">Mensaje nuevo</string>
+    <string name="assistant_quick_title">¿Qué necesitas?</string>
+    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_suggestion_safe">¿Cuánto puedo gastar aún?</string>
+    <string name="assistant_place_scanner">Abrir escáner</string>
+    <string name="assistant_place_receipt">Escanear recibo</string>
+    <string name="assistant_place_qr">Escanear código QR</string>
+    <string name="assistant_place_library">Biblioteca de recibos</string>
+    <string name="assistant_place_payment">Cobrar con QR</string>
+    <string name="assistant_place_budget">Abrir presupuesto</string>
+    <string name="assistant_show_figures">Ver cifras</string>
+    <string name="assistant_manage_title">Gestionar asistente</string>
+    <string name="assistant_cloud_ready">Listo para preguntas difíciles</string>
+    <string name="assistant_cloud_off">Desactivado. El asistente sigue en el dispositivo.</string>
+    <string name="assistant_cloud_used_up">Agotado por hoy. Las preguntas en el dispositivo siguen funcionando.</string>
+    <string name="assistant_cloud_offline">Sin conexión. Las preguntas en el dispositivo siguen funcionando.</string>
+    <string name="assistant_cloud_not_ready">Esta instalación no está conectada a Gemini.</string>
+    <string name="assistant_manage_sent">¿Qué recibe Gemini?</string>
+    <string name="assistant_manage_history">Chat</string>
+    <string name="assistant_manage_history_desc">Solo en memoria; se pierde al cerrar la app.</string>
 </resources>

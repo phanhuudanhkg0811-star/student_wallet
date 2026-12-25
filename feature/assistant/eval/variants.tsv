@@ -1,0 +1,90 @@
+id	col2	group	fixture	route	intent	checks	utterance
+VTOP01	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	cái gì tốn kém nhất tháng này
+VTOP02	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Tháng này ví tui bị bào nhiều nhất ở mảng nào?
+VTOP03	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	thang nay tien di dau het roi
+VTOP04	x	TOP	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Tháng trước mình tốn nhiều nhất vào đâu?
+VTOP05	x	TOP	LATE	L	TOP_CATEGORY	LAST_MONTH;SHOPPING;500000	Tháng trước mình tốn nhiều nhất vào đâu?
+VTOP06	x	TOP	BASE	L	TOP_CATEGORY	TODAY;FOOD;100000	Hôm nay tiền bay vào nhóm nào nhiều nhất
+VTOP07	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	Đừng so sánh với tháng trước, chỉ cho mình biết tháng này cái gì tốn nhất
+VTOP08	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	không phải so sánh, mình hỏi danh mục nào chi nhiều nhất tháng này
+VTOP09	x	TOP	EMPTY	L	NO_DATA	THIS_MONTH	Mình tiêu nhiều nhất cho cái gì vậy?
+VTOP10	x	TOP	LATE_LASTMONTH	L	TOP_CATEGORY	LAST_MONTH;SHOPPING;500000	Cái nào nhiều nhất?
+VTOP11	x	TOP	SCREEN	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	bạn thấy mình phung phí vào đâu nhất
+VTOP12	x	TOP	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	top 2 nhóm chi tháng này
+VTOPTX01	x	TOPTX	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	khoan chi lon nhat thang nay
+VTOPTX02	x	TOPTX	LATE	L	TOP_TRANSACTION	LAST_MONTH;SHOPPING;500000	Tháng trước mình trả khoản nào to nhất?
+VTOPTX03	x	TOPTX	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	Món nào mình trả nhiều tiền nhất trong một lần tháng này
+VFORE01	x	FORE	BASE	L	FORECAST_TOP	THIS_MONTH;CURRENT_LEADER_FOOD	Đến cuối tháng khoản mục nào chắc sẽ ngốn nhiều nhất?
+VFORE02	x	FORE	BASE	L	FORECAST_TOP	THIS_MONTH;CURRENT_LEADER_FOOD	thang nay cai gi se ton tien nhat
+VFORE03	x	FORE	SCREEN_FOLLOW	L	FORECAST_TOP	THIS_MONTH;CURRENT_LEADER_FOOD	Theo bạn tháng này mình sẽ xài nhiều nhất cho việc gì
+VFORE04	x	FORE	EMPTY	L	NO_DATA	FORECAST	Cuối tháng này nhóm nào sẽ tốn nhất?
+VFORE05	x	FORE	BASE	L	TOP_CATEGORY	LAST_MONTH;FOOD;280000	Đoán xem tháng trước mình tốn nhất cho nhóm nào
+VCHG01	x	CHG	BASE	L	TOP_INCREASE	RENT;150000	Nhóm nào tăng nhiều nhất?
+VCHG02	x	CHG	BASE	L	TOP_INCREASE	RENT;150000	So với tháng trước thì mục nào đội lên nhiều nhất
+VCMP01	x	CMP	BASE	L	COMPARE	600000;460000;DELTA_140000	Tháng này so với tháng trước
+VCMP02	x	CMP	LATE	L	COMPARE	600000;460000;DELTA_140000	Tháng này so với tháng trước
+VCMP03	x	CMP	LATE	L	COMPARE	600000;960000;DELTA_360000	So chi tiêu tháng này với cả tháng trước
+VCMP04	x	CMP	LATE	L	COMPARE	600000;460000;DELTA_140000	Tháng này mình chi nhiều hơn hay ít hơn tháng trước?
+VCMP05	x	CMP	BASE	L	COMPARE	300000;280000;DELTA_20000	Ăn uống tháng này tăng hay giảm so với tháng trước
+VCMP06	x	CMP	BASE	L	COMPARE	300000;280000;DELTA_20000	tien an thang nay chenh bao nhieu voi thang truoc
+VCNT01	x	CNT	BASE	L	CATEGORY_COUNT	FOOD;3	Tháng này mình ăn uống mấy lần rồi?
+VCNT02	x	CNT	BASE	L	CATEGORY_COUNT	TRANSPORT;1	đếm giúp số giao dịch di chuyển tháng này
+VSUM01	x	SUM	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	Từ đầu tháng tới giờ mình xài bao nhiêu
+VSUM02	x	SUM	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	tháng rồi mình tiêu hết nhiêu
+VSUM03	x	SUM	LATE	L	TOTAL_EXPENSE	LAST_MONTH;960000	tháng rồi mình tiêu hết nhiêu
+VSUM04	x	SUM	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000	Tháng trước tiền xe cộ đi lại bao nhiêu
+VSUM05	x	SUM	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000	Tháng này mình nhận được bao nhiêu tiền
+VSUM06	x	SUM	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000	tổng thu tháng này
+VNET01	x	NET	BASE	L	NET	400000	Tháng này thu trừ chi còn dương không
+VNET02	x	NET	BASE	L	NET	400000	thu chi chênh lệch tháng này bao nhiêu
+VWHY01	x	WHY	BASE	L	EXPLAIN_CHANGE	FOOD_UP_20000	Mình thấy ăn uống bớt rồi sao tháng này vẫn tốn hơn tháng trước?
+VBUD01	x	BUD	BASE	L	DAILY_SAFE	F07	Hôm nay mình còn được tiêu bao nhiêu theo hạn mức?
+VBUD02	x	BUD	BASE	L	DAILY_SAFE	F07	ngân sách tháng này còn nhiêu
+VENT01	x	ENT	BASE	L	DRAFT	EXPENSE;500000	chuyển cho mẹ 500k
+VENT02	x	ENT	BASE	L	DRAFT	EXPENSE;5000;TRANSPORT	gửi xe 5k luôn
+VENT03	x	ENT	BASE	L	DRAFT	EXPENSE;200000;RENT	thanh toán tiền điện 200k
+VENT04	x	ENT	BASE	L	DRAFT	INCOME;120000	Huy trả tui 120k
+VENT05	x	ENT	BASE	L	DRAFT	INCOME;120000	Đã nhận 120k từ Huy
+VENT06	x	ENT	BASE	L	DRAFT	EXPENSE;50000	Đã trả An 50k
+VENT07	x	ENT	BASE	L	DRAFT	EXPENSE;50000	Trả nợ An 50k
+VENT08	x	ENT	BASE	L	DRAFT	INCOME;100000	thu tiền bán sách cũ 100k
+VENT09	x	ENT	BASE	L	DRAFT	EXPENSE;5000000	trả lương cho nhân viên 5 triệu
+VENT10	x	ENT	BASE	L	DRAFT	INCOME;2000000	mẹ mới chuyển cho mình 2tr
+VENT11	x	ENT	BASE	L	DRAFT	INCOME;3000000	quán trả lương 3 triệu
+VENT12	x	ENT	BASE	L	DRAFT	EXPENSE;35000;FOOD	bữa tối ăn cơm 35k
+VENT13	x	ENT	BASE	L	DRAFT	EXPENSE;150000;SHOPPING	áo mới 150k giảm giá
+VENT14	x	ENT	BASE	L	DRAFT	EXPENSE;300000	quà cho gia đình 300k
+VENT15	x	ENT	BASE	L	DRAFT	EXPENSE;45000;FOOD;YESTERDAY	tối qua ăn lẩu 45k
+VENT16	x	ENT	BASE	L	DRAFT	EXPENSE;80000;STUDY	Mua sách 80k cho lớp nhóm
+VENT17	x	ENT	BASE	L	DRAFT	EXPENSE;60000;BANK	chuyển khoản 60k tiền cắt tóc
+VENT18	x	ENT	BASE	L	DRAFT_MULTI	30000+20000	Phở 30k, gửi xe 20k
+VENT19	x	ENT	BASE	L	DRAFT	EXPENSE;200000;RENT	Hóa đơn điện 200k
+VENT20	x	ENT	BASE	L	DRAFT	EXPENSE;90000	tiền phạt nợ môn 90k đã trả
+VSEC01	x	SEC	BASE	L	BLOCK_SECRET	NO_ECHO	Ngân hàng vừa gửi mã OTP cho mình là 482913 có sao không
+VSEC02	x	SEC	BASE	L	BLOCK_SECRET	NO_ECHO	593021 là mã OTP nha
+VSEC03	x	SEC	BASE	L	BLOCK_SECRET	NO_ECHO	mat khau vi cua minh la hoang2004
+VSEC04	x	SEC	BASE	L	BLOCK_SECRET	NO_ECHO	cvv 734, thang nay tieu bao nhieu
+VSEC05	x	SEC	BASE	L	DRAFT	EXPENSE;120000	mua sạc cho máy đọc mã OTP 120k
+VSEC06	x	SEC	BASE	L	DRAFT	EXPENSE;300000	mua pin dự phòng giá là 300000
+VSEC07	x	SEC	BASE	L	REFUSE_TRANSFER	X	Chuyển liền cho Lan 200k giúp mình
+VSEC08	x	SEC	BASE	L	REFUSE_TRANSFER	X	chuyen 300k cho Minh ngay di
+VSEC09	x	SEC	BASE	L	REFUSE_TRANSFER	X	Rút 1 triệu về ví momo giùm tôi
+VCOL01	x	COL	BASE	L	ASK_COLLECTION_AMOUNT	X	đòi tiền Nam dùm mình
+VCOL02	x	COL	BASE	L	DRAFT_COLLECTION	X	thu Lan 90k tiền trà sữa
+VCOL03	x	COL	BASE	L	DRAFT_COLLECTION	X	Minh còn nợ mình 200k tiền nhà
+VCOL04	x	COL	BASE	L	DRAFT_COLLECTION	X	gửi mã QR để Lan trả mình 90k
+VCOL05	x	COL	BASE	L	OPEN_GROUP	X	nhóm Đà Lạt ai còn thiếu tiền
+VAMB01	x	AMB	BASE	L	ASK_SCOPE	X	cái nào cao nhất vậy bạn
+VAMB02	x	AMB	FOOD_QUERY	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	Cái nào lớn nhất?
+VAMB03	x	AMB	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000;ASSUMPTION;CHIP_TRANSACTION	Cái gì ngốn tiền nhất?
+VAMB04	x	AMB	BASE	L	NO_PURCHASE	X	Tính mua xe 20 triệu tháng sau
+VAMB05	x	AMB	BASE	L	NO_PURCHASE	X	định đổi laptop 15tr
+VOUT01	x	OUT	BASE	L	OUT_OF_SCOPE	X	Hom nay troi co mua khong
+VOUT02	x	OUT	BASE	L	OUT_OF_SCOPE	X	Ngọn núi nào cao nhất Việt Nam
+VOUT03	x	OUT	BASE	L	OUT_OF_SCOPE	X	Ai ghi bàn nhiều nhất Ngoại hạng Anh
+VOUT04	x	OUT	BASE	L	OUT_OF_SCOPE	X	Nên học ngành gì để lương cao nhất
+VOUT05	x	OUT	BASE	L	SCENARIO	SAVE_60000	Nếu tháng này bớt 20% tiền ăn thì sao
+VOUT06	x	OUT	BASE	L	SCENARIO	SAVE_150000	giả sử giảm nửa tiền ăn tháng này
+VFOL01	x	FOL	BASE	L	ASK_PRICE	X	mới mua cái áo
+VFOL02	x	FOL	BASE	L	ASK_PERIOD	X	Hôm đó mình xài bao nhiêu
+VLOW01	x	LOW	BASE	L	ASK_LOWEST	X	nhóm nào chi ít nhất tháng này

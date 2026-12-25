@@ -1,0 +1,131 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+V01.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	thang nay an uong het bao nhieu
+V01.2	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000	thang truoc thi sao
+V01.3	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	con tien tro
+V01.4	follow	INHERIT	BASE	L	SCENARIO	SAVE_20000	giam no 20% thi duoc nhieu
+V02.1	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000	xem giúp tháng này xăng xe đi lại bao nhiêu
+V02.2	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	vậy còn khoản ăn uống thì thế nào
+V02.3	follow	INHERIT	BASE	L	COMPARE	300000;280000;DELTA_20000	so với hồi tháng trước nhiều hơn hay ít hơn
+V02.4	follow	INHERIT	BASE	L	CATEGORY_COUNT	FOOD;3	tổng cộng mấy lần vậy
+V02.5	follow	INHERIT	BASE	L	TOP_TRANSACTION	THIS_MONTH;FOOD;120000	bữa nào mắc nhất
+V03.1	new	INHERIT	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	tổng chi tháng trước bao nhiêu
+V03.2	follow	INHERIT	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	thế còn tháng này
+V03.3	follow	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	riêng tiền trọ thôi
+V03.4	follow	INHERIT	BASE	L	SCENARIO	SAVE_125000	nếu tiền đó giảm một nửa thì sao
+V04.1	new	INHERIT	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	nhóm nào ngốn tiền nhất tháng này
+V04.2	follow	INHERIT	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000	tháng trước nhóm này hết bao nhiêu
+V04.3	follow	INHERIT	BASE	L	COMPARE	300000;280000;DELTA_20000	tức là tăng bao nhiêu so với tháng trước
+V05.1	new	INHERIT	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	tháng này mình tiêu tổng bao nhiêu
+V05.2	follow	INHERIT	BASE	L	SIMULATE	REMAINDER_300000	bỏ ăn uống ra thì sao
+V05.3	follow	INHERIT	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	nhóm nào nhiều nhất
+V06.1	new	INHERIT	BASE	L	NET	400000	tháng này thu trừ chi còn bao nhiêu
+V06.2	follow	INHERIT	BASE	L	NET	-460000	còn tháng trước
+V06.3	new	INHERIT	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	tiền ăn tháng này
+V06.4	follow	INHERIT	BASE	L	SCENARIO	SAVE_30000	thử cắt 10% xem
+V07.1	new	GOAL	BASE	L	ASK_GOAL	MONEY_25000000	mình đang muốn sắm con xe máy cũ 25 triệu
+V07.2	follow	GOAL	BASE	L	ASK_GOAL	MONEY_18000000	trong ống heo có 7 triệu
+V07.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000	chắc cỡ một năm
+V07.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_2000000	9 tháng thôi được không
+V07.5	follow	GOAL	BASE	L	GOAL	PER_MONTH_1000000	nếu xe chỉ 16 triệu
+V08.1	new	GOAL	BASE	L	ASK_GOAL	X	muon mua dien thoai 8 trieu
+V08.2	follow	GOAL	BASE	L	ASK_GOAL	MONEY_6000000	2 trieu
+V08.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_1500000	4 thang
+V08.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_1200000	the 5 thang
+V08.5	follow	GOAL	BASE	L	CANCELLED	OPEN_0	thoi khoi mua nua
+V09.1	new	GOAL	BASE	L	ASK_GOAL	X	Tôi định mua máy tính 18 triệu
+V09.2	follow	GOAL	BASE	L	ASK_GOAL	MONEY_18000000	chưa để dành được đồng nào
+V09.3	follow	GOAL	BASE	L	GOAL	PER_MONTH_3000000	nửa năm nữa
+V09.4	follow	GOAL	BASE	L	GOAL	PER_MONTH_2500000	à quên, mình có sẵn 3 triệu rồi
+V09.5	follow	GOAL	BASE	L	ACK	OPEN_0	khoan, để suy nghĩ đã
+V10.1	new	GOAL	BASE	L	ASK_GOAL	X	muốn mua laptop 15 triệu
+V10.2	new	GOAL	BASE	L	DRAFT	EXPENSE;35000	trưa nay ăn cơm gà 35k
+V10.3	follow	GOAL	BASE	L	DRAFT_STATE	AMTS_38000	à 38k mới đúng
+V10.4	follow	GOAL	BASE	L	ASK_GOAL	MONEY_15000000;OPEN_1	quay lại vụ laptop
+V10.5	follow	GOAL	BASE	L	ASK_GOAL	MONEY_11000000	mình có 4 triệu
+V11.1	new	GOAL	BASE	L	ASK_GOAL	X	cần mua laptop 15 triệu
+V11.2	new	GOAL	BASE	L	TOTAL_EXPENSE	TODAY;100000	khoan, hôm nay mình tiêu bao nhiêu rồi
+V11.3	new	GOAL	BASE	L	DRAFT	EXPENSE;3000000	đóng học phí 3 triệu
+V11.4	follow	GOAL	BASE	L	CANCELLED	OPEN_0	ghi nhầm rồi, hủy đi
+V12.1	new	DRAFT	BASE	L	DRAFT_MULTI	40000+25000+10000	phở 40k, sinh tố 25k, giữ xe 10k
+V12.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_40000+25000+5000	cái cuối cùng 5k thôi
+V12.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_45000+25000+5000	phở tăng giá lên 45k rồi
+V12.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_45000+5000	bỏ ly sinh tố đi
+V12.5	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_45000+25000+5000	ủa lỡ tay, lấy lại đi
+V12.6	tap	DRAFT	BASE	L	ACTION	WROTE_3;OPEN_0	@save2
+V13.1	new	DRAFT	BASE	L	DRAFT_MULTI	30000+30000	trà sữa 30k, trà sữa 30k
+V13.2	follow	DRAFT	BASE	L	ASK_ROW	AMTS_30000+30000	trà sữa đổi thành 35k
+V13.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_35000+30000	dòng 1
+V13.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_35000	xóa ly thứ hai
+V14.1	new	DRAFT	BASE	L	DRAFT_MULTI	30000+12000	bun cha 30k, tra da 12k
+V14.2	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_30000+15000	tra da 15k moi dung
+V14.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_30000+15000+8000	them banh ran 8k
+V14.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_30000+15000	hoan tac
+V14.5	follow	DRAFT	BASE	L	CANCELLED	OPEN_0	huy het di
+V15.1	new	DRAFT	BASE	L	DRAFT	EXPENSE;120000	mua sách 120k
+V15.2	follow	DRAFT	BASE	L	DRAFT_STATE	ROW1_DAY_-1;AMTS_120000	mua hôm qua
+V15.3	follow	DRAFT	BASE	L	DRAFT_STATE	ROW1_PAY_BANK_TRANSFER;AMTS_120000	mình quẹt thẻ
+V15.4	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_102000	nhầm số rồi, 102k
+V15.5	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_120000	thôi như cũ
+V16.1	new	DRAFT	BASE	L	DRAFT_MULTI	50000+20000	đổ xăng 50k, rửa xe 20k
+V16.2	new	DRAFT	BASE	L	CATEGORY_SUM	THIS_MONTH;TRANSPORT;50000;OPEN_2	tháng này đi lại hết bao nhiêu rồi
+V16.3	follow	DRAFT	BASE	L	DRAFT_STATE	AMTS_50000	xóa rửa xe đi
+V16.4	tap	DRAFT	BASE	L	ACTION	WROTE_1;OPEN_0	@save
+V16.5	tap	DRAFT	BASE	L	ACTION	WROTE_0	@resave
+V17.1	new	SYNC	BASE	L	DRAFT	EXPENSE;60000	ăn lẩu 60k
+V17.2	follow	SYNC	BASE	L	CANCELLED	OPEN_0	thôi không lưu cái này
+V17.3	tap	SYNC	BASE	L	ACTION	WROTE_0;OPEN_0	@resave
+V17.4	new	SYNC	BASE	L	DRAFT	EXPENSE;65000;OPEN_1	ăn lẩu 65k
+V18.1	new	SYNC	BASE	L	DRAFT	EXPENSE;60000	ăn lẩu 60k
+V18.2	follow	SYNC	BASE	L	CANCELLED	OPEN_0	xóa luôn đi bạn ơi
+V18.3	follow	SYNC	BASE	L	CLARIFY	OPEN_0	70k
+V18.4	follow	SYNC	BASE	L	CANCELLED	OPEN_0	bỏ qua đi
+V19.1	new	SYNC	BASE	L	DRAFT_MULTI	20000+10000	bánh mì 20k, nước suối 10k
+V19.2	follow	SYNC	BASE	L	ACK	OPEN_2	để mình xem lại đã
+V19.3	follow	SYNC	BASE	L	DRAFT_STATE	AMTS_20000	nước suối không tính
+V19.4	follow	SYNC	BASE	L	ACK	AMTS_20000;WROTE_0	ok lưu giúp mình
+V20.1	new	SWITCH	BASE	L	ASK_PRICE	X	nãy mua cái áo khoác
+V20.2	follow	SWITCH	BASE	L	DRAFT	EXPENSE;250000	hai trăm rưỡi nghìn
+V20.3	new	SWITCH	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000;OPEN_1	tuần này chi bao nhiêu
+V20.4	follow	SWITCH	BASE	L	CATEGORY_SUM	THIS_WEEK;FOOD;180000	trong đó ăn uống bao nhiêu
+V21.1	new	SWITCH	BASE	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	tháng này ăn uống bao nhiêu
+V21.2	new	SWITCH	BASE	L	OUT_OF_SCOPE	X	hôm nay trời có mưa không
+V21.3	follow	SWITCH	BASE	L	CATEGORY_SUM	LAST_MONTH;FOOD;280000	thế tháng trước
+V22.1	new	SWITCH	BASE	L	TOP_TRANSACTION	THIS_MONTH;RENT;250000	giao dịch lớn nhất tháng này là gì
+V22.2	follow	SWITCH	BASE	L	TOP_TRANSACTION	LAST_MONTH;FOOD;280000	tháng trước thì khoản nào
+V22.3	new	SWITCH	BASE	L	FORECAST_TOP	THIS_MONTH;FOOD;300000	cuối tháng nhóm nào sẽ tốn nhất
+V23.1	new	CORRECT	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	tiền trọ tháng này bao nhiêu
+V23.2	follow	CORRECT	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	nhầm, tháng trước
+V23.3	follow	CORRECT	BASE	L	CATEGORY_SUM	LAST_MONTH;TRANSPORT;80000	ủa lộn, đi lại chứ không phải tiền trọ
+V23.4	follow	CORRECT	BASE	L	CLARIFY	X	không phải
+V24.1	new	CORRECT	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	tuần này tiêu bao nhiêu
+V24.2	follow	CORRECT	BASE	L	TOTAL_EXPENSE	THIS_MONTH;600000	không phải tuần, tháng này cơ
+V24.3	follow	CORRECT	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	thôi quay lại câu trước đi
+V25.1	new	CORRECT	BASE	L	DRAFT	EXPENSE;200000	giày 200k
+V25.2	follow	CORRECT	BASE	L	CANCELLED	OPEN_0	mình hỏi chơi thôi mà
+V25.3	new	CORRECT	BASE	L	CLARIFY	OPEN_0	giày đó shop đang bán 200k
+V26.1	new	CANCEL	BASE	L	ASK_PRICE	X	mới tậu bộ ấm chén
+V26.2	follow	CANCEL	BASE	L	ACK	OPEN_0	thôi khỏi ghi khoản này
+V26.3	new	CANCEL	BASE	L	TOTAL_EXPENSE	TODAY;100000	nay tiêu nhiêu rồi
+V26.4	follow	CANCEL	BASE	L	CLARIFY	OPEN_0	300k
+V27.1	new	CANCEL	BASE	L	CLARIFY	OPEN_0	tủ lạnh 5 triệu có nên mua không
+V27.2	follow	CANCEL	BASE	L	ACK	OPEN_0	không cần ghi đâu
+V27.3	new	CANCEL	BASE	L	ASK_GOAL	OPEN_0	mình muốn mua tủ lạnh 5 triệu
+V27.4	follow	CANCEL	BASE	L	CANCELLED	OPEN_0	đổi ý rồi, không mua nữa
+V28.1	new	EXPIRE	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	tháng này chi nhiều nhất cho gì
+V28.2	tap	EXPIRE	BASE	L	ACTION	X	@wait12
+V28.3	follow	EXPIRE	BASE	L	NOT_GOAL	X	nhóm đó tháng trước bao nhiêu
+V28.4	new	EXPIRE	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	tiền trọ tháng trước bao nhiêu
+V28.5	follow	EXPIRE	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	còn tháng này
+V29.1	new	EXPIRE	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	tiền trọ tháng này bao nhiêu
+V29.2	tap	EXPIRE	BASE	L	ACTION	X	@wait9
+V29.3	follow	EXPIRE	BASE	L	CATEGORY_SUM	LAST_MONTH;RENT;100000	tháng trước sao
+V29.4	tap	EXPIRE	BASE	L	ACTION	X	@wait9
+V29.5	follow	EXPIRE	BASE	L	COMPARE	250000;100000;DELTA_150000	so hai tháng xem
+V30.1	new	REFER	BASE	L	DRAFT_MULTI	25000+18000+7000	bún đậu 25k, nước mía 18k, bánh tráng 7k
+V30.2	follow	REFER	BASE	L	DRAFT_STATE	AMTS_25000+18000	bỏ món thứ ba
+V30.3	follow	REFER	BASE	L	DRAFT_STATE	AMTS_25000+20000	nước mía 20k chứ
+V30.4	follow	REFER	BASE	L	DRAFT_STATE	AMTS_25000+20000+15000	với cả thêm gỏi cuốn 15k nữa
+V30.5	follow	REFER	BASE	L	DRAFT_STATE	AMTS_25000+20000+16000	món vừa thêm là 16k
+V31.1	new	SWITCH	BUDGET	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	tháng này ăn uống xài bao nhiêu
+V31.2	follow	SWITCH	BUDGET	L	ALLOWANCE	LEFT_100000	vậy còn được tiêu bao nhiêu cho nhóm này
+V31.3	follow	SWITCH	BUDGET	L	ALLOWANCE	LEFT_400000	còn tổng thì sao

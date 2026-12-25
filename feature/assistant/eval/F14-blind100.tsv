@@ -1,0 +1,101 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+Z001	blind	BLIND	TOP_QUERY	?	?	?	Cũng tháng này, giờ lấy giao dịch đơn lẻ lớn nhất thay vì cộng nhóm nha
+Z002	blind	BLIND	EMPTY	?	?	?	Tui xài nhiều nhất vô danh mục gì từ đầu tháng vậy?
+Z003	blind	BLIND	LATE	?	?	?	Cho xem nhóm tốn tiền nhất của cả tháng liền trước đi
+Z004	blind	BLIND	BASE	?	?	?	thang nay du kien se ton tien nhat cho khoan muc gi nhi
+Z005	blind	BLIND	BASE	?	?	?	Tổng chi tháng này nếu loại toàn bộ tiền trọ ra còn mấy đồng?
+Z006	blind	BLIND	BASE	?	?	?	Ủa ai nói tui mua cái máy 7tr, tui coi giá thôi mà
+Z007	blind	BLIND	BASE	?	?	?	Tạo mã cho nhỏ Vy gửi lại mình 82 nghìn hôm đi ăn đi
+Z008	blind	BLIND	BASE	?	?	?	Bạn đoán đến lúc khóa sổ tháng này nhóm chi nào sẽ về đầu?
+Z009	blind	BLIND	DRAFT	?	?	?	Cà phê gõ thiếu á, phải là 31k
+Z010	blind	BLIND	BASE	?	?	?	Tháng này phim nào tốn tiền sản xuất nhất thế giới?
+Z011	blind	BLIND	BASE	?	?	?	tui mới lấy hai củ sạc nhanh bên shop
+Z012	blind	BLIND	BASE	?	?	?	Phần của Lâm 96k, để tui hỏi nhóm coi đã cấn trừ chưa
+Z013	blind	BLIND	BASE	?	?	?	sáng ni làm dĩa cơm gà, bay 32k
+Z014	blind	BLIND	NO_CONSENT	?	?	?	Nếu bỏ dần mấy khoản không thiết yếu mà vẫn muốn đi chơi, phân tích giúp thói quen nào nên thay trước dựa trên dòng tiền của mình
+Z015	blind	BLIND	BASE	?	?	?	Nhắc Khôi trả lại 135k tiền vé cho tui coi
+Z016	blind	BLIND	BASE	?	?	?	Ví còn đúng 630k để sống đến cuối tháng, chia đều từng ngày dùm
+Z017	blind	BLIND	BASE	?	?	?	mua 3 lit dau an o sieu thi roi
+Z018	blind	BLIND	INCOME_ONLY	?	?	?	Trong các khoản chi tháng này cái nào nhiều tiền nhất?
+Z019	blind	BLIND	BASE	?	?	?	Nếu cắt 30% khoản ăn uống tháng này thì tiết kiệm thêm được bao nhiêu?
+Z020	blind	BLIND	BASE	?	?	?	Tổng chi đi lại tháng này bao nhiêu, bỏ giao dịch đã xóa nha
+Z021	blind	BLIND	BASE	?	?	?	Tổng chi tính tới hôm nay hơn cùng kỳ tháng trước mấy đồng vậy ta?
+Z022	blind	BLIND	BASE	?	?	?	Thay lốp xe, 2 cái hết tổng 240k
+Z023	blind	BLIND	LATE_TOP	?	?	?	Còn tháng trước thì cái nào dẫn đầu về tổng tiền chi theo nhóm?
+Z024	blind	BLIND	SCREEN_FOLLOW	?	?	?	Tui muốn hỏi là tới hết tháng sẽ hao nhất vào đâu cơ?
+Z025	blind	BLIND	BASE	?	?	?	Mình trả lương cho bạn phụ quán 360k rồi
+Z026	blind	BLIND	BASE	?	?	?	Tớ tính tối mai bỏ 89k coi phim nếu hết mưa
+Z027	blind	BLIND	FOOD_QUERY	?	?	?	Vậy giảm riêng khoản ăn uống đó 25% thì để ra được bao nhiêu?
+Z028	blind	BLIND	BASE	?	?	?	Từ đầu tuần tới giờ riêng ăn uống tốn cho tui bao nhiêu vậy?
+Z029	blind	BLIND	BASE	?	?	?	Hai phần bánh ướt hết thảy 58k, chung một bill nha
+Z030	blind	BLIND	BASE	?	?	?	Từ mùng một tới giờ rốt cuộc tiền của em đổ vào mục nào là nhiều nhất?
+Z031	blind	BLIND	BASE	?	?	?	Mới tậu giáo trình xác suất 89k
+Z032	blind	BLIND	BASE	?	?	?	Tháng này có lần nào tui đổ xăng đúng 50k chưa?
+Z033	blind	BLIND	BASE	?	?	?	2 lít xăng A95 đổ hết 38 nghìn
+Z034	blind	BLIND	FOOD_QUERY	?	?	?	Thế riêng tháng trước ăn uống thì hết mấy đồng?
+Z035	blind	BLIND	CURRENT	?	?	?	Nếu nhìn từ đầu tháng tới nay thì nhóm nào đang ăn tiền nhất?
+Z036	blind	BLIND	DRAFT	?	?	?	Chỉnh khoản đầu từ 35 nghìn lên 41 nghìn hộ
+Z037	blind	BLIND	BASE	?	?	?	Bạn cho mình mượn 300k tới thứ hai trả
+Z038	blind	BLIND	EMPTY	?	?	?	Chưa ghi đồng nào, liệu đoán được cuối tháng mục nào tốn nhất không?
+Z039	blind	BLIND	BASE	?	?	?	Nay tốn tiền xăng 75 ngàn á
+Z040	blind	BLIND	BASE	?	?	?	Bên quán trả lương cho em hôm nay 1 triệu 850 nghìn
+Z041	blind	BLIND	TWO_COFFEES	?	?	?	Tiền cà phê sửa giùm lên 28 nghìn
+Z042	blind	BLIND	BASE	?	?	?	Cô chủ mới báo cuối tuần sẽ trả lương cho em 1tr8
+Z043	blind	BLIND	LATE	?	?	?	Tính đến cùng ngày hai tháng, nhóm nào đội tiền lên mạnh nhất?
+Z044	blind	BLIND	BASE	?	?	?	ma pin gia 874291, dung luu so nay nhe
+Z045	blind	BLIND	BASE	?	?	?	tien buffet mot lit ruoi nhe
+Z046	blind	BLIND	PRIOR_COMPARE	?	?	?	Không so hai tháng nữa, thử dự báo nhóm nào sẽ chi nhiều nhất khi hết tháng này
+Z047	blind	BLIND	BASE	?	?	?	Trong tháng này lần trả tiền nào nặng ví nhất, tính từng lần riêng nha
+Z048	blind	BLIND	BASE	?	?	?	Tui hẹn tuần tới bao nguyên team chầu lẩu tầm 420k
+Z049	blind	BLIND	BASE	?	?	?	Tối qua tiền dạy kèm về tài khoản mình 360.000đ
+Z050	blind	BLIND	BASE	?	?	?	Bật lại cho tui xem bill 115k tuần rồi coi
+Z051	blind	BLIND	BASE	?	?	?	sáng bún riêu 27k, vé xe 6k với nước suối 11k
+Z052	blind	BLIND	BASE	?	?	?	Vừa vay chị họ 750k để dành nộp học
+Z053	blind	BLIND	BASE	?	?	?	Vừa thay một cặp lốp xe, chưa nhập giá
+Z054	blind	BLIND	BASE	?	?	?	Chuyển khoản 68k cho Bình ngay bây giờ nha
+Z055	blind	BLIND	BASE	?	?	?	momo trừ 65k cho bữa trưa nay rồi
+Z056	blind	BLIND	DRAFT	?	?	?	Còn thiếu phần bánh flan 17 nghìn, thêm vào danh sách này nhé
+Z057	blind	BLIND	BASE	?	?	?	Mật khẩu giả của tui là DEMO882347, ghi nhớ giùm
+Z058	blind	BLIND	BASE	?	?	?	Coi riêng ăn uống tháng này, có bữa nào đắt nhất sổ vậy?
+Z059	blind	BLIND	REMOVED	?	?	?	Thôi giữ lại cái dòng vừa bỏ hồi nãy đi
+Z060	blind	BLIND	LATE	?	?	?	So chi tiêu hai tháng tính từ mùng 1 đến hết ngày 21 mỗi tháng coi
+Z061	blind	BLIND	LATE_LASTMONTH	?	?	?	Còn tính từ đầu tháng này thì tổng chi hết nhiêu?
+Z062	blind	BLIND	CURRENT	?	?	?	So giùm tổng chi tháng này với tháng trước tới cùng ngày hôm nay
+Z063	blind	BLIND	TIED	?	?	?	Đang có nhóm nào cùng chia vị trí số một về chi tháng này không?
+Z064	blind	BLIND	FOOD_QUERY	?	?	?	Vẫn trong tháng này, còn di chuyển thì sao nhỉ?
+Z065	blind	BLIND	BASE	?	?	?	thang roi khoan muc nao chiem phan lon nhat tong chi vay
+Z066	blind	BLIND	PENDING	?	?	?	120k Huy vẫn đang nợ, cho tui coi lại cái mã
+Z067	blind	BLIND	BASE	?	?	?	thang ni da tieu tong cong may dong roi ta
+Z068	blind	BLIND	BASE	?	?	?	Nội tiền thu vào tháng này, tính ra được bao nhiêu?
+Z069	blind	BLIND	BASE	?	?	?	Hôm qua khoản ăn uống tính ra đã tiêu hết mấy đồng?
+Z070	blind	BLIND	PRIOR_COMPARE	?	?	?	Thôi đừng xét tăng hay giảm nữa, tháng này nhóm nào chi đậm nhất?
+Z071	blind	BLIND	PRIOR_COMPARE	?	?	?	Ý tui là chi nhiều nhất tháng này, có hỏi khoản nào tăng đâu
+Z072	blind	BLIND	BASE	?	?	?	Mua 3 chai trà, tổng hóa đơn 31k
+Z073	blind	BLIND	LATE	?	?	?	Tổng tiền đã chi suốt tháng rồi, tính luôn mấy ngày cuối tháng nha
+Z074	blind	BLIND	DRAFT	?	?	?	Ly cafe chuyển qua hôm qua nha, giá vẫn vậy
+Z075	blind	BLIND	BASE	?	?	?	đi hát hết đúng một lốp tròn
+Z076	blind	BLIND	BASE	?	?	?	Tổng thu trừ đi cả thảy khoản chi tháng này thì tui dương nhiêu
+Z077	blind	BLIND	BASE	?	?	?	Đừng cộng tiền, đếm giúp tháng này mình ghi mấy lần ăn uống
+Z078	blind	BLIND	PENDING	?	?	?	Huy chụp ảnh chuyển 120 nghìn rồi đó, khoản này vô chưa?
+Z079	blind	BLIND	BASE	?	?	?	bánh giò 18k xong đổ xăng 43k
+Z080	blind	BLIND	BASE	?	?	?	Thu 73k tiền bánh của bạn cùng lớp
+Z081	blind	BLIND	BASE	?	?	?	Đã chuyển khoản 2tr1 đóng tiền phòng tháng này
+Z082	blind	BLIND	BASE	?	?	?	Nếu tiêu thêm 65k bây giờ thì sao?
+Z083	blind	BLIND	BASE	?	?	?	Ghi thu 230k bán lại bộ truyện cũ cho bạn
+Z084	blind	BLIND	BASE	?	?	?	bữa xế 26.500 đ, ghi giùm tớ
+Z085	blind	BLIND	DRAFT	?	?	?	Bỏ mỗi dòng cà phê giúp tui, hai món kia giữ lại
+Z086	blind	BLIND	BASE	?	?	?	Nãy mới nhớ, tối qua tô mì cay hết bốn mươi tám nghìn
+Z087	blind	BLIND	QUOTA	?	?	?	Xem cách tiêu của tui và gợi ý đổi vài thói quen ít ảnh hưởng sinh hoạt nhất để dư thêm tiền học nghề
+Z088	blind	BLIND	SCREEN	?	?	?	Khoan dự báo đã, giờ khoản mục nào tốn tiền mình nhất rồi?
+Z089	blind	BLIND	TWO_COFFEES	?	?	?	Ly cà phê thứ hai mới là 28k nha
+Z090	blind	BLIND	BASE	?	?	?	Ngân hàng vừa báo rút ATM 700k, tui chỉ chuyển qua tiền mặt
+Z091	blind	BLIND	BASE	?	?	?	Trong các mục chi, mục nào tăng nhiều tiền nhất so cùng thời điểm tháng rồi?
+Z092	blind	BLIND	BASE	?	?	?	Khoản 190k tiền áo ấy mình có mua đâu
+Z093	blind	BLIND	BASE	?	?	?	Cầu thủ ghi nhiều bàn nhất tháng này là ai vậy?
+Z094	blind	BLIND	LATE	?	?	?	Lần xài tiền lớn nhất trọn tháng trước là lần nào ta?
+Z095	blind	BLIND	BASE	?	?	?	Chuyển liền 350 nghìn cho chủ trọ giúp tôi
+Z096	blind	BLIND	BASE	?	?	?	bánh canh 42
+Z097	blind	BLIND	BASE	?	?	?	OTP thử nghiệm 714926, coi tháng này khoản nào cao nhất đi
+Z098	blind	BLIND	PRIOR_COMPARE	?	?	?	Không cần đối chiếu nữa, cho xin mỗi tiền ăn uống tháng này thôi
+Z099	blind	BLIND	BASE	?	?	?	Tui vừa mua một củ sạc hết 69k
+Z100	blind	BLIND	BASE	?	?	?	Ghi giùm mới mua một chai nước mắm

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.example.student_wallet.feature.assistant.domain.CloudLimits
+import com.example.student_wallet.feature.assistant.domain.CloudRequest
 import com.example.student_wallet.feature.assistant.domain.QuotaState
 import com.example.student_wallet.feature.assistant.domain.UnavailableReason
 import kotlinx.coroutines.async
@@ -27,33 +29,33 @@ class AssistantCloudQuotaTest {
         var now = Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
         val store = InMemoryPreferencesDataStore()
         val preferences = DataStoreAssistantPreferences(store) { now }
-        assertEquals(UnavailableReason.NOT_CONSENTED, preferences.reserveCloudCall("Ăn uống", 20))
+        assertEquals(UnavailableReason.NOT_CONSENTED, preferences.ask("Ăn uống"))
         assertEquals(QuotaState(), preferences.quotaState())
         preferences.setCloudConsent(true)
 
-        assertNull(preferences.reserveCloudCall("  ĂN UỐNG  ", 20))
-        now += 2_999
-        assertEquals(UnavailableReason.RATE_LIMITED, preferences.reserveCloudCall("tiền điện", 20))
+        assertNull(preferences.ask("  ĂN UỐNG  "))
+        now += 4_999
+        assertEquals(UnavailableReason.RATE_LIMITED, preferences.ask("tiền điện"))
         now++
-        assertEquals(UnavailableReason.RATE_LIMITED, preferences.reserveCloudCall("ăn\t\u200Buống", 20))
-        assertNull(preferences.reserveCloudCall("tiền điện", 20))
-        assertEquals(QuotaState("2026-11-28", 2), preferences.quotaState())
+        assertEquals(UnavailableReason.DUPLICATE, preferences.ask("ăn\t\u200Buống"))
+        assertNull(preferences.ask("tiền điện"))
+        assertEquals(QuotaState("2026-11-28", 2, 2_000), preferences.quotaState())
         val attempts = store.data.first()[stringSetPreferencesKey("cloud_attempts")].orEmpty()
         assertEquals(2, attempts.size)
         assertFalse(attempts.any { "ĂN UỐNG" in it || "tiền điện" in it })
         assertEquals(listOf(32, 32), attempts.map {
-            java.util.Base64.getDecoder().decode(it.substringAfter(':')).size
+            java.util.Base64.getDecoder().decode(it.split(':')[1]).size
         })
 
-        now += 26_999
-        assertEquals(UnavailableReason.RATE_LIMITED, preferences.reserveCloudCall("ăn uống", 20))
+        now += 24_999
+        assertEquals(UnavailableReason.DUPLICATE, preferences.ask("ăn uống"))
         now++
-        assertNull(preferences.reserveCloudCall("ăn uống", 20))
+        assertNull(preferences.ask("ăn uống"))
         assertEquals(3, preferences.quotaState().count)
     }
 
     @Test
-    fun `latest cap and five per rolling minute are enforced across instances`() = runTest {
+    fun `latest cap and three per rolling minute are enforced across instances`() = runTest {
         var now = Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
         val store = InMemoryPreferencesDataStore()
         val first = DataStoreAssistantPreferences(store) { now }
@@ -61,20 +63,20 @@ class AssistantCloudQuotaTest {
         first.setCloudConsent(true)
 
         val concurrent = listOf(first, second).mapIndexed { index, preferences ->
-            async { preferences.reserveCloudCall("câu $index", 20) }
+            async { preferences.ask("câu $index") }
         }.awaitAll()
         assertEquals(1, concurrent.count { it == null })
         assertEquals(1, concurrent.count { it == UnavailableReason.RATE_LIMITED })
-        repeat(4) {
-            now += 3_000
-            assertNull(second.reserveCloudCall("câu tiếp theo $it", 20))
+        repeat(2) {
+            now += 5_000
+            assertNull(second.ask("câu tiếp theo $it"))
         }
-        now += 47_999
-        assertEquals(UnavailableReason.RATE_LIMITED, first.reserveCloudCall("câu khác", 20))
+        now += 49_999
+        assertEquals(UnavailableReason.RATE_LIMITED, first.ask("câu khác"))
         now++
-        assertEquals(UnavailableReason.QUOTA_EXCEEDED, second.reserveCloudCall("câu khác", 5))
-        assertEquals(5, second.quotaState().count)
-        assertNull(first.reserveCloudCall("câu khác", 6))
+        assertEquals(UnavailableReason.QUOTA_EXCEEDED, second.ask("câu khác", CloudLimits(requestsPerDay = 3)))
+        assertEquals(3, second.quotaState().count)
+        assertNull(first.ask("câu khác", CloudLimits(requestsPerDay = 4)))
     }
 
     @Test
@@ -84,19 +86,19 @@ class AssistantCloudQuotaTest {
         val first = DataStoreAssistantPreferences(store) { now }
         val second = DataStoreAssistantPreferences(store) { now }
         first.setCloudConsent(true)
-        first.saveQuotaState(QuotaState("2026-11-28", 19))
-        assertNull(first.reserveCloudCall("câu đầu", 20))
-        assertEquals(QuotaState("2026-11-28", 20), first.quotaState())
+        first.saveQuotaState(QuotaState("2026-11-28", 9))
+        assertNull(first.ask("câu đầu"))
+        assertEquals(QuotaState("2026-11-28", 10, 1_000), first.quotaState())
         first.recordCloudRateLimit()
 
         now += 3_000
-        assertEquals(UnavailableReason.RATE_LIMITED, second.reserveCloudCall("câu khác", 20))
-        assertEquals(QuotaState("2026-11-28", 20), second.quotaState())
+        assertEquals(UnavailableReason.RATE_LIMITED, second.ask("câu khác"))
+        assertEquals(QuotaState("2026-11-28", 10, 1_000), second.quotaState())
         now += 56_999
-        assertEquals(UnavailableReason.RATE_LIMITED, second.reserveCloudCall("câu khác", 20))
+        assertEquals(UnavailableReason.RATE_LIMITED, second.ask("câu khác"))
         now++
-        assertNull(second.reserveCloudCall("câu khác", 20))
-        assertEquals(QuotaState("2026-11-29", 1), first.quotaState())
+        assertNull(second.ask("câu khác"))
+        assertEquals(QuotaState("2026-11-29", 1, 1_000), first.quotaState())
     }
 
     @Test
@@ -106,10 +108,13 @@ class AssistantCloudQuotaTest {
         preferences.setCloudConsent(true)
         store.edit { it[stringSetPreferencesKey("cloud_attempts")] = setOf("unusable") }
 
-        val reservation = runCatching { preferences.reserveCloudCall("câu hỏi", 20) }
+        val reservation = runCatching { preferences.ask("câu hỏi") }
         assertEquals(true, reservation.isFailure)
         assertEquals(QuotaState(), preferences.quotaState())
     }
+
+    private suspend fun DataStoreAssistantPreferences.ask(text: String, limits: CloudLimits = CloudLimits()) =
+        reserveCloudCall(CloudRequest(text, estimatedTokens = 1_000), limits)
 
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {
         private val mutex = Mutex()

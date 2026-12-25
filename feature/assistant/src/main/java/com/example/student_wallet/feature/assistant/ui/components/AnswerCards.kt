@@ -1,5 +1,24 @@
 package com.example.student_wallet.feature.assistant.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.student_wallet.feature.assistant.AppDestination
+import com.example.student_wallet.feature.assistant.AppPlace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,13 +83,20 @@ fun AnswerCardView(
     messageId: String = "",
     busy: Boolean = false,
     motion: Boolean = true,
+    /** The reply is about advice, so the figures behind it stay folded until asked for. */
+    secondary: Boolean = false,
     send: (com.example.student_wallet.feature.assistant.ui.AssistantUiIntent) -> Unit = {},
 ) {
+    if (card is AnswerCard.OpenPlace) {
+        PlaceButton(card.destination, modifier) { send(com.example.student_wallet.feature.assistant.ui.AssistantUiIntent.OpenPlace(card.destination)) }
+        return
+    }
     CardSurface(modifier) {
         when (card) {
+            is AnswerCard.OpenPlace -> Unit
             is AnswerCard.Evidence -> EvidenceCard(card, currency)
             is AnswerCard.Batch -> BatchCard(messageId, card.rows, currency, busy, motion, draftActionModifier, send)
-            is AnswerCard.Analysis -> AnalysisCard(card, currency)
+            is AnswerCard.Analysis -> AnalysisCard(card, currency, folded = secondary)
             is AnswerCard.Plan -> PlanCard(messageId, card.preview, currency, busy, send)
             is AnswerCard.Choices -> card.options.forEach { choice ->
                 OutlinedButton(onClick = { send(com.example.student_wallet.feature.assistant.ui.AssistantUiIntent.SuggestionClicked(choice)) }) {
@@ -89,11 +115,46 @@ fun AnswerCardView(
                 )
             }
             is AnswerCard.CategoryBreakdown -> CategoryBreakdownCard(card, currency)
-            is AnswerCard.TransactionList -> TransactionListCard(card, currency, onOpenDraft)
+            is AnswerCard.TransactionList -> TransactionListCard(card, currency, motion, onOpenDraft)
             is AnswerCard.Comparison -> ComparisonCard(card, currency)
-            is AnswerCard.DraftTransaction -> DraftCard(card.draft, currency, draftActionModifier) { onOpenDraft(card.draft) }
+            is AnswerCard.DraftTransaction -> {
+                DraftCard(card.draft, currency, motion, draftActionModifier) { onOpenDraft(card.draft) }
+                if (card.draft.id == 0L) CancelDraftButton(!busy) { send(com.example.student_wallet.feature.assistant.ui.AssistantUiIntent.CancelDraft(messageId)) }
+            }
         }
     }
+}
+
+@Composable
+private fun PlaceButton(destination: AppDestination, modifier: Modifier, onClick: () -> Unit) {
+    val (label, icon) = when (destination.place) {
+        AppPlace.SCANNER -> R.string.assistant_place_scanner to Icons.Outlined.DocumentScanner
+        AppPlace.RECEIPT_CAPTURE -> R.string.assistant_place_receipt to Icons.Outlined.ReceiptLong
+        AppPlace.QR_SCAN -> R.string.assistant_place_qr to Icons.Outlined.QrCodeScanner
+        AppPlace.RECEIPT_LIBRARY -> R.string.assistant_place_library to Icons.Outlined.PhotoLibrary
+        AppPlace.PAYMENT_REQUEST -> R.string.assistant_place_payment to Icons.Outlined.QrCode2
+        AppPlace.BUDGET -> R.string.assistant_place_budget to Icons.Outlined.PieChart
+    }
+    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(label), Modifier.padding(start = 6.dp))
+    }
+}
+
+/** Pops in once per saved entry, also after scrolling away and back. */
+@Composable
+internal fun SavedTick(id: Long, motion: Boolean) {
+    var played by rememberSaveable(id) { mutableStateOf(false) }
+    val size = remember(id) { Animatable(if (motion && !played) 0.2f else 1f) }
+    LaunchedEffect(id) {
+        if (motion && !played) size.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) else size.snapTo(1f)
+        played = true
+    }
+    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(20.dp).graphicsLayer {
+            scaleX = size.value
+            scaleY = size.value
+        })
 }
 
 @Composable
@@ -204,14 +265,13 @@ private fun CategoryShareRow(item: CategoryShare, currency: CurrencyOption) {
 }
 
 @Composable
-private fun TransactionListCard(card: AnswerCard.TransactionList, currency: CurrencyOption, open: (Transaction) -> Unit) {
-    CardTitle(
-        if (card.title == "Đã ghi vào sổ") {
-            stringResource(R.string.assistant_draft_card_saved)
-        } else {
-            card.title
-        },
-    )
+private fun TransactionListCard(card: AnswerCard.TransactionList, currency: CurrencyOption, motion: Boolean, open: (Transaction) -> Unit) {
+    if (card.title == "Đã ghi vào sổ") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SavedTick(card.items.firstOrNull()?.id ?: 0, motion)
+            CardTitle(stringResource(R.string.assistant_draft_card_saved))
+        }
+    } else CardTitle(card.title)
     if (card.items.isEmpty()) {
         Text(
             text = stringResource(R.string.assistant_card_no_transactions),
@@ -296,13 +356,12 @@ private fun ComparisonValue(label: String, amount: Long, currency: CurrencyOptio
 }
 
 @Composable
-private fun DraftCard(draft: Transaction, currency: CurrencyOption, modifier: Modifier, onOpen: () -> Unit) {
+private fun DraftCard(draft: Transaction, currency: CurrencyOption, motion: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     val isSaved = draft.id > 0
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (isSaved) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(17.dp))
+                SavedTick(draft.id, motion)
                 CardTitle(stringResource(R.string.assistant_draft_card_saved))
             }
         } else {

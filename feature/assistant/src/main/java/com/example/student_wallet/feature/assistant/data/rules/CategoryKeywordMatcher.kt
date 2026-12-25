@@ -19,6 +19,8 @@ object CategoryKeywordMatcher {
     const val STUDY = "Học tập"
     const val ALLOWANCE = "Trợ cấp / Lương"
 
+    val STANDARD = listOf(FOOD, HOUSING, TRANSPORT, SHOPPING, ENTERTAINMENT, STUDY, ALLOWANCE)
+
     private class Rule(val category: String, val type: TransactionType, keywords: List<String>) {
         val phrases: List<Pair<String, Boolean>> =
             keywords.map { if (it.startsWith("=")) it.drop(1) to true else it to false }
@@ -29,7 +31,7 @@ object CategoryKeywordMatcher {
             FOOD, TransactionType.EXPENSE,
             listOf(
                 "buffet", "bufet", "sushi", "tokbokki", "mì ý", "ramen", "bún", "phở", "cơm", "cơm tấm", "cafe", "café", "cà phê", "cafê", "cf", "coffee", "trà sữa",
-                "ăn sáng", "ăn trưa", "ăn tối", "ăn vặt", "ăn khuya", "ăn cơm", "đi ăn", "ăn uống", "tiền ăn",
+                "bữa sáng", "bữa trưa", "bữa tối", "ăn sáng", "ăn trưa", "ăn tối", "ăn vặt", "ăn khuya", "ăn cơm", "đi ăn", "ăn uống", "tiền ăn",
                 "đồ ăn", "thức ăn", "bánh mì", "bánh", "=mì", "mì tôm", "mì cay", "hủ tiếu", "hủ tíu", "bánh canh",
                 "miến", "cháo", "xôi", "lẩu", "nướng", "gà rán", "kfc", "lotteria", "mcdonald", "pizza", "=trà",
                 "trà đá", "trà chanh", "nước mía", "nước ép", "sinh tố", "nước ngọt", "nước suối", "chai nước",
@@ -116,7 +118,7 @@ object CategoryKeywordMatcher {
             if (type != null && rule.type != type) continue
             val name = byFolded[FoldedText.fold(rule.category)] ?: continue
             for ((phrase, strict) in rule.phrases) {
-                val hits = text.find(phrase, strict)
+                val hits = text.find(phrase, strict).filter { strict || (phrase !in LOOKALIKES || Words(text.original).loose || text.original.substring(it).equals(phrase, ignoreCase = true)) && sameSpelling(text.original.substring(it), phrase) }
                 if (hits.isEmpty()) continue
                 // "hiện tại liệu mình..." spans two clauses, not the study keyword "tài liệu".
                 if (phrase == "tài liệu" && hits.all { hit ->
@@ -124,6 +126,12 @@ object CategoryKeywordMatcher {
                         val actual = text.original.substring(hit).lowercase()
                         actual.startsWith("tại ") || Regex("""\bhien\s+$""").containsMatchIn(prefix)
                     }) continue
+                // "ngân sách", "chính sách" and "danh sách" are not books.
+                if (phrase == "sách" && hits.all { NOT_A_BOOK.containsMatchIn(FoldedText.fold(text.original.take(it.first))) }) continue
+                // "túi tiền" and "cháy túi" are the wallet, not a bag.
+                if (phrase == "túi" && hits.all { hit -> WALLET.containsMatchIn(FoldedText.fold(text.original.substring((hit.first - 5).coerceAtLeast(0), (hit.last + 6).coerceAtMost(text.original.length)))) }) continue
+                // Typed without marks, "thi" is nearly always "thì": "thang truoc thi sao".
+                if (phrase == "thi" && hits.all { THEN.containsMatchIn(FoldedText.fold(text.original.substring(it.last + 1))) }) continue
                 if (hits.isNotEmpty()) {
                     val score = phrase.length
                     if (best == null || score > best.second) best = name to score
@@ -131,6 +139,27 @@ object CategoryKeywordMatcher {
             }
         }
         return best?.first
+    }
+
+    private val keywordWords: Set<String> by lazy { RULES.flatMap { rule -> rule.phrases.flatMap { (phrase, _) -> FoldedText.fold(phrase).split(' ') } }.toSet() }
+
+    /** Whether [folded] occurs in any keyword of any category. */
+    internal fun isKeyword(folded: String) = folded in keywordWords
+
+    /** Whether [text] mentions something the standard expense keywords know how to buy. */
+    internal fun isPurchase(text: String): Boolean =
+        match(text, RULES.filter { it.type == TransactionType.EXPENSE }.map { it.category }, TransactionType.EXPENSE) != null
+
+    /** Without marks these spell everyday words ("nhau", "che", "chao", "lau"), so they count only when typed properly or in text typed without marks. */
+    private val LOOKALIKES = setOf("nhậu", "chè", "cháo", "lẩu")
+    private val THEN = Regex("""^\s*(?:sao|the nao|nhu the|duoc|con|het|bao|may|nhieu|chi|tieu|ton|giam|tang|nhom|khoan|muc|tiet|du|tong|co|la|khong|minh|tui|toi|em|no|gi|phai)\b""")
+    private val WALLET = Regex("""\btui tien\b|\b(?:chay|rong|vet|ve) tui\b""")
+    private val NOT_A_BOOK = Regex("""\b(?:ngan|chinh|danh)\s+$""")
+
+    /** "tốn kém" is not "kem": words typed with diacritics have to agree with the keyword. */
+    private fun sameSpelling(typed: String, phrase: String): Boolean {
+        val expected = Words(phrase).items
+        return Words(typed).items.withIndex().all { (i, word) -> expected.getOrNull(i)?.let { word.says(it, tolerant = true) } ?: true }
     }
 
     /** Whether any income-only keyword ("lương", "mẹ gửi", "học bổng"...) appears in [text]. */

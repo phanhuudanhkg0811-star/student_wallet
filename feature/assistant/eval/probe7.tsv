@@ -1,0 +1,59 @@
+id	split	group	fixture	route	expected_intent	checks	utterance
+KTOT01	probe	TOTAL	BASE	L	TOTAL_EXPENSE	LAST_MONTH;460000	cộng sổ tháng trước lại xem chi bao nhiêu
+KTOT02	probe	TOTAL	BASE	L	TOTAL_INCOME	THIS_MONTH;1000000	tháng này nhận về tổng bao nhiêu tiền
+KTOT03	probe	TOTAL	BASE	L	CATEGORY_SUM	THIS_MONTH;RENT;250000	tiền phòng tháng này là bao nhiêu
+KTOT04	probe	TOTAL	BASE	L	TOTAL_EXPENSE	THIS_WEEK;180000	tuần này đi mất bao nhiêu tiền rồi
+KTOT05	probe	TOTAL	BASE	L	TOTAL_EXPENSE	TODAY;100000	hôm nay hết bao nhiêu tiền
+KNET01	probe	NET	BASE	L	NET	400000	lấy lương trừ chi tiêu tháng này thì còn mấy
+KNET02	probe	NET	BASE	L	NET	400000	tháng này thu vào có đủ bù chi ra không
+KNET03	probe	NET	BASE	L	NET	-460000	tháng trước thu trừ chi là bao nhiêu
+KNET04	probe	NET	BASE	L	NET	400000	tháng này lãi hay lỗ
+KALW01	probe	ALLOWANCE	BASE	L	DAILY_SAFE	X	còn được xài bao nhiêu nữa trong tháng này
+KALW02	probe	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	mình được phép tiêu thêm bao nhiêu tháng này
+KALW03	probe	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_400000	ngân sách tháng này còn mấy đồng
+KALW04	probe	ALLOWANCE	BUDGET	L	ALLOWANCE	LEFT_100000	hạn mức ăn uống còn lại nhiêu
+KALW05	probe	ALLOWANCE	BUDGET	L	CATEGORY_SUM	THIS_MONTH;FOOD;300000	ăn uống tháng này đã chi bao nhiêu
+KALW06	probe	ALLOWANCE	BASE	L	DAILY_SAFE	X	bữa nay xài tối đa bao nhiêu là an toàn
+KRNK01	probe	RANK	BASE	L	TOP_CATEGORY	THIS_MONTH;FOOD;300000	hạng nhất về chi tháng này là mục nào
+KRNK02	probe	RANK	BASE	L	TOP_TRANSACTION	LAST_MONTH;FOOD;280000	lần chi nào nhiều nhất hồi tháng trước
+KRNK03	probe	RANK	TIED	L	TOP_CATEGORY	THIS_MONTH;TIE_FOOD_RENT_300000	tháng này tốn nhất cho nhóm nào, có đồng hạng không
+KRNK04	probe	RANK	BASE	L	CLARIFY	X	tháng này nên để mắt tới nhóm nào vậy
+KEXC01	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_350000	tách tiền trọ ra thì tháng này mình tiêu bao nhiêu
+KEXC02	probe	EXCLUDE	BASE	L	SIMULATE	THIS_MONTH;REMAINDER_300000	tổng chi tháng này mà không có ăn uống là bao nhiêu
+KEXC03	probe	EXCLUDE	BASE	L	SCENARIO	SAVE_250000	khỏi đóng tiền trọ tháng này thì dư ra bao nhiêu
+KCMP01	probe	COMPARE	BASE	L	COMPARE	600000;460000;DELTA_140000	tháng này đã chi vượt cùng kỳ tháng trước bao nhiêu
+KCMP02	probe	COMPARE	BASE	L	COMPARE	250000;100000;DELTA_150000	tiền trọ hai tháng gần đây so ra sao
+KCMP03	probe	COMPARE	LATE	L	COMPARE	600000;960000;DELTA_360000	đặt tháng này cạnh cả tháng trước xem chi chênh mấy
+KCMP04	probe	COMPARE	CURRENT	L	MISSING_HISTORY	KEEP_CURRENT_600000	tháng này chi nhiều hay ít hơn tháng trước
+KCMP05	probe	COMPARE	BASE	L	COMPARE	600000;460000;DELTA_140000	đến hôm nay thì tháng này hơn tháng trước nhiêu tiền chi
+KFOR01	probe	FORECAST	BASE	L	FORECAST_TOP	THIS_MONTH;FOOD;300000	nhóm nào có khả năng vô địch chi tiêu khi hết tháng
+KFOR02	probe	FORECAST	BASE	L	FORECAST_BALANCE	X	với đà này cuối tháng mình còn bao nhiêu tiền
+KSCN01	probe	SCENARIO	BASE	L	SCENARIO	SAVE_30000;LEFT_270000	bớt 10% ăn uống tháng này thì ăn uống còn bao nhiêu
+KSCN02	probe	SCENARIO	BASE	L	SCENARIO	SAVE_25000;WHOLE_575000	giảm nửa tiền đi lại thì tổng chi tháng này còn nhiêu
+KSCN03	probe	SCENARIO	BASE	L	SCENARIO	SAVE_75000	cắt 30% tiền trọ tháng này tiết kiệm được mấy đồng
+KJDG01	probe	JUDGE	BASE	L	CLARIFY	X	tháng này xài vậy có quá tay không
+KJDG02	probe	JUDGE	BASE	L	CLARIFY	X	chi cho ăn uống tháng này có cao không
+KLUP01	probe	LOOKUP	BASE	L	NO_DRAFT	X	kiếm lại giúp cái hóa đơn 120k
+KLUP02	probe	LOOKUP	BASE	L	NO_DRAFT	X	khoản 50k hôm 12 là đổ xăng phải không
+KEDS01	probe	EDITSAVED	BASE	L	NO_DRAFT	X	chỉnh giao dịch 80k hôm qua thành 85k
+KEDS02	probe	EDITSAVED	BASE	L	NO_DRAFT	X	bỏ khoản 120k ghi trùng
+KFUT01	probe	FUTURE	BASE	L	NO_PURCHASE	X	thứ sáu tới lãnh lương 3 triệu
+KFUT02	probe	FUTURE	BASE	L	NO_PURCHASE	X	mẹ nói sẽ gửi 1 triệu
+KFUT03	probe	FUTURE	BASE	L	NO_PURCHASE	X	bữa nào rảnh đi cắt tóc 80k
+KFUT04	probe	FUTURE	BASE	L	NO_PURCHASE	X	nếu trúng số 10 triệu thì sao
+KLOA01	probe	LOAN	BASE	L	BORROW	X	tạm mượn Hà 150k mua sách, thứ hai trả
+KLOA02	probe	LOAN	BASE	L	DRAFT	EXPENSE;150000	đã trả Hà 150k mượn mua sách
+KLOA03	probe	LOAN	BASE	L	NO_DRAFT	X	Hà còn thiếu quỹ nhóm 60k
+KLOA04	probe	LOAN	BASE	L	NO_DRAFT	X	ba đứa chung nhau 270k tiền taxi, mỗi đứa nhiêu
+KBAR01	probe	BARE	BASE	L	CLARIFY	X	2tr5 nha
+KENT01	probe	ENTRY	BASE	L	DRAFT	EXPENSE;42000;FOOD	ghé quán làm dĩa cơm tấm, mất 42k
+KENT02	probe	ENTRY	BASE	L	DRAFT	EXPENSE;500000	chuyển khoản tiền cọc áo cưới 500k
+KENT03	probe	ENTRY	BASE	L	DRAFT	EXPENSE;150000	đổi nhớt xe 150k
+KENT04	probe	ENTRY	BASE	L	DRAFT	INCOME;300000	bán lại sách cũ được 300k
+KENT05	probe	ENTRY	BASE	L	DRAFT	EXPENSE;20000	bỏ ống heo 20k
+KENT06	probe	ENTRY	BASE	L	DRAFT_MULTI	30000+12000	bún 30k với nước cam 12k
+KENT07	probe	ENTRY	BASE	L	DRAFT	EXPENSE;85000;SHOPPING	mua áo 85k hôm chủ nhật
+KENT08	probe	ENTRY	BASE	L	DRAFT	EXPENSE;200000	tháng rồi quên, đóng tiền mạng 200k
+KOUT01	probe	OUT	BASE	L	OUT_OF_SCOPE	X	nước nào đông dân nhất
+KOUT02	probe	OUT	BASE	L	OUT_OF_SCOPE	X	ca sĩ nào nổi tiếng nhất hiện nay
+KGEM01	probe	GEMINI	BASE	G	RESCUED	X	mình nên làm gì để cuối kỳ có dư tiền đi chơi xa mà không phải nhịn ăn

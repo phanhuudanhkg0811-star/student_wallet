@@ -85,6 +85,7 @@ class DebtViewModel internal constructor(
             accountError = local.accountError,
             requestForm = local.requestForm,
             requestError = local.requestError,
+            prefill = local.prefill,
             isSaving = local.isSaving,
             selected = find(local.selectedId),
             isAttaching = local.attachingId != null && local.attachingId == local.selectedId,
@@ -116,6 +117,7 @@ class DebtViewModel internal constructor(
             }
             DebtIntent.SaveAccount -> saveAccount()
             DebtIntent.NewRequest -> openRequestForm()
+            is DebtIntent.StartRequest -> openRequestForm(intent.form)
             is DebtIntent.ChangeRequestForm -> localState.update {
                 if (it.requestForm == null) it else it.copy(requestForm = intent.form, requestError = null)
             }
@@ -144,20 +146,21 @@ class DebtViewModel internal constructor(
         localState.update { it.copy(accountForm = form, accountError = null) }
     }
 
-    private fun openRequestForm() {
+    private fun openRequestForm(prefill: RequestForm? = null) {
+        localState.update { it.copy(prefill = prefill) }
         if (uiState.value.account == null) {
             openAccountForm()
             showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
             return
         }
-        localState.update { it.copy(requestForm = RequestForm(), requestError = null) }
+        localState.update { it.copy(requestForm = prefill ?: RequestForm(), requestError = null) }
     }
 
     private fun closePage() {
         localState.update {
             when {
-                it.accountForm != null -> it.copy(accountForm = null, accountError = null)
-                it.requestForm != null -> it.copy(requestForm = null, requestError = null)
+                it.accountForm != null -> it.copy(accountForm = null, accountError = null, prefill = null)
+                it.requestForm != null -> it.copy(requestForm = null, requestError = null, prefill = null)
                 else -> it.copy(selectedId = null)
             }
         }
@@ -176,7 +179,8 @@ class DebtViewModel internal constructor(
         viewModelScope.launch {
             try {
                 store.update { it.copy(account = account) }
-                localState.update { it.copy(accountForm = null, accountError = null) }
+                // The request that was waiting for an account comes next.
+                localState.update { it.copy(accountForm = null, accountError = null, requestForm = it.prefill) }
                 showMessage("Đã lưu tài khoản nhận tiền.")
             } catch (e: IOException) {
                 showMessage("Không lưu được tài khoản. Vui lòng thử lại.")
@@ -215,6 +219,7 @@ class DebtViewModel internal constructor(
                         it.copy(
                             requestForm = null,
                             requestError = null,
+                            prefill = null,
                             selectedId = id,
                             tab = DebtTab.UNPAID,
                         )
@@ -439,6 +444,7 @@ class DebtViewModel internal constructor(
         val accountError: AccountError? = null,
         val requestForm: RequestForm? = null,
         val requestError: RequestError? = null,
+        val prefill: RequestForm? = null,
         val isSaving: Boolean = false,
         val selectedId: String? = null,
         val attachingId: String? = null,

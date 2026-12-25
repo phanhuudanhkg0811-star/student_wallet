@@ -41,13 +41,11 @@ class MascotCheckInPromptsTest {
     }
 
     @Test
-    fun nextCheckIn_rotatesPromptsAndGeneratesUniqueKeys() {
-        val first = MascotCheckInPrompts.nextCheckIn(step = 0, isBudgetOpen = false, hour = 15)
-        val second = MascotCheckInPrompts.nextCheckIn(step = 1, isBudgetOpen = false, hour = 15)
-        val budget = MascotCheckInPrompts.nextCheckIn(step = 0, isBudgetOpen = true, hour = 15)
-
+    fun budgetTip_changesBetweenVisits() {
+        val first = MascotCheckInPrompts.budgetTip(session = 0)
+        val second = MascotCheckInPrompts.budgetTip(session = 1)
         assertNotEquals(first.key, second.key)
-        assertNotEquals(first.title, second.title)
-        assertTrue(budget.key.startsWith("checkin_budget_"))
+        assertTrue(first.key.startsWith("checkin_budget_"))
+        assertEquals(first, MascotCheckInPrompts.budgetTip(session = 2))
     }
 }
