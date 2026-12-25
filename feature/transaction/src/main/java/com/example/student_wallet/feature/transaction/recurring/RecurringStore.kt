@@ -14,6 +14,7 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.time.YearMonth
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -23,15 +24,21 @@ import org.json.JSONObject
 
 internal val Context.expenseSchedules by preferencesDataStore("monthly_expenses")
 
+internal interface RecurringScheduleStore {
+    val schedules: Flow<List<ExpenseSchedule>>
+    suspend fun add(expense: MonthlyExpense, now: ZonedDateTime = ZonedDateTime.now())
+    suspend fun remove(id: String)
+}
+
 internal class RecurringStore(
     private val data: DataStore<Preferences>,
     private val ledger: AppDatabase,
     private val repository: TransactionRepository,
     private val scheduler: ExpenseScheduler,
-) {
+) : RecurringScheduleStore {
     // One instance shared by the screen and WorkManager. Removal waits for an in-flight posting.
     private val mutex = Mutex()
-    val schedules = data.data.map { preferences ->
+    override val schedules: Flow<List<ExpenseSchedule>> = data.data.map { preferences ->
         preferences.asMap().map { (key, value) ->
             val json = JSONObject(value as String)
             ExpenseSchedule(
@@ -55,7 +62,7 @@ internal class RecurringStore(
         data.edit { it[stringPreferencesKey(plan.id)] = json.toString() }
     }
 
-    suspend fun add(expense: MonthlyExpense, now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
+    override suspend fun add(expense: MonthlyExpense, now: ZonedDateTime) = mutex.withLock {
         require(repository.observeCategories().first().any {
             it.id == expense.categoryId && it.type == TransactionType.EXPENSE
         })
@@ -63,7 +70,7 @@ internal class RecurringStore(
         save(expense.start(now))
     }
 
-    suspend fun remove(id: String) = mutex.withLock {
+    override suspend fun remove(id: String) = mutex.withLock {
         val remaining = data.edit { it.remove(stringPreferencesKey(id)) }
         if (remaining.asMap().isEmpty()) scheduler.cancel()
     }
