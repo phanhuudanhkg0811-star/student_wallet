@@ -57,47 +57,47 @@ object PdfReportWriter {
 
     fun write(document: ReportDocument, outputStream: OutputStream) {
         val pdf = PdfDocument()
-        val paints = PdfPaints()
-        val ctx = PdfContext(pdf, paints)
-
-        ctx.y = drawDocumentHeader(ctx.page.canvas, document, paints)
-
-        if (document.kpiCards.isNotEmpty()) {
-            val kpiHeight = measureKpiRowHeight(document.kpiCards, paints)
-            ctx.ensureSpace(kpiHeight + 12f)
-            ctx.y = drawKpiRow(ctx.page.canvas, document.kpiCards, ctx.y, paints) + 12f
-        }
-
-        document.chart?.let { chart ->
-            val chartHeight = measureBarChartHeight(chart)
-            ctx.ensureSpace(chartHeight + 12f)
-            ctx.y = drawBarChart(ctx.page.canvas, chart, ctx.y, paints) + 12f
-        }
-
-        if (document.sections.isNotEmpty()) {
-            document.sections.forEach { section ->
-                ctx.renderSection(section)
-            }
-        } else {
-            val colCount = maxOf(document.headers.size, document.rows.maxOfOrNull { it.size } ?: 0, 1)
-            val flatSection = ReportTableSection(
-                title = "",
-                headers = document.headers,
-                rows = document.rows,
-                columnWeights = List(colCount) { 1f },
-            )
-            ctx.renderSection(flatSection)
-
-            if (document.summaryRows.isNotEmpty()) {
-                val summaryHeight = 16f + document.summaryRows.size * 20f + 12f
-                ctx.ensureSpace(summaryHeight)
-                drawSummaryBox(ctx.page.canvas, document, ctx.y + 8f, paints)
-            }
-        }
-
-        ctx.finish()
-
         try {
+            val paints = PdfPaints()
+            val ctx = PdfContext(pdf, paints)
+
+            ctx.y = drawDocumentHeader(ctx.page.canvas, document, paints)
+
+            if (document.kpiCards.isNotEmpty()) {
+                val kpiHeight = measureKpiRowHeight(document.kpiCards, paints)
+                ctx.ensureSpace(kpiHeight + 12f)
+                ctx.y = drawKpiRow(ctx.page.canvas, document.kpiCards, ctx.y, paints) + 12f
+            }
+
+            document.chart?.let { chart ->
+                val chartHeight = measureBarChartHeight(chart, paints)
+                ctx.ensureSpace(chartHeight + 12f)
+                ctx.y = drawBarChart(ctx.page.canvas, chart, ctx.y, paints) + 12f
+            }
+
+            if (document.sections.isNotEmpty()) {
+                document.sections.forEach { section ->
+                    ctx.renderSection(section)
+                }
+            } else {
+                val colCount = maxOf(document.headers.size, document.rows.maxOfOrNull { it.size } ?: 0, 1)
+                val flatSection = ReportTableSection(
+                    title = "",
+                    headers = document.headers,
+                    rows = document.rows,
+                    columnWeights = List(colCount) { 1f },
+                )
+                ctx.renderSection(flatSection)
+
+                if (document.summaryRows.isNotEmpty()) {
+                    val summaryHeight = 16f + document.summaryRows.size * 20f + 12f
+                    ctx.ensureSpace(summaryHeight)
+                    ctx.y = drawSummaryBox(ctx.page.canvas, document, ctx.y + 8f, paints)
+                }
+            }
+
+            ctx.finish()
+
             pdf.writeTo(outputStream)
             outputStream.flush()
         } finally {
@@ -135,7 +135,11 @@ object PdfReportWriter {
         fun renderSection(section: ReportTableSection) {
             val colCount = maxOf(section.headers.size, section.rows.maxOfOrNull { it.size } ?: 0, 1)
             val colWidths = computeProportionalWidths(USABLE_WIDTH, colCount, section.columnWeights)
-            val headerHeight = measureRowHeight(section.headers, colWidths, paints.headerText, minHeight = 20f)
+            val headerHeight = if (section.headers.isNotEmpty()) {
+                measureRowHeight(section.headers, colWidths, paints.headerText, minHeight = 20f)
+            } else {
+                0f
+            }
             val titleHeight = if (section.title.isNotBlank()) 20f else 0f
 
             // Ensure section heading + header + at least one row (or empty message) start together.
@@ -298,9 +302,13 @@ object PdfReportWriter {
         return startY + cardHeight
     }
 
-    private fun measureBarChartHeight(chart: ReportBarChart): Float {
-        val rowCount = chart.items.size.coerceAtLeast(1)
-        return 22f + rowCount * 20f + 10f
+    private fun measureBarChartHeight(chart: ReportBarChart, paints: PdfPaints): Float {
+        if (chart.items.isEmpty()) return 36f
+        val labelWidth = USABLE_WIDTH * 0.28f
+        val rowsHeight = chart.items.sumOf { item ->
+            max(20f, buildStaticLayout(item.label, paints.cellText, labelWidth).height + 6f).toDouble()
+        }.toFloat()
+        return 18f + rowsHeight + 4f
     }
 
     private fun drawBarChart(
@@ -456,7 +464,7 @@ object PdfReportWriter {
         document: ReportDocument,
         startY: Float,
         paints: PdfPaints,
-    ) {
+    ): Float {
         val boxHeight = 16f + document.summaryRows.size * 20f
         val box = RectF(MARGIN_H, startY, PAGE_WIDTH - MARGIN_H, startY + boxHeight)
         canvas.drawRoundRect(box, 8f, 8f, paints.headerFill)
@@ -468,6 +476,7 @@ object PdfReportWriter {
             canvas.drawText(summary.value, PAGE_WIDTH - MARGIN_H - 12f - valWidth, y, paints.headerText)
             y += 20f
         }
+        return startY + boxHeight
     }
 
     private fun drawFooter(canvas: Canvas, pageNumber: Int, paints: PdfPaints) {
