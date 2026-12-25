@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +65,7 @@ internal fun LinkedGroupWorkspace(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var showCreateDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
     var showInviteQr by remember { mutableStateOf(false) }
@@ -182,7 +184,7 @@ internal fun LinkedGroupWorkspace(
                 inviteQrPayload = detail.group.inviteQrPayload,
                 onCopyCode = {
                     copyToClipboard(context, "InviteCode", detail.group.inviteCode)
-                    onShowLocalMessage(context.getString(R.string.group_sync_copied_hint, detail.group.inviteCode))
+                    onShowLocalMessage(resources.getString(R.string.group_sync_copied_hint, detail.group.inviteCode))
                 },
                 onDismiss = { showInviteQr = false },
             )

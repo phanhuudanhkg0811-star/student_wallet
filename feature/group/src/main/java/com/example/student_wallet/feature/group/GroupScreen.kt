@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,7 @@ fun GroupScreen(
     val syncUiState by syncViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // 0 = Offline-First (default, zero login/internet required), 1 = Linked Online Groups
@@ -181,7 +183,7 @@ fun GroupScreen(
         onNotifyOfflineEmail = { settle, email ->
             val groupName = uiState.selectedGroup?.name
                 ?: uiState.hubGroups.firstOrNull { it.group.id == settle.groupId }?.group?.name
-                ?: context.getString(R.string.group_tab_title)
+                ?: resources.getString(R.string.group_tab_title)
             val parsedAmount = settle.amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
             if (parsedAmount > 0L) {
                 syncViewModel.notifyOfflineSettlementByEmail(

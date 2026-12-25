@@ -33,7 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +60,7 @@ internal fun PinSetupSheet(
     onSubmitDisable: (currentPin: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var step by remember(mode) {
         mutableStateOf(
             when (mode) {
@@ -185,7 +185,7 @@ internal fun PinSetupSheet(
                             }
                             PinFlowStep.CONFIRM_NEW -> {
                                 if (next != newPinBuffer) {
-                                    localError = context.getString(R.string.security_pin_mismatch)
+                                    localError = resources.getString(R.string.security_pin_mismatch)
                                     shakeTrigger++
                                     activeInput = ""
                                 } else {

@@ -52,7 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -108,7 +108,7 @@ internal fun BackupCreateSheet(
     onShareFile: (passphrase: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var passphrase by remember { mutableStateOf("") }
     var confirmPassphrase by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -118,11 +118,11 @@ internal fun BackupCreateSheet(
 
     fun validate(): String? {
         if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
-            localError = context.getString(R.string.security_backup_pass_too_short, WalletCrypto.MIN_PASSPHRASE_LENGTH)
+            localError = resources.getString(R.string.security_backup_pass_too_short, WalletCrypto.MIN_PASSPHRASE_LENGTH)
             return null
         }
         if (passphrase != confirmPassphrase) {
-            localError = context.getString(R.string.security_backup_pass_mismatch)
+            localError = resources.getString(R.string.security_backup_pass_mismatch)
             return null
         }
         localError = null
@@ -252,7 +252,7 @@ internal fun BackupRestoreSheet(
     onConfirmRestore: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var passphrase by remember(fileName) { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var localError by remember(fileName) { mutableStateOf<String?>(null) }
@@ -332,7 +332,7 @@ internal fun BackupRestoreSheet(
                         Button(
                             onClick = {
                                 if (passphrase.length < WalletCrypto.MIN_PASSPHRASE_LENGTH) {
-                                    localError = context.getString(
+                                    localError = resources.getString(
                                         R.string.security_backup_restore_pass_too_short,
                                         WalletCrypto.MIN_PASSPHRASE_LENGTH,
                                     )
