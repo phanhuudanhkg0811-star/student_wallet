@@ -81,9 +81,9 @@ fun AppLockOverlayRoute(
     var lockoutRemainingSec by remember { mutableLongStateOf(0L) }
     var shakeTrigger by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(state.lockoutUntilEpochMillis) {
+    LaunchedEffect(state.lockoutUntilElapsedMillis, state.lockoutUntilEpochMillis) {
         while (true) {
-            val remainingMs = state.lockoutUntilEpochMillis - System.currentTimeMillis()
+            val remainingMs = appLockManager.remainingLockoutMillis()
             if (remainingMs <= 0L) {
                 lockoutRemainingSec = 0L
                 break
