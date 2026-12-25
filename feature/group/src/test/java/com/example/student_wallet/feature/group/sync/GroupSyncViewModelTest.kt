@@ -1,0 +1,421 @@
+package com.example.student_wallet.feature.group.sync
+
+import com.example.student_wallet.core.account.LinkedAccountSession
+import com.example.student_wallet.core.account.LinkedAccountUser
+import com.example.student_wallet.core.domain.model.UserSettings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GroupSyncViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+    private lateinit var gateway: FakeGroupSyncGateway
+    private lateinit var viewModel: GroupSyncViewModel
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        gateway = FakeGroupSyncGateway()
+        viewModel = GroupSyncViewModel(gateway)
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun TestScope.collectUiState() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+    }
+
+    @Test
+    fun overlappingReads_keepIsLoadingTrueUntilAllComplete() = runTest {
+        collectUiState()
+        val listDeferred = CompletableDeferred<List<LinkedGroupSummary>>()
+        val detailDeferred = CompletableDeferred<LinkedGroupDetail>()
+        gateway.listGroupsHandler = { listDeferred.await() }
+        gateway.getGroupDetailHandler = { detailDeferred.await() }
+
+        // Sign in triggers initial refreshGroups().
+        gateway.signIn()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        // Start a concurrent detail read.
+        viewModel.openGroupDetail(1L)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        // Completing the first read must NOT clear isLoading while the second is still running.
+        listDeferred.complete(listOf(sampleSummary(1L)))
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertEquals(1, viewModel.uiState.value.groups.size)
+
+        // Completing the second read clears isLoading.
+        detailDeferred.complete(sampleDetail(1L))
+        runCurrent()
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(1L, viewModel.uiState.value.selectedDetail?.group?.id)
+    }
+
+    @Test
+    fun openGroupDetail_cancelsStaleRequest_soOlderResponseCannotOverwriteNewerGroup() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val deferredA = CompletableDeferred<LinkedGroupDetail>()
+        val deferredB = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailHandler = { groupId ->
+            when (groupId) {
+                1L -> deferredA.await()
+                2L -> deferredB.await()
+                else -> sampleDetail(groupId)
+            }
+        }
+
+        viewModel.openGroupDetail(1L)
+        runCurrent()
+        viewModel.openGroupDetail(2L)
+        runCurrent()
+
+        deferredB.complete(sampleDetail(2L))
+        runCurrent()
+        assertEquals(2L, viewModel.uiState.value.selectedDetail?.group?.id)
+
+        // Attempting to complete the cancelled earlier request must not overwrite group 2.
+        deferredA.complete(sampleDetail(1L))
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun closeGroupDetail_cancelsInFlightDetailAndProofRequests() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val detailDeferred = CompletableDeferred<LinkedGroupDetail>()
+        val proofDeferred = CompletableDeferred<LinkedSettlementProof>()
+        gateway.getGroupDetailHandler = { detailDeferred.await() }
+        gateway.getSettlementProofHandler = { proofDeferred.await() }
+
+        viewModel.openGroupDetail(1L)
+        viewModel.loadSettlementProof(1L, 10L)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.closeGroupDetail()
+        runCurrent()
+
+        // Complete the old deferreds after close; state must remain null.
+        detailDeferred.complete(sampleDetail(1L))
+        proofDeferred.complete(sampleProof(10L))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertNull(viewModel.uiState.value.activeProof)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun duplicateMutationTap_isDroppedWhileMutationInFlight() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        var firstGate = CompletableDeferred<SettlementSubmitResponse>()
+        gateway.submitSettlementHandler = { firstGate.await() }
+
+        // Double tap while first mutation is in flight.
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+
+        assertEquals(1, gateway.submitSettlementCallCount)
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        firstGate.complete(
+            SettlementSubmitResponse(
+                settlementId = 99L,
+                verificationHash = "abc123",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNotNull(viewModel.uiState.value.selectedDetail)
+
+        // Subsequent call after completion succeeds.
+        firstGate = CompletableDeferred()
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 60_000L,
+            transferMemo = "TRA TIEN 2",
+            transactionRef = "REF2",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+        assertEquals(2, gateway.submitSettlementCallCount)
+
+        firstGate.complete(
+            SettlementSubmitResponse(
+                settlementId = 100L,
+                verificationHash = "def456",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun signOut_cancelsInFlightRequestsAndClearsState() = runTest {
+        collectUiState()
+        val listDeferred = CompletableDeferred<List<LinkedGroupSummary>>()
+        gateway.listGroupsHandler = { listDeferred.await() }
+
+        gateway.signIn()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        gateway.signOut()
+        runCurrent()
+
+        // Resolving pre-logout request must not repopulate groups after sign-out.
+        listDeferred.complete(listOf(sampleSummary(1L), sampleSummary(2L)))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertNull(viewModel.uiState.value.activeProof)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
+        id = id,
+        name = "Nhóm $id",
+        groupType = "GENERAL",
+        description = "",
+        inviteCode = "CODE$id",
+        inviteQrPayload = "qr:$id",
+        totalSpend = 100_000L,
+        currentUserNetBalance = 50_000L,
+        memberCount = 2,
+        expenseCount = 1,
+        pendingConfirmationsForMe = 0,
+        suggestedTransferCount = 1,
+    )
+
+    private fun sampleDetail(id: Long): LinkedGroupDetail = LinkedGroupDetail(
+        group = sampleSummary(id),
+        members = emptyList(),
+        expenses = emptyList(),
+        suggestedTransfers = emptyList(),
+        settlements = emptyList(),
+        auditLogs = emptyList(),
+    )
+
+    private fun sampleProof(id: Long): LinkedSettlementProof = LinkedSettlementProof(
+        id = id,
+        amount = 50_000L,
+        transferMemo = "TRA TIEN",
+        transactionRef = "REF$id",
+        note = "",
+        proofImageBase64 = "",
+        status = LinkedSettlementStatus.PENDING_CONFIRMATION,
+        submittedAt = 1L,
+        confirmedAt = null,
+        rejectedAt = null,
+        rejectReason = "",
+        verificationHash = "hash$id",
+    )
+
+    private class FakeGroupSyncGateway : GroupSyncGateway {
+        private val _session = MutableStateFlow(LinkedAccountSession(serverUrl = "https://example.test"))
+        private val _settings = MutableStateFlow(UserSettings())
+
+        override val session: StateFlow<LinkedAccountSession> get() = _session
+        override val settings: Flow<UserSettings> get() = _settings
+
+        var listGroupsHandler: suspend () -> List<LinkedGroupSummary> = { emptyList() }
+        var getGroupDetailHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
+        var getSettlementProofHandler: suspend (Long) -> LinkedSettlementProof = { error("Unused") }
+        var submitSettlementHandler: suspend () -> SettlementSubmitResponse = { error("Unused") }
+        var submitSettlementCallCount = 0
+
+        fun signIn() {
+            _session.value = LinkedAccountSession(
+                serverUrl = "https://example.test",
+                token = "token-123",
+                user = LinkedAccountUser(
+                    id = 1L,
+                    email = "user@example.test",
+                    displayName = "Test User",
+                ),
+            )
+        }
+
+        fun signOut() {
+            _session.value = LinkedAccountSession(
+                serverUrl = "https://example.test",
+                token = null,
+                user = null,
+            )
+        }
+
+        override suspend fun syncDevicePushToken() = Unit
+
+        override suspend fun listGroups(serverUrl: String, token: String): List<LinkedGroupSummary> =
+            listGroupsHandler()
+
+        override suspend fun createGroup(
+            serverUrl: String,
+            token: String,
+            name: String,
+            groupType: String,
+            description: String,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun joinGroup(
+            serverUrl: String,
+            token: String,
+            inviteCodeOrQr: String,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun addGuestMember(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            displayName: String,
+            contactEmail: String,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun getGroupDetail(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+        ): LinkedGroupDetail = getGroupDetailHandler(groupId)
+
+        override suspend fun addExpense(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            title: String,
+            totalAmount: Long,
+            payerUserId: Long?,
+            participantUserIds: List<Long>,
+            note: String,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun submitSettlement(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            toUserId: Long,
+            amount: Long,
+            transferMemo: String,
+            transactionRef: String,
+            note: String,
+            proofImageBase64: String,
+        ): SettlementSubmitResponse {
+            submitSettlementCallCount++
+            return submitSettlementHandler()
+        }
+
+        override suspend fun confirmOfflineMemberSettlement(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            fromUserId: Long,
+            toUserId: Long,
+            amount: Long,
+            transferMemo: String,
+            transactionRef: String,
+            note: String,
+            proofImageBase64: String,
+            notifyEmail: String,
+        ): OfflineConfirmSettlementResponse = error("Unused")
+
+        override suspend fun confirmSettlement(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            settlementId: Long,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun rejectSettlement(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            settlementId: Long,
+            reason: String,
+        ): LinkedGroupDetail = error("Unused")
+
+        override suspend fun getSettlementProof(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            settlementId: Long,
+        ): LinkedSettlementProof = getSettlementProofHandler(settlementId)
+
+        override suspend fun sendOfflineSettlementEmail(
+            serverUrl: String,
+            token: String,
+            recipientEmail: String,
+            groupName: String,
+            fromName: String,
+            toName: String,
+            amount: Long,
+            currency: String,
+            note: String,
+        ): EmailNoticeResult = error("Unused")
+    }
+}

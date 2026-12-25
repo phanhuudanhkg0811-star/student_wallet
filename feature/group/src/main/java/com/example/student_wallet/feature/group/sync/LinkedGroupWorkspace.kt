@@ -80,7 +80,6 @@ internal fun LinkedGroupWorkspace(
     var showAddExpenseSheet by remember { mutableStateOf(false) }
     var activePayTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
     var activeOfflineSettleTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
-    var activeProofSettlement by remember { mutableStateOf<LinkedSettlement?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (uiState.isLoading) {
@@ -132,7 +131,6 @@ internal fun LinkedGroupWorkspace(
                     onPayTransfer = { activePayTransfer = it },
                     onSettleOfflineTransfer = { activeOfflineSettleTransfer = it },
                     onInspectSettlement = { settlement ->
-                        activeProofSettlement = settlement
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
                     },
                 )
@@ -265,25 +263,17 @@ internal fun LinkedGroupWorkspace(
         }
 
         val proof = uiState.activeProof
-        val settlementMeta = activeProofSettlement
         if (proof != null && detail != null) {
+            val matchingSettlement = detail.settlements.firstOrNull { it.id == proof.id }
             ProofVerificationDialog(
                 proof = proof,
-                canConfirm = settlementMeta?.canConfirm == true,
+                canConfirm = matchingSettlement?.canConfirm == true &&
+                    proof.status == LinkedSettlementStatus.PENDING_CONFIRMATION,
                 currency = uiState.currency,
                 isBusy = uiState.isLoading,
-                onConfirm = {
-                    viewModel.confirmSettlement(detail.group.id, proof.id)
-                    activeProofSettlement = null
-                },
-                onReject = { reason ->
-                    viewModel.rejectSettlement(detail.group.id, proof.id, reason)
-                    activeProofSettlement = null
-                },
-                onDismiss = {
-                    viewModel.dismissProof()
-                    activeProofSettlement = null
-                },
+                onConfirm = { viewModel.confirmSettlement(detail.group.id, proof.id) },
+                onReject = { reason -> viewModel.rejectSettlement(detail.group.id, proof.id, reason) },
+                onDismiss = { viewModel.dismissProof() },
             )
         }
     }

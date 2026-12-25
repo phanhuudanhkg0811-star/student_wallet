@@ -7,9 +7,14 @@ import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +25,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlin.coroutines.coroutineContext
 
 data class GroupSyncUiState(
     val session: LinkedAccountSession = LinkedAccountSession(),
@@ -40,20 +47,291 @@ sealed interface GroupSyncEffect {
     ) : GroupSyncEffect
 }
 
-class GroupSyncViewModel(
+internal interface GroupSyncGateway {
+    val session: StateFlow<LinkedAccountSession>
+    val settings: Flow<UserSettings>
+    suspend fun syncDevicePushToken()
+    suspend fun listGroups(serverUrl: String, token: String): List<LinkedGroupSummary>
+    suspend fun createGroup(
+        serverUrl: String,
+        token: String,
+        name: String,
+        groupType: String,
+        description: String,
+    ): LinkedGroupDetail
+
+    suspend fun joinGroup(
+        serverUrl: String,
+        token: String,
+        inviteCodeOrQr: String,
+    ): LinkedGroupDetail
+
+    suspend fun addGuestMember(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        displayName: String,
+        contactEmail: String,
+    ): LinkedGroupDetail
+
+    suspend fun getGroupDetail(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+    ): LinkedGroupDetail
+
+    suspend fun addExpense(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        title: String,
+        totalAmount: Long,
+        payerUserId: Long?,
+        participantUserIds: List<Long>,
+        note: String,
+    ): LinkedGroupDetail
+
+    suspend fun submitSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        toUserId: Long,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+    ): SettlementSubmitResponse
+
+    suspend fun confirmOfflineMemberSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+        notifyEmail: String,
+    ): OfflineConfirmSettlementResponse
+
+    suspend fun confirmSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+    ): LinkedGroupDetail
+
+    suspend fun rejectSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+        reason: String,
+    ): LinkedGroupDetail
+
+    suspend fun getSettlementProof(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+    ): LinkedSettlementProof
+
+    suspend fun sendOfflineSettlementEmail(
+        serverUrl: String,
+        token: String,
+        recipientEmail: String,
+        groupName: String,
+        fromName: String,
+        toName: String,
+        amount: Long,
+        currency: String,
+        note: String,
+    ): EmailNoticeResult
+}
+
+private class DefaultGroupSyncGateway(
     private val sessionStore: AccountSessionStore,
     private val api: GroupSyncApiClient,
     private val pushManager: AccountPushManager,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+) : GroupSyncGateway {
+    override val session: StateFlow<LinkedAccountSession> get() = sessionStore.session
+    override val settings: Flow<UserSettings> get() = settingsRepository.observeSettings()
+
+    override suspend fun syncDevicePushToken() = pushManager.syncDevicePushToken()
+
+    override suspend fun listGroups(serverUrl: String, token: String): List<LinkedGroupSummary> =
+        api.listGroups(serverUrl, token)
+
+    override suspend fun createGroup(
+        serverUrl: String,
+        token: String,
+        name: String,
+        groupType: String,
+        description: String,
+    ): LinkedGroupDetail = api.createGroup(serverUrl, token, name, groupType, description)
+
+    override suspend fun joinGroup(
+        serverUrl: String,
+        token: String,
+        inviteCodeOrQr: String,
+    ): LinkedGroupDetail = api.joinGroup(serverUrl, token, inviteCodeOrQr)
+
+    override suspend fun addGuestMember(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        displayName: String,
+        contactEmail: String,
+    ): LinkedGroupDetail = api.addGuestMember(serverUrl, token, groupId, displayName, contactEmail)
+
+    override suspend fun getGroupDetail(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+    ): LinkedGroupDetail = api.getGroupDetail(serverUrl, token, groupId)
+
+    override suspend fun addExpense(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        title: String,
+        totalAmount: Long,
+        payerUserId: Long?,
+        participantUserIds: List<Long>,
+        note: String,
+    ): LinkedGroupDetail = api.addExpense(
+        serverUrl = serverUrl,
+        token = token,
+        groupId = groupId,
+        title = title,
+        totalAmount = totalAmount,
+        payerUserId = payerUserId,
+        participantUserIds = participantUserIds,
+        note = note,
+    )
+
+    override suspend fun submitSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        toUserId: Long,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+    ): SettlementSubmitResponse = api.submitSettlement(
+        serverUrl = serverUrl,
+        token = token,
+        groupId = groupId,
+        toUserId = toUserId,
+        amount = amount,
+        transferMemo = transferMemo,
+        transactionRef = transactionRef,
+        note = note,
+        proofImageBase64 = proofImageBase64,
+    )
+
+    override suspend fun confirmOfflineMemberSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        amount: Long,
+        transferMemo: String,
+        transactionRef: String,
+        note: String,
+        proofImageBase64: String,
+        notifyEmail: String,
+    ): OfflineConfirmSettlementResponse = api.confirmOfflineMemberSettlement(
+        serverUrl = serverUrl,
+        token = token,
+        groupId = groupId,
+        fromUserId = fromUserId,
+        toUserId = toUserId,
+        amount = amount,
+        transferMemo = transferMemo,
+        transactionRef = transactionRef,
+        note = note,
+        proofImageBase64 = proofImageBase64,
+        notifyEmail = notifyEmail,
+    )
+
+    override suspend fun confirmSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+    ): LinkedGroupDetail = api.confirmSettlement(serverUrl, token, groupId, settlementId)
+
+    override suspend fun rejectSettlement(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+        reason: String,
+    ): LinkedGroupDetail = api.rejectSettlement(serverUrl, token, groupId, settlementId, reason)
+
+    override suspend fun getSettlementProof(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        settlementId: Long,
+    ): LinkedSettlementProof = api.getSettlementProof(serverUrl, token, groupId, settlementId)
+
+    override suspend fun sendOfflineSettlementEmail(
+        serverUrl: String,
+        token: String,
+        recipientEmail: String,
+        groupName: String,
+        fromName: String,
+        toName: String,
+        amount: Long,
+        currency: String,
+        note: String,
+    ): EmailNoticeResult = api.sendOfflineSettlementEmail(
+        serverUrl = serverUrl,
+        token = token,
+        recipientEmail = recipientEmail,
+        groupName = groupName,
+        fromName = fromName,
+        toName = toName,
+        amount = amount,
+        currency = currency,
+        note = note,
+    )
+}
+
+class GroupSyncViewModel internal constructor(
+    private val gateway: GroupSyncGateway,
 ) : ViewModel() {
+
+    constructor(
+        sessionStore: AccountSessionStore,
+        api: GroupSyncApiClient,
+        pushManager: AccountPushManager,
+        settingsRepository: SettingsRepository,
+    ) : this(
+        gateway = DefaultGroupSyncGateway(sessionStore, api, pushManager, settingsRepository),
+    )
 
     private val localState = MutableStateFlow(LocalSyncState())
     private val _effects = Channel<GroupSyncEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
+    private val mutationMutex = Mutex()
+    private var refreshGroupsJob: Job? = null
+    private var openDetailJob: Job? = null
+    private var loadProofJob: Job? = null
+
     val uiState: StateFlow<GroupSyncUiState> = combine(
-        sessionStore.session,
-        settingsRepository.observeSettings(),
+        gateway.session,
+        gateway.settings,
         localState,
     ) { session, settings, local ->
         GroupSyncUiState(
@@ -68,20 +346,21 @@ class GroupSyncViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = GroupSyncUiState(session = sessionStore.session.value),
+        initialValue = GroupSyncUiState(session = gateway.session.value),
     )
 
     init {
         // React seamlessly whenever the user signs in or out from Settings -> Account!
         viewModelScope.launch {
-            sessionStore.session
+            gateway.session
                 .map { it.token to it.serverUrl }
                 .distinctUntilChanged()
                 .collect { (token, _) ->
                     if (!token.isNullOrBlank()) {
                         refreshGroups()
-                        pushManager.syncDevicePushToken()
+                        gateway.syncDevicePushToken()
                     } else {
+                        cancelAllReadJobs()
                         localState.update {
                             it.copy(
                                 groups = emptyList(),
@@ -97,7 +376,7 @@ class GroupSyncViewModel(
         // Auto-refresh live whenever a Remote Push arrives while the app is active.
         viewModelScope.launch {
             AccountPushEventBus.events.collect { event ->
-                if (!sessionStore.session.value.isLoggedIn) return@collect
+                if (!gateway.session.value.isLoggedIn) return@collect
                 val openGroupId = localState.value.selectedDetail?.group?.id
                 if (openGroupId != null && (event.groupId == openGroupId || event.groupId <= 0L)) {
                     openGroupDetail(openGroupId)
@@ -109,41 +388,45 @@ class GroupSyncViewModel(
     }
 
     fun refreshGroups() {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val groups = api.listGroups(session.serverUrl, token)
+        refreshGroupsJob?.cancel()
+        refreshGroupsJob = launchTrackedRequest {
+            val groups = gateway.listGroups(session.serverUrl, token)
+            coroutineContext.ensureActive()
             localState.update { it.copy(groups = groups) }
         }
     }
 
     fun createLinkedGroup(name: String, description: String) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.createGroup(session.serverUrl, token, name, "GENERAL", description)
-            val groups = api.listGroups(session.serverUrl, token)
+        runMutation {
+            val detail = gateway.createGroup(session.serverUrl, token, name, "GENERAL", description)
+            val groups = gateway.listGroups(session.serverUrl, token)
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã tạo nhóm liên kết · Mã mời ${detail.group.inviteCode}"))
         }
     }
 
     fun joinLinkedGroup(inviteCodeOrQr: String) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.joinGroup(session.serverUrl, token, inviteCodeOrQr)
-            val groups = api.listGroups(session.serverUrl, token)
+        runMutation {
+            val detail = gateway.joinGroup(session.serverUrl, token, inviteCodeOrQr)
+            val groups = gateway.listGroups(session.serverUrl, token)
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã liên kết vào nhóm \"${detail.group.name}\"."))
         }
     }
 
     fun openGroupDetail(groupId: Long) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.getGroupDetail(session.serverUrl, token, groupId)
+        openDetailJob?.cancel()
+        openDetailJob = launchTrackedRequest {
+            val detail = gateway.getGroupDetail(session.serverUrl, token, groupId)
+            coroutineContext.ensureActive()
             localState.update { it.copy(selectedDetail = detail) }
         }
     }
@@ -154,6 +437,10 @@ class GroupSyncViewModel(
     }
 
     fun closeGroupDetail() {
+        openDetailJob?.cancel()
+        openDetailJob = null
+        loadProofJob?.cancel()
+        loadProofJob = null
         localState.update { it.copy(selectedDetail = null, activeProof = null) }
         refreshGroups()
     }
@@ -163,10 +450,10 @@ class GroupSyncViewModel(
         displayName: String,
         contactEmail: String,
     ) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.addGuestMember(
+        runMutation {
+            val detail = gateway.addGuestMember(
                 serverUrl = session.serverUrl,
                 token = token,
                 groupId = groupId,
@@ -186,10 +473,10 @@ class GroupSyncViewModel(
         participantUserIds: List<Long>,
         note: String,
     ) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.addExpense(
+        runMutation {
+            val detail = gateway.addExpense(
                 serverUrl = session.serverUrl,
                 token = token,
                 groupId = groupId,
@@ -218,11 +505,11 @@ class GroupSyncViewModel(
         proofImageBase64: String,
         notifyEmail: String,
     ) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
         val currency = uiState.value.currency
-        runBusy {
-            val res = api.confirmOfflineMemberSettlement(
+        runMutation {
+            val res = gateway.confirmOfflineMemberSettlement(
                 serverUrl = session.serverUrl,
                 token = token,
                 groupId = groupId,
@@ -276,10 +563,10 @@ class GroupSyncViewModel(
         note: String,
         proofImageBase64: String,
     ) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val res = api.submitSettlement(
+        runMutation {
+            val res = gateway.submitSettlement(
                 serverUrl = session.serverUrl,
                 token = token,
                 groupId = groupId,
@@ -296,35 +583,39 @@ class GroupSyncViewModel(
     }
 
     fun confirmSettlement(groupId: Long, settlementId: Long) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.confirmSettlement(session.serverUrl, token, groupId, settlementId)
+        runMutation {
+            val detail = gateway.confirmSettlement(session.serverUrl, token, groupId, settlementId)
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã xác nhận nhận tiền & gửi thông báo hoàn tất."))
         }
     }
 
     fun rejectSettlement(groupId: Long, settlementId: Long, reason: String) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val detail = api.rejectSettlement(session.serverUrl, token, groupId, settlementId, reason)
+        runMutation {
+            val detail = gateway.rejectSettlement(session.serverUrl, token, groupId, settlementId, reason)
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã từ chối lệnh tất toán & gửi thông báo."))
         }
     }
 
     fun loadSettlementProof(groupId: Long, settlementId: Long) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
-        runBusy {
-            val proof = api.getSettlementProof(session.serverUrl, token, groupId, settlementId)
+        loadProofJob?.cancel()
+        loadProofJob = launchTrackedRequest {
+            val proof = gateway.getSettlementProof(session.serverUrl, token, groupId, settlementId)
+            coroutineContext.ensureActive()
             localState.update { it.copy(activeProof = proof) }
         }
     }
 
     fun dismissProof() {
+        loadProofJob?.cancel()
+        loadProofJob = null
         localState.update { it.copy(activeProof = null) }
     }
 
@@ -346,7 +637,7 @@ class GroupSyncViewModel(
     ) {
         val email = recipientEmail.trim()
         if (email.isBlank()) return
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token
         val subject = "[Student Wallet] Biên nhận tất toán $groupName"
         viewModelScope.launch {
@@ -368,7 +659,7 @@ class GroupSyncViewModel(
                 return@launch
             }
             try {
-                val res = api.sendOfflineSettlementEmail(
+                val res = gateway.sendOfflineSettlementEmail(
                     serverUrl = session.serverUrl,
                     token = token,
                     recipientEmail = email,
@@ -437,28 +728,91 @@ class GroupSyncViewModel(
         if (!verificationHash.isNullOrBlank()) appendLine("- Mã đối chiếu: #$verificationHash")
     }
 
-    private fun runBusy(block: suspend () -> Unit) {
-        viewModelScope.launch {
-            localState.update { it.copy(isLoading = true, errorMessage = null) }
-            try {
-                block()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                localState.update {
-                    it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
-                }
-            } finally {
-                localState.update { it.copy(isLoading = false) }
+    private fun cancelAllReadJobs() {
+        refreshGroupsJob?.cancel()
+        refreshGroupsJob = null
+        openDetailJob?.cancel()
+        openDetailJob = null
+        loadProofJob?.cancel()
+        loadProofJob = null
+    }
+
+    private fun beginRequest() {
+        localState.update { it.copy(activeRequests = it.activeRequests + 1, errorMessage = null) }
+    }
+
+    private fun endRequest() {
+        localState.update { it.copy(activeRequests = (it.activeRequests - 1).coerceAtLeast(0)) }
+    }
+
+    private fun launchTrackedRequest(block: suspend () -> Unit): Job {
+        val released = AtomicBoolean(false)
+        fun release() {
+            if (released.compareAndSet(false, true)) {
+                endRequest()
             }
+        }
+        beginRequest()
+        return try {
+            val job = viewModelScope.launch {
+                try {
+                    block()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    localState.update {
+                        it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                    }
+                } finally {
+                    release()
+                }
+            }
+            job.invokeOnCompletion { release() }
+            job
+        } catch (t: Throwable) {
+            release()
+            throw t
+        }
+    }
+
+    private fun runMutation(block: suspend () -> Unit) {
+        if (!mutationMutex.tryLock()) return
+        val released = AtomicBoolean(false)
+        fun release() {
+            if (released.compareAndSet(false, true)) {
+                endRequest()
+                mutationMutex.unlock()
+            }
+        }
+        beginRequest()
+        try {
+            val job = viewModelScope.launch {
+                try {
+                    block()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    localState.update {
+                        it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                    }
+                } finally {
+                    release()
+                }
+            }
+            job.invokeOnCompletion { release() }
+        } catch (t: Throwable) {
+            release()
+            throw t
         }
     }
 
     private data class LocalSyncState(
-        val isLoading: Boolean = false,
+        val activeRequests: Int = 0,
         val groups: List<LinkedGroupSummary> = emptyList(),
         val selectedDetail: LinkedGroupDetail? = null,
         val activeProof: LinkedSettlementProof? = null,
         val errorMessage: String? = null,
-    )
+    ) {
+        val isLoading: Boolean get() = activeRequests > 0
+    }
 }
