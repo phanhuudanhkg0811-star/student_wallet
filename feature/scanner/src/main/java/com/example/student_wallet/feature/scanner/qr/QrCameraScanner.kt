@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.qr
 
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalGetImage
@@ -43,6 +44,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class CameraStatus { STARTING, READY, UNAVAILABLE }
 
@@ -65,16 +67,14 @@ internal fun QrCameraScanner(
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val analysisExecutor = Executors.newSingleThreadExecutor()
         val scanner = newQrScanner()
-        controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
-        controller.setImageAnalysisAnalyzer(
-            analysisExecutor,
-            QrFrameAnalyzer(
-                scanner = scanner,
-                mainExecutor = mainExecutor,
-                onScanned = { currentOnScanned(it) },
-                onFailed = { currentOnFailed(it) },
-            ),
+        val analyzer = QrFrameAnalyzer(
+            scanner = scanner,
+            mainExecutor = mainExecutor,
+            onScanned = { currentOnScanned(it) },
+            onFailed = { currentOnFailed(it) },
         )
+        controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+        controller.setImageAnalysisAnalyzer(analysisExecutor, analyzer)
         val initialization = controller.initializationFuture
         initialization.addListener(
             {
@@ -86,8 +86,10 @@ internal fun QrCameraScanner(
         )
         onDispose {
             disposed = true
+            analyzer.close()
             controller.clearImageAnalysisAnalyzer()
-            scanner.close()
+            runCatching { controller.enableTorch(false) }
+            analysisExecutor.execute { runCatching { scanner.close() } }
             analysisExecutor.shutdown()
         }
     }
@@ -104,6 +106,7 @@ internal fun QrCameraScanner(
                 var torchOn by remember { mutableStateOf(false) }
                 var hasTorch by remember { mutableStateOf(false) }
                 var hasCameraError by remember { mutableStateOf(false) }
+                var observedCameraInfo by remember { mutableStateOf<CameraInfo?>(null) }
 
                 CameraPreview(controller = controller, modifier = Modifier.matchParentSize())
 
@@ -111,14 +114,36 @@ internal fun QrCameraScanner(
 
                 // Declared after the preview so the camera is already bound when this runs.
                 DisposableEffect(controller, lifecycleOwner) {
-                    val cameraInfo = controller.cameraInfo
-                    hasTorch = cameraInfo?.hasFlashUnit() == true
-                    val torchObserver = Observer<Int> { torchOn = it == TorchState.ON }
-                    val stateObserver = Observer<CameraState> { hasCameraError = it.error != null }
+                    var disposed = false
+                    val mainExecutor = ContextCompat.getMainExecutor(context)
+                    fun refreshCameraInfo() {
+                        val info = controller.cameraInfo
+                        if (info != null) {
+                            observedCameraInfo = info
+                            hasTorch = info.hasFlashUnit()
+                        }
+                    }
+                    refreshCameraInfo()
+                    controller.initializationFuture.addListener(
+                        { if (!disposed) refreshCameraInfo() },
+                        mainExecutor,
+                    )
+                    val torchObserver = Observer<Int> {
+                        torchOn = it == TorchState.ON
+                        refreshCameraInfo()
+                    }
                     controller.torchState.observe(lifecycleOwner, torchObserver)
+                    onDispose {
+                        disposed = true
+                        controller.torchState.removeObserver(torchObserver)
+                    }
+                }
+
+                DisposableEffect(observedCameraInfo, lifecycleOwner) {
+                    val cameraInfo = observedCameraInfo
+                    val stateObserver = Observer<CameraState> { hasCameraError = it.error != null }
                     cameraInfo?.cameraState?.observe(lifecycleOwner, stateObserver)
                     onDispose {
-                        controller.torchState.removeObserver(torchObserver)
                         cameraInfo?.cameraState?.removeObserver(stateObserver)
                     }
                 }
@@ -140,7 +165,7 @@ internal fun QrCameraScanner(
 
                 if (hasTorch) {
                     FilledTonalIconButton(
-                        onClick = { controller.enableTorch(!torchOn) },
+                        onClick = { runCatching { controller.enableTorch(!torchOn) } },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(16.dp),
@@ -183,8 +208,18 @@ private class QrFrameAnalyzer(
     private val onFailed: (QrDecodeFailure) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
+    private val closed = AtomicBoolean(false)
+
+    fun close() {
+        closed.set(true)
+    }
+
     @androidx.annotation.OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
+        if (closed.get()) {
+            image.close()
+            return
+        }
         val mediaImage = image.image
         if (mediaImage == null) {
             image.close()
@@ -194,12 +229,14 @@ private class QrFrameAnalyzer(
             val input = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
             // The frame buffer must stay open until the scanner has finished reading it.
             scanner.process(input)
-                .addOnSuccessListener { onScanned(it.rawValues()) }
-                .addOnFailureListener { onFailed(it.toQrDecodeFailure()) }
+                .addOnSuccessListener(mainExecutor) { if (!closed.get()) onScanned(it.rawValues()) }
+                .addOnFailureListener(mainExecutor) { if (!closed.get()) onFailed(it.toQrDecodeFailure()) }
                 .addOnCompleteListener { image.close() }
         } catch (e: Exception) {
             image.close()
-            mainExecutor.execute { onFailed(e.toQrDecodeFailure()) }
+            if (!closed.get()) {
+                mainExecutor.execute { if (!closed.get()) onFailed(e.toQrDecodeFailure()) }
+            }
         }
     }
 }
