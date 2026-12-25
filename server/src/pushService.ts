@@ -30,6 +30,7 @@ export interface PushSender {
 }
 
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
+export const FCM_MULTICAST_MAX_TOKENS = 500;
 
 /**
  * Remote Push Notification service backed by Firebase Cloud Messaging (FCM HTTP v1 via firebase-admin).
@@ -159,7 +160,7 @@ export class PushService {
       )
       .all(...uniqueUserIds) as Array<{ user_id: number; fcm_token: string }>;
 
-    const tokens = tokenRows.map((r) => r.fcm_token);
+    const uniqueTokens = Array.from(new Set(tokenRows.map((r) => r.fcm_token)));
     const now = Date.now();
     const insertLog = this.db.prepare(
       `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
@@ -187,7 +188,7 @@ export class PushService {
       };
     }
 
-    if (tokens.length === 0) {
+    if (uniqueTokens.length === 0) {
       for (const uid of uniqueUserIds) {
         insertLog.run(
           uid,
@@ -208,71 +209,69 @@ export class PushService {
       };
     }
 
-    try {
-      const dataMap: Record<string, string> = {
-        groupId: String(payload.groupId),
-        eventType: payload.eventType,
-        title: payload.title,
-        body: payload.body,
-        ...(payload.data || {}),
-      };
-      const sendResult = await this.sender.sendEachForMulticast({
-        tokens,
-        title: payload.title,
-        body: payload.body,
-        data: dataMap,
-      });
+    const dataMap: Record<string, string> = {
+      groupId: String(payload.groupId),
+      eventType: payload.eventType,
+      title: payload.title,
+      body: payload.body,
+      ...(payload.data || {}),
+    };
 
-      if (sendResult.invalidTokens.length > 0) {
-        const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
-        for (const bad of sendResult.invalidTokens) {
-          delStmt.run(bad);
+    let totalSuccessCount = 0;
+    const allInvalidTokens: string[] = [];
+    const errorSummaries: string[] = [];
+
+    for (let offset = 0; offset < uniqueTokens.length; offset += FCM_MULTICAST_MAX_TOKENS) {
+      const chunk = uniqueTokens.slice(offset, offset + FCM_MULTICAST_MAX_TOKENS);
+      try {
+        const chunkResult = await this.sender.sendEachForMulticast({
+          tokens: chunk,
+          title: payload.title,
+          body: payload.body,
+          data: dataMap,
+        });
+        totalSuccessCount += chunkResult.successCount;
+        allInvalidTokens.push(...chunkResult.invalidTokens);
+        if (chunkResult.errorSummary) {
+          errorSummaries.push(chunkResult.errorSummary);
         }
+      } catch (chunkErr) {
+        const msg = chunkErr instanceof Error ? chunkErr.message : String(chunkErr);
+        errorSummaries.push(msg);
       }
-
-      const status = sendResult.successCount > 0 ? "SENT" : "FAILED";
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          status,
-          sendResult.errorSummary,
-          now,
-        );
-      }
-      return {
-        status,
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: sendResult.successCount,
-        detail:
-          status === "SENT"
-            ? `Đã gửi Remote Push tới ${sendResult.successCount} thiết bị.`
-            : `Gửi FCM thất bại: ${sendResult.errorSummary}`,
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      for (const uid of uniqueUserIds) {
-        insertLog.run(
-          uid,
-          payload.groupId,
-          payload.eventType,
-          payload.title,
-          payload.body,
-          "FAILED",
-          msg,
-          now,
-        );
-      }
-      return {
-        status: "FAILED",
-        targetedUsers: uniqueUserIds.length,
-        deliveredTokens: 0,
-        detail: `Lỗi gửi FCM: ${msg}`,
-      };
     }
+
+    const uniqueInvalidTokens = Array.from(new Set(allInvalidTokens));
+    if (uniqueInvalidTokens.length > 0) {
+      const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
+      for (const bad of uniqueInvalidTokens) {
+        delStmt.run(bad);
+      }
+    }
+
+    const status = totalSuccessCount > 0 ? "SENT" : "FAILED";
+    const combinedError = errorSummaries.slice(0, 3).join("; ");
+    for (const uid of uniqueUserIds) {
+      insertLog.run(
+        uid,
+        payload.groupId,
+        payload.eventType,
+        payload.title,
+        payload.body,
+        status,
+        combinedError,
+        now,
+      );
+    }
+    return {
+      status,
+      targetedUsers: uniqueUserIds.length,
+      deliveredTokens: totalSuccessCount,
+      detail:
+        status === "SENT"
+          ? `Đã gửi Remote Push tới ${totalSuccessCount} thiết bị.`
+          : `Gửi FCM thất bại: ${combinedError}`,
+    };
   }
 }
 

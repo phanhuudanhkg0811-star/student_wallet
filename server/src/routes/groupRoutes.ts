@@ -438,29 +438,174 @@ export function createGroupRouter(
     };
   }
 
+  type GroupSummaryRow = {
+    id: number;
+    name: string;
+    group_type: string;
+    description: string;
+    invite_code: string;
+    creator_user_id: number;
+    created_at: number;
+  };
+
+  function bucketByGroup<T extends { group_id: number }>(rows: T[]): Map<number, T[]> {
+    const map = new Map<number, T[]>();
+    for (const row of rows) {
+      const gid = Number(row.group_id);
+      const bucket = map.get(gid);
+      if (bucket) {
+        bucket.push(row);
+      } else {
+        map.set(gid, [row]);
+      }
+    }
+    return map;
+  }
+
+  function buildGroupSummaries(groupRows: GroupSummaryRow[], currentUserId: number) {
+    if (groupRows.length === 0) {
+      return [];
+    }
+
+    const groupIds = groupRows.map((g) => Number(g.id));
+    const placeholders = groupIds.map(() => "?").join(",");
+
+    const memberRows = db
+      .prepare(
+        `SELECT group_id, user_id
+         FROM linked_group_members
+         WHERE group_id IN (${placeholders})`,
+      )
+      .all(...groupIds) as Array<{ group_id: number; user_id: number }>;
+
+    const expenseRows = db
+      .prepare(
+        `SELECT id, group_id, payer_user_id, total_amount
+         FROM linked_expenses
+         WHERE group_id IN (${placeholders})`,
+      )
+      .all(...groupIds) as Array<{
+      id: number;
+      group_id: number;
+      payer_user_id: number;
+      total_amount: number;
+    }>;
+
+    const splitRows = db
+      .prepare(
+        `SELECT e.group_id, s.user_id, s.share_amount
+         FROM linked_expense_splits s
+         JOIN linked_expenses e ON e.id = s.expense_id
+         WHERE e.group_id IN (${placeholders})`,
+      )
+      .all(...groupIds) as Array<{
+      group_id: number;
+      user_id: number;
+      share_amount: number;
+    }>;
+
+    const settlementRows = db
+      .prepare(
+        `SELECT group_id, from_user_id, to_user_id, amount, status
+         FROM linked_settlements
+         WHERE group_id IN (${placeholders})`,
+      )
+      .all(...groupIds) as Array<{
+      group_id: number;
+      from_user_id: number;
+      to_user_id: number;
+      amount: number;
+      status: string;
+    }>;
+
+    const membersByGroup = bucketByGroup(memberRows);
+    const expensesByGroup = bucketByGroup(expenseRows);
+    const splitsByGroup = bucketByGroup(splitRows);
+    const settlementsByGroup = bucketByGroup(settlementRows);
+
+    return groupRows.map((g) => {
+      const groupId = Number(g.id);
+      const groupMembers = membersByGroup.get(groupId) || [];
+      const groupExpenses = expensesByGroup.get(groupId) || [];
+      const groupSplits = splitsByGroup.get(groupId) || [];
+      const groupSettlements = settlementsByGroup.get(groupId) || [];
+
+      const memberIds = groupMembers.map((m) => Number(m.user_id));
+      const netByUser = new Map<number, number>();
+      for (const uid of memberIds) {
+        netByUser.set(uid, 0);
+      }
+      for (const e of groupExpenses) {
+        const payerId = Number(e.payer_user_id);
+        netByUser.set(payerId, (netByUser.get(payerId) || 0) + Number(e.total_amount));
+      }
+      for (const s of groupSplits) {
+        const uid = Number(s.user_id);
+        netByUser.set(uid, (netByUser.get(uid) || 0) - Number(s.share_amount));
+      }
+      for (const st of groupSettlements) {
+        if (st.status === "CONFIRMED") {
+          const fromId = Number(st.from_user_id);
+          const toId = Number(st.to_user_id);
+          const amt = Number(st.amount);
+          netByUser.set(fromId, (netByUser.get(fromId) || 0) + amt);
+          netByUser.set(toId, (netByUser.get(toId) || 0) - amt);
+        }
+      }
+
+      const suggestedTransferCount = computeMinCashFlow(
+        memberIds.map((uid) => ({
+          userId: uid,
+          netAmount: netByUser.get(uid) || 0,
+        })),
+      ).length;
+
+      const totalSpend = groupExpenses.reduce((sum, e) => sum + Number(e.total_amount), 0);
+      let pendingConfirmationsForMe = 0;
+      let pendingSettlementCount = 0;
+      for (const st of groupSettlements) {
+        if (st.status === "PENDING_CONFIRMATION") {
+          pendingSettlementCount++;
+          if (Number(st.to_user_id) === currentUserId) {
+            pendingConfirmationsForMe++;
+          }
+        }
+      }
+
+      return {
+        id: groupId,
+        name: g.name,
+        groupType: g.group_type,
+        description: g.description,
+        inviteCode: g.invite_code,
+        inviteQrPayload: `studentwallet://join?code=${g.invite_code}`,
+        creatorUserId: Number(g.creator_user_id),
+        createdAt: Number(g.created_at),
+        totalSpend,
+        currentUserNetBalance: netByUser.get(currentUserId) || 0,
+        pendingConfirmationsForMe,
+        memberCount: memberIds.length,
+        expenseCount: groupExpenses.length,
+        pendingSettlementCount,
+        suggestedTransferCount,
+      };
+    });
+  }
+
   // List all linked groups for the authenticated user
   router.get("/groups", requireAuth, (req: AuthenticatedRequest, res) => {
     const userId = req.auth!.userId;
     const rows = db
       .prepare(
-        `SELECT g.id
+        `SELECT g.id, g.name, g.group_type, g.description, g.invite_code, g.creator_user_id, g.created_at
          FROM linked_groups g
          JOIN linked_group_members m ON m.group_id = g.id
          WHERE m.user_id = ?
          ORDER BY g.created_at DESC`,
       )
-      .all(userId) as Array<{ id: number }>;
+      .all(userId) as GroupSummaryRow[];
 
-    const groups = rows
-      .map((r) => buildGroupDetail(Number(r.id), userId))
-      .filter((d): d is NonNullable<typeof d> => d !== null)
-      .map((d) => ({
-        ...d.group,
-        memberCount: d.members.length,
-        expenseCount: d.expenses.length,
-        pendingSettlementCount: d.settlements.filter((s) => s.status === "PENDING_CONFIRMATION").length,
-        suggestedTransferCount: d.suggestedTransfers.length,
-      }));
+    const groups = buildGroupSummaries(rows, userId);
 
     res.json({ groups });
   });

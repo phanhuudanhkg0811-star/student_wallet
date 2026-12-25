@@ -7,7 +7,7 @@ import { openDatabase, runInTransaction, type WalletDb } from "../src/db.js";
 import { readConfig, type ServerConfig } from "../src/config.js";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { computeMinCashFlow } from "../src/minCashFlow.js";
-import { PushService, type PushSender } from "../src/pushService.js";
+import { FCM_MULTICAST_MAX_TOKENS, PushService, type PushSender } from "../src/pushService.js";
 import { GoogleOidcService } from "../src/googleOidc.js";
 import { EmailService } from "../src/emailService.js";
 
@@ -1310,5 +1310,314 @@ test("Double-confirm settlement guard returns 409 and writes no duplicate SETTLE
     assert.equal(Number(auditCount.cnt), 1);
   } finally {
     await ctx.close();
+  }
+});
+
+test("GET /api/groups batched summaries match GET /api/groups/:groupId exactly across multiple groups", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "batcha@student.edu.vn", "Batch A");
+    const userB = await registerUser(ctx.baseUrl, "batchb@student.edu.vn", "Batch B");
+    const userC = await registerUser(ctx.baseUrl, "batchc@student.edu.vn", "Batch C");
+    const userZero = await registerUser(ctx.baseUrl, "batchzero@student.edu.vn", "Batch Zero");
+
+    // User with 0 groups receives empty list
+    const emptyList = await apiJson(ctx.baseUrl, "/api/groups", { token: userZero.token });
+    assert.equal(emptyList.status, 200);
+    assert.deepEqual(emptyList.data, { groups: [] });
+
+    const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Group 1: userA + userB + offline guest, EQUAL + FIXED expenses, CONFIRMED + PENDING + REJECTED settlements
+    const g1Res = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Group One", groupType: "ROOMMATE", description: "First" },
+    });
+    assert.equal(g1Res.status, 201);
+    const g1Id = g1Res.data.group.id as number;
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, "/api/groups/join", {
+          method: "POST",
+          token: userB.token,
+          body: { inviteCode: g1Res.data.group.inviteCode },
+        })
+      ).status,
+      200,
+    );
+    const guestAddRes = await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/guests`, {
+      method: "POST",
+      token: userA.token,
+      body: { displayName: "Offline Guest" },
+    });
+    assert.equal(guestAddRes.status, 201);
+    const guestMember = (guestAddRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    );
+    assert.ok(guestMember);
+
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/expenses`, {
+          method: "POST",
+          token: userA.token,
+          body: { title: "Groceries", totalAmount: 300000, splitMode: "EQUAL" },
+        })
+      ).status,
+      201,
+    );
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/expenses`, {
+          method: "POST",
+          token: userB.token,
+          body: {
+            title: "Utilities",
+            totalAmount: 90000,
+            splitMode: "FIXED",
+            customSplits: [
+              { userId: userA.userId, shareAmount: 50000 },
+              { userId: userB.userId, shareAmount: 10000 },
+              { userId: guestMember.userId, shareAmount: 30000 },
+            ],
+          },
+        })
+      ).status,
+      201,
+    );
+
+    const g1ConfirmSettle = await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 50000 },
+    });
+    assert.equal(g1ConfirmSettle.status, 201);
+    assert.equal(
+      (
+        await apiJson(
+          ctx.baseUrl,
+          `/api/groups/${g1Id}/settlements/${g1ConfirmSettle.data.settlementId}/confirm`,
+          { method: "POST", token: userA.token },
+        )
+      ).status,
+      200,
+    );
+
+    const g1PendingSettle = await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 20000 },
+    });
+    assert.equal(g1PendingSettle.status, 201);
+
+    const g1RejectSettle = await apiJson(ctx.baseUrl, `/api/groups/${g1Id}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 10000 },
+    });
+    assert.equal(g1RejectSettle.status, 201);
+    assert.equal(
+      (
+        await apiJson(
+          ctx.baseUrl,
+          `/api/groups/${g1Id}/settlements/${g1RejectSettle.data.settlementId}/reject`,
+          { method: "POST", token: userA.token, body: { reason: "Wrong amount" } },
+        )
+      ).status,
+      200,
+    );
+
+    await sleepMs(5);
+
+    // Group 2: userA + userB + userC, pending settlement to userC (pendingConfirmationsForMe == 0 for userA)
+    const g2Res = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Group Two", groupType: "TRIP", description: "Second" },
+    });
+    assert.equal(g2Res.status, 201);
+    const g2Id = g2Res.data.group.id as number;
+    for (const joiner of [userB, userC]) {
+      assert.equal(
+        (
+          await apiJson(ctx.baseUrl, "/api/groups/join", {
+            method: "POST",
+            token: joiner.token,
+            body: { inviteCode: g2Res.data.group.inviteCode },
+          })
+        ).status,
+        200,
+      );
+    }
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, `/api/groups/${g2Id}/expenses`, {
+          method: "POST",
+          token: userC.token,
+          body: { title: "Hotel", totalAmount: 150000, splitMode: "EQUAL" },
+        })
+      ).status,
+      201,
+    );
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, `/api/groups/${g2Id}/settlements`, {
+          method: "POST",
+          token: userA.token,
+          body: { toUserId: userC.userId, amount: 50000 },
+        })
+      ).status,
+      201,
+    );
+
+    await sleepMs(5);
+
+    // Group 3: userB + userA, zero expenses/settlements
+    const g3Res = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userB.token,
+      body: { name: "Group Three", groupType: "GENERAL" },
+    });
+    assert.equal(g3Res.status, 201);
+    const g3Id = g3Res.data.group.id as number;
+    assert.equal(
+      (
+        await apiJson(ctx.baseUrl, "/api/groups/join", {
+          method: "POST",
+          token: userA.token,
+          body: { inviteCode: g3Res.data.group.inviteCode },
+        })
+      ).status,
+      200,
+    );
+
+    // Verify userA list order (created_at DESC) and exact field parity against GET /api/groups/:groupId
+    const listA = await apiJson(ctx.baseUrl, "/api/groups", { token: userA.token });
+    assert.equal(listA.status, 200);
+    const groupsA = listA.data.groups as Array<Record<string, any>>;
+    assert.deepEqual(
+      groupsA.map((g) => g.id),
+      [g3Id, g2Id, g1Id],
+    );
+
+    for (const summary of groupsA) {
+      const detailRes = await apiJson(ctx.baseUrl, `/api/groups/${summary.id}`, {
+        token: userA.token,
+      });
+      assert.equal(detailRes.status, 200);
+      const expected = {
+        ...detailRes.data.group,
+        memberCount: detailRes.data.members.length,
+        expenseCount: detailRes.data.expenses.length,
+        pendingSettlementCount: (detailRes.data.settlements as Array<{ status: string }>).filter(
+          (s) => s.status === "PENDING_CONFIRMATION",
+        ).length,
+        suggestedTransferCount: detailRes.data.suggestedTransfers.length,
+      };
+      assert.deepEqual(summary, expected);
+    }
+
+    // Verify userC only sees Group 2 and matches detail
+    const listC = await apiJson(ctx.baseUrl, "/api/groups", { token: userC.token });
+    assert.equal(listC.status, 200);
+    assert.equal(listC.data.groups.length, 1);
+    const detailC2 = await apiJson(ctx.baseUrl, `/api/groups/${g2Id}`, { token: userC.token });
+    assert.equal(detailC2.status, 200);
+    assert.deepEqual(listC.data.groups[0], {
+      ...detailC2.data.group,
+      memberCount: detailC2.data.members.length,
+      expenseCount: detailC2.data.expenses.length,
+      pendingSettlementCount: (detailC2.data.settlements as Array<{ status: string }>).filter(
+        (s) => s.status === "PENDING_CONFIRMATION",
+      ).length,
+      suggestedTransferCount: detailC2.data.suggestedTransfers.length,
+    });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("PushService.sendToUsers chunks >500 tokens into <=500 batches and prunes invalid tokens across all chunks", async () => {
+  assert.equal(FCM_MULTICAST_MAX_TOKENS, 500);
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+      firebaseServiceAccountPath: "",
+      firebaseServiceAccountJson: "",
+    });
+
+    const insertUser = db.prepare(
+      `INSERT INTO users (email, password_hash, display_name, created_at)
+       VALUES (?, ?, ?, ?)`,
+    );
+    const userIds = [1, 2, 3].map((i) =>
+      Number(
+        insertUser.run(`chunk${i}@student.edu.vn`, "hash", `Chunk User ${i}`, Date.now())
+          .lastInsertRowid,
+      ),
+    );
+
+    const batchSizes: number[] = [];
+    const invalidMarked: string[] = [];
+    let callIndex = 0;
+
+    const pushService = new PushService(config, db, {
+      async sendEachForMulticast(params) {
+        assert.ok(
+          params.tokens.length <= FCM_MULTICAST_MAX_TOKENS,
+          `Chunk size ${params.tokens.length} exceeded ${FCM_MULTICAST_MAX_TOKENS}`,
+        );
+        batchSizes.push(params.tokens.length);
+        const invalidTokens: string[] = [];
+        if (callIndex === 0) {
+          invalidTokens.push(params.tokens[0]);
+        } else if (callIndex === 2) {
+          invalidTokens.push(params.tokens[params.tokens.length - 1]);
+        }
+        invalidMarked.push(...invalidTokens);
+        callIndex++;
+        return {
+          successCount: params.tokens.length - invalidTokens.length,
+          invalidTokens,
+          errorSummary: invalidTokens.length > 0 ? "not registered" : "",
+        };
+      },
+    });
+
+    for (let i = 0; i < 1205; i++) {
+      pushService.registerToken(
+        userIds[i % userIds.length],
+        `fcm-token-${String(i).padStart(4, "0")}`,
+        "android",
+        `Device ${i}`,
+      );
+    }
+
+    const result = await pushService.sendToUsers(userIds, {
+      groupId: 99,
+      eventType: "EXPENSE_ADDED",
+      title: "Batch Push",
+      body: "Testing 500-token chunking",
+    });
+
+    assert.deepEqual(batchSizes, [500, 500, 205]);
+    assert.equal(result.status, "SENT");
+    assert.equal(result.targetedUsers, 3);
+    assert.equal(result.deliveredTokens, 1203);
+    assert.equal(invalidMarked.length, 2);
+
+    const remainingRows = db
+      .prepare("SELECT fcm_token FROM device_push_tokens")
+      .all() as Array<{ fcm_token: string }>;
+    assert.equal(remainingRows.length, 1203);
+    const remainingSet = new Set(remainingRows.map((r) => r.fcm_token));
+    for (const bad of invalidMarked) {
+      assert.equal(remainingSet.has(bad), false, `Invalid token ${bad} should have been pruned`);
+    }
+  } finally {
+    db.close();
   }
 });
