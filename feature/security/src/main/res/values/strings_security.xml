@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">Tên chủ tài khoản (không dấu)</string>
     <string name="security_account_save_profile_btn">Lưu thông tin cá nhân &amp; VietQR</string>
     <string name="security_account_logout_btn">Đăng xuất tài khoản</string>
+    <string name="security_account_push_section_title">Thông báo đẩy (Remote Push)</string>
+    <string name="security_account_push_live_connected">Kênh đẩy trực tiếp (SSE): Đang kết nối — sẵn sàng nổ thông báo</string>
+    <string name="security_account_push_live_disconnected">Kênh đẩy trực tiếp (SSE): Đang chờ kết nối server</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase): Đã kích hoạt — nhận thông báo ngay cả khi tắt hẳn app</string>
+    <string name="security_account_push_fcm_needs_app_config">FCM nền: Chưa có app/google-services.json (đang chạy kênh đẩy trực tiếp qua Server)</string>
+    <string name="security_account_push_fcm_needs_server_key">FCM nền: Cần thêm FIREBASE_SERVICE_ACCOUNT_PATH trong server/.env để nhận khi tắt hẳn app</string>
+    <string name="security_account_push_test_btn">Gửi thông báo đẩy thử</string>
 </resources>

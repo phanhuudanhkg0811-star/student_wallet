@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">ชื่อบัญชี (ภาษาอังกฤษ)</string>
     <string name="security_account_save_profile_btn">บันทึกข้อมูลส่วนตัวและ VietQR</string>
     <string name="security_account_logout_btn">ออกจากระบบ</string>
+    <string name="security_account_push_section_title">การแจ้งเตือน Remote Push</string>
+    <string name="security_account_push_live_connected">ช่องทาง Push สด (SSE): เชื่อมต่อแล้ว — พร้อมแจ้งเตือนทันที</string>
+    <string name="security_account_push_live_disconnected">ช่องทาง Push สด (SSE): กำลังรอเชื่อมต่อเซิร์ฟเวอร์</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase): เปิดใช้งานแล้ว — รับแจ้งเตือนได้แม้ปิดแอป</string>
+    <string name="security_account_push_fcm_needs_app_config">FCM เบื้องหลัง: ยังไม่มี app/google-services.json (ใช้ช่องทางสดแทน)</string>
+    <string name="security_account_push_fcm_needs_server_key">FCM เบื้องหลัง: ตั้งค่า FIREBASE_SERVICE_ACCOUNT_PATH ใน server/.env</string>
+    <string name="security_account_push_test_btn">ส่งการแจ้งเตือนทดสอบ</string>
 </resources>

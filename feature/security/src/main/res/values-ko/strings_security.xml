@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">예금주명 (성조 없음)</string>
     <string name="security_account_save_profile_btn">프로필 및 VietQR 저장</string>
     <string name="security_account_logout_btn">로그아웃</string>
+    <string name="security_account_push_section_title">원격 푸시 알림 (Remote Push)</string>
+    <string name="security_account_push_live_connected">실시간 푸시 스트림 (SSE): 연결됨 — 즉시 알림 수신 가능</string>
+    <string name="security_account_push_live_disconnected">실시간 푸시 스트림 (SSE): 서버 연결 대기 중</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase): 활성 — 앱이 꺼져 있어도 알림 수신</string>
+    <string name="security_account_push_fcm_needs_app_config">백그라운드 FCM: app/google-services.json 미추가 (실시간 스트림 사용 중)</string>
+    <string name="security_account_push_fcm_needs_server_key">백그라운드 FCM: server/.env에 FIREBASE_SERVICE_ACCOUNT_PATH를 설정하세요</string>
+    <string name="security_account_push_test_btn">테스트 푸시 알림 보내기</string>
 </resources>

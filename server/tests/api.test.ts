@@ -118,6 +118,36 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     });
     assert.equal(anPushReg.status, 200);
 
+    // 4b. Verify push status & test-push endpoint + SSE live stream delivery
+    const sseController = new AbortController();
+    const sseRes = await fetch(`${baseUrl}/api/auth/push/stream`, {
+      headers: { Authorization: `Bearer ${anToken}` },
+      signal: sseController.signal,
+    });
+    assert.equal(sseRes.status, 200);
+    const reader = sseRes.body!.getReader();
+    const decoder = new TextDecoder();
+    const firstChunk = await reader.read();
+    assert.match(decoder.decode(firstChunk.value), /event: connected/);
+
+    const statusRes = await apiJson(baseUrl, "/api/auth/me/push-status", { token: anToken });
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.data.fcmConfigured, true);
+    assert.equal(statusRes.data.registeredFcmDevices, 1);
+    assert.equal(statusRes.data.liveStreamsConnected, 1);
+
+    const testPushRes = await apiJson(baseUrl, "/api/auth/me/test-push", {
+      method: "POST",
+      token: anToken,
+    });
+    assert.equal(testPushRes.status, 200);
+    assert.equal(testPushRes.data.ok, true);
+    assert.equal(testPushRes.data.pushNotice.deliveredLiveStreams, 1);
+    const pushChunk = await reader.read();
+    assert.match(decoder.decode(pushChunk.value), /TEST_PUSH/);
+    sseController.abort();
+    sentPushes.length = 0;
+
     // 5. User B (Binh) registers with email/password fallback & registers FCM push token
     const binhReg = await apiJson(baseUrl, "/api/auth/register", {
       method: "POST",

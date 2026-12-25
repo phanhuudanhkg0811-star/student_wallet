@@ -388,5 +388,56 @@ export function createAuthRouter(
     res.json({ ok: true });
   });
 
+  // Live SSE Remote Push Stream for authenticated Android devices
+  router.get("/push/stream", requireAuth, (req: AuthenticatedRequest, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders?.();
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({
+        userId: req.auth!.userId,
+        fcmEnabled: pushService.isFcmConfigured,
+        timestamp: Date.now(),
+      })}\n\n`,
+    );
+
+    const unsubscribe = pushService.subscribeStream(req.auth!.userId, res);
+    req.on("close", () => {
+      unsubscribe();
+    });
+  });
+
+  // Inspect push channel readiness for the authenticated user
+  router.get("/me/push-status", requireAuth, (req: AuthenticatedRequest, res) => {
+    const userId = req.auth!.userId;
+    res.json({
+      fcmConfigured: pushService.isFcmConfigured,
+      registeredFcmDevices: pushService.getDeviceCountForUser(userId),
+      liveStreamsConnected: pushService.getLiveStreamCountForUser(userId),
+    });
+  });
+
+  // Trigger a real test push notification back to the authenticated user's device(s)
+  router.post("/me/test-push", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const userId = req.auth!.userId;
+    const user = db
+      .prepare("SELECT display_name FROM users WHERE id = ?")
+      .get(userId) as { display_name: string } | undefined;
+
+    const result = await pushService.sendToUsers([userId], {
+      groupId: 0,
+      eventType: "TEST_PUSH",
+      title: "Student Wallet · Remote Push đã sẵn sàng!",
+      body: `Xin chào ${user?.display_name || "bạn"} — thông báo đẩy nhóm liên kết hoạt động bình thường.`,
+    });
+
+    res.json({
+      ok: result.status === "SENT",
+      fcmConfigured: pushService.isFcmConfigured,
+      pushNotice: result,
+    });
+  });
+
   return router;
 }

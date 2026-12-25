@@ -1,5 +1,7 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { Response } from "express";
 import { cert, getApps, initializeApp, type ServiceAccount } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import type { ServerConfig } from "./config.js";
@@ -14,9 +16,11 @@ export interface PushNotificationPayload {
 }
 
 export interface PushDispatchResult {
+  pushId: string;
   status: "SENT" | "LOGGED_ONLY" | "NO_TOKENS" | "FAILED";
   targetedUsers: number;
   deliveredTokens: number;
+  deliveredLiveStreams: number;
   detail: string;
 }
 
@@ -32,13 +36,16 @@ export interface PushSender {
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
 
 /**
- * Remote Push Notification service backed by Firebase Cloud Messaging (FCM HTTP v1 via firebase-admin).
- * Gracefully records `LOGGED_ONLY` when Firebase Admin credentials are not configured yet so local dev & tests never break.
+ * Dual-channel Remote Push Notification service for Linked Groups:
+ * 1. Firebase Cloud Messaging (FCM HTTP v1 via firebase-admin) — wakes killed/background Android devices.
+ * 2. Live SSE Push Stream (`GET /api/push/stream`) — instant real-time push over LAN/Internet even before
+ *    Firebase Admin credentials are attached, deduplicated on Android via `pushId`.
  */
 export class PushService {
   private readonly db: WalletDb;
   private readonly sender: PushSender | null;
   private readonly configured: boolean;
+  private readonly sseClients = new Map<number, Set<Response>>();
 
   constructor(config: ServerConfig, db: WalletDb, customSender?: PushSender) {
     this.db = db;
@@ -107,6 +114,59 @@ export class PushService {
     return this.configured;
   }
 
+  getDeviceCountForUser(userId: number): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS cnt FROM device_push_tokens WHERE user_id = ?")
+      .get(userId) as { cnt: number };
+    return Number(row?.cnt || 0);
+  }
+
+  getLiveStreamCountForUser(userId: number): number {
+    return this.sseClients.get(userId)?.size || 0;
+  }
+
+  subscribeStream(userId: number, res: Response): () => void {
+    let set = this.sseClients.get(userId);
+    if (!set) {
+      set = new Set<Response>();
+      this.sseClients.set(userId, set);
+    }
+    set.add(res);
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(": ping\n\n");
+      } catch {
+        // Closed socket will be cleaned up on close event
+      }
+    }, 25_000);
+    heartbeat.unref();
+
+    return () => {
+      clearInterval(heartbeat);
+      const current = this.sseClients.get(userId);
+      if (current) {
+        current.delete(res);
+        if (current.size === 0) {
+          this.sseClients.delete(userId);
+        }
+      }
+    };
+  }
+
+  closeAllStreams(): void {
+    for (const clients of this.sseClients.values()) {
+      for (const res of clients) {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    this.sseClients.clear();
+  }
+
   registerToken(
     userId: number,
     fcmToken: string,
@@ -136,20 +196,57 @@ export class PushService {
       .run(userId, cleaned);
   }
 
+  private broadcastToLiveStreams(
+    userIds: number[],
+    eventPayload: Record<string, string>,
+  ): number {
+    let delivered = 0;
+    const serialized = `event: push\ndata: ${JSON.stringify(eventPayload)}\n\n`;
+    for (const uid of userIds) {
+      const clients = this.sseClients.get(uid);
+      if (!clients || clients.size === 0) continue;
+      for (const res of Array.from(clients)) {
+        try {
+          res.write(serialized);
+          delivered++;
+        } catch {
+          clients.delete(res);
+        }
+      }
+    }
+    return delivered;
+  }
+
   async sendToUsers(
     targetUserIds: number[],
     payload: PushNotificationPayload,
   ): Promise<PushDispatchResult> {
+    const pushId = `push_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     const uniqueUserIds = Array.from(new Set(targetUserIds.filter((id) => id > 0)));
     if (uniqueUserIds.length === 0) {
       return {
+        pushId,
         status: "NO_TOKENS",
         targetedUsers: 0,
         deliveredTokens: 0,
+        deliveredLiveStreams: 0,
         detail: "Không có người nhận thông báo.",
       };
     }
 
+    const dataMap: Record<string, string> = {
+      pushId,
+      groupId: String(payload.groupId),
+      eventType: payload.eventType,
+      title: payload.title,
+      body: payload.body,
+      ...(payload.data || {}),
+    };
+
+    // 1. Always fan out instantly over live SSE push stream for connected Android devices
+    const deliveredLiveStreams = this.broadcastToLiveStreams(uniqueUserIds, dataMap);
+
+    // 2. Also dispatch via Firebase Cloud Messaging (FCM) for background/killed devices
     const placeholders = uniqueUserIds.map(() => "?").join(",");
     const tokenRows = this.db
       .prepare(
@@ -167,6 +264,7 @@ export class PushService {
     );
 
     if (!this.sender) {
+      const status = deliveredLiveStreams > 0 ? "SENT" : "LOGGED_ONLY";
       for (const uid of uniqueUserIds) {
         insertLog.run(
           uid,
@@ -174,20 +272,26 @@ export class PushService {
           payload.eventType,
           payload.title,
           payload.body,
-          "LOGGED_ONLY",
+          status,
           "",
           now,
         );
       }
       return {
-        status: "LOGGED_ONLY",
+        pushId,
+        status,
         targetedUsers: uniqueUserIds.length,
         deliveredTokens: 0,
-        detail: "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server).",
+        deliveredLiveStreams,
+        detail:
+          deliveredLiveStreams > 0
+            ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
+            : "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server).",
       };
     }
 
     if (tokens.length === 0) {
+      const status = deliveredLiveStreams > 0 ? "SENT" : "NO_TOKENS";
       for (const uid of uniqueUserIds) {
         insertLog.run(
           uid,
@@ -195,27 +299,25 @@ export class PushService {
           payload.eventType,
           payload.title,
           payload.body,
-          "NO_TOKENS",
+          status,
           "",
           now,
         );
       }
       return {
-        status: "NO_TOKENS",
+        pushId,
+        status,
         targetedUsers: uniqueUserIds.length,
         deliveredTokens: 0,
-        detail: "Người nhận chưa đăng ký thiết bị nhận Remote Push.",
+        deliveredLiveStreams,
+        detail:
+          deliveredLiveStreams > 0
+            ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
+            : "Người nhận chưa đăng ký thiết bị nhận Remote Push.",
       };
     }
 
     try {
-      const dataMap: Record<string, string> = {
-        groupId: String(payload.groupId),
-        eventType: payload.eventType,
-        title: payload.title,
-        body: payload.body,
-        ...(payload.data || {}),
-      };
       const sendResult = await this.sender.sendEachForMulticast({
         tokens,
         title: payload.title,
@@ -230,7 +332,8 @@ export class PushService {
         }
       }
 
-      const status = sendResult.successCount > 0 ? "SENT" : "FAILED";
+      const status =
+        sendResult.successCount > 0 || deliveredLiveStreams > 0 ? "SENT" : "FAILED";
       for (const uid of uniqueUserIds) {
         insertLog.run(
           uid,
@@ -244,16 +347,21 @@ export class PushService {
         );
       }
       return {
+        pushId,
         status,
         targetedUsers: uniqueUserIds.length,
         deliveredTokens: sendResult.successCount,
+        deliveredLiveStreams,
         detail:
-          status === "SENT"
-            ? `Đã gửi Remote Push tới ${sendResult.successCount} thiết bị.`
-            : `Gửi FCM thất bại: ${sendResult.errorSummary}`,
+          sendResult.successCount > 0
+            ? `Đã gửi FCM Remote Push tới ${sendResult.successCount} thiết bị.`
+            : deliveredLiveStreams > 0
+              ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị.`
+              : `Gửi FCM thất bại: ${sendResult.errorSummary}`,
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      const status = deliveredLiveStreams > 0 ? "SENT" : "FAILED";
       for (const uid of uniqueUserIds) {
         insertLog.run(
           uid,
@@ -261,16 +369,21 @@ export class PushService {
           payload.eventType,
           payload.title,
           payload.body,
-          "FAILED",
+          status,
           msg,
           now,
         );
       }
       return {
-        status: "FAILED",
+        pushId,
+        status,
         targetedUsers: uniqueUserIds.length,
         deliveredTokens: 0,
-        detail: `Lỗi gửi FCM: ${msg}`,
+        deliveredLiveStreams,
+        detail:
+          deliveredLiveStreams > 0
+            ? `Đã đẩy qua kênh trực tiếp (${deliveredLiveStreams} thiết bị); FCM lỗi: ${msg}`
+            : `Lỗi gửi FCM: ${msg}`,
       };
     }
   }

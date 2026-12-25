@@ -144,6 +144,32 @@ class AccountAuthApiClient(
         requestJson(serverUrl, "DELETE", "/api/auth/me/push-token", token = token, body = body)
     }
 
+    suspend fun getPushStatus(
+        serverUrl: String,
+        token: String,
+    ): AccountPushStatus = withContext(ioDispatcher) {
+        val obj = requestJson(serverUrl, "GET", "/api/auth/me/push-status", token = token)
+        AccountPushStatus(
+            fcmConfigured = obj.optBoolean("fcmConfigured"),
+            registeredFcmDevices = obj.optInt("registeredFcmDevices"),
+            liveStreamsConnected = obj.optInt("liveStreamsConnected"),
+        )
+    }
+
+    suspend fun sendTestPush(
+        serverUrl: String,
+        token: String,
+    ): AccountTestPushResult = withContext(ioDispatcher) {
+        val obj = requestJson(serverUrl, "POST", "/api/auth/me/test-push", token = token, body = JSONObject())
+        val notice = obj.optJSONObject("pushNotice")
+        AccountTestPushResult(
+            ok = obj.optBoolean("ok"),
+            detail = notice?.optString("detail").orEmpty().ifBlank { "Đã gửi yêu cầu thông báo thử." },
+            deliveredTokens = notice?.optInt("deliveredTokens") ?: 0,
+            deliveredLiveStreams = notice?.optInt("deliveredLiveStreams") ?: 0,
+        )
+    }
+
     private fun requestJson(
         serverUrl: String,
         method: String,

@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">口座名義 (半角英字)</string>
     <string name="security_account_save_profile_btn">プロフィールとVietQRを保存</string>
     <string name="security_account_logout_btn">ログアウト</string>
+    <string name="security_account_push_section_title">リモートプッシュ通知</string>
+    <string name="security_account_push_live_connected">ライブプッシュ (SSE): 接続済み — 即時通知の準備完了</string>
+    <string name="security_account_push_live_disconnected">ライブプッシュ (SSE): サーバー接続待ち</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase): 有効 — アプリ終了中でも通知を受信</string>
+    <string name="security_account_push_fcm_needs_app_config">バックグラウンドFCM: app/google-services.json未設定 (ライブ通知で動作中)</string>
+    <string name="security_account_push_fcm_needs_server_key">バックグラウンドFCM: server/.env に FIREBASE_SERVICE_ACCOUNT_PATH を設定してください</string>
+    <string name="security_account_push_test_btn">テスト通知を送信</string>
 </resources>

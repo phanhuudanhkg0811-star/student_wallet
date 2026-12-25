@@ -3,6 +3,7 @@ package com.example.student_wallet
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import com.example.student_wallet.core.account.AccountLivePushClient
 import com.example.student_wallet.core.di.coreModule
 import com.example.student_wallet.feature.assistant.di.assistantModule
 import com.example.student_wallet.feature.budget.BudgetAlertMonitor
@@ -22,6 +23,7 @@ class StudentWalletApplication : Application() {
 
     private val budgetAlertMonitor: BudgetAlertMonitor by inject()
     private val appLockManager: AppLockManager by inject()
+    private val livePushClient: AccountLivePushClient by inject()
     private var startedActivities = 0
 
     override fun onCreate() {
@@ -36,6 +38,7 @@ class StudentWalletApplication : Application() {
         }
 
         budgetAlertMonitor.start()
+        livePushClient.start()
 
         registerActivityLifecycleCallbacks(
             object : ActivityLifecycleCallbacks {

@@ -307,4 +307,11 @@
     <string name="security_account_bank_holder_label">Titular (sem acentos)</string>
     <string name="security_account_save_profile_btn">Salvar perfil e VietQR</string>
     <string name="security_account_logout_btn">Sair da conta</string>
+    <string name="security_account_push_section_title">Notificações Push Remotas</string>
+    <string name="security_account_push_live_connected">Canal Push ao vivo (SSE): Conectado — pronto para alertas instantâneos</string>
+    <string name="security_account_push_live_disconnected">Canal Push ao vivo (SSE): Aguardando conexão com o servidor</string>
+    <string name="security_account_push_fcm_active">FCM (Firebase): Ativo — entrega mesmo com o app fechado</string>
+    <string name="security_account_push_fcm_needs_app_config">FCM em segundo plano: falta app/google-services.json (usando canal ao vivo)</string>
+    <string name="security_account_push_fcm_needs_server_key">FCM em segundo plano: defina FIREBASE_SERVICE_ACCOUNT_PATH em server/.env</string>
+    <string name="security_account_push_test_btn">Enviar notificação push de teste</string>
 </resources>

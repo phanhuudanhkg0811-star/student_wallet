@@ -16,8 +16,11 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * Shared FCM Remote Push token sync & high-priority notification display manager.
- * Safely degrades to a no-op when `google-services.json` is absent.
+ * Shared Remote Push notification manager supporting both:
+ * - Firebase Cloud Messaging (FCM) for background/killed device wake-up
+ * - Live SSE Push Stream for instant real-time notifications even before Firebase keys are configured
+ *
+ * Deduplicates notifications by `pushId` so devices never receive duplicate alerts.
  */
 class AccountPushManager(
     context: Context,
@@ -25,6 +28,7 @@ class AccountPushManager(
     private val authApi: AccountAuthApiClient,
 ) {
     private val appContext = context.applicationContext
+    private val seenPushIds = LinkedHashSet<String>()
 
     fun isFirebaseConfigured(): Boolean = runCatching {
         FirebaseApp.getApps(appContext).isNotEmpty()
@@ -38,13 +42,15 @@ class AccountPushManager(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    suspend fun syncDevicePushToken() {
-        val session = sessionStore.session.value
-        val authToken = session.token ?: return
-        if (!isFirebaseConfigured()) return
+    fun hasRegisteredFcmToken(): Boolean = !sessionStore.getLastPushToken().isNullOrBlank()
 
-        val fcmToken = fetchCurrentFcmToken() ?: return
-        runCatching {
+    suspend fun syncDevicePushToken(): Boolean {
+        val session = sessionStore.session.value
+        val authToken = session.token ?: return false
+        if (!isFirebaseConfigured()) return false
+
+        val fcmToken = fetchCurrentFcmToken() ?: return false
+        return runCatching {
             authApi.registerPushToken(
                 serverUrl = session.serverUrl,
                 token = authToken,
@@ -52,7 +58,8 @@ class AccountPushManager(
                 deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
             )
             sessionStore.saveLastPushToken(fcmToken)
-        }
+            true
+        }.getOrDefault(false)
     }
 
     suspend fun syncRefreshedToken(fcmToken: String) {
@@ -84,29 +91,48 @@ class AccountPushManager(
         }
     }
 
+    /**
+     * Marks [pushId] as seen and returns true if this push has NOT been handled yet.
+     */
+    fun markPushIfNew(pushId: String): Boolean {
+        val trimmed = pushId.trim()
+        if (trimmed.isEmpty()) return true
+        synchronized(seenPushIds) {
+            if (!seenPushIds.add(trimmed)) return false
+            while (seenPushIds.size > MAX_SEEN_PUSH_IDS) {
+                val oldest = seenPushIds.iterator().next()
+                seenPushIds.remove(oldest)
+            }
+            return true
+        }
+    }
+
     fun showSystemNotification(
         title: String,
         body: String,
         groupId: Long,
-        channelName: String,
-        channelDescription: String,
-    ) {
-        if (!hasNotificationPermission()) return
-        val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        pushId: String = "",
+        channelName: String = DEFAULT_CHANNEL_NAME,
+        channelDescription: String = DEFAULT_CHANNEL_DESC,
+    ): Boolean {
+        if (!markPushIfNew(pushId)) return false
+        if (!hasNotificationPermission()) return false
+        val manager = appContext.getSystemService(NotificationManager::class.java) ?: return false
         ensureChannel(manager, channelName, channelDescription)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
 
         val launchIntent = appContext.packageManager
             .getLaunchIntentForPackage(appContext.packageName)
             ?.apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra(EXTRA_LINKED_GROUP_ID, groupId)
+                putExtra(EXTRA_OPEN_LINKED_TAB, true)
             }
 
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 appContext,
-                groupId.toInt(),
+                (groupId.toInt() shl 4) xor (pushId.hashCode() and 0xF),
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -118,12 +144,18 @@ class AccountPushManager(
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
             .build()
 
-        val notificationId = ((groupId * 31L) + (System.currentTimeMillis() and 0xFFFF)).toInt()
+        val notificationId = if (pushId.isNotBlank()) {
+            pushId.hashCode()
+        } else {
+            ((groupId * 31L) + (System.currentTimeMillis() and 0xFFFF)).toInt()
+        }
         manager.notify(notificationId, notification)
+        return true
     }
 
     private fun ensureChannel(
@@ -138,6 +170,7 @@ class AccountPushManager(
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = channelDescription
+            enableVibration(true)
         }
         manager.createNotificationChannel(channel)
     }
@@ -160,5 +193,9 @@ class AccountPushManager(
     companion object {
         const val CHANNEL_ID = "linked_group_push"
         const val EXTRA_LINKED_GROUP_ID = "extra_linked_group_id"
+        const val EXTRA_OPEN_LINKED_TAB = "extra_open_linked_tab"
+        private const val MAX_SEEN_PUSH_IDS = 64
+        private const val DEFAULT_CHANNEL_NAME = "Linked Groups & Settlements"
+        private const val DEFAULT_CHANNEL_DESC = "Remote Push alerts for linked groups, expenses, and receipt verifications."
     }
 }
