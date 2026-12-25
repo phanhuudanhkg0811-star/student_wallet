@@ -201,6 +201,15 @@ class OfflineTransactionRepositoryTest {
         override suspend fun between(start: Long, endExclusive: Long): List<TransactionEntity> =
             items.value.filter { !it.isDeleted && it.timestampEpochMillis in start until endExclusive }
 
+        override suspend fun findActiveByIds(ids: List<Long>): List<TransactionEntity> =
+            items.value.filter { !it.isDeleted && it.id in ids }
+
+        override suspend fun recentActive(limit: Int): List<TransactionEntity> =
+            items.value
+                .filter { !it.isDeleted }
+                .sortedWith(compareByDescending<TransactionEntity> { it.timestampEpochMillis }.thenByDescending { it.id })
+                .take(limit)
+
         override suspend fun balanceBefore(endExclusive: Long): Long = 0L
 
         override suspend fun updateActive(
