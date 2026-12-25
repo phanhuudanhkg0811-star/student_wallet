@@ -44,6 +44,7 @@ class StudentWalletApplication : Application() {
                     if (activity is QuickAddWidgetActivity) return
                     if (startedActivities == 0) {
                         appLockManager.onAppForegrounded()
+                        budgetAlertMonitor.checkNow()
                     }
                     startedActivities++
                 }
