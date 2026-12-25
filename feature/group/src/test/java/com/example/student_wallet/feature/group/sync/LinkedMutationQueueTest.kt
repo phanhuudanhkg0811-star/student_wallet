@@ -1,0 +1,183 @@
+package com.example.student_wallet.feature.group.sync
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LinkedMutationQueueTest {
+
+    private fun entry(
+        mutationId: String,
+        groupId: Long = 1L,
+        kind: OutboxMutationKind = OutboxMutationKind.ADD_EXPENSE,
+        createdAtMillis: Long = 1_000L,
+        status: OutboxStatus = OutboxStatus.QUEUED,
+        attemptCount: Int = 0,
+        nextAttemptAtMillis: Long = createdAtMillis,
+    ) = OutboxEntry(
+        mutationId = mutationId,
+        groupId = groupId,
+        kind = kind,
+        payloadJson = """{"id":"$mutationId"}""",
+        createdAtMillis = createdAtMillis,
+        status = status,
+        attemptCount = attemptCount,
+        nextAttemptAtMillis = nextAttemptAtMillis,
+    )
+
+    @Test
+    fun enqueue_deduplicatesIdenticalMutationId() {
+        val first = entry(mutationId = "m-1", groupId = 10L)
+        val duplicate = entry(mutationId = "m-1", groupId = 20L, createdAtMillis = 2_000L)
+        val second = entry(mutationId = "m-2", groupId = 10L, createdAtMillis = 3_000L)
+
+        var queue = LinkedMutationQueueReducer.enqueue(emptyList(), first)
+        queue = LinkedMutationQueueReducer.enqueue(queue, duplicate)
+        queue = LinkedMutationQueueReducer.enqueue(queue, second)
+
+        assertEquals(listOf("m-1", "m-2"), queue.map { it.mutationId })
+        assertEquals(10L, queue.first().groupId)
+    }
+
+    @Test
+    fun nextReadyForGroup_enforcesPerGroupFifoWithoutCrossGroupBlocking() {
+        val queue = listOf(
+            entry(mutationId = "g1-head", groupId = 1L, status = OutboxStatus.IN_FLIGHT),
+            entry(mutationId = "g1-tail", groupId = 1L, createdAtMillis = 1_100L),
+            entry(mutationId = "g2-head", groupId = 2L, createdAtMillis = 1_200L),
+            entry(mutationId = "g2-tail", groupId = 2L, createdAtMillis = 1_300L),
+            entry(mutationId = "g3-term", groupId = 3L, status = OutboxStatus.FAILED_TERMINAL),
+            entry(mutationId = "g3-tail", groupId = 3L, createdAtMillis = 1_400L),
+            entry(mutationId = "g4-auth", groupId = 4L, status = OutboxStatus.PAUSED_AUTH),
+            entry(mutationId = "g4-tail", groupId = 4L, createdAtMillis = 1_500L),
+            entry(mutationId = "g5-wait", groupId = 5L, status = OutboxStatus.FAILED_RETRYABLE, nextAttemptAtMillis = 9_999L),
+            entry(mutationId = "g5-tail", groupId = 5L, createdAtMillis = 1_600L),
+        )
+
+        val ready = LinkedMutationQueueReducer.nextReadyForGroup(queue, nowMillis = 2_000L)
+        assertEquals(listOf("g2-head"), ready.map { it.mutationId })
+    }
+
+    @Test
+    fun applyOutcome_ackedRemovesEntryAndUnblocksNextInGroup() {
+        val initial = listOf(
+            entry(mutationId = "g1-1", groupId = 1L, createdAtMillis = 1_000L),
+            entry(mutationId = "g1-2", groupId = 1L, createdAtMillis = 1_100L),
+        )
+
+        val inFlight = LinkedMutationQueueReducer.markInFlight(initial, "g1-1")
+        assertTrue(LinkedMutationQueueReducer.nextReadyForGroup(inFlight, nowMillis = 2_000L).isEmpty())
+
+        val afterAck = LinkedMutationQueueReducer.applyOutcome(
+            queue = inFlight,
+            mutationId = "g1-1",
+            outcome = DeliveryOutcome.Acked,
+            nowMillis = 2_000L,
+        )
+        assertEquals(listOf("g1-2"), afterAck.map { it.mutationId })
+        assertEquals(
+            listOf("g1-2"),
+            LinkedMutationQueueReducer.nextReadyForGroup(afterAck, nowMillis = 2_000L).map { it.mutationId },
+        )
+    }
+
+    @Test
+    fun applyOutcome_http401PausesWithoutBurningAttemptAndResumeReenables() {
+        val initial = listOf(entry(mutationId = "m-auth", groupId = 1L, attemptCount = 2))
+
+        val paused = LinkedMutationQueueReducer.applyOutcome(
+            queue = initial,
+            mutationId = "m-auth",
+            outcome = DeliveryOutcome.HttpError(401, "Session expired"),
+            nowMillis = 5_000L,
+        )
+        val pausedEntry = paused.single()
+        assertEquals(OutboxStatus.PAUSED_AUTH, pausedEntry.status)
+        assertEquals(2, pausedEntry.attemptCount)
+        assertEquals("Session expired", pausedEntry.lastError)
+        assertTrue(LinkedMutationQueueReducer.nextReadyForGroup(paused, nowMillis = 10_000L).isEmpty())
+
+        val resumed = LinkedMutationQueueReducer.resumeAfterAuth(paused, nowMillis = 10_000L)
+        val resumedEntry = resumed.single()
+        assertEquals(OutboxStatus.QUEUED, resumedEntry.status)
+        assertEquals(10_000L, resumedEntry.nextAttemptAtMillis)
+        assertEquals(2, resumedEntry.attemptCount)
+        assertEquals(
+            listOf("m-auth"),
+            LinkedMutationQueueReducer.nextReadyForGroup(resumed, nowMillis = 10_000L).map { it.mutationId },
+        )
+    }
+
+    @Test
+    fun applyOutcome_terminalClientErrorsPreserveLastError() {
+        val initial = listOf(
+            entry(mutationId = "m-409", groupId = 1L),
+            entry(mutationId = "m-403", groupId = 2L),
+        )
+
+        var queue = LinkedMutationQueueReducer.applyOutcome(
+            queue = initial,
+            mutationId = "m-409",
+            outcome = DeliveryOutcome.HttpError(409, "Settlement already confirmed"),
+            nowMillis = 5_000L,
+        )
+        queue = LinkedMutationQueueReducer.applyOutcome(
+            queue = queue,
+            mutationId = "m-403",
+            outcome = DeliveryOutcome.HttpError(403, "Removed from group"),
+            nowMillis = 5_000L,
+        )
+
+        val conflict = queue.first { it.mutationId == "m-409" }
+        assertEquals(OutboxStatus.FAILED_TERMINAL, conflict.status)
+        assertEquals("Settlement already confirmed", conflict.lastError)
+
+        val forbidden = queue.first { it.mutationId == "m-403" }
+        assertEquals(OutboxStatus.FAILED_TERMINAL, forbidden.status)
+        assertEquals("Removed from group", forbidden.lastError)
+    }
+
+    @Test
+    fun applyOutcome_retryableErrorsUseCappedBackoffAndBecomeTerminalAtMaxAttempts() {
+        assertEquals(5_000L, LinkedMutationQueueReducer.backoffMillis(1))
+        assertEquals(15_000L, LinkedMutationQueueReducer.backoffMillis(2))
+        assertEquals(45_000L, LinkedMutationQueueReducer.backoffMillis(3))
+        assertEquals(135_000L, LinkedMutationQueueReducer.backoffMillis(4))
+        assertEquals(300_000L, LinkedMutationQueueReducer.backoffMillis(5))
+        assertEquals(300_000L, LinkedMutationQueueReducer.backoffMillis(9))
+
+        val outcomes = listOf(
+            DeliveryOutcome.TransportError("timeout"),
+            DeliveryOutcome.HttpError(503, "unavailable"),
+            DeliveryOutcome.HttpError(429, "rate limited"),
+            DeliveryOutcome.TransportError("reset"),
+            DeliveryOutcome.HttpError(503, "unavailable"),
+            DeliveryOutcome.HttpError(429, "rate limited"),
+            DeliveryOutcome.TransportError("offline"),
+            DeliveryOutcome.HttpError(503, "still down"),
+        )
+        val expectedDelays = listOf(5_000L, 15_000L, 45_000L, 135_000L, 300_000L, 300_000L, 300_000L)
+
+        var queue = listOf(entry(mutationId = "m-retry", groupId = 1L))
+        var now = 10_000L
+        outcomes.forEachIndexed { index, outcome ->
+            queue = LinkedMutationQueueReducer.applyOutcome(
+                queue = queue,
+                mutationId = "m-retry",
+                outcome = outcome,
+                nowMillis = now,
+                maxAttempts = 8,
+            )
+            val current = queue.single()
+            assertEquals(index + 1, current.attemptCount)
+            if (index < 7) {
+                assertEquals(OutboxStatus.FAILED_RETRYABLE, current.status)
+                assertEquals(now + expectedDelays[index], current.nextAttemptAtMillis)
+                now = current.nextAttemptAtMillis
+            } else {
+                assertEquals(OutboxStatus.FAILED_TERMINAL, current.status)
+                assertEquals("still down", current.lastError)
+            }
+        }
+    }
+}
