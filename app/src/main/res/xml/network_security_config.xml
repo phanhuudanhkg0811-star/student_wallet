@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow HTTPS everywhere and HTTP for local/LAN demo servers (e.g., 10.0.2.2, 192.168.x.x). -->
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

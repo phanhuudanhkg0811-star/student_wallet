@@ -19,6 +19,7 @@ class AccountApiException(
  */
 class AccountAuthApiClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val allowCleartext: Boolean = false,
 ) {
 
     suspend fun checkHealth(serverUrl: String): Boolean = withContext(ioDispatcher) {
@@ -151,7 +152,11 @@ class AccountAuthApiClient(
         token: String? = null,
         body: JSONObject? = null,
     ): JSONObject {
-        val base = AccountSessionStore.normalizeServerUrl(serverUrl)
+        val base = try {
+            AccountSessionStore.requireAllowedServerUrl(serverUrl, allowCleartext)
+        } catch (e: IllegalArgumentException) {
+            throw AccountApiException(0, e.message ?: "HTTPS required")
+        }
         val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
