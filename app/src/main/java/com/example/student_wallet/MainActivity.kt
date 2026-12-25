@@ -3,6 +3,7 @@ package com.example.student_wallet
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -133,6 +134,15 @@ class MainActivity : FragmentActivity() {
                     statusBarStyle = barStyle,
                     navigationBarStyle = barStyle,
                 )
+                onDispose {}
+            }
+
+            DisposableEffect(lockState.isPinEnabled) {
+                if (lockState.isPinEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 onDispose {}
             }
 

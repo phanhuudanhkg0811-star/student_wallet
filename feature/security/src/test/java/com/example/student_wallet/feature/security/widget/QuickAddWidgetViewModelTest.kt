@@ -9,6 +9,7 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -88,7 +89,35 @@ class QuickAddWidgetViewModelTest {
         collectJob.cancel()
     }
 
-    private class RecordingTransactionRepository : TransactionRepository {
+    @Test
+    fun `submit ignores duplicate rapid calls while first save is in flight`() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val repo = RecordingTransactionRepository(saveGate = gate)
+        val viewModel = QuickAddWidgetViewModel(repo, FakeSettingsRepository())
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onAddQuickPreset(50_000L)
+        advanceUntilIdle()
+
+        var callbackCount = 0
+        viewModel.submit { _, _ -> callbackCount++ }
+        viewModel.submit { _, _ -> callbackCount++ }
+        advanceUntilIdle()
+
+        assertEquals(1, repo.addedTransactions.size)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.addedTransactions.size)
+        assertEquals(1, callbackCount)
+        collectJob.cancel()
+    }
+
+    private class RecordingTransactionRepository(
+        private val saveGate: CompletableDeferred<Unit>? = null,
+    ) : TransactionRepository {
         val addedTransactions = mutableListOf<Transaction>()
         private val categories = MutableStateFlow(
             listOf(
@@ -101,6 +130,7 @@ class QuickAddWidgetViewModelTest {
         override fun observeCategories(): Flow<List<Category>> = categories
         override suspend fun addTransaction(transaction: Transaction): Long {
             addedTransactions += transaction
+            saveGate?.await()
             return addedTransactions.size.toLong()
         }
     }
