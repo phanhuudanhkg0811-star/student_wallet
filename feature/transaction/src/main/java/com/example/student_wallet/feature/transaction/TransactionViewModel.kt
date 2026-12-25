@@ -18,10 +18,12 @@ import com.example.student_wallet.feature.transaction.search.SearchWords
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +37,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,9 +55,11 @@ class TransactionViewModel internal constructor(
         val draft: TransactionDraft? = null,
         val selectedId: Long? = null,
         val formError: TransactionMessage? = null,
-        val isMutating: Boolean = false,
+        val activeMutations: Int = 0,
         val pending: List<PendingDeletion> = emptyList(),
-    )
+    ) {
+        val isMutating: Boolean get() = activeMutations > 0
+    }
 
     private data class Snapshot(
         val transactions: List<Transaction> = emptyList(),
@@ -79,6 +85,8 @@ class TransactionViewModel internal constructor(
     private val local = MutableStateFlow(LocalState())
     private val reload = MutableStateFlow(0)
     private val deletionJobs = mutableMapOf<Long, Job>()
+    private val deletionMutex = Mutex()
+    private val restoringIds = mutableSetOf<Long>()
     private var lastEntryRequest = 0
     private val notices = Channel<TransactionMessage>(Channel.BUFFERED)
     val messages = notices.receiveAsFlow()
@@ -203,7 +211,7 @@ class TransactionViewModel internal constructor(
             local.update { it.copy(formError = TransactionMessage.CategoryRequired) }
             return
         }
-        local.update { it.copy(isMutating = true, formError = null) }
+        local.update { it.copy(activeMutations = it.activeMutations + 1, formError = null) }
         viewModelScope.launch {
             try {
                 val updating = transaction.id != 0L
@@ -219,14 +227,14 @@ class TransactionViewModel internal constructor(
             } catch (_: Exception) {
                 local.update { it.copy(formError = TransactionMessage.StorageFailure) }
             } finally {
-                local.update { it.copy(isMutating = false) }
+                local.update { it.copy(activeMutations = it.activeMutations - 1) }
             }
         }
     }
 
     fun delete(transaction: Transaction) {
         if (local.value.isMutating || local.value.pending.any { it.transaction.id == transaction.id }) return
-        local.update { it.copy(isMutating = true) }
+        local.update { it.copy(activeMutations = it.activeMutations + 1) }
         viewModelScope.launch {
             try {
                 if (editor.softDelete(transaction.id)) {
@@ -238,46 +246,59 @@ class TransactionViewModel internal constructor(
             } catch (_: Exception) {
                 notices.send(TransactionMessage.StorageFailure)
             } finally {
-                local.update { it.copy(isMutating = false) }
+                local.update { it.copy(activeMutations = it.activeMutations - 1) }
             }
         }
     }
 
     fun undo(id: Long) {
         val pending = local.value.pending.find { it.transaction.id == id } ?: return
-        if (local.value.isMutating || elapsedMillis() >= pending.expiresAt) return
+        if (elapsedMillis() >= pending.expiresAt || !restoringIds.add(id)) return
         deletionJobs.remove(id)?.cancel()
-        local.update { it.copy(isMutating = true, pending = it.pending.filterNot { row -> row.transaction.id == id }) }
+        local.update {
+            it.copy(
+                activeMutations = it.activeMutations + 1,
+                pending = it.pending.filterNot { row -> row.transaction.id == id },
+            )
+        }
         viewModelScope.launch {
             try {
-                if (!editor.restore(id)) notices.send(TransactionMessage.RowMissing)
+                val restored = deletionMutex.withLock { editor.restore(id) }
+                if (!restored) notices.send(TransactionMessage.RowMissing)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 scheduleDeletion(pending)
                 notices.send(TransactionMessage.StorageFailure)
             } finally {
-                local.update { it.copy(isMutating = false) }
+                restoringIds.remove(id)
+                local.update { it.copy(activeMutations = it.activeMutations - 1) }
             }
         }
     }
 
     private fun scheduleDeletion(pending: PendingDeletion) {
         val id = pending.transaction.id
+        deletionJobs.remove(id)?.cancel()
         local.update { it.copy(pending = it.pending.filterNot { row -> row.transaction.id == id } + pending) }
-        deletionJobs[id] = viewModelScope.launch {
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             delay((pending.expiresAt - elapsedMillis()).coerceAtLeast(0))
-            local.update { it.copy(pending = it.pending.filterNot { row -> row.transaction.id == id }) }
-            deletionJobs.remove(id)
-            try {
-                editor.deletePermanently(id)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The tombstone stays excluded from every balance even when cleanup fails.
-                notices.send(TransactionMessage.StorageFailure)
+            deletionMutex.withLock {
+                if (deletionJobs[id] !== currentCoroutineContext()[Job]) return@withLock
+                local.update { it.copy(pending = it.pending.filterNot { row -> row.transaction.id == id }) }
+                deletionJobs.remove(id)
+                try {
+                    editor.deletePermanently(id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The tombstone stays excluded from every balance even when cleanup fails.
+                    notices.send(TransactionMessage.StorageFailure)
+                }
             }
         }
+        deletionJobs[id] = job
+        job.start()
     }
 
     companion object { const val UNDO_MILLIS = 5_000L }
