@@ -4,6 +4,7 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.*
+import com.example.student_wallet.feature.assistant.DailySafe
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
 import com.example.student_wallet.feature.assistant.domain.answer.CategoryShare
@@ -152,6 +153,8 @@ class FinancialInsightEngine(
                     totals.filter { it.type == TransactionType.EXPENSE.name }.sumOf { it.amount })
                 val label = turn.period.label()
                 val assumed = LocalAnswerEngine.assumption(turn.assumedPeriod, label)
+                // Only the user knows whether nothing was spent or nothing was written down.
+                if (totals.isEmpty() && turn.period == Period.Today) return AssistantAnswer("Hôm nay sổ chưa có khoản nào. Bạn có quên ghi không?", listOf(AnswerCard.RecordFirstExpense(null)), ReplyStatus.NO_DATA)
                 if (totals.isEmpty()) return AssistantAnswer("$assumed${label.replaceFirstChar(Char::uppercaseChar)} bạn chưa có khoản thu hay chi nào.", status = ReplyStatus.NO_DATA)
                 val named = label.replaceFirstChar(Char::uppercaseChar)
                 val text = assumed + when {
@@ -282,6 +285,21 @@ class FinancialInsightEngine(
         ), goal, money)
     }
 
+    /** The totals Gemini may see when the user asks it about their ledger. [asked] are other days the question names; [safe] comes from the budget screen. */
+    internal suspend fun brief(now: Long, zone: ZoneId, asked: Period?, safe: DailySafe?): LedgerBrief {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun at(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val throughToday = at(today.plusDays(1))
+        suspend fun totals(period: Period) = period.toDateRange(now, zone).let { ledger.categoryTotals(it.startInclusive, min(throughToday, it.endExclusive)) }
+        val sent = LedgerBrief.PERIODS.associate { (key, period) -> key to totals(period) } +
+            (LedgerBrief.BEFORE to comparedRanges(Period.ThisMonth, now, zone).previous.let { ledger.categoryTotals(it.startInclusive, it.endExclusive) }) +
+            listOfNotNull(asked?.takeIf { period -> LedgerBrief.PERIODS.none { it.second == period } }?.let { LedgerBrief.ASKED to totals(it) })
+        val limit = budgets.observeMonthlyTotalLimit(YearMonth.from(today)).first()
+        val spent = sent.getValue(LedgerBrief.MONTH).filter { it.type == TransactionType.EXPENSE.name }.sumOf { it.amount }
+        val last = ledger.between(at(today.minusDays(IDLE_LOOKBACK)), throughToday).filterNot { it.isDeleted }.maxOfOrNull { it.timestampEpochMillis }
+        return LedgerBrief.of(sent, limit?.let { BriefBudget(it, it - spent, safe?.perDay) }, asked, idleDays(last, now, zone), today.dayOfMonth, today.lengthOfMonth())
+    }
+
     /** Reads what the [tools] need, and no more. */
     internal suspend fun evidence(tools: Collection<AdviceTool>, period: Period, now: Long, zone: ZoneId, goal: Turn.Goal? = null, asked: List<String> = emptyList(), untouched: Set<String> = emptySet()): AdviceEvidence {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -335,6 +353,12 @@ class FinancialInsightEngine(
         AssistantAnswer(text, listOf(AnswerCard.Analysis(title, rows)))
 
     companion object {
+        private const val IDLE_LOOKBACK = 60L
+
+        /** Days in a row up to today without an entry; 0 when something was entered today or nothing was for a long time. */
+        internal fun idleDays(last: Long?, now: Long, zone: ZoneId): Int = if (last == null) 0 else
+            java.time.temporal.ChronoUnit.DAYS.between(Instant.ofEpochMilli(last).atZone(zone).toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate()).toInt().coerceAtLeast(0)
+
         internal data class Projection(val daily: Long, val additional: Long, val largest: Long, val excludingLargest: Long?)
 
         internal fun project(amounts: List<Long>, days: Int): Projection {

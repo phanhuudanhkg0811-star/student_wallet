@@ -34,7 +34,7 @@ object LocalAssistantHelp {
             (nowEpochMillis == null || frame.unsupportedPeriod) && unsupportedPeriod.containsMatchIn(request) && financeQuestion.containsMatchIn(request) ->
                 "Mình xem được hôm nay, hôm qua, tuần hoặc tháng này và trước, hoặc một số ngày gần đây. Bạn có thể mở tab Giao dịch để tìm theo ngày cụ thể."
             privacy.containsMatchIn(request) ->
-                "Giao dịch và số liệu được xử lý trên máy. Nếu bạn đồng ý, câu hỏi khó có thể được gửi đến Gemini để hiểu ý."
+                "Giao dịch và số liệu được xử lý trên máy. Nếu bạn đồng ý, câu hỏi khó có thể được gửi đến Gemini để hiểu ý. Chỉ khi bạn bấm “Hỏi Gemini”, tổng thu chi theo nhóm mới được gửi kèm, không có từng giao dịch hay ghi chú."
             voice.matches(request) ->
                 "Chạm nút micrô cạnh ô nhập rồi nói câu hỏi hoặc khoản chi. Nếu máy thiếu nút này, bạn vẫn có thể gõ."
             qr.matches(request) ->

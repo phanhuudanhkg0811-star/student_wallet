@@ -10,7 +10,7 @@ The request is routed through a hybrid pipeline:
 1. `ConversationResolver` handles follow-ups, batches and planning. `RuleBasedIntentParser` handles quick entries and common questions on the device.
 2. A cloud `AiProvider` (Gemini via Firebase AI Logic) handles ambiguous sentences after user consent and only
    returns a structured `AssistantIntent`.
-3. `LocalAnswerEngine` and `FinancialInsightEngine` calculate figures on the device. Gemini only says which calculation fits. It never receives an amount, a name, a note, a ledger row or an earlier message. A separate opt-in adds one previous task label for this session.
+3. `LocalAnswerEngine` and `FinancialInsightEngine` calculate figures on the device. Gemini only says which calculation fits. It never receives an amount, a name, a note, a ledger row or an earlier message, except for totals when the user taps "Ask Gemini". A separate opt-in adds one previous task label for this session.
 4. `SpokenMoney` distinguishes prices such as “buffet 1 lốp” from physical quantities such as “thay 1 lốp xe”. `ScenarioMath` computes reductions, possible recurring expenses and savings goals. `GuidedRequestMapper` verifies evidence for each model-selected operation before any local calculation.
 5. Review drafts and budget limits before confirming a write. Batch inserts and new budgets use atomic database operations.
 
@@ -41,6 +41,23 @@ app's own 12 tips from `LocalTips`, labelled as made on the device.
 
 `AdviceMemory` keeps the last request, the last plan and which kinds of advice were given or turned down, so "cách khác đi" can
 use what Gemini already wrote before asking again. It never holds the chat, and it is gone when the conversation is.
+
+## "Ask Gemini" under a reply
+
+The rules can be wrong without knowing it, so the user can send the question of a device reply to Gemini with the totals of the
+ledger. This is the only case in which figures leave the phone, and only by that tap.
+
+| Step | Where |
+|---|---|
+| Totals for today, yesterday, this week, this month, last month, the same days of last month and the days the question names, plus the budget. Rounded to thousands, own categories as own1, own2, no entries or notes | `LedgerBrief`, `FinancialInsightEngine.brief` |
+| Same guards, consent, limits and single request as every other question | `IntentRouter.askLedger`, `GeminiIntentProvider.askLedger` |
+| Gemini writes `{month.out}` where a figure goes. The device fills in the exact amount and checks days, side, category, more or less, and over the limit. One mismatch and the reply is not shown | `LedgerReply` |
+
+What the check cannot see is a wrong reading of the question itself. The figures used are therefore listed with their days in a
+card, and the chat carries a line that the assistant can be wrong. When Gemini fails, the device reply above still stands.
+
+A day is read by `NamedDays` ("thứ hai", "ngày 25", "cuối tuần rồi") or `VietnameseDateParser`. A named day that cannot be read never
+falls back to the month, and a reply says so when it had to choose the period itself.
 
 ## Screens and the app around it
 

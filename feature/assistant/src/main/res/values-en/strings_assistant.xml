@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">See how this was processed</string>
     <string name="assistant_source_on_device_default_detail">This question was handled on your device and used no Gemini request.</string>
     <string name="assistant_action_understood">Got it</string>
+    <string name="assistant_ask_gemini">Not what you meant? Ask Gemini · %1$d left</string>
+    <string name="assistant_ask_gemini_used_up">No Gemini questions left today</string>
+    <string name="assistant_may_be_wrong">The assistant can be wrong. Please double-check important figures.</string>
     <string name="assistant_thinking_cloud">Gemini is analyzing…</string>
     <string name="assistant_thinking_local">Checking…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">Allow the assistant to use Gemini?</string>
-    <string name="assistant_consent_message">For open questions, Gemini can read your question and suggest advice. The app hides amounts and does not send the sentence itself when it sees a name, an address or something private. Google may use this content to improve its products.\n\nThe on-device assistant keeps working if you leave this off.</string>
+    <string name="assistant_consent_message">For open questions, Gemini can read your question and suggest advice. The app hides amounts and does not send the sentence itself when it sees a name, an address or something private. Google may use this content to improve its products.\n\nWhen you tap “Ask Gemini” under a reply, the question goes with the totals of your ledger: money in, money out, each category and your budget.\n\nThe on-device assistant keeps working if you leave this off.</string>
     <string name="assistant_consent_confirm">Allow Gemini</string>
     <string name="assistant_consent_decline">On-device only</string>
     <string name="assistant_consent_more">Learn more</string>
-    <string name="assistant_consent_details">Sent: your question in your own words, after the app has checked it and replaced amounts and durations with labels such as [INCOME]. If the sentence may contain something private, only codes for the kind of question and a few common words are sent. When you ask a follow-up, the topic of the last advice goes with it.\n\nNot sent: amounts, balances, transactions, notes, your own categories, photos and earlier messages. Figures are computed on your device.\n\nThe check is automatic and can miss things, so please do not type sensitive information. On the free tier, Google reviewers may read what is sent. This feature is for people aged 18 or over. You can turn this off at any time under Manage assistant.</string>
+    <string name="assistant_consent_details">Sent: your question in your own words, after the app has checked it and replaced amounts and durations with labels such as [INCOME]. If the sentence may contain something private, only codes for the kind of question and a few common words are sent. When you ask a follow-up, the topic of the last advice goes with it.\n\nWhen you tap “Ask Gemini”: the totals of money in, money out and each category, and the number of entries, for today, yesterday, this week, this month, last month and the days you ask about, plus your budget limit. Amounts are rounded to thousands of đồng, and your own categories become own1, own2.\n\nNever sent: single transactions, notes, account balances, the names of your own categories, photos and earlier messages. Without “Ask Gemini”, ledger amounts are not sent either. The figures you see are always filled in on your device from the ledger.\n\nThe check is automatic and can miss things, so please do not type sensitive information. On the free tier, Google reviewers may read what is sent. This feature is for people aged 18 or over. You can turn this off at any time under Manage assistant.</string>
     <string name="assistant_draft_title_confirm">Confirm transaction</string>
     <string name="assistant_draft_title_edit">Edit transaction</string>
     <string name="assistant_type_expense">Expense</string>

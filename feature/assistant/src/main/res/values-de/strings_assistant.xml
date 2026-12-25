@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">Verarbeitung anzeigen</string>
     <string name="assistant_source_on_device_default_detail">Diese Frage wurde auf dem Gerät verarbeitet und hat keine Gemini-Anfrage verbraucht.</string>
     <string name="assistant_action_understood">Verstanden</string>
+    <string name="assistant_ask_gemini">Nicht gemeint? Gemini fragen · noch %1$d</string>
+    <string name="assistant_ask_gemini_used_up">Heute keine Gemini-Fragen mehr</string>
+    <string name="assistant_may_be_wrong">Der Assistent kann sich irren. Bitte prüfe wichtige Zahlen nach.</string>
     <string name="assistant_thinking_cloud">Gemini analysiert…</string>
     <string name="assistant_thinking_local">Ich schaue nach…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">Darf der Assistent Gemini nutzen?</string>
-    <string name="assistant_consent_message">Bei offenen Fragen kann Gemini deine Frage lesen und Ratschläge vorschlagen. Die App verbirgt Beträge und sendet den Satz selbst nicht, wenn sie einen Namen, eine Adresse oder etwas Privates erkennt. Google kann diese Inhalte zur Verbesserung seiner Produkte nutzen.\n\nOhne diese Funktion läuft der Assistent weiter auf dem Gerät.</string>
+    <string name="assistant_consent_message">Bei offenen Fragen kann Gemini deine Frage lesen und Ratschläge vorschlagen. Die App verbirgt Beträge und sendet den Satz selbst nicht, wenn sie einen Namen, eine Adresse oder etwas Privates erkennt. Google kann diese Inhalte zur Verbesserung seiner Produkte nutzen.\n\nWenn du unter einer Antwort auf „Gemini fragen“ tippst, wird die Frage mit den Summen deines Haushaltsbuchs gesendet: Einnahmen, Ausgaben, jede Kategorie und dein Budget.\n\nOhne diese Funktion läuft der Assistent weiter auf dem Gerät.</string>
     <string name="assistant_consent_confirm">Gemini erlauben</string>
     <string name="assistant_consent_decline">Nur lokal nutzen</string>
     <string name="assistant_consent_more">Mehr erfahren</string>
-    <string name="assistant_consent_details">Gesendet wird: deine Frage in deinen Worten, nachdem die App sie geprüft und Beträge und Zeiträume durch Platzhalter wie [INCOME] ersetzt hat. Könnte der Satz etwas Privates enthalten, werden nur Codes für die Art der Frage und einige gängige Wörter gesendet. Bei einer Rückfrage wird das Thema des letzten Ratschlags mitgesendet.\n\nNicht gesendet werden: Beträge, Kontostände, Buchungen, Notizen, eigene Kategorien, Fotos und frühere Nachrichten. Gerechnet wird auf dem Gerät.\n\nDie Prüfung läuft automatisch und kann etwas übersehen; gib bitte keine sensiblen Daten ein. In der kostenlosen Stufe können Prüfer von Google das Gesendete lesen. Diese Funktion ist für Personen ab 18 Jahren. Du kannst die Erlaubnis jederzeit unter „Assistent verwalten“ abschalten.</string>
+    <string name="assistant_consent_details">Gesendet wird: deine Frage in deinen Worten, nachdem die App sie geprüft und Beträge und Zeiträume durch Platzhalter wie [INCOME] ersetzt hat. Könnte der Satz etwas Privates enthalten, werden nur Codes für die Art der Frage und einige gängige Wörter gesendet. Bei einer Rückfrage wird das Thema des letzten Ratschlags mitgesendet.\n\nBei „Gemini fragen“: zusätzlich die Summen von Einnahmen, Ausgaben und Kategorien sowie die Zahl der Buchungen für heute, gestern, diese Woche, diesen Monat, letzten Monat und die gefragten Tage, dazu dein Budgetlimit. Beträge werden auf tausend Đồng gerundet, eigene Kategorien heißen own1, own2.\n\nNie gesendet werden: einzelne Buchungen, Notizen, Kontostände, Namen eigener Kategorien, Fotos und frühere Nachrichten. Ohne „Gemini fragen“ werden auch keine Beträge aus dem Haushaltsbuch gesendet. Angezeigte Zahlen setzt immer das Gerät ein.\n\nDie Prüfung läuft automatisch und kann etwas übersehen; gib bitte keine sensiblen Daten ein. In der kostenlosen Stufe können Prüfer von Google das Gesendete lesen. Diese Funktion ist für Personen ab 18 Jahren. Du kannst die Erlaubnis jederzeit unter „Assistent verwalten“ abschalten.</string>
     <string name="assistant_draft_title_confirm">Buchung bestätigen</string>
     <string name="assistant_draft_title_edit">Buchung bearbeiten</string>
     <string name="assistant_type_expense">Ausgabe</string>

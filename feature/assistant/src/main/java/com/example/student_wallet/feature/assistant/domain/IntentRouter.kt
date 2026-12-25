@@ -103,6 +103,27 @@ class IntentRouter(
         if (CloudInputGuard.blockReason(text) != null) RouteResult(AssistantIntent.Unknown(""), IntentSource.ON_DEVICE)
         else askCloud(text, context.apply { wantsAdvice = true }, cloudAccess) { it is AdvicePlan }
 
+    /** The user's own order to send this question together with [brief]. The same checks apply as for every other question. */
+    internal suspend fun askLedger(text: String, context: ParseContext, brief: LedgerBrief, cloudAccess: suspend () -> CloudAccess): LedgerOutcome {
+        fun no(reason: UnavailableReason, needsConsent: Boolean = false) = LedgerOutcome.Unavailable(reason, needsConsent)
+        CloudInputGuard.blockReason(text)?.let { return no(it) }
+        if (!cloudEnabled()) return no(UnavailableReason.DISABLED)
+        if (CloudInputGuard.isInjection(text)) return no(UnavailableReason.INJECTION)
+        when (CloudPayload.read(text, context)) {
+            is CloudPayload.Read.Unfaithful -> return no(UnavailableReason.UNFAITHFUL)
+            CloudPayload.Read.TooLittle -> return no(UnavailableReason.NO_SAFE_PAYLOAD)
+            is CloudPayload.Read.Ready -> Unit
+        }
+        if (cloudAccess() != CloudAccess.ALLOWED) return no(UnavailableReason.NOT_CONSENTED, needsConsent = true)
+        return try {
+            (cloud as? LedgerReader)?.askLedger(text, context, brief) ?: no(UnavailableReason.NOT_CONFIGURED)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            no(UnavailableReason.ERROR)
+        }
+    }
+
     /** The only way to [cloud]: switched on, no orders in the sentence, something safe to send, and allowed. In that order. */
     private suspend fun askCloud(text: String, context: ParseContext, cloudAccess: suspend () -> CloudAccess, usable: (AssistantIntent) -> Boolean): RouteResult {
         val unknown = AssistantIntent.Unknown(text)

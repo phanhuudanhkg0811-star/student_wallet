@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">Voir comment la question est traitée</string>
     <string name="assistant_source_on_device_default_detail">Cette question a été traitée sur l\'appareil, sans utiliser de requête Gemini.</string>
     <string name="assistant_action_understood">Compris</string>
+    <string name="assistant_ask_gemini">Pas ce que tu voulais ? Demander à Gemini · reste %1$d</string>
+    <string name="assistant_ask_gemini_used_up">Plus de questions Gemini aujourd\'hui</string>
+    <string name="assistant_may_be_wrong">L\'assistant peut se tromper. Vérifie les chiffres importants.</string>
     <string name="assistant_thinking_cloud">Gemini analyse…</string>
     <string name="assistant_thinking_local">Je vérifie…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">Autoriser l\'assistant à utiliser Gemini ?</string>
-    <string name="assistant_consent_message">Pour les questions ouvertes, Gemini peut lire ta question et proposer des conseils. L\'application masque les montants et n\'envoie pas la phrase si elle y voit un nom, une adresse ou quelque chose de privé. Google peut utiliser ce contenu pour améliorer ses produits.\n\nSans cette option, l\'assistant continue de fonctionner sur l\'appareil.</string>
+    <string name="assistant_consent_message">Pour les questions ouvertes, Gemini peut lire ta question et proposer des conseils. L\'application masque les montants et n\'envoie pas la phrase si elle y voit un nom, une adresse ou quelque chose de privé. Google peut utiliser ce contenu pour améliorer ses produits.\n\nSi tu touches « Demander à Gemini » sous une réponse, la question part avec les totaux de ton registre : revenus, dépenses, chaque catégorie et ton budget.\n\nSans cette option, l\'assistant continue de fonctionner sur l\'appareil.</string>
     <string name="assistant_consent_confirm">Autoriser Gemini</string>
     <string name="assistant_consent_decline">Sur l\'appareil uniquement</string>
     <string name="assistant_consent_more">En savoir plus</string>
-    <string name="assistant_consent_details">Envoyé : ta question avec tes mots, une fois vérifiée par l\'application, les montants et durées étant remplacés par des étiquettes comme [INCOME]. Si la phrase peut contenir quelque chose de privé, seuls des codes sur le type de question et quelques mots courants sont envoyés. Si tu poursuis, le sujet du dernier conseil est joint.\n\nNon envoyé : montants, soldes, opérations, notes, catégories personnelles, photos et anciens messages. Les chiffres sont calculés sur l\'appareil.\n\nLa vérification est automatique et peut laisser passer quelque chose ; ne saisis pas d\'informations sensibles. Avec l\'offre gratuite, des évaluateurs de Google peuvent lire ce qui est envoyé. Cette fonction est réservée aux personnes de 18 ans ou plus. Tu peux désactiver cette option à tout moment dans Gérer l\'assistant.</string>
+    <string name="assistant_consent_details">Envoyé : ta question avec tes mots, une fois vérifiée par l\'application, les montants et durées étant remplacés par des étiquettes comme [INCOME]. Si la phrase peut contenir quelque chose de privé, seuls des codes sur le type de question et quelques mots courants sont envoyés. Si tu poursuis, le sujet du dernier conseil est joint.\n\nAvec « Demander à Gemini » : en plus, les totaux des revenus, des dépenses et des catégories et le nombre d\'opérations pour aujourd\'hui, hier, cette semaine, ce mois, le mois dernier et les jours demandés, ainsi que ta limite de budget. Les montants sont arrondis au millier de đồng et tes catégories deviennent own1, own2.\n\nJamais envoyé : opérations une par une, notes, soldes des comptes, noms de tes catégories, photos et anciens messages. Sans « Demander à Gemini », aucun montant du registre n\'est envoyé. Les chiffres affichés sont toujours remplis par l\'appareil.\n\nLa vérification est automatique et peut laisser passer quelque chose ; ne saisis pas d\'informations sensibles. Avec l\'offre gratuite, des évaluateurs de Google peuvent lire ce qui est envoyé. Cette fonction est réservée aux personnes de 18 ans ou plus. Tu peux désactiver cette option à tout moment dans Gérer l\'assistant.</string>
     <string name="assistant_draft_title_confirm">Confirmer l\'opération</string>
     <string name="assistant_draft_title_edit">Modifier l\'opération</string>
     <string name="assistant_type_expense">Dépense</string>

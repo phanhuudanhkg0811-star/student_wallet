@@ -96,7 +96,7 @@ class WalletSummaryTest {
 
     @Test fun anEmptyDayIsNotFilledWithTheMonth() = runTest {
         val empty = reply("tổng kết ví nay", rows = ledger.take(2))
-        assertEquals("Hôm nay bạn chưa có khoản thu hay chi nào.", empty.text)
+        assertEquals("Hôm nay sổ chưa có khoản nào. Bạn có quên ghi không?", empty.text)
         assertEquals(ReplyStatus.NO_DATA, empty.status)
     }
 

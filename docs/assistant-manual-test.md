@@ -25,7 +25,11 @@ F14 giúp ghi thu chi, hỏi số liệu trong sổ và thử phân bổ ngân s
 5. Đặt hạn mức ở Ngân sách rồi hỏi `Hôm nay mình còn được tiêu bao nhiêu?`. Số mỗi ngày phải bằng số ở màn Ngân sách.
 6. Tắt mạng, hỏi `Làm sao để tiết kiệm hơn khi hay đi cà phê?`. Có gợi ý, nhãn **Trên máy**, nói rõ lý do.
 
-**Hạn chế đã biết:** bộ lọc riêng tư có thể bỏ sót tên người gõ thường, không dấu. Khi thử Gemini, đừng nhập tên người thật.
+7. Gõ `tổng kết ví nay`, `hôm kia tiêu bao nhiêu`, `cuối tuần rồi tiêu bao nhiêu`. Câu trả lời phải ghi đúng ngày. `tổng kết ví` không nêu ngày thì có câu “Bạn chưa nêu kỳ nên mình tạm xét tháng này”.
+8. Dưới một câu trả lời trên máy, bấm **Chưa đúng ý? Hỏi Gemini**. Lần đầu app hỏi quyền. Câu trả lời có nhãn **Gemini + Dữ liệu trên máy** và thẻ **Số theo sổ**. Đối chiếu từng số với tab Giao dịch. Số lượt giảm một.
+9. Không ghi khoản nào trong 3 ngày rồi hỏi tổng tháng này. App nhắc sổ có thể thiếu, chỉ một lần trong mỗi cuộc trò chuyện.
+
+**Hạn chế đã biết:** Gemini có thể hiểu sai câu hỏi dù số tiền đúng với sổ. Bộ lọc riêng tư có thể bỏ sót tên người gõ thường, không dấu. Khi thử Gemini, đừng nhập tên người thật.
 
 ## 2. Đọc đúng mức độ kiểm chứng
 

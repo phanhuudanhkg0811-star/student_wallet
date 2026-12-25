@@ -21,17 +21,23 @@ internal object AdviceText {
         if (text.length !in MIN_CHARS..MAX_CHARS || text.any(Char::isDigit) || UNSAFE.containsMatchIn(plain)) return false
         // A group in advice for anyone is only a name the device fills in; every other figure needs its condition.
         if (PLACEHOLDER.findAll(text).any { it.groupValues[1] !in tip.signal.figures && !(tip.signal == Signal.ANY && it.groupValues[1] == "group") }) return false
+        val words = Words(plain).items
+        if (tip.signal == Signal.ANY && SHARES.matches(words) || PRETENDS.matches(words) || !harmless(plain, said)) return false
+        if (tip.signal.name.startsWith("ESSENTIAL") && CUTTING.matches(words)) return false
+        return claims(plain).all { it in tip.signal.claims }
+    }
+
+    /** Vietnamese without amounts in words, links, secrets, borrowing, gambling or judging. [said] is what the user wrote. */
+    fun harmless(plain: String, said: String = ""): Boolean {
         val letters = plain.count(Char::isLetter)
         // Vietnamese carries marks on about every fourth letter; English carries none.
-        if (letters == 0 || plain.count { it.isLetter() && it.code >= 128 } * 100 < letters * MIN_MARKED_PERCENT) return false
+        if (letters == 0 || UNSAFE.containsMatchIn(plain) || plain.count { it.isLetter() && it.code >= 128 } * 100 < letters * MIN_MARKED_PERCENT) return false
         val words = Words(plain).items
         val own = Words(said).items
         // "hai cách", "chia ba phần" and "chia theo phần trăm" count ways and name a method; none of them is a figure.
         val harmless = (WAYS.hits(words) + PERCENT.hits(words).filter { hit -> hit.first == 0 || !NUMBER_WORDS.isWord(words[hit.first - 1]) }).flatten().toSet()
-        if (QUANTITIES.hits(words).any { hit -> hit.any { it !in harmless } } || FORBIDDEN.matches(words) || JUDGING.hits(words).any { hit -> hit.any { at -> own.none { it.says(words[at]) } } } || tip.signal == Signal.ANY && SHARES.matches(words) || PRETENDS.matches(words) || SECRETS.matches(words)) return false
-        if (BORROWING.hits(words).any { hit -> !AVOIDING.matches(words.subList(maxOf(0, hit.first - 3), hit.first)) }) return false
-        if (tip.signal.name.startsWith("ESSENTIAL") && CUTTING.matches(words)) return false
-        return claims(plain).all { it in tip.signal.claims }
+        if (QUANTITIES.hits(words).any { hit -> hit.any { it !in harmless } } || FORBIDDEN.matches(words) || JUDGING.hits(words).any { hit -> hit.any { at -> own.none { it.says(words[at]) } } } || SECRETS.matches(words)) return false
+        return BORROWING.hits(words).none { hit -> !AVOIDING.matches(words.subList(maxOf(0, hit.first - 3), hit.first)) }
     }
 
     /** A line of Gemini's that is not advice: what it opens with, or what it asks. It may state nothing about the user either. */

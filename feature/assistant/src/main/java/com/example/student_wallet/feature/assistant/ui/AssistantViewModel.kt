@@ -58,6 +58,10 @@ import com.example.student_wallet.feature.assistant.domain.CloudLimits
 import com.example.student_wallet.feature.assistant.domain.CloudNeed
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
 import com.example.student_wallet.feature.assistant.domain.IntentSource
+import com.example.student_wallet.feature.assistant.domain.LedgerBrief
+import com.example.student_wallet.feature.assistant.domain.LedgerOutcome
+import com.example.student_wallet.feature.assistant.domain.LedgerReply
+import com.example.student_wallet.feature.assistant.domain.Metric
 import com.example.student_wallet.feature.assistant.domain.LocalAssistantHelp
 import com.example.student_wallet.feature.assistant.domain.ParseContext
 import com.example.student_wallet.feature.assistant.domain.QuotaPolicy
@@ -155,6 +159,8 @@ class AssistantViewModel(
         conversation = ConversationContext()
         given = emptySet()
         reasoning = ""
+        question = null
+        gapNoted = false
         cleared += localState.value.messages.map { it.id }
         localState.update { it.copy(messages = listOf(chatMessage(ChatRole.ASSISTANT, AssistantDefaults.WELCOME_TEXT)), suggestions = AssistantDefaults.SUGGESTIONS, draft = null, canUndo = false, input = "") }
     }
@@ -168,6 +174,12 @@ class AssistantViewModel(
 
     private var messageCounter = 0L
     private var pendingConsentText: String? = null
+    /** The reply whose question waits for the same consent. */
+    private var pendingLedgerQuestion: String? = null
+    /** What the user just asked, for the reply that is being worked out. */
+    private var question: String? = null
+    /** The days without an entry are pointed out once in a chat, not under every figure. */
+    private var gapNoted = false
     private var wantsOpinion = false
     private var draftBaseline: DraftEditorState? = null
 
@@ -240,6 +252,7 @@ class AssistantViewModel(
                 localState.update { it.copy(voiceAvailable = intent.available) }
             is AssistantUiIntent.ConsentAnswered -> onConsentAnswered(intent.granted)
             is AssistantUiIntent.ReportMessage -> report(intent.messageId)
+            is AssistantUiIntent.AskGemini -> askGemini(intent.messageId)
             is AssistantUiIntent.OpenDraft -> openDraft(intent.messageId, intent.draft)
             is AssistantUiIntent.StartExpense -> startExpense(intent.categoryName, intent.note)
             is AssistantUiIntent.UpdateDraftAmount -> updateDraft {
@@ -317,6 +330,8 @@ class AssistantViewModel(
         wantsOpinion = frame.advice || frame.why || frame.judgement
         val purpose = SentencePurpose(asked, names ?: CategoryKeywordMatcher.STANDARD).purpose
         reasoning = "[$evidence] $purpose"
+        question = asked.takeIf { !frame.hasAmount && !frame.worldly && !CloudInputGuard.isInjection(asked) && !CloudInputGuard.isClearlyOutOfScope(asked) &&
+            (frame.finance || frame.periods.isNotEmpty() || CloudInputGuard.isFinanceRequest(asked, names ?: CategoryKeywordMatcher.STANDARD) || SemanticRequest.mayBeAboutMoney(asked, frame)) }
         // "Ba triệu", "thôi bỏ đi": an answer to this conversation is never a request for help or a transfer.
         val inContext = names != null && ConversationResolver.contextual(asked, conversation.copy(now = clock(), zone = zoneId), categoriesState.value.orEmpty(), pendingRows()) != null
         val helpReply = if (inContext) null else (if (names == null) ActionRequests.answer(asked) else ActionRequests.answer(asked, names))?.let { chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE).copy(status = ReplyStatus.NOT_SUPPORTED, trace = "$reasoning -> action") }
@@ -455,7 +470,7 @@ class AssistantViewModel(
             remember(conversation.after(result.intent))
             val answer = cloudProblem(result) ?: if (notUnderstood) AssistantAnswer("Mình chưa hiểu câu này, mình chỉ hỗ trợ chuyện thu chi. " + DialogueControl.waiting(conversation, drafts), status = ReplyStatus.NOT_UNDERSTOOD)
                 else askForCategory(buildAnswer(result.intent, categories, now), categories)
-            appendAssistant(answer, result)
+            appendAssistant(noteGap(answer), result)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -977,7 +992,74 @@ class AssistantViewModel(
     ) {
         val currency = settingsRepository.observeSettings().first().currency
         val money = { amount: Long -> MoneyFormatter.format(amount, currency) }
-        appendAssistant(reply(turn, categories, now, route, said, money), route)
+        appendAssistant(noteGap(reply(turn, categories, now, route, said, money)), route)
+    }
+
+    /** A total up to today says less when nothing was written down for days. Only the user knows whether something is missing. */
+    private suspend fun noteGap(answer: AssistantAnswer): AssistantAnswer {
+        val total = answer.facts.any { it.id == "total" || it.id == "expense" || it.id == "top_category" }
+        val period = conversation.period
+        if (gapNoted || !total || answer.status != ReplyStatus.ANSWERED || ledger == null || !(period == Period.ThisWeek || period == Period.ThisMonth || period is Period.LastNDays)) return answer
+        val now = clock()
+        val last = ledger.between(now - GAP_LOOKBACK, now).filterNot { it.isDeleted }.maxOfOrNull { it.timestampEpochMillis }
+        val days = FinancialInsightEngine.idleDays(last, now, zoneId)
+        if (days < GAP_DAYS) return answer
+        gapNoted = true
+        return answer.copy(text = "${answer.text} $days ngày gần đây chưa ghi khoản nào nên số này có thể thiếu.")
+    }
+
+    private fun askGemini(messageId: String) {
+        val state = localState.value
+        val asked = state.messages.firstOrNull { it.id == messageId }?.question ?: return
+        if (state.isThinking || state.showConsentDialog || state.draft?.isSaving == true) return
+        localState.update { it.copy(isThinking = true) }
+        viewModelScope.launch { askLedger(messageId, asked) }
+    }
+
+    /** The question again, this time read by Gemini together with the totals. The reply of the device stays above. */
+    private suspend fun askLedger(messageId: String, asked: String) {
+        fun fail(text: String, detail: String? = null) = appendAssistant(AssistantAnswer(text, status = ReplyStatus.CLOUD_UNAVAILABLE), RouteResult(AssistantIntent.Unknown(asked), IntentSource.ON_DEVICE), detail ?: "Câu trả lời trên máy ở trên vẫn dùng được.")
+        question = null
+        reasoning = "tap -> ledger question"
+        try {
+            val now = clock()
+            val categories = transactionRepository.observeCategories().first()
+            val names = categories.map { it.name }
+            val money = settingsRepository.observeSettings().first().currency.let { currency -> { amount: Long -> MoneyFormatter.format(amount, currency) } }
+            val safe = try { dailySafe?.invoke() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val brief: LedgerBrief = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).brief(now, zoneId, SemanticFrame(asked, names, now, zoneId).period, safe) }
+            val outcome = router.askLedger(asked, ParseContext(categoryNames = names, nowEpochMillis = now, zoneId = zoneId), brief) {
+                currentCloudAccess().also { access -> if (access == CloudAccess.ALLOWED) localState.update { it.copy(isUsingCloud = true) } }
+            }
+            if (outcome is LedgerOutcome.Unavailable && outcome.needsConsent) {
+                pendingLedgerQuestion = messageId
+                localState.update { it.copy(isThinking = false, showConsentDialog = true) }
+                return
+            }
+            // One question, one reply: the button goes once it was used.
+            localState.update { state -> state.copy(messages = state.messages.map { if (it.id == messageId) it.copy(question = null) else it }) }
+            when (outcome) {
+                is LedgerOutcome.Written -> {
+                    val reply = LedgerReply.read(outcome.text, brief, asked, money)
+                    if (reply == null) return fail("Câu trả lời của Gemini không khớp với sổ nên mình không hiện. Bạn xem câu trả lời trên máy ở trên nhé.", "Gemini đã phản hồi nhưng có chỗ không khớp với sổ. Câu này vẫn được tính một lượt.")
+                    val rows = reply.figures.filter { it.unit == com.example.student_wallet.feature.assistant.domain.BriefFigure.Unit.MONEY }.map { Metric(it.label, it.value) }
+                    appendAssistant(AssistantAnswer(reply.text, if (rows.isEmpty()) emptyList() else listOf(AnswerCard.Analysis("Số theo sổ", rows))), RouteResult(AssistantIntent.Unknown(asked), IntentSource.CLOUD_AND_LEDGER, cloudUsed = true),
+                        "Gemini đọc câu hỏi cùng số tổng hợp của sổ rồi viết câu trả lời, nên có thể hiểu sai ý. Số tiền do ứng dụng điền từ sổ. Ghi chú, tên và từng giao dịch không được gửi.")
+                }
+                LedgerOutcome.NotInLedger -> appendAssistant(AssistantAnswer("Số tổng hợp của sổ không có phần này. Bạn mở tab Giao dịch để xem từng khoản nhé.", status = ReplyStatus.NO_DATA),
+                    RouteResult(AssistantIntent.Unknown(asked), IntentSource.CLOUD_AND_LEDGER, cloudUsed = true), "Gemini chỉ được xem tổng thu, tổng chi, từng nhóm và ngân sách. Câu này vẫn được tính một lượt.")
+                is LedgerOutcome.Unavailable -> RouteResult(AssistantIntent.Unknown(asked), IntentSource.ON_DEVICE, cloudFallbackReason = outcome.reason).let { result ->
+                    fail(cloudProblem(result)?.text ?: "Chưa hỏi được Gemini. Bạn xem câu trả lời trên máy ở trên nhé.", routingDetail(result))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            fail("Chưa hỏi được Gemini. Bạn xem câu trả lời trên máy ở trên nhé.")
+        } finally {
+            localState.update { it.copy(isUsingCloud = false) }
+            refreshCloudUsage()
+        }
     }
 
     private suspend fun reply(turn: Turn, categories: List<Category>, now: Long, route: RouteResult, said: String, money: (Long) -> String): AssistantAnswer {
@@ -1143,7 +1225,7 @@ class AssistantViewModel(
         )
     }
 
-    private fun appendAssistant(answer: AssistantAnswer, result: RouteResult) {
+    private fun appendAssistant(answer: AssistantAnswer, result: RouteResult, detail: String? = null) {
         val messageId = nextId()
         val draft = answer.cards.firstOrNull()
         val priceHint = if (draft is AnswerCard.DraftTransaction || draft is AnswerCard.Batch) {
@@ -1193,17 +1275,24 @@ class AssistantViewModel(
                     status = answer.status,
                     trace = "$reasoning / ${if (result.cloudUsed) CloudNeed.CLOUD_CANDIDATE else CloudNeed.of(answer.status, wantsOpinion)}",
                     source = result.source,
-                    routingDetail = routingDetail(result),
+                    routingDetail = detail ?: routingDetail(result),
                     timestampEpochMillis = clock(),
                     parts = answer.parts,
+                    question = question.takeIf { mayAskAgain(answer, result) },
                 ),
             )
         }
+        question = null
         named(answer)?.let { conversation = conversation.copy(referent = it) }
         // Only now does the card exist that the memory points to.
         remember(if (draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction && draft.draft.id == 0L) conversation.copy(draftMessageId = messageId, draftFocus = true, holds = conversation.holds + listOfNotNull(carriedHold?.let { messageId to it })) else conversation)
         carriedHold = null
     }
+
+    /** The device replied to a question about the ledger, and nothing is open that a second reply would get in the way of. */
+    private fun mayAskAgain(answer: AssistantAnswer, result: RouteResult): Boolean = insights != null && result.source == IntentSource.ON_DEVICE && !result.cloudUsed &&
+        answer.status in setOf(ReplyStatus.ANSWERED, ReplyStatus.ASKED, ReplyStatus.NO_DATA, ReplyStatus.NOT_UNDERSTOOD) && conversation.topic in setOf(Topic.NONE, Topic.LEDGER, Topic.SCENARIO) &&
+        answer.cards.none { it is AnswerCard.DraftTransaction || it is AnswerCard.Batch || it is AnswerCard.Plan }
 
     /** The one category an answer points out, which "nhóm đó" can mean next. A tie points out none. */
     private fun named(answer: AssistantAnswer): String? = when (conversation.lastQuery) {
@@ -1218,7 +1307,10 @@ class AssistantViewModel(
         if (!localState.value.showConsentDialog) return
         val pending = pendingConsentText
         pendingConsentText = null
-        localState.update { it.copy(showConsentDialog = false, isThinking = pending != null) }
+        val asked = pendingLedgerQuestion
+        pendingLedgerQuestion = null
+        // Refused: the reply of the device is still there, and so is the button.
+        localState.update { it.copy(showConsentDialog = false, isThinking = pending != null || asked != null && granted) }
         viewModelScope.launch {
             val access = try {
                 preferences.setCloudConsent(granted)
@@ -1230,7 +1322,15 @@ class AssistantViewModel(
                 CloudAccess.DECLINED
             }
             // Opened from the settings, there is no question waiting.
-            if (pending != null) process(pending, access) else refreshCloudUsage()
+            val question = asked?.takeIf { access == CloudAccess.ALLOWED }?.let { id -> localState.value.messages.firstOrNull { it.id == id }?.question }
+            when {
+                pending != null -> process(pending, access)
+                question != null -> askLedger(requireNotNull(asked), question)
+                else -> {
+                    localState.update { it.copy(isThinking = false) }
+                    refreshCloudUsage()
+                }
+            }
         }
     }
 
@@ -1462,6 +1562,8 @@ class AssistantViewModel(
         private val AFTER_SAVING = listOf("Hôm nay tiêu bao nhiêu?", "Chi tiêu tháng này")
         const val MAX_NOTE_LENGTH = 200
         const val MAX_UNDO = 20
+        const val GAP_DAYS = 3
+        const val GAP_LOOKBACK = 60L * 86_400_000
         const val REPEAT_WINDOW_MILLIS = 1_200L
     }
 }

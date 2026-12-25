@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">Ver como foi processado</string>
     <string name="assistant_source_on_device_default_detail">Esta pergunta foi processada no dispositivo e não usou nenhuma consulta ao Gemini.</string>
     <string name="assistant_action_understood">Entendi</string>
+    <string name="assistant_ask_gemini">Não era isso? Perguntar ao Gemini · restam %1$d</string>
+    <string name="assistant_ask_gemini_used_up">Sem perguntas ao Gemini por hoje</string>
+    <string name="assistant_may_be_wrong">O assistente pode errar. Confira os números importantes.</string>
     <string name="assistant_thinking_cloud">Gemini está analisando…</string>
     <string name="assistant_thinking_local">Verificando…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">Permitir que o assistente use o Gemini?</string>
-    <string name="assistant_consent_message">Em perguntas abertas, o Gemini pode ler sua pergunta e sugerir conselhos. O app esconde os valores e não envia a frase quando encontra um nome, um endereço ou algo privado. O Google pode usar esse conteúdo para melhorar seus produtos.\n\nO assistente no dispositivo continua funcionando se você não ativar.</string>
+    <string name="assistant_consent_message">Em perguntas abertas, o Gemini pode ler sua pergunta e sugerir conselhos. O app esconde os valores e não envia a frase quando encontra um nome, um endereço ou algo privado. O Google pode usar esse conteúdo para melhorar seus produtos.\n\nAo tocar em “Perguntar ao Gemini” abaixo de uma resposta, a pergunta vai com os totais do seu registro: entradas, saídas, cada categoria e seu orçamento.\n\nO assistente no dispositivo continua funcionando se você não ativar.</string>
     <string name="assistant_consent_confirm">Permitir o Gemini</string>
     <string name="assistant_consent_decline">Usar só no dispositivo</string>
     <string name="assistant_consent_more">Saiba mais</string>
-    <string name="assistant_consent_details">Enviado: sua pergunta com suas palavras, depois que o app a verifica e troca valores e prazos por rótulos como [INCOME]. Se a frase puder conter algo privado, são enviados apenas códigos do tipo de pergunta e algumas palavras comuns. Se você continuar perguntando, o tema do último conselho vai junto.\n\nNão enviado: valores, saldos, transações, notas, suas próprias categorias, fotos e mensagens antigas. Os números são calculados no dispositivo.\n\nA verificação é automática e pode deixar algo passar; não digite informações sensíveis. No nível gratuito, revisores do Google podem ler o que é enviado. Este recurso é para maiores de 18 anos. Você pode desativar quando quiser em Gerenciar assistente.</string>
+    <string name="assistant_consent_details">Enviado: sua pergunta com suas palavras, depois que o app a verifica e troca valores e prazos por rótulos como [INCOME]. Se a frase puder conter algo privado, são enviados apenas códigos do tipo de pergunta e algumas palavras comuns. Se você continuar perguntando, o tema do último conselho vai junto.\n\nAo tocar em “Perguntar ao Gemini”: também os totais de entradas, saídas e categorias e o número de lançamentos de hoje, ontem, esta semana, este mês, mês passado e dos dias perguntados, além do limite do orçamento. Os valores são arredondados para milhares de đồng e suas categorias viram own1, own2.\n\nNunca enviado: transações individuais, notas, saldos de contas, nomes das suas categorias, fotos e mensagens antigas. Sem “Perguntar ao Gemini”, os valores do registro também não são enviados. Os números exibidos são sempre preenchidos pelo dispositivo.\n\nA verificação é automática e pode deixar algo passar; não digite informações sensíveis. No nível gratuito, revisores do Google podem ler o que é enviado. Este recurso é para maiores de 18 anos. Você pode desativar quando quiser em Gerenciar assistente.</string>
     <string name="assistant_draft_title_confirm">Confirmar transação</string>
     <string name="assistant_draft_title_edit">Editar transação</string>
     <string name="assistant_type_expense">Despesa</string>
