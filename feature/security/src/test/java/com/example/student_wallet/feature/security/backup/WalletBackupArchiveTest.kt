@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -86,5 +87,62 @@ class WalletBackupArchiveTest {
         } catch (expected: WalletBackupException) {
             assertEquals(WalletBackupErrorReason.INVALID_FORMAT, expected.reason)
         }
+    }
+
+    @Test
+    fun `packToStream_andUnpackFromStream_roundTripsDbSettingsAndReceipts`() {
+        val fakeDbBytes = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII) +
+            ByteArray(4096) { idx -> ((idx * 13) and 0xFF).toByte() }
+        val dbFile = File(tempFolder.newFolder("src_db"), "student_wallet.db").apply {
+            writeBytes(fakeDbBytes)
+        }
+        val receiptBytes = ByteArray(1024) { idx -> ((idx * 7) and 0xFF).toByte() }
+        val receiptSource = File(tempFolder.newFolder("src_receipts_stream"), "hoa_don_02.jpg").apply {
+            writeBytes(receiptBytes)
+        }
+        val settings = UserSettings(
+            themeMode = ThemeMode.LIGHT,
+            currency = CurrencyOption.EUR,
+            dynamicColor = false,
+            language = AppLanguage.EN,
+        )
+
+        val zipFile = File(tempFolder.newFolder("archive_out"), "payload.zip")
+        FileOutputStream(zipFile).buffered().use { out ->
+            WalletBackupArchive.packToStream(
+                dbFile = dbFile,
+                dbVersion = 3,
+                createdAtEpochMillis = 1_765_000_000_000L,
+                transactionCount = 42,
+                categoryCount = 9,
+                settings = settings,
+                receiptEntries = listOf(
+                    ReceiptBackupEntry(
+                        archiveEntryName = "hoa_don_02.jpg",
+                        originalPath = receiptSource.absolutePath,
+                        sourceFile = receiptSource,
+                    ),
+                ),
+                output = out,
+            )
+        }
+
+        val extractDir = tempFolder.newFolder("extracted_stream")
+        val unpacked = zipFile.inputStream().buffered().use { input ->
+            WalletBackupArchive.unpackFromStream(input, extractDir)
+        }
+
+        assertArrayEquals(fakeDbBytes, unpacked.dbFile.readBytes())
+        assertEquals(settings, unpacked.settings)
+        assertEquals(1_765_000_000_000L, unpacked.createdAtEpochMillis)
+        assertEquals(3, unpacked.dbVersion)
+        assertEquals(42, unpacked.manifestTransactionCount)
+        assertEquals(9, unpacked.manifestCategoryCount)
+        assertEquals(1, unpacked.manifestReceiptCount)
+        assertEquals("hoa_don_02.jpg", unpacked.receiptEntryByOriginalPath[receiptSource.absolutePath])
+
+        val restoredReceipt = File(unpacked.receiptsDir, "hoa_don_02.jpg")
+        assertTrue(restoredReceipt.isFile)
+        assertArrayEquals(receiptBytes, restoredReceipt.readBytes())
     }
 }
