@@ -64,13 +64,21 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 7. Với mã EMVCo có ngoại tệ, thiếu loại tiền hoặc số tiền lẻ, kiểm tra có cảnh báo và ô số tiền trống. Không tự quy đổi.
 8. Nếu có thêm ảnh VietQR ghi `30,000` ở trường số tiền (mã tiền tệ VND), kiểm tra bản nháp tự điền 30.000 đ và không báo lỗi. Với `30,50` hoặc `3,00,000`, ô số tiền phải để trống và có cảnh báo.
 
-**Trả qua ngân hàng (bản debug, không có tiền thật):**
+**Quét một lần rồi trả bằng ứng dụng ngân hàng (điện thoại thật):**
 
-1. Quét mã VietQR không kèm số tiền và nội dung, nhập số tiền, chọn danh mục rồi bấm **Thanh toán qua ngân hàng**. Chọn **MB Bank** và bật **Thêm mã đối chiếu**.
-2. Khi chưa kết nối máy chủ, màn **Ngân hàng giả lập** có sẵn các tình huống: SePay báo tiền ra, chỉ có thông báo, sai số tiền, hai giao dịch, mất mạng và hủy.
-3. Để thử với máy chủ thật trên máy tính, ghép nối ở **Thu tiền bằng QR → Kết nối SePay** với tài khoản MB Bank. Chỉ ngân hàng của máy chủ có nhãn **Tự đối chiếu**. Gửi webhook tiền ra mẫu có đúng mã SX rồi bấm **Kiểm tra lại**.
-4. Ví chỉ thêm một khoản chi sau khi bạn bấm **Ghi khoản chi này**. Gửi lại webhook hoặc mở lại ứng dụng không được thêm khoản nào.
-5. Gửi hai giao dịch cùng mã. App phải báo **Cần bạn kiểm tra** và không ghi. Tắt mạng rồi quay lại, khoản chờ vẫn còn.
+1. Từ **Ví → Quét QR**, quét mã VietQR, chọn danh mục, nhập số tiền nếu mã chưa có, rồi bấm **Thanh toán qua ngân hàng**.
+2. Chọn ngân hàng của bạn. App nhớ lựa chọn này cho lần sau. MB, VietinBank, ACB, BIDV và OCB có nhãn **Điền sẵn**. Vietcombank, Techcombank, TPBank và VPBank chỉ được mở ứng dụng, số tài khoản người nhận đã nằm trong bộ nhớ tạm để dán.
+3. Mã không có nội dung thì **Thêm mã đối chiếu** bật sẵn, vì VietQR.io chỉ điền được khi có nội dung chuyển. Tắt công tắc này thì ngân hàng chỉ được mở, không điền sẵn.
+4. Bấm **Mở …**. Trang VietQR.io hiện trong trình duyệt, có thể kèm quảng cáo, rồi chuyển sang ngân hàng. Kiểm tra tên người nhận, số tài khoản và số tiền. **Hủy tại đây nếu chỉ thử.**
+5. Quay lại Student Wallet. Khoản đang ở trạng thái chờ và Ví chưa đổi. Nếu đã hủy, bấm **Chưa thanh toán**. Nếu đã trả, bấm **Đã trả, ghi thủ công → Ghi chi**. Nếu đã bật đọc thông báo của ngân hàng đó, app có thể nhận ra tiền ra và hiện **Ghi khoản chi này**.
+6. Trên máy không cài ngân hàng đã chọn, trang VietQR.io không chuyển được. Quay lại app, khoản chờ vẫn còn.
+
+**Ngân hàng giả lập (chỉ bản debug, không có tiền thật):**
+
+1. Quét mã VietQR như trên và chọn **Ngân hàng giả lập** ở cuối danh sách. Màn giả lập có sẵn các tình huống: SePay báo tiền ra, chỉ có thông báo, sai số tiền, hai giao dịch, mất mạng và hủy. Kết nối SePay cho F22 không ảnh hưởng tới lựa chọn này.
+2. Ví chỉ thêm một khoản chi sau khi bạn bấm **Ghi khoản chi này**. Mở lại ứng dụng không được thêm khoản nào.
+3. Với hai giao dịch cùng mã, app phải báo **Cần bạn kiểm tra** và không ghi. Với tình huống mất mạng, khoản chờ vẫn còn.
+4. Để thử máy chủ thật trên máy tính, ghép nối ở **Thu tiền bằng QR → Kết nối SePay** với tài khoản MB Bank, chọn MB Bank rồi bấm **Tự nhập, không dùng VietQR.io**. Gửi webhook tiền ra mẫu có đúng mã SX rồi bấm **Kiểm tra lại**.
 
 ### F22 · Thu tiền bằng QR
 
