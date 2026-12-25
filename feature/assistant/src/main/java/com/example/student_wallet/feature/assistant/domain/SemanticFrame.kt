@@ -59,21 +59,18 @@ internal class SemanticFrame(
     val unsupportedPeriod: Boolean
     /** "tính tới hôm nay" without saying since when. */
     val untilToday: Boolean
+    /** A day was named that has not come yet, so the ledger cannot say anything about it. */
+    val notYet: Boolean
     private val outsidePeriods: List<Word>
 
     /** "đến ngày 15", "15 ngày đầu tháng". */
     val throughDay: Int? = THROUGH_DAY.find(text.folded)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toIntOrNull()?.takeIf { it in 1..31 }
 
     init {
-        val explicit = now?.let { FULL_DATE.find(text.folded) }?.let { hit ->
-            val (day, month, year) = hit.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.toInt() }
-            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-            when (runCatching { LocalDate.of(year, month, day) }.getOrNull()) {
-                today -> Period.Today
-                today.minusDays(1) -> Period.Yesterday
-                else -> null
-            }
-        }
+        // The date of an entry is read where the entry is; here a day is what a question is about.
+        val days = if (now == null || hasAmount) emptyList() else NamedDays.find(text, Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+        fun apart(range: IntRange) = days.none { it.range.first <= range.last && range.first <= it.range.last }
+        notYet = days.any { it.period == null }
         // "tháng 3" and "tháng ba" are last month while it is April; other months cannot be read yet.
         val named = MONTH.findAll(text.folded).map { hit -> Triple(text.originalRange(hit.range.first, hit.range.last + 1), hit.groupValues[1].toInt(), hit.groupValues[2].toIntOrNull()) } +
             SPELLED_MONTH.findAll(text.lower).map { hit -> Triple(hit.range, MONTH_NAMES.indexOf(hit.groupValues[1]) % 12 + 1, null) }
@@ -85,21 +82,20 @@ internal class SemanticFrame(
                 current.minusMonths(1) -> range to Period.LastMonth
                 else -> null
             }
-        }.toList()
+        }.filter { apart(it.first) }.toList()
         // "tới hôm nay": today closes a range, it is not the period asked about.
         val until = UNTIL_TODAY.hits(words)
         val open = until.map { hit -> words[hit.last].endExclusive }
-        val found = VietnameseDateParser.findPeriods(text)
+        val found = VietnameseDateParser.findPeriods(text).filter { apart(it.start until it.endExclusive) }
         val bounded = found.any { it.period == Period.Today && it.endExclusive in open }
         val spoken = if (bounded) found.filterNot { it.period == Period.Today && it.endExclusive in open } else found
-        untilToday = bounded && spoken.isEmpty() && months.isEmpty()
+        untilToday = bounded && spoken.isEmpty() && months.isEmpty() && days.isEmpty()
         // "từ đầu tháng tới" is the start of next month, not this month so far.
         val upcoming = START_OF_NEXT.containsMatchIn(text.folded)
-        val mentioned = (spoken.map { it.period } + months.map { it.second }).distinct().filterNot { upcoming && it == Period.ThisMonth }
-        periods = if (mentioned.isEmpty() && explicit != null) listOf(explicit) else mentioned
-        val otherwise = FoldedText(months.fold(text.original) { left, (range, _) -> left.replaceRange(range, " ".repeat(range.count())) })
-        unsupportedPeriod = explicit == null && (UNSUPPORTED_PERIOD.containsMatchIn(otherwise.folded) || SPELLED_MONTH.containsMatchIn(otherwise.lower))
-        val spans = spoken.map { it.start until it.endExclusive } + months.map { it.first }
+        periods = (spoken.map { it.period } + months.map { it.second } + days.mapNotNull { it.period }).distinct().filterNot { upcoming && it == Period.ThisMonth }
+        val otherwise = FoldedText((months.map { it.first } + days.map { it.range }).fold(text.original) { left, range -> left.replaceRange(range, " ".repeat(range.count())) })
+        unsupportedPeriod = notYet || (UNSUPPORTED_PERIOD.containsMatchIn(otherwise.folded) || SPELLED_MONTH.containsMatchIn(otherwise.lower))
+        val spans = spoken.map { it.start until it.endExclusive } + months.map { it.first } + days.map { it.range }
         outsidePeriods = words.filter { word -> spans.none { word.start in it } }
     }
 
@@ -156,7 +152,7 @@ internal class SemanticFrame(
     }
     val future = has(FUTURE)
     /** "tháng trước, kể cả cuối tháng": the end of a month that is over is not ahead. */
-    val ahead = future && periods.none { it in PREVIOUS }
+    val ahead = future && periods.none { it in PREVIOUS || it is Period.Days }
     val rising = has(RISING)
     val falling = has(FALLING)
     /** The sentence opens with "so": "so hai tháng". */
@@ -429,7 +425,7 @@ internal class SemanticFrame(
             "mấy khoản", "nhiêu khoản", "bao nhiêu khoản", "đếm", "số lần")
         private val NET = Cues("thu .. trừ .. chi", "chênh lệch .. thu .. chi", "thu .. chi .. chênh", "tiền vào .. trừ .. ra", "tiền vô .. trừ .. ra", "dòng tiền ròng",
             "thu chi ròng", "biến động ròng", "thu chi cân", "cân đối thu chi", "lố thu nhập", "vượt thu nhập", "quá thu nhập", "hơn thu nhập", "chi hơn thu", "chi nhiều hơn thu", "thu nhiều hơn chi", "lãi hay lỗ", "lời hay lỗ", "âm hay dương", "dương hay âm", "dư hay thiếu", "thu chi .. còn")
-        private val SUMMARY = Cues("tổng kết", "tóm tắt", "tổng quan")
+        private val SUMMARY = Cues("tổng kết", "tóm tắt", "tổng quan", "báo cáo", "thống kê", "xem lại ngày", "tình hình ví", "tình hình thu chi", "ví .. sao rồi", "ví .. thế nào", "ví .. ra sao")
         private val PURCHASE = Cues("mua", "trả", "đóng", "nộp", "nạp", "đổ", "sửa", "đặt", "thuê", "đã", "vừa", "mới")
         private val SHOPPING = Cues("mua sắm")
         private val AMOUNT_QUESTION = Cues("bao nhiêu", "bi nhiêu", "nhiêu", "bn", "bnhiêu", "mấy đồng", "mấy tiền", "tổng", "cộng", "tính", "thống kê")

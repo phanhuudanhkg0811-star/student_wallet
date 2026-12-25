@@ -31,6 +31,7 @@ internal object LedgerDecision {
     fun decide(frame: SemanticFrame, context: ConversationContext = ConversationContext()): Turn? = with(frame) {
         if (worldly) return Turn.Reply(OUT_OF_SCOPE, ReplyStatus.NOT_SUPPORTED)
         if (unfamiliar) return null
+        if (notYet && !hasAmount && (asksAmount || spending || income || summary || highest)) return Turn.Reply(NOT_YET, ReplyStatus.NO_DATA)
         if (threshold && spending && !intending) period?.let { return Turn.Query(SpendingQuery(it, categoryName = expenseCategory)) }
         if (excluded != null && !hasAmount && !product && (asksAmount || spending || periods.isNotEmpty())) {
             if (highest) return Turn.Question("Mình chưa xếp hạng được khi bỏ một nhóm ra. Bạn xem bảng xếp hạng đầy đủ nhé.", options = listOf("Nhóm chi nhiều nhất ${(period ?: Period.ThisMonth).label()}"))
@@ -72,6 +73,8 @@ internal object LedgerDecision {
             return Turn.Query(CountTransactions(period ?: Period.ThisMonth, type, name, assumedPeriod = period == null))
         }
         val within = period ?: return null
+        // "hôm nay có thu gì không": whether any came in is said by how much.
+        if (income && !spending && expenseCategory == null && yesOrNo && !recent && !judgement && unexplained.isEmpty()) return Turn.Query(SpendingQuery(within, TransactionType.INCOME))
         if (!totalAnswers) return null
         if (asksAmount && !recent && !lowest && income && !spending && expenseCategory == null) return Turn.Query(SpendingQuery(within, TransactionType.INCOME))
         if (asksAmount && !recent && !lowest && (expenseCategory != null || spending && !income)) {
@@ -167,5 +170,6 @@ internal object LedgerDecision {
     }
 
     const val OUT_OF_SCOPE = "Câu này ngoài phạm vi nên mình không trả lời được. Mình chỉ hỗ trợ chuyện thu chi trong Student Wallet, ví dụ “Tháng này tiêu nhiều nhất vào gì?”."
+    const val NOT_YET = "Ngày đó chưa tới hoặc không có trên lịch nên sổ chưa có gì. Bạn thử hỏi một ngày đã qua nhé."
     const val NOT_STARTED = "Kỳ đó chưa diễn ra nên chưa có số liệu để xếp hạng. Bạn có thể xem dự báo hoặc nhóm chi tháng này."
 }

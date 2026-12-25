@@ -58,6 +58,11 @@ object VietnameseDateParser {
     )
 
     private val PERIOD_RULES: List<Pair<Regex, (MatchResult) -> Period?>> = listOf(
+        // A few days have no fixed number; the reply says "7 ngày qua".
+        Regex("""\b(?:may|vai) (?:ngay|hom|bua) (?:nay|qua|gan day|vua qua|roi|ray)\b""") to { _ -> Period.LastNDays(7) },
+        Regex("""\btu (?:hom|bua) qua (?:den|toi) (?:nay|gio|bay gio|hom nay)\b""") to { _ -> Period.LastNDays(2) },
+        Regex("""\btu (?:hom|bua) kia (?:den|toi) (?:nay|gio|bay gio|hom nay)\b""") to { _ -> Period.LastNDays(3) },
+        Regex("""\b(?:hom kia|bua kia|hkia)\b""") to { _ -> Period.Days(2, 2, "hôm kia") },
         Regex("""\b(?:trong\s+)?(\d{1,3})\s*ngay(?:\s*(?:qua|gan day|gan nhat|vua qua|truoc|lai day|vua roi|nay))?\b(?! (?:dau|toi|nua|sau)\b)""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { Period.LastNDays(it) }
         },

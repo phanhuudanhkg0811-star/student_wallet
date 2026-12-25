@@ -100,6 +100,8 @@ sealed interface Period {
     data object ThisMonth : Period
     data object LastMonth : Period
     data class LastNDays(val days: Int) : Period
+    /** Whole days counted back from today, both ends included: [from] 6 and [to] 5 is a weekend. [name] is how a reply calls it. */
+    data class Days(val from: Int, val to: Int, val name: String) : Period
 }
 
 /** Half-open epoch-millis interval `[startInclusive, endExclusive)`. */

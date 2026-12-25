@@ -93,6 +93,8 @@ class RuleBasedIntentParser : AiProvider {
                 CategoryKeywordMatcher.match(text, categoryNames) == null -> 0.4f
             BALANCE_QUERY.matches(text) -> 0.4f // savings / balance / net: not expressible yet
             period == null && UNSUPPORTED_PERIOD.containsMatchIn(text.folded) -> 0.45f // "tháng 10", "năm nay"
+            // "thứ hai", "ngày 25": a day was named, so this month's total would answer something else.
+            period == null && (VAGUE_DATE.containsMatchIn(text.folded) || SPELLED_WEEKDAY.containsMatchIn(text.lower)) -> 0.45f
             period != null -> 0.92f
             else -> 0.75f
         }
@@ -302,6 +304,7 @@ class RuleBasedIntentParser : AiProvider {
 
         /** Mentions the rules cannot represent precisely; they lower confidence so the cloud can take over. */
         val VAGUE_DATE = Regex("""\b(?:thu\s*[2-7]\b(?!\s*(?:trieu|tr|cu|k|nghin|ngan|tram)\b|[.,]\d)|t[2-7]|chu nhat|cn|cuoi tuan|dau tuan|tuan truoc|ngay\s*\d{1,2}|\d{1,2}\s*/\s*\d{1,2})\b""")
+        val SPELLED_WEEKDAY = Regex("""(?<!\p{L})thứ (?:hai|ba|tư|năm|sáu|bảy)(?!\p{L})""")
         val UNSUPPORTED_PERIOD = Regex("""\b(?:thang\s*\d{1,2}|nam nay|nam ngoai|nam truoc|ca nam|hoc ky|ky nay|dau thang|cuoi thang|bua gio|dao nay)\b""")
     }
 }

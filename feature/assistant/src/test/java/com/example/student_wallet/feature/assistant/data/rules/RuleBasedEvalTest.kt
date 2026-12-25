@@ -100,6 +100,7 @@ class RuleBasedEvalTest {
         Period.ThisMonth -> "TM"
         Period.LastMonth -> "LM"
         is Period.LastNDays -> "D${period.days}"
+        is Period.Days -> period.name
     }
 
     /** The decision table runs before the parser, so it must not change what these 100 sentences mean. */
