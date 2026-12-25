@@ -42,6 +42,22 @@ interface WalletBackupCoordinator {
     fun discardStagedRestore()
 }
 
+internal fun resolveContainedChild(parentDir: File, childName: String): File? {
+    if (childName.isBlank() || childName.contains('/') || childName.contains('\\') || childName.contains("..")) {
+        return null
+    }
+    val canonicalParent = runCatching { parentDir.canonicalFile }.getOrNull() ?: return null
+    val candidate = runCatching { File(canonicalParent, childName).canonicalFile }.getOrNull() ?: return null
+    return candidate.takeIf { it.parentFile == canonicalParent }
+}
+
+internal fun isFileInsideDirectory(parentDir: File, candidate: File): Boolean {
+    val canonicalParent = runCatching { parentDir.canonicalPath }.getOrNull() ?: return false
+    val canonicalCandidate = runCatching { candidate.canonicalPath }.getOrNull() ?: return false
+    val prefix = if (canonicalParent.endsWith(File.separator)) canonicalParent else "$canonicalParent${File.separator}"
+    return canonicalCandidate.startsWith(prefix)
+}
+
 /**
  * Coordinates checkpointed SQLite snapshots, receipt image bundling, AES-256-CBC + SHA-256
  * `.wallet` creation, two-step decrypt/preview verification, and atomic live Room restoration.
@@ -197,7 +213,7 @@ internal class AndroidWalletBackupManager(
                             "Không thể tạo bản phục hồi trước khi khôi phục.",
                         )
                     }
-                    liveDbFile.copyTo(rollbackDbFile, overwrite = true)
+                    copyCleanDatabaseSnapshot(liveDbFile, rollbackDbFile)
                     if (targetReceiptsDir.isDirectory) {
                         copyDirectoryContents(targetReceiptsDir, rollbackReceiptsDir)
                     }
@@ -472,6 +488,26 @@ internal class AndroidWalletBackupManager(
         }
     }
 
+    private fun copyCleanDatabaseSnapshot(liveDbFile: File, targetFile: File) {
+        val walFile = File("${liveDbFile.path}-wal")
+        val shmFile = File("${liveDbFile.path}-shm")
+        if (!walFile.isFile || walFile.length() == 0L) {
+            liveDbFile.copyTo(targetFile, overwrite = true)
+            return
+        }
+
+        val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
+            mkdirs()
+        }
+        try {
+            val copyDb = File(tempDir, DATABASE_NAME)
+            consolidateWalIntoCopy(liveDbFile, walFile, shmFile, copyDb)
+            copyDb.copyTo(targetFile, overwrite = true)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun createCleanDatabaseSnapshotBytes(liveDbFile: File): ByteArray {
         val walFile = File("${liveDbFile.path}-wal")
         val shmFile = File("${liveDbFile.path}-shm")
@@ -479,23 +515,32 @@ internal class AndroidWalletBackupManager(
             return liveDbFile.readBytes()
         }
 
-        // If a UI Flow reader kept frames in -wal during checkpoint, consolidate an isolated copy.
-        val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${System.currentTimeMillis()}").apply {
+        val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
             mkdirs()
         }
         return try {
             val copyDb = File(tempDir, DATABASE_NAME)
-            liveDbFile.copyTo(copyDb, overwrite = true)
-            walFile.copyTo(File("${copyDb.path}-wal"), overwrite = true)
-            if (shmFile.isFile) {
-                shmFile.copyTo(File("${copyDb.path}-shm"), overwrite = true)
-            }
-            SQLiteDatabase.openDatabase(copyDb.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-                db.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
-            }
+            consolidateWalIntoCopy(liveDbFile, walFile, shmFile, copyDb)
             copyDb.readBytes()
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    private fun consolidateWalIntoCopy(
+        liveDbFile: File,
+        walFile: File,
+        shmFile: File,
+        copyDb: File,
+    ) {
+        // If a UI Flow reader kept frames in -wal during checkpoint, consolidate an isolated copy.
+        liveDbFile.copyTo(copyDb, overwrite = true)
+        walFile.copyTo(File("${copyDb.path}-wal"), overwrite = true)
+        if (shmFile.isFile) {
+            shmFile.copyTo(File("${copyDb.path}-shm"), overwrite = true)
+        }
+        SQLiteDatabase.openDatabase(copyDb.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
         }
     }
 
@@ -675,7 +720,7 @@ internal class AndroidWalletBackupManager(
         writableDb.beginTransaction()
         try {
             receiptMap.forEach { (originalPath, archiveName) ->
-                val resolvedFile = File(targetReceiptsDir, archiveName)
+                val resolvedFile = resolveContainedChild(targetReceiptsDir, archiveName) ?: return@forEach
                 if (resolvedFile.isFile) {
                     writableDb.execSQL(
                         "UPDATE $TABLE_TRANSACTIONS SET receiptImagePath = ? WHERE receiptImagePath = ?",
@@ -693,7 +738,7 @@ internal class AndroidWalletBackupManager(
                 while (cursor.moveToNext()) {
                     val existingPath = cursor.getString(0) ?: continue
                     if (!File(existingPath).isFile) {
-                        val candidate = File(targetReceiptsDir, File(existingPath).name)
+                        val candidate = resolveContainedChild(targetReceiptsDir, File(existingPath).name) ?: continue
                         if (candidate.isFile) {
                             pathsToRemap += existingPath to candidate.absolutePath
                         }
@@ -717,8 +762,10 @@ internal class AndroidWalletBackupManager(
         val entries = mutableListOf<ReceiptBackupEntry>()
         val seenCanonicalPaths = HashSet<String>()
         val usedArchiveNames = HashSet<String>()
+        val receiptsDir = File(context.filesDir, RECEIPTS_DIR_NAME)
 
         fun addFile(originalPath: String, file: File) {
+            if (!isFileInsideDirectory(receiptsDir, file)) return
             if (!file.isFile || !file.canRead()) return
             val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
             if (!seenCanonicalPaths.add(canonical)) return
@@ -751,7 +798,6 @@ internal class AndroidWalletBackupManager(
             }
         }
 
-        val receiptsDir = File(context.filesDir, RECEIPTS_DIR_NAME)
         if (receiptsDir.isDirectory) {
             receiptsDir.listFiles()?.forEach { file ->
                 if (file.isFile) {
