@@ -222,6 +222,10 @@ internal class SemanticFrame(
     /** Too much of the question is unknown to answer it from a few matching words; Gemini may read it, or the app says it cannot. */
     val unfamiliar = !hasAmount && unexplained.size >= UNFAMILIAR_WORDS
 
+    /** "tổng kết ví nay": both sides of the wallet. Naming one side ("tổng kết chi tiêu") or a category asks for that total instead. */
+    val summary = has(SUMMARY) && !hasAmount && spending == income && category == null && !unknownCategory && !product && !comparison && !counting && !recent && !lowest &&
+        !ahead && !intending && throughDay == null && (if (has(MONEY)) unexplained.size <= 1 else periods.isNotEmpty() && unexplained.isEmpty())
+
     /** Only a ranking and filler: "Cái nào nhiều nhất nhỉ?". */
     val bareRanking = words.all { it.folded in BARE_WORDS }
     val hypothetical = "%" in raw || HYPOTHETICAL.hits(words).any { hit -> FRAMING.hits(words).none { hit.first in it } } && !has(STEADY_PACE)
@@ -425,6 +429,7 @@ internal class SemanticFrame(
             "mấy khoản", "nhiêu khoản", "bao nhiêu khoản", "đếm", "số lần")
         private val NET = Cues("thu .. trừ .. chi", "chênh lệch .. thu .. chi", "thu .. chi .. chênh", "tiền vào .. trừ .. ra", "tiền vô .. trừ .. ra", "dòng tiền ròng",
             "thu chi ròng", "biến động ròng", "thu chi cân", "cân đối thu chi", "lố thu nhập", "vượt thu nhập", "quá thu nhập", "hơn thu nhập", "chi hơn thu", "chi nhiều hơn thu", "thu nhiều hơn chi", "lãi hay lỗ", "lời hay lỗ", "âm hay dương", "dương hay âm", "dư hay thiếu", "thu chi .. còn")
+        private val SUMMARY = Cues("tổng kết", "tóm tắt", "tổng quan")
         private val PURCHASE = Cues("mua", "trả", "đóng", "nộp", "nạp", "đổ", "sửa", "đặt", "thuê", "đã", "vừa", "mới")
         private val SHOPPING = Cues("mua sắm")
         private val AMOUNT_QUESTION = Cues("bao nhiêu", "bi nhiêu", "nhiêu", "bn", "bnhiêu", "mấy đồng", "mấy tiền", "tổng", "cộng", "tính", "thống kê")
@@ -454,7 +459,7 @@ internal class SemanticFrame(
             "bằng", "theo", "cái", "món", "việc", "số", "người", "ta",
             "biết", "thấy", "nói", "kể", "báo", "cáo", "liệt", "kê", "hiển", "thị", "xếp", "hãy", "nhanh", "gọn", "dữ", "liệu", "bị", "làm", "chưa", "luôn", "thật", "ghê", "quá",
             "lắm", "này", "đấy", "à", "ừ", "nên", "vì", "do", "tự", "hơi")
-        private val KNOWN: Set<String> by lazy { listOf(ADVICE, MONEY_IN, MONEY_OUT, MINUS, GAP, UNTIL_TODAY, POLITE_OPENING, TO_COMPARE, TWO_PERIODS, ALLOWANCE, LEFT_OVER, UP_TO, PRONOUN, CLOSING, WHICH_ENTRY, TIE, SAVED, CUT, NEGATION, CONTRAST, CORRECTION, EXCLUDE, FRAMING, CONNECTING, GROUP_WORDS, STATE, DEICTIC, VAGUE_WORDS, HIGH_IDIOM, SPENDING, INCOME, MONEY, SUPERLATIVE, HIGH, LOW, MUCH, LEADING, WHERE_MONEY_GOES, TRANSACTION, GROUPS, PURPOSE, WHAT, FUTURE, RISING, FALLING, BELIEVED_DROP, BUT, COMPARISON, SAME_PERIOD, DIFFERENCE, WHOLE_PREVIOUS, WHY, ASKS_WHY, COUNTING, NET, AMOUNT_QUESTION, BALANCE, BUDGET, PLANNING, RECENT, OTHER_RANKING, AVERAGE, THRESHOLD, INTENDING, HYPOTHETICAL, STEADY_PACE, PLAIN_WORDS).flatMap { it.folded }.toSet() }
+        private val KNOWN: Set<String> by lazy { listOf(SUMMARY, ADVICE, MONEY_IN, MONEY_OUT, MINUS, GAP, UNTIL_TODAY, POLITE_OPENING, TO_COMPARE, TWO_PERIODS, ALLOWANCE, LEFT_OVER, UP_TO, PRONOUN, CLOSING, WHICH_ENTRY, TIE, SAVED, CUT, NEGATION, CONTRAST, CORRECTION, EXCLUDE, FRAMING, CONNECTING, GROUP_WORDS, STATE, DEICTIC, VAGUE_WORDS, HIGH_IDIOM, SPENDING, INCOME, MONEY, SUPERLATIVE, HIGH, LOW, MUCH, LEADING, WHERE_MONEY_GOES, TRANSACTION, GROUPS, PURPOSE, WHAT, FUTURE, RISING, FALLING, BELIEVED_DROP, BUT, COMPARISON, SAME_PERIOD, DIFFERENCE, WHOLE_PREVIOUS, WHY, ASKS_WHY, COUNTING, NET, AMOUNT_QUESTION, BALANCE, BUDGET, PLANNING, RECENT, OTHER_RANKING, AVERAGE, THRESHOLD, INTENDING, HYPOTHETICAL, STEADY_PACE, PLAIN_WORDS).flatMap { it.folded }.toSet() }
 
         private val START_OF_NEXT = Regex("""\bdau thang (?:toi(?! (?:nay|gio|hom|bay|ngay))|sau)\b""")
         private val NEXT_PERIOD = Regex("""\b(?:thang|tuan) (?:toi(?! (?:nay|gio|hom|bay|ngay))|sau|tiep theo)\b""")

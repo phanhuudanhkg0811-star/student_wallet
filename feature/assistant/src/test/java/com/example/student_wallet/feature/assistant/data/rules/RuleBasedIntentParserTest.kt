@@ -106,7 +106,7 @@ class RuleBasedIntentParserTest {
     @Test
     fun `spending query defaults to this month`() {
         val r = parse("tiêu bao nhiêu rồi")
-        assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth), r.intent)
+        assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth, assumedPeriod = true), r.intent)
     }
 
     @Test

@@ -39,6 +39,17 @@ class VietnameseDateParserTest {
     }
 
     @Test
+    fun `nay alone means today unless the word before says otherwise`() {
+        for (text in listOf("ví nay", "bún nay 30k", "chi tiêu nay", "nay ví sao", "tong ket vi nay", "tieu nay bao nhieu"))
+            assertEquals(text, Period.Today, VietnameseDateParser.period(text))
+        for (text in listOf("ví này", "từ trước tới nay", "xưa nay", "lâu nay", "năm nay", "dạo nay", "nay mai", "hồi nãy", "cai nay 30k", "khoan chi nay", "trả Nay 50k"))
+            assertNull(text, VietnameseDateParser.period(text))
+        assertEquals(Period.ThisMonth, VietnameseDateParser.period("tháng nay"))
+        assertEquals(Period.ThisMonth, VietnameseDateParser.period("từ đầu tháng tới nay"))
+        assertEquals(0, VietnameseDateParser.dayOffset("bún nay 30k"))
+    }
+
+    @Test
     fun `periods`() {
         val cases = listOf(
             "hôm nay tiêu bao nhiêu" to Period.Today,

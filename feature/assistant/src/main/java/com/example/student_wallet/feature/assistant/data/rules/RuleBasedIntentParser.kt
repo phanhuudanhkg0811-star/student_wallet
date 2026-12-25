@@ -106,7 +106,7 @@ class RuleBasedIntentParser : AiProvider {
         if (top) {
             val limit = TOP_LIMIT.find(text.folded)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() } }
                 ?.toIntOrNull()?.takeIf { it in 1..10 } ?: 3
-            return AssistantIntent.TopCategories(period ?: Period.ThisMonth, limit) to confidence
+            return AssistantIntent.TopCategories(period ?: Period.ThisMonth, limit, assumedPeriod = period == null) to confidence
         }
         if (recent && period == null) {
             val limit = RECENT_LIMIT.find(text.folded)?.groupValues?.get(1)?.toIntOrNull()
@@ -116,7 +116,7 @@ class RuleBasedIntentParser : AiProvider {
         val income = INCOME_QUERY.matches(text) && !SPEND_VERBS.matches(text)
         val type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
         val categoryName = if (income) null else category()
-        return AssistantIntent.SpendingQuery(period ?: Period.ThisMonth, type, categoryName) to confidence
+        return AssistantIntent.SpendingQuery(period ?: Period.ThisMonth, type, categoryName, assumedPeriod = period == null) to confidence
     }
 
     private fun comparePair(text: FoldedText, periods: List<PeriodMatch>): Pair<Period, Period> {

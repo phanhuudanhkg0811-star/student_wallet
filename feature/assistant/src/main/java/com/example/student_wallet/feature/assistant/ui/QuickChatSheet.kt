@@ -22,6 +22,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,14 +39,23 @@ import com.example.student_wallet.feature.assistant.AssistantHost
 import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.ui.components.MoodMascot
 
-/** The chat in a sheet over the wallet, for one quick entry or question. [onExpand] opens the same chat on the full screen. */
+/**
+ * The chat in a sheet over the wallet, for one quick entry or question. [onExpand] opens the same chat on the full screen.
+ * A [question] is sent once, as if the user had tapped a suggestion.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun QuickChatSheet(host: AssistantHost, onExpand: () -> Unit, onDismiss: () -> Unit) {
+internal fun QuickChatSheet(host: AssistantHost, question: String?, onAsked: () -> Unit, onExpand: () -> Unit, onDismiss: () -> Unit) {
     // A screen that ends with Back leads back to this chat, so the sheet only steps aside for it. Tabs are a place to stay.
     val leaveFor = { place: AppPlace -> if (place == AppPlace.BUDGET || place == AppPlace.SCANNER) onDismiss() }
     val viewModel = sharedAssistantViewModel(host)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(question) {
+        if (question != null) {
+            viewModel.onIntent(AssistantUiIntent.SuggestionClicked(question))
+            onAsked()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

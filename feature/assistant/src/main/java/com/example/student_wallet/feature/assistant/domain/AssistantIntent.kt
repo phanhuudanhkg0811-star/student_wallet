@@ -22,6 +22,7 @@ sealed interface AssistantIntent {
         val period: Period,
         val type: TransactionType = TransactionType.EXPENSE,
         val categoryName: String? = null,
+        val assumedPeriod: Boolean = false,
     ) : AssistantIntent
 
     /** "tháng này tiêu nhiều nhất vào gì". */
@@ -48,6 +49,7 @@ sealed interface AssistantIntent {
         val period: Period,
         val type: TransactionType = TransactionType.EXPENSE,
         val categoryName: String? = null,
+        val assumedPeriod: Boolean = false,
     ) : AssistantIntent
 
     /** "nhóm nào tăng nhiều nhất so với cùng kỳ". [current] is compared with the period before it. */

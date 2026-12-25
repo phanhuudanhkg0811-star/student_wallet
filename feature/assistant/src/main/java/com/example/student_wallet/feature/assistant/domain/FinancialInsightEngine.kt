@@ -6,6 +6,8 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.*
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.CategoryShare
+import com.example.student_wallet.feature.assistant.domain.answer.LocalAnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import java.time.Instant
 import java.time.LocalDate
@@ -149,14 +151,26 @@ class FinancialInsightEngine(
                 val flow = FinanceTools.flow(totals.filter { it.type == TransactionType.INCOME.name }.sumOf { it.amount },
                     totals.filter { it.type == TransactionType.EXPENSE.name }.sumOf { it.amount })
                 val label = turn.period.label()
-                if (totals.isEmpty()) return AssistantAnswer("${label.replaceFirstChar(Char::uppercaseChar)} bạn chưa có khoản thu hay chi nào.", status = ReplyStatus.NO_DATA)
-                val text = "${label.replaceFirstChar(Char::uppercaseChar)} thu ${money(flow.income)}, chi ${money(flow.expense)}: " + when {
+                val assumed = LocalAnswerEngine.assumption(turn.assumedPeriod, label)
+                if (totals.isEmpty()) return AssistantAnswer("$assumed${label.replaceFirstChar(Char::uppercaseChar)} bạn chưa có khoản thu hay chi nào.", status = ReplyStatus.NO_DATA)
+                val named = label.replaceFirstChar(Char::uppercaseChar)
+                val text = assumed + when {
+                    // "chi vượt thu" says little about a day on which nobody gets paid.
+                    flow.income == 0L -> "$named chi ${money(flow.expense)}, chưa ghi khoản thu nào."
+                    flow.expense == 0L -> "$named thu ${money(flow.income)}, chưa ghi khoản chi nào."
+                    else -> "$named thu ${money(flow.income)}, chi ${money(flow.expense)}: "
+                } + when {
+                    flow.income == 0L || flow.expense == 0L -> ""
                     flow.net > 0 -> "còn dư ${money(flow.net)}."
                     flow.net < 0 -> "chi vượt thu ${money(-flow.net)}."
                     else -> "vừa đúng bằng nhau."
                 }
-                report("Thu trừ chi $label", text, listOf(Metric("Thu", flow.income), Metric("Chi", flow.expense), Metric("Chênh lệch", flow.net)))
-                    .copy(facts = listOf(Fact("income", flow.income), Fact("expense", flow.expense), Fact("net", flow.net)))
+                val card = report("Thu trừ chi $label", text, listOf(Metric("Thu", flow.income), Metric("Chi", flow.expense), Metric("Chênh lệch", flow.net)))
+                val groups = totals.filter { turn.summary && it.type == TransactionType.EXPENSE.name && it.amount > 0 }
+                    .sortedWith(compareByDescending<CategoryTotal> { it.amount }.thenBy { it.categoryName }).take(5)
+                    .map { CategoryShare(it.categoryName, categories.find { known -> known.name == it.categoryName }?.emoji.orEmpty(), it.amount, (it.amount.toDouble() / flow.expense).toFloat()) }
+                card.copy(cards = card.cards + listOfNotNull(AnswerCard.CategoryBreakdown("Đã chi vào", groups).takeIf { groups.isNotEmpty() }),
+                    facts = listOf(Fact("income", flow.income), Fact("expense", flow.expense), Fact("net", flow.net)))
             }
             AnalysisKind.INSIGHTS -> {
                 val previous = start.minusMonths(1)
