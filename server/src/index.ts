@@ -1,9 +1,41 @@
 import os from "node:os";
+import path from "node:path";
 import { readConfig } from "./config.js";
 import { openDatabase } from "./db.js";
 import { createApp } from "./app.js";
 
+function checkEphemeralDbWarning(
+  dbPath: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  if (env.RENDER !== "true") {
+    return null;
+  }
+  const resolved = path.resolve(dbPath);
+  const onRenderDiskMount = resolved === "/var/data" || resolved.startsWith("/var/data/");
+  const isEphemeral =
+    dbPath === ":memory:" ||
+    (env.RENDER_PERSISTENT_DISK_MOUNTED !== "true" && !onRenderDiskMount);
+  if (!isEphemeral) {
+    return null;
+  }
+  return (
+    `[db] WARNING: Running on Render with DB_PATH=${dbPath} on an ephemeral container filesystem. ` +
+    `SQLite data will reset on every redeploy or free-tier spin-down. ` +
+    `Attach a Render Persistent Disk (e.g. /var/data) and set DB_PATH=/var/data/student_wallet_sync.db for durable storage.`
+  );
+}
+
 const config = readConfig();
+const ephemeralWarning = checkEphemeralDbWarning(config.dbPath);
+if (ephemeralWarning) {
+  console.warn(ephemeralWarning);
+  if (process.env.REQUIRE_PERSISTENT_DB === "true") {
+    console.error("[db] ERROR: REQUIRE_PERSISTENT_DB=true is set; refusing to start on an ephemeral disk.");
+    process.exit(1);
+  }
+}
+
 const db = openDatabase(config.dbPath);
 const app = createApp(db, config);
 

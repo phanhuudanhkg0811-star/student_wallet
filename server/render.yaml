@@ -3,15 +3,24 @@ services:
     name: student-wallet-server
     runtime: node
     rootDir: server
+    # NOTE: Render's free plan uses an ephemeral container filesystem — SQLite at
+    # ./data/student_wallet_sync.db will be wiped on every redeploy or idle spin-down.
+    # For durable persistence, upgrade to a paid plan, attach the Persistent Disk
+    # commented out below, and point DB_PATH to /var/data/student_wallet_sync.db.
     plan: free
     buildCommand: npm install && npm run build
     startCommand: npm run start:prod
+    # disk:
+    #   name: sqlite-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 22.20.0
       - key: JWT_SECRET
         generateValue: true
       - key: DB_PATH
+        # Change to /var/data/student_wallet_sync.db when a Render Persistent Disk is attached
         value: ./data/student_wallet_sync.db
       - key: SMTP_HOST
         value: smtp.gmail.com

@@ -70,5 +70,12 @@ npm test
 
 ## 5. Deploy nhanh lên Render / Docker
 
-- **Docker:** `docker build -t student-wallet-server . && docker run -p 3000:3000 student-wallet-server`
+- **Docker:** `docker build -t student-wallet-server . && docker run -p 3000:3000 -v student_wallet_data:/app/data student-wallet-server`
 - **Render:** Dùng sẵn [render.yaml](./render.yaml) (nhớ khai báo các biến môi trường `JWT_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` trong dashboard Render).
+
+### Cảnh báo lưu trữ SQLite (Ephemeral Disk)
+
+- **Render `plan: free`** dùng hệ thống tệp tạm thời (ephemeral): mọi dữ liệu SQLite lưu tại `./data/student_wallet_sync.db` sẽ bị xóa sạch sau mỗi lần redeploy hoặc spin-down khi rảnh.
+- Để lưu dữ liệu bền vững trên Render, nâng cấp lên gói trả phí hỗ trợ **Render Persistent Disk**, mount ổ đĩa tại `/var/data` (xem block `disk:` mẫu trong [render.yaml](./render.yaml)) và đặt `DB_PATH=/var/data/student_wallet_sync.db`. Nếu mount ở đường dẫn khác `/var/data`, đặt thêm `RENDER_PERSISTENT_DISK_MOUNTED=true`.
+- **Docker:** Luôn gắn volume bền vững (ví dụ `-v student_wallet_data:/app/data`) để không mất file SQLite khi tạo lại container.
+- **Fail-fast guard (tùy chọn):** Đặt `REQUIRE_PERSISTENT_DB=true` trên môi trường production để server tự dừng (`exit 1`) thay vì âm thầm chạy trên ephemeral disk khi phát hiện `RENDER=true` với `DB_PATH` chưa trỏ vào Persistent Disk.
