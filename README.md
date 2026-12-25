@@ -51,7 +51,7 @@ The project targets **30 feature slots** across five functional domains (see [do
    - Optional **Linked Online Groups** mode (`server/`): invite code/QR linking, hybrid Online/Offline members, Google OIDC + Email auth, 2-way VietQR receipt proof verification, FCM remote push, and optional Gmail receipt (offline-first Room mode remains the default).
 6. **Security, Backup & Settings (`:feature:security`)**
    - `BiometricPrompt` + 6-digit PIN hashed with `PBKDF2` and an Android Keystore AES-256-GCM key, with `30s` background auto-lock.
-   - Full database and receipt image backup/restore to AES-256 CBC encrypted `.wallet` archives verified with `SHA-256` checksums.
+   - Full database and receipt image backup/restore to AES-256-GCM encrypted `.wallet` archives (v2 streaming format, with legacy v1 CBC read-only restore compatibility) protected with `PBKDF2` and verified with `SHA-256` checksums.
    - Home screen `Glance AppWidget` (`2x2`, `4x1`, `4x2`) with translucent Quick Add dialog, plus the Financial Discipline Audit Journal (`0–100` score and GitHub-style heatmap).
    - 10-language switcher (`VI`, `EN`, `JA`, `KO`, `ZH-CN`, `TH`, `FR`, `DE`, `ES`, `PT`), multi-currency (`VND`, `USD`, `EUR`), Dark/Light theme via `DataStore`, and multi-format personal report exports (`PDF`, `.xlsx`, `CSV`).
 
@@ -70,14 +70,14 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **Language & UI** | 100% Kotlin (`2.2.10`), Jetpack Compose (`BOM 2026.02.01`), Material Design 3, `Lottie Compose`, `Coil` |
 | **Build Toolchain** | Android Gradle Plugin `9.4.1` (Built-in Kotlin), Gradle `9.6.0`, JDK `25` Daemon Toolchain, Version Catalog (`libs.versions.toml`) |
 | **Android SDK Targets** | `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, Java `11` bytecode compatibility |
-| **Local Persistence** | Room Persistence Library (`AppDatabase` v3, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
+| **Local Persistence** | Room Persistence Library (`AppDatabase` v4, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
 | **Background & Widgets** | `WorkManager` (`PeriodicWorkRequest`), `androidx.glance` AppWidget |
 | **Computer Vision** | `CameraX`, Google `ML Kit Text Recognition v2` (On-device OCR), `ML Kit Barcode Scanning` |
 | **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
 | **Charting & Export** | Compose `Canvas` charts, Android `Canvas` multi-section PDF Generator, CSV / Excel (`.xlsx`) exporters |
 | **Localization (i18n)** | 10 display languages (`AppLanguage` + `AppLocaleManager` + `values-{de,en,es,fr,ja,ko,pt,th,zh-rCN}/`) |
 | **Optional Group Sync** | Self-hosted Node.js `>=22.5` + Express 5 + `node:sqlite` (`server/`), Google OIDC, FCM remote push |
-| **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256 CBC`, `SHA-256` integrity checks |
+| **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256-GCM` (v2 backup, legacy v1 CBC read-only restore), `SHA-256` integrity checks |
 | **CI/CD** | GitHub Actions (`testDebugUnitTest`, `assembleDebug`, APK artifact upload) |
 
 ---
@@ -101,7 +101,7 @@ student_wallet/
 ├── app/                            # Application entry point & root 5-tab navigation shell
 ├── core/                           # Single shared module across all features
 │   └── src/main/java/com/example/student_wallet/core/
-│       ├── data/                   # Room DB v3, DAOs, repositories, DataStore, export writers
+│       ├── data/                   # Room DB v4, DAOs, repositories, DataStore, export writers
 │       ├── domain/                 # Shared domain models, repository interfaces, QR/export logic
 │       └── ui/                     # Material 3 theme, colors, typography & shared UI
 ├── feature/                        # 6 isolated feature modules
