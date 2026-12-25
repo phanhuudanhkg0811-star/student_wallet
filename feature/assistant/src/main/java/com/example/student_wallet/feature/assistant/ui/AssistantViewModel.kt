@@ -13,6 +13,7 @@ import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngin
 import com.example.student_wallet.feature.assistant.domain.Turn
 import com.example.student_wallet.feature.assistant.domain.ContextHint
 import com.example.student_wallet.feature.assistant.domain.GuidedRequest
+import com.example.student_wallet.feature.assistant.domain.comparedRanges
 import com.example.student_wallet.feature.assistant.domain.toDateRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -1107,8 +1108,8 @@ class AssistantViewModel(
     private suspend fun openSaved(ids: List<Long>): AssistantAnswer {
         val shown = localState.value.messages.flatMap { it.cards }.flatMap { card -> when (card) { is AnswerCard.DraftTransaction -> listOf(card.draft); is AnswerCard.TransactionList -> card.items; else -> emptyList() } }.associateBy { it.id }
         // After a restore the same id can be someone else's entry. An edited one still shares its price, note or time.
-        val rows = transactionRepository.observeTransactions().first().filter { row ->
-            row.id in ids && !row.isDeleted && shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
+        val rows = (ledger?.findActiveByIds(ids) ?: transactionRepository.observeTransactions().first().filter { it.id in ids && !it.isDeleted }).filter { row ->
+            shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
         }
         val message = localState.value.messages.lastOrNull { m -> m.cards.any { it is AnswerCard.DraftTransaction && it.draft.id in ids || it is AnswerCard.TransactionList && it.items.any { row -> row.id in ids } } }
         return when {
@@ -1139,6 +1140,24 @@ class AssistantViewModel(
         val transactions = when {
             !needsData || intent is AssistantIntent.AddTransaction -> emptyList()
             ledger != null && period != null -> period.toDateRange(now, zoneId).let { ledger.between(it.startInclusive, it.endExclusive) }
+            ledger != null && intent is AssistantIntent.ComparePeriods -> {
+                val pairs = listOf(Period.ThisMonth to Period.LastMonth, Period.ThisWeek to Period.LastWeek)
+                val aligned = (intent.current to intent.previous).takeIf { it in pairs }
+                    ?.let { comparedRanges(intent.current, now, zoneId, intent.throughDay, intent.wholePrevious) }
+                val curRange = aligned?.current ?: intent.current.toDateRange(now, zoneId)
+                val prevRange = aligned?.previous ?: intent.previous.toDateRange(now, zoneId)
+                (ledger.between(curRange.startInclusive, curRange.endExclusive) +
+                    ledger.between(prevRange.startInclusive, prevRange.endExclusive))
+                    .distinctBy { it.id }
+            }
+            ledger != null && intent is AssistantIntent.TopChange -> {
+                val ranges = comparedRanges(intent.current, now, zoneId, intent.throughDay)
+                (ledger.between(ranges.current.startInclusive, ranges.current.endExclusive) +
+                    ledger.between(ranges.previous.startInclusive, ranges.previous.endExclusive))
+                    .distinctBy { it.id }
+            }
+            ledger != null && intent is AssistantIntent.RecentTransactions ->
+                ledger.recentActive(intent.limit.coerceIn(1, 50)) ?: transactionRepository.observeTransactions().first()
             else -> transactionRepository.observeTransactions().first()
         }
         val currency = if (needsData) settingsRepository.observeSettings().first().currency else uiState.value.currency
@@ -1271,8 +1290,13 @@ class AssistantViewModel(
         }
         viewModelScope.launch {
             try {
-                val stored = transactionRepository.observeTransactions().first()
-                    .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                val found = ledger?.findActiveByIds(listOf(transaction.id))
+                val stored = if (found != null) {
+                    found.firstOrNull()
+                } else {
+                    transactionRepository.observeTransactions().first()
+                        .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                }
                 if (stored == null) {
                     _effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
                 } else if (localState.value.draft == null) {

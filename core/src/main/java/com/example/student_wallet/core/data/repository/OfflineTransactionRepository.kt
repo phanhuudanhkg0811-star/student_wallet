@@ -31,6 +31,16 @@ class OfflineTransactionRepository(
 
     override suspend fun balanceBefore(endExclusive: Long) = transactionDao.balanceBefore(endExclusive)
 
+    override suspend fun findActiveByIds(ids: List<Long>): List<Transaction> {
+        if (ids.isEmpty()) return emptyList()
+        return ids.distinct().chunked(900).flatMap { chunk ->
+            transactionDao.findActiveByIds(chunk).map { it.toDomain() }
+        }
+    }
+
+    override suspend fun recentActive(limit: Int): List<Transaction> =
+        if (limit <= 0) emptyList() else transactionDao.recentActive(limit).map { it.toDomain() }
+
     override suspend fun linkedIds(path: String) = transactionDao.receiptIds(path)
 
     override suspend fun detach(path: String) = transactionDao.detachReceipt(path)
