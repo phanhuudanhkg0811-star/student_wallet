@@ -29,6 +29,7 @@ import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.data.rules.Words
 import com.example.student_wallet.feature.assistant.AppDestination
@@ -261,7 +262,7 @@ class AssistantViewModel(
                 }
             }
             is AssistantUiIntent.UpdateDraftCategory -> updateDraft { it.copy(categoryId = intent.categoryId, error = null) }
-            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.take(MAX_NOTE_LENGTH)) }
+            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.takeSafeChars(MAX_NOTE_LENGTH)) }
             is AssistantUiIntent.UpdateDraftPaymentMethod -> updateDraft { it.copy(paymentMethod = intent.method) }
             AssistantUiIntent.ConfirmDraft -> confirmDraft()
             AssistantUiIntent.DismissDraft -> localState.update {
@@ -1305,7 +1306,7 @@ class AssistantViewModel(
             categoryId = category?.id ?: 0,
             categoryName = category?.name.orEmpty(),
             categoryEmoji = category?.emoji.orEmpty(),
-            note = note.take(MAX_NOTE_LENGTH),
+            note = note.takeSafeChars(MAX_NOTE_LENGTH),
             paymentMethod = PaymentMethod.CASH,
             timestampEpochMillis = clock(),
         )
