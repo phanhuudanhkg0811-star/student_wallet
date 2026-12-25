@@ -129,6 +129,7 @@ internal class GeminiIntentProvider(
         val written = CloudReplyCheck.read(reply.json) ?: return LedgerOutcome.Unavailable(UnavailableReason.INVALID_REPLY)
         return when (written.opt("intent")) {
             ANSWER -> (written.opt("text") as? String)?.takeIf(String::isNotBlank)?.let(LedgerOutcome::Written) ?: LedgerOutcome.Unavailable(UnavailableReason.INVALID_REPLY)
+            OTHER -> LedgerOutcome.OffTopic
             NO_DATA -> LedgerOutcome.NotInLedger((written.opt("text") as? String).orEmpty())
             else -> LedgerOutcome.Unavailable(UnavailableReason.INVALID_REPLY)
         }
@@ -239,6 +240,7 @@ internal class GeminiIntentProvider(
 
         private const val ANSWER = "ANSWER"
         private const val NO_DATA = "NO_DATA"
+        private const val OTHER = "OTHER"
 
         /** For a question that goes with the totals of the ledger. The same for everyone, like [INSTRUCTION]. */
         internal val LEDGER_INSTRUCTION = """
@@ -260,7 +262,7 @@ internal class GeminiIntentProvider(
         """.trimIndent()
 
         private val ledgerSchema: Schema by lazy {
-            Schema.obj(mapOf("intent" to Schema.enumeration(listOf(ANSWER, NO_DATA, "OTHER")), "text" to Schema.string(description = "At most 60 words.")))
+            Schema.obj(mapOf("intent" to Schema.enumeration(listOf(ANSWER, NO_DATA, OTHER)), "text" to Schema.string(description = "At most 60 words.")))
         }
 
         private val TOOLS = AdviceTool.entries.map { it.name }

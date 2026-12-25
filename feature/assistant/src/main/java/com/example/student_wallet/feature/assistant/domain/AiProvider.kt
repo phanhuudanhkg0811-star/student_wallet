@@ -102,5 +102,8 @@ internal sealed interface LedgerOutcome {
 
     /** The totals do not hold what was asked. [text] is what Gemini said about it, as unchecked as [Written.text]. */
     data class NotInLedger(val text: String) : LedgerOutcome
+
+    /** Gemini read the question and found that it is not about the user's money. Nothing went wrong. */
+    data object OffTopic : LedgerOutcome
     data class Unavailable(val reason: UnavailableReason, val needsConsent: Boolean = false) : LedgerOutcome
 }

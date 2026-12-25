@@ -1048,6 +1048,8 @@ class AssistantViewModel(
                 }
                 is LedgerOutcome.NotInLedger -> appendAssistant(AssistantAnswer(LedgerReply.read(outcome.text, brief, asked, money)?.text ?: "Số tổng hợp của sổ không có phần này. Bạn mở tab Giao dịch để xem từng khoản nhé.", status = ReplyStatus.NO_DATA),
                     RouteResult(AssistantIntent.Unknown(asked), IntentSource.CLOUD_AND_LEDGER, cloudUsed = true), "Gemini chỉ được xem tổng thu, tổng chi, từng nhóm và ngân sách. Câu này vẫn được tính một lượt.")
+                LedgerOutcome.OffTopic -> appendAssistant(AssistantAnswer("Câu này không hỏi về thu chi nên mình không trả lời từ sổ được. Bạn thử hỏi về tiền thu, tiền chi hoặc ngân sách nhé.", status = ReplyStatus.NOT_SUPPORTED),
+                    RouteResult(AssistantIntent.Unknown(asked), IntentSource.CLOUD_AND_LEDGER, cloudUsed = true), "Gemini đã đọc câu hỏi và thấy không liên quan tới thu chi. Câu này vẫn được tính một lượt.")
                 is LedgerOutcome.Unavailable -> RouteResult(AssistantIntent.Unknown(asked), IntentSource.ON_DEVICE, cloudFallbackReason = outcome.reason).let { result ->
                     fail(cloudProblem(result)?.text ?: "Chưa hỏi được Gemini. Bạn xem câu trả lời trên máy ở trên nhé.", routingDetail(result))
                 }

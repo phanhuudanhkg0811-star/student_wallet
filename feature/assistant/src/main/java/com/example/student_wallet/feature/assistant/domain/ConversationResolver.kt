@@ -214,7 +214,8 @@ internal object ConversationResolver {
             return Turn.Question("Mình mới xếp hạng được khoản chi từ cao xuống. Bạn muốn xem nhóm nào chi nhiều nhất không?", ctx,
                 listOf("Nhóm chi nhiều nhất $label", "Giao dịch lớn nhất $label"))
         }
-        if (frame.onlyPeriod || frame.noOperation && !frame.yesOrNo && frame.period != null || (frame.onlyPeriodAndGroup || frame.onlyNamesGroups && (frame.period != null || frame.periodBefore)) && (subject.lastQuery is TopCategories || subject.lastQuery is TopTransactions)) follow(frame, subject)?.let { return it }
+        // Only a period goes on about the last figure. "Nay lễ gì" names a day as well, but asks something else.
+        if (frame.onlyPeriod || (frame.onlyPeriodAndGroup || frame.onlyNamesGroups && (frame.period != null || frame.periodBefore)) && (subject.lastQuery is TopCategories || subject.lastQuery is TopTransactions)) follow(frame, subject)?.let { return it }
         if (frame.vague && !frame.advice && !frame.why && !frame.comparison && !frame.highest && !frame.lowest && !frame.budget && !frame.net && !frame.future && !frame.recent &&
             !frame.spending && !frame.income && frame.expenseCategory == null && !frame.hypothetical) {
             val label = (frame.period ?: Period.ThisMonth).label()

@@ -93,7 +93,7 @@ internal object NamedDays {
         }
     }
 
-    private fun weekday(date: LocalDate) = if (date.dayOfWeek == DayOfWeek.SUNDAY) "chủ nhật" else "thứ ${NAMES[date.dayOfWeek.value - 1]}"
+    fun weekday(date: LocalDate) = if (date.dayOfWeek == DayOfWeek.SUNDAY) "chủ nhật" else "thứ ${NAMES[date.dayOfWeek.value - 1]}"
 
     private const val MAX_DAYS = 366
     private val NAMES = listOf("hai", "ba", "tư", "năm", "sáu", "bảy")

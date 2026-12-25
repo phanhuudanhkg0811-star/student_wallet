@@ -251,10 +251,6 @@ internal class SemanticFrame(
     /** "so ra tháng trước thì mục nào": names groups but not what about them, so an earlier ranking still applies. */
     val onlyNamesGroups = !hasAmount && namesGroups && !highest && !lowest && !spending && !income && !comparison && !future && !why && !advice && !budget && !planning && !hypothetical && expenseCategory == null && unexplained.size <= 1
 
-    /** No sign of what to compute; with a period and an earlier question it can only be a follow-up. */
-    val noOperation = !hasAmount && !spending && !income && category == null && target == RankTarget.NONE && !comparison && !future && !balance && !budget && !net && !counting && !why && !advice &&
-        !highest && !lowest && !planning && !recent && !hypothetical && !vague && unexplained.size <= 1
-
     /** A category the user believes went down ("ăn uống giảm rồi mà..."), looked for right next to the claim. */
     val claimedDrop: String? = BELIEVED_DROP.hits(words).takeIf { has(BUT) }.orEmpty().firstNotNullOfOrNull { hit ->
         listOf(words.subList((hit.first - 4).coerceAtLeast(0), hit.first), words.subList(hit.last + 1, (hit.last + 5).coerceAtMost(words.size)))

@@ -15,6 +15,15 @@ object LocalAssistantHelp {
         val question = folded.trimEnd('.', ',', '?', '!', '…', ' ')
         if (greeting.matches(question)) return "Chào bạn! Bạn có thể thử hỏi “Hôm nay mình tiêu bao nhiêu?”"
         if (thanks.matches(question)) return "Không có gì! Khi cần xem lại chi tiêu, cứ hỏi mình nhé."
+        if (nowEpochMillis != null) whatDay.matchEntire(question)?.let { asked ->
+            val today = java.time.Instant.ofEpochMilli(nowEpochMillis).atZone(zoneId).toLocalDate()
+            val (day, name) = when (asked.groupValues[1]) {
+                "hom qua" -> today.minusDays(1) to "Hôm qua"
+                "ngay mai", "mai" -> today.plusDays(1) to "Ngày mai"
+                else -> today to "Hôm nay"
+            }
+            return "$name là ${NamedDays.weekday(day)}, ngày ${day.dayOfMonth}/${day.monthValue}/${day.year}."
+        }
         if (farewell.matches(question)) return "Hẹn gặp lại bạn nhé!"
 
         val request = question.replaceFirst(greetingPrefix, "")
@@ -57,6 +66,8 @@ object LocalAssistantHelp {
     private val greeting = Regex("""(?:xin chao|chao|hello|hi|hey|alo)(?: (?:ban|tro ly|nha|nhe|a|oi))*""")
     private val thanks = Regex("""(?:cam on|thanks|thank you|thank kiu)(?: (?:ban|nhieu|lam|nha|nhe|a|tro ly))*""")
     private val farewell = Regex("""(?:tam biet|hen gap lai|bye|bye bye|goodbye)(?: (?:ban|nha|nhe|a|tro ly))*""")
+    /** "nay ngày mấy" asks for the date, not for what was spent today. */
+    private val whatDay = Regex("""(?:(?:cho (?:minh |toi |tui )?hoi |the |vay )?(hom nay|bua nay|hnay|nay|hom qua|ngay mai|mai)(?: la)? (?:ngay|thu)(?: (?:may|gi|bao nhieu|nao))|(?:ngay|thu) may(?: (?:roi|hom nay|nay))+)(?: (?:roi|vay|the|ta|nhi|a|ha|ban|nha|nhe))*""")
     private val greetingPrefix = Regex("""^(?:xin chao|chao|hello|hi|hey|alo)(?: (?:ban|tro ly|a|oi))*\s*[,!.:]+\s*""")
 
     private val localAnalysis = Regex("""\b(?:thu tru chi|thu chi chenh lech|du bao|du song|den cuoi thang|lap ke hoach|lap ngan sach|phan bo)\b""")

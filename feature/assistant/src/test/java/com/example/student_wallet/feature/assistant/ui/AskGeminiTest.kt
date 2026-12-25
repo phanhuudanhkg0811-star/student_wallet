@@ -150,6 +150,28 @@ class AskGeminiTest {
         assertFalse(reply.text, "905.000" in reply.text)
     }
 
+    /** "Tạm thời không khả dụng" was shown although Gemini had answered. */
+    @Test fun aQuestionAboutSomethingElseIsNoFailure() = chat { chat ->
+        chat.say("tổng kết ví nay")
+        chat.written("Không liên quan", intent = "OTHER")
+        val reply = chat.ask()
+        assertEquals(ReplyStatus.NOT_SUPPORTED, reply.status)
+        assertTrue(reply.text, "không hỏi về thu chi" in reply.text && "khả dụng" !in reply.text)
+    }
+
+    @Test fun askingForTheDateIsNotAskingForMoney() = chat { chat ->
+        chat.say("hôm nay ăn uống hết bao nhiêu")
+        for (text in listOf("nay ngày mấy", "hôm nay là thứ mấy", "nay thu may", "Hôm nay ngày bao nhiêu vậy?", "thứ mấy rồi")) {
+            val reply = chat.say(text)
+            assertEquals(text, "Hôm nay là thứ bảy, ngày 28/11/2026.", reply.text)
+            assertNull(text, reply.question)
+        }
+        assertEquals("Hôm qua là thứ sáu, ngày 27/11/2026.", chat.say("hôm qua ngày mấy").text)
+        for (text in listOf("nay lễ gì", "nay vui ghê", "nay ai trực")) chat.say(text).let { assertFalse("$text: ${it.text} ${it.trace}", "đã chi" in it.text) }
+        assertTrue(chat.say("nay thì sao").text.startsWith("Hôm nay bạn đã chi"))
+        assertTrue(chat.say("hôm nay tiêu mấy đồng").text.startsWith("Hôm nay bạn đã chi 55.000 đ"))
+    }
+
     @Test fun whatTheTotalsDoNotHoldIsSaid() = chat { chat ->
         chat.say("hôm nay mua gì ở quán nào")
         if (chat.last.question == null) chat.say("hôm nay mua gì")
