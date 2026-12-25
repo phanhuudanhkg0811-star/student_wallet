@@ -83,23 +83,25 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 1. Quét mã VietQR như trên và chọn **Ngân hàng giả lập** ở cuối danh sách. Màn giả lập có sẵn các tình huống: SePay báo tiền ra, chỉ có thông báo, sai số tiền, hai giao dịch, mất mạng và hủy. Kết nối SePay cho F22 không ảnh hưởng tới lựa chọn này.
 2. Ví chỉ thêm một khoản chi sau khi bạn bấm **Ghi khoản chi này**. Mở lại ứng dụng không được thêm khoản nào.
 3. Với hai giao dịch cùng mã, app phải báo **Cần bạn kiểm tra** và không ghi. Với tình huống mất mạng, khoản chờ vẫn còn.
-4. Để thử máy chủ thật trên máy tính, ghép nối ở **Thu tiền bằng QR → Kết nối SePay** với tài khoản MB Bank, chọn MB Bank rồi bấm **Tự nhập, không dùng VietQR.io**. Gửi webhook tiền ra mẫu có đúng mã SX rồi bấm **Kiểm tra lại**.
+4. Để thử máy chủ thật trên máy tính, ghép nối ở **Thu tiền bằng QR → ⋮ → Kết nối SePay** với tài khoản MB Bank, chọn MB Bank rồi bấm **Tự nhập, không dùng VietQR.io**. Gửi webhook tiền ra mẫu có đúng mã SX rồi bấm **Kiểm tra lại**.
 
 ### F22 · Thu tiền bằng QR
 
 Xem thêm [hướng dẫn thiết lập, kiểm tra thông báo và kiểm soát chi phí](f22-setup.md). Không chuyển tiền đến tài khoản mẫu.
 
 1. Từ trung tâm Scanner, chọn **Thu tiền bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
-2. Bấm **Tạo yêu cầu thu tiền**, nhập Minh Anh, `120000`, nội dung **Chia tiền ăn tối**. Thử chọn **100k**, nhập lại 120000 rồi bấm **Tạo mã VietQR**. Kiểm tra mã SW đứng đầu nội dung, lưu ảnh QR và đọc lại bằng Scanner. Số tiền và nội dung phải trùng. Không xác nhận chuyển tiền.
-3. Mở yêu cầu trong **Chờ nhận**, bấm QR để phóng to rồi chạm để đóng. Tổng chờ nhận phải tăng 120.000 đ so với trước khi tạo.
-4. Chọn **Đánh dấu đã nhận tiền** rồi **Hủy**. Kiểm tra yêu cầu vẫn chờ nhận và số dư Ví chưa đổi. Mở lại, giữ **Ghi vào Ví** và bấm **Xác nhận** liên tiếp. Đính kèm ảnh **02**.
-5. Kiểm tra tổng chờ nhận giảm 120.000 đ. Ví và tổng thu tăng đúng 120.000 đ với một khoản **Thu hồi nợ** bằng chuyển khoản. Mở lại ứng dụng, vào **Đã nhận → Xem giao dịch** để kiểm tra số tiền và ghi chú.
-6. Chọn **Hoàn tác xác nhận → Hủy** rồi thử lại với **Hoàn tác**. Chỉ giao dịch liên kết được xóa. Số dư và tổng thu về như cũ, yêu cầu trở lại **Chờ nhận** và vẫn còn biên lai.
-7. Xác nhận lại, bỏ chọn **Ghi vào Ví**. Kiểm tra yêu cầu đã nhận, Ví không đổi và không có nút xem giao dịch. Mở menu **⋮**, đổi ảnh, gỡ ảnh rồi đính kèm lại ảnh **02**. Thử xóa yêu cầu và bấm **Hủy**.
-8. Với yêu cầu mẫu khác đã ghi vào Ví, sửa giao dịch trong Ví. Kiểm tra F22 hiển thị dữ liệu mới và chặn hoàn tác để tránh xóa nhầm. Xóa yêu cầu mẫu này và kiểm tra giao dịch vẫn còn trong Ví.
-9. Tạo yêu cầu 1.000.000.000 đ. Kiểm tra **Ghi vào Ví** bị vô hiệu hóa kèm lý do vượt giới hạn, vẫn có thể xác nhận đã nhận.
-10. Thử nhập 13 chữ số ở ô tiền và 20 ký tự ở ô tài khoản. Bấm nút tạo hoặc lưu, kiểm tra có báo lỗi và đầu vào không bị cắt. Bấm quay lại rồi **Tiếp tục sửa**, kiểm tra dữ liệu còn nguyên. Sau đó chọn **Bỏ bản nháp**.
-11. Khi xác nhận một khoản, dấu tick phải tự vẽ đúng một lần sau khi lưu. Mở lại khoản đó, tick hiện sẵn và không chạy lại. Khi tắt hiệu ứng động trong Android, tick hiện ngay.
+2. **Chia tiền cho nhóm:** bấm **Đòi tiền**, giữ **Chia đều một khoản**, nhập tổng `480000`, tiền gì **Lẩu tối**, thu của `An, Bình, Chi`. Mục **Sẽ thu** phải ghi mỗi người 120.000 đ và mình tự trả 120.000 đ. Tắt **Tính cả phần của mình**, mỗi người phải thành 160.000 đ. Bật lại rồi bấm **Tạo 3 mã QR**.
+3. Thử tổng `500000` cho ba người, không tính mình. Mỗi người 166.000 đ, phần lẻ 2.000 đ mình chịu. Chọn **Mỗi người một mức** để đòi đúng một số tiền từ từng người.
+4. **Gửi mã:** ở **Gửi cho từng người**, bấm **Gửi mã** của An. Kiểm tra thẻ có số tiền, lý do, tài khoản và mã SW. Sửa thử lời nhắn. Zalo và Messenger chỉ hiện khi đã cài. Bấm một ứng dụng, chọn người nhận trong ứng dụng đó. Nếu không thấy lời nhắn thì dán vào, vì app đã sao chép sẵn. **Khác** mở bảng chia sẻ của Android. **Tin nhắn** chỉ gửi chữ.
+5. Quay lại app. An phải hiện **Đã mở Zalo hôm nay**, không phải đã gửi, vì app không biết bạn có bấm gửi hay không.
+6. Bấm **Lưu ảnh QR**, dùng F16 đọc lại ảnh trong **Ảnh → Student Wallet**. Số tiền và nội dung phải trùng. **Cho quét tại chỗ** mở mã lớn.
+7. **Nhắc:** với khoản đã gửi hoặc từ hôm trước, bấm **Nhắc**, đổi giọng **Nhẹ nhàng**, **Vui vui**, **Ngắn gọn**. Khoản để qua ngày phải ghi số ngày đã chờ.
+8. **Đã nhận một chạm:** bấm **Đã nhận** của An. Tổng còn phải thu giảm 120.000 đ, Ví có đúng một khoản **Thu hồi nợ**. Bấm **Hoàn tác** trên thông báo, mọi thứ về như cũ. Bấm liên tiếp cũng chỉ ghi một khoản.
+9. Mở chi tiết một khoản, menu **⋮** có **Đã nhận, không ghi vào Ví**, sao chép thông tin, biên lai và xóa. Sau khi nhận, sửa giao dịch trong Ví rồi kiểm tra F22 chặn hoàn tác để tránh xóa nhầm.
+10. Khi SePay hoặc thông báo ngân hàng lệch số tiền, danh sách hiện **Kiểm tra** thay cho **Đã nhận**. App mở chi tiết và bắt xác nhận riêng.
+11. **Mã của tôi:** mở là có mã không kèm số tiền. Chọn **50k**, bấm **Đã nhận, ghi vào Ví**, kiểm tra Ví tăng 50.000 đ. Hoàn tác phải xóa cả khoản này.
+12. Menu **⋮** ở màn chính có tài khoản nhận tiền, **Tự nhận ra tiền vào** và **Kết nối SePay** (chỉ bản thử).
+13. Gõ thật nhanh hoặc dán `An, Bình, Chi`, tên không được mất chữ. Nhập số tiền 13 chữ số, app phải báo lỗi. Bấm quay lại rồi **Tiếp tục sửa**, dữ liệu còn nguyên.
 
 ### F18 · Ảnh và biên lai
 

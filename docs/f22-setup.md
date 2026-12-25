@@ -5,16 +5,16 @@
 ## 1. Thử trên ví mẫu
 
 1. Vào Scanner → **Thu tiền bằng QR** → **Thiết lập tài khoản nhận tiền**. Chỉ trên ví thử, chọn Vietcombank, nhập DEMO0000 và TAI KHOAN MAU. Không chuyển tiền tới mã mẫu.
-2. Chọn **Tạo yêu cầu thu tiền**, nhập An, bấm **100k**, ghi “Chia tiền ăn tối”. Bật **Ghi vào Ví** nếu muốn tạo khoản thu sau khi xác nhận. Bấm **Tạo mã VietQR**.
+2. Chọn **Đòi tiền → Mỗi người một mức**, nhập `100000`, tiền gì “Chia tiền ăn tối”, thu của An. Bấm **Tạo mã QR**. Muốn chia một hóa đơn cho nhiều người thì giữ **Chia đều một khoản**, mỗi người có một mã riêng.
 3. Kiểm tra số tiền, tên chủ tài khoản và nội dung bắt đầu bằng SW cùng tám ký tự. Nội dung QR tối đa 25 ký tự, còn ghi chú gốc được giữ trong Ví. Yêu cầu cũ vẫn dùng mã QR cũ và xác nhận thủ công.
-4. Chạm QR để phóng to. Bấm **Lưu ảnh QR** và chọn nơi lưu. Dùng F16 đọc lại ảnh, kiểm tra số tiền cùng mã rồi thoát. Khi chia sẻ, chỉ gửi cho người cần trả. QR chứa số tài khoản đầy đủ dù giao diện che số.
-5. Chọn **Đánh dấu đã nhận tiền** rồi **Hủy**. Số dư không đổi. Trên ví thử, xác nhận và kiểm tra chỉ có một khoản thu. Thử **Hoàn tác xác nhận**. Tạo yêu cầu khác, tắt **Ghi vào Ví** từ đầu rồi mở lại, kiểm tra lựa chọn được giữ và xác nhận không tăng số dư.
+4. Chạm thẻ QR để phóng to. Bấm **Lưu ảnh QR**, dùng F16 đọc lại ảnh, kiểm tra số tiền cùng mã rồi thoát. Khi gửi, chỉ gửi cho người cần trả vì ảnh và lời nhắn có số tài khoản đầy đủ.
+5. Trên ví thử, bấm **Đã nhận, ghi vào Ví** và kiểm tra chỉ có một khoản thu. Bấm **Hoàn tác**. Với khoản không muốn ghi sổ, mở menu **⋮** và chọn **Đã nhận, không ghi vào Ví**.
 6. Với tiền thật, chỉ xác nhận sau khi kiểm tra lịch sử tài khoản nhận trong ứng dụng ngân hàng. Hình chụp, thông báo và QR không chứng minh tiền đã vào.
 
 ## 2. Bật đối chiếu trên điện thoại nhận tiền (tùy chọn)
 
 1. Bật thông báo biến động số dư trong ứng dụng ngân hàng nếu đã có dịch vụ miễn phí. Không đăng ký SMS hoặc gói ngân hàng tính phí để thử tính năng này.
-2. Trong **Thu tiền bằng QR**, chạm **Thiết lập đối chiếu thông báo ngân hàng** → **Mở cài đặt**. Hoặc vào **Ngân sách → Nhận diện → Quản lý quyền đọc thông báo**. Đọc cảnh báo của Android trước khi cấp quyền cho Student Wallet. Đây là quyền rộng của hệ điều hành. Có thể thu hồi tại cùng màn hình.
+2. Trong **Thu tiền bằng QR**, mở menu **⋮ → Tự nhận ra tiền vào → Mở cài đặt**. Hoặc vào **Ngân sách → Nhận diện → Quản lý quyền đọc thông báo**. Đọc cảnh báo của Android trước khi cấp quyền cho Student Wallet. Đây là quyền rộng của hệ điều hành. Có thể thu hồi tại cùng màn hình.
 3. Vào **Ngân sách → Nhận diện**. Tìm và chỉ bật đúng ứng dụng ngân hàng nhận tiền. Đừng chọn ứng dụng bất kỳ để làm nguồn đối chiếu. Nếu Android chặn quyền, tiếp tục dùng xác nhận thủ công.
 4. Khi có giao dịch tiền vào, giữ nguyên mã SW ở lời nhắn. Chỉ gợi ý nếu nguồn được chọn, có hướng tiền vào rõ ràng, có một mã hoàn chỉnh và thời điểm đăng thông báo từ lúc tạo yêu cầu. App không xác minh chủ tài khoản bằng thông báo.
 5. Mở lại **Thu tiền bằng QR** và xử lý theo bảng. Không tạo thêm khoản thu riêng trong Ngân sách cho cùng giao dịch.
@@ -55,7 +55,7 @@ Bộ kiểm thử BankNotificationParserTest và BankInboxQrTest dùng nguồn g
 
 Cần máy chủ F22 đang chạy. Tài khoản nhận trong app phải trùng ngân hàng và số tài khoản cấu hình trên máy chủ.
 
-1. Vào **Thu tiền bằng QR → Kết nối SePay (bản thử)**. Nhập địa chỉ máy chủ và mã kết nối (`CLIENT_TOKEN`), bấm **Kết nối**. Máy chủ trên máy tính dùng `http://10.0.2.2:8787` từ máy ảo. Mọi địa chỉ khác phải là HTTPS.
+1. Vào **Thu tiền bằng QR → ⋮ → Kết nối SePay**. Nhập địa chỉ máy chủ và mã kết nối (`CLIENT_TOKEN`), bấm **Kết nối**. Máy chủ trên máy tính dùng `http://10.0.2.2:8787` từ máy ảo. Mọi địa chỉ khác phải là HTTPS.
 2. Tạo hoặc mở một khoản chờ nhận. App hỏi máy chủ ngay, rồi sau 5, 10, 20, 40 và 60 giây. App dừng khi có kết quả, khi đóng màn hình, khi vào nền hoặc sau ba phút. Bấm **Kiểm tra lại** để hỏi tiếp.
 3. Khi có kết quả, đối chiếu tại ngân hàng rồi mới xác nhận. App hỏi lại máy chủ ngay trước khi ghi. Nếu kết quả đã đổi, app không ghi và yêu cầu xem lại.
 
