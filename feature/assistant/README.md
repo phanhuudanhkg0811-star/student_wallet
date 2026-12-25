@@ -59,13 +59,25 @@ What the check cannot see is a wrong reading of the question itself. The figures
 card, and the chat carries a line that the assistant can be wrong. When Gemini fails, the device reply above still stands.
 
 A day is read by `NamedDays` ("thứ hai", "ngày 25", "cuối tuần rồi") or `VietnameseDateParser`. A named day that cannot be read never
-falls back to the month, and a reply says so when it had to choose the period itself.
+falls back to the month, and a reply says so when it had to choose the period itself. `EntryDay` puts an entry on the day it names
+("ngày 17 đóng tiền trọ 2tr"); a day still to come stays a plan. A reply that names the Group or Transactions tab gets a button to it.
 
 ## Screens and the app around it
 
 `AssistantLauncher` is the robot over the wallet. It greets once when the user comes back, gives one tip when the budget is opened, and
 then rests. A tap opens `QuickChatSheet`; "Mở rộng" goes to `AssistantScreen`. Both show the same activity-scoped `AssistantViewModel`
 through `ChatPane`, so there is one chat, one set of drafts and one input. `AssistantMood` maps the state of the chat to what the robot shows.
+
+`AssistantViewModel` takes what the user does, reads the sentence and hands it on. The work is done by:
+
+| Class | Does |
+|---|---|
+| `ChatSession` | messages, memory of the conversation, the one place where a reply is added |
+| `TurnReplies` | carries out what a sentence means and words the reply |
+| `DraftActions`, `DraftEditor` | buttons on a draft, the sheet for one entry, and every write to the ledger |
+| `AdviceReplies` | open questions, with or without Gemini |
+| `LedgerQuestion` | "Hỏi Gemini" under a reply |
+| `GeminiUsage`, `CloudTexts` | consent, questions left today, and what is said when Gemini did not answer |
 
 `AssistantHost` is how `:app` connects other features: the places that can be opened, a callback to open one, and the safe-to-spend figure
 of the budget feature. Everything is optional. For a place nobody connected, the assistant describes the way and shows no button. An order
