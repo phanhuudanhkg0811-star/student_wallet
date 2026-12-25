@@ -319,7 +319,7 @@ class BankPaymentsTest {
 
     @Test
     fun `unpairing the server stops new codes from being tracked`() = runTest {
-        evidence.state.value = EvidenceState(available = true)
+        evidence.state.value = EvidenceState(notices = true)
         val id = started()
         assertFalse(session(id).registered)
         assertTrue(evidence.registered.isEmpty())

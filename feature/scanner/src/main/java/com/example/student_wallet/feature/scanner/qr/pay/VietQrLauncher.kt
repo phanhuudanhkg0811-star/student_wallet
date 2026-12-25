@@ -40,6 +40,8 @@ internal class VietQrLauncher(
     private val now: () -> Long,
     /** Returns false when no app can show the address. */
     private val browse: (String) -> Boolean,
+    /** Puts the account number on the clipboard for banks that cannot be filled in. */
+    private val copy: (String) -> Unit = {},
 ) : BankLauncher {
     private val recent = ArrayDeque<Long>()
 
@@ -53,7 +55,9 @@ internal class VietQrLauncher(
         val kind = kind(session, bank)
         if (kind == LaunchKind.MANUAL || !takeTurn()) return LaunchKind.MANUAL
         val link = VietQrLink.prefilled(session, bank, config.returnUrl).takeIf { kind == LaunchKind.PREFILLED }
-        return if (browse(link ?: VietQrLink.appOnly(bank))) kind else LaunchKind.MANUAL
+        if (!browse(link ?: VietQrLink.appOnly(bank))) return LaunchKind.MANUAL
+        if (link == null) copy(session.accountNumber)
+        return kind
     }
 
     /** VietQR.io publishes 5 and 10 links per minute in different places. The lower one is used. */

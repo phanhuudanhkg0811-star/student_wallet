@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Concepto</string>
     <string name="scanner_pay_no_content">Ninguno</string>
     <string name="scanner_pay_add_code">Añadir código de verificación</string>
-    <string name="scanner_pay_add_code_text">Este código QR no tiene concepto. La Billetera enviará un código SX para reconocer tu transacción.</string>
+    <string name="scanner_pay_add_code_text">Este código QR no tiene concepto. La Billetera añade un código SX para que el banco rellene los datos y para reconocer tu transacción.</string>
     <string name="scanner_pay_content_kept">El concepto del código QR no se modifica.</string>
     <string name="scanner_pay_auto">Registrar automáticamente</string>
     <string name="scanner_pay_auto_text">Solo cuando SePay informe de un cargo con el código SX y el importe exactos. Puedes desactivarlo cuando quieras.</string>
     <string name="scanner_pay_disclosure_prefill">La Billetera abrirá VietQR.io, que puede mostrar anuncios. La página recibe la cuenta del destinatario, el importe y el concepto.</string>
-    <string name="scanner_pay_disclosure_app">La Billetera abrirá VietQR.io para pasar a la app del banco. Tú introduces los datos de la transferencia.</string>
+    <string name="scanner_pay_disclosure_app">La Billetera abrirá VietQR.io para pasar a la app del banco y copiará el número de cuenta. Pégalo e introduce el resto.</string>
     <string name="scanner_pay_disclosure_manual">La Billetera mostrará los datos para que los copies en la app del banco.</string>
     <string name="scanner_pay_check_name">Comprueba el nombre del destinatario que muestra tu banco antes de confirmar.</string>
     <string name="scanner_pay_open_bank">Abrir %1$s</string>

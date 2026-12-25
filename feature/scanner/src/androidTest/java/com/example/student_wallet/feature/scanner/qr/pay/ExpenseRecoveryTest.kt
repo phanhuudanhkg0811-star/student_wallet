@@ -62,7 +62,7 @@ class ExpenseRecoveryTest {
         val payments = BankPayments(
             store, writer, VietQrLauncher(PayConfig(), { START }, { false }),
             object : ExpenseEvidence {
-                override val state = flowOf(EvidenceState(available = true, banks = setOf("mb")))
+                override val state = flowOf(EvidenceState(notices = true, banks = setOf("mb")))
                 override suspend fun register(session: PaySession) = Unit
                 override suspend fun find(session: PaySession) = Evidence(signals)
             },

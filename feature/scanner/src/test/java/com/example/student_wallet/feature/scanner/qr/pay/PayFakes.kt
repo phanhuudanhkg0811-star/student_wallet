@@ -69,7 +69,7 @@ internal class FakeWriter(private val transactions: FakeTransactions) : ExpenseW
 }
 
 internal class FakeEvidence : ExpenseEvidence {
-    override val state = MutableStateFlow(EvidenceState(available = true, banks = setOf("mb")))
+    override val state = MutableStateFlow(EvidenceState(notices = true, banks = setOf("mb")))
     val finished = mutableListOf<DebitSignal>()
     var offline = false
     var signals = emptyList<DebitSignal>()

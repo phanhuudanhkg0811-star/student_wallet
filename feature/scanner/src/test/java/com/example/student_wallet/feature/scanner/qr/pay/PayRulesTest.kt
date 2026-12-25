@@ -41,10 +41,11 @@ class PayRulesTest {
     }
 
     @Test
-    fun `the code is only offered for a static account code without content or reference`() {
+    fun `the code is only offered without content or reference`() {
         assertTrue(canAddCode(staticQr))
+        assertTrue(canAddCode(staticQr.copy(isStatic = false, amount = 50_000)))
         for (qr in listOf(
-            staticQr.copy(isStatic = false), staticQr.copy(isStatic = null), staticQr.copy(hasReference = true),
+            staticQr.copy(hasReference = true),
             staticQr.copy(content = "DH123", hasReference = true), staticQr.copy(service = PaymentQr.CARD_TRANSFER),
         )) assertFalse(qr.toString(), canAddCode(qr))
     }
@@ -56,7 +57,7 @@ class PayRulesTest {
         ) as PaymentQrResult.Success).payment
         assertTrue(canAddCode(parse(null, "")))
         assertFalse(canAddCode(parse(null, "SW12AB34CD")))
-        assertFalse(canAddCode(parse(50_000, "")))
+        assertTrue(canAddCode(parse(50_000, "")))
         assertNull(transferBlock(parse(50_000, "SW12AB34CD TIEN AN")))
     }
 
@@ -104,6 +105,27 @@ class PayRulesTest {
 
         assertEquals(LaunchKind.APP_ONLY, launcher(open.copy(returnUrl = null)).open(waitingSession(), mb))
         assertEquals("https://dl.vietqr.io/pay?app=mb", visited.single())
+    }
+
+    @Test
+    fun `only a bank that cannot be filled in gets the account on the clipboard`() {
+        val copied = mutableListOf<String>()
+        fun open(bank: String, opens: Boolean = true) =
+            VietQrLauncher(open, { START }, { opens }, { copied += it }).open(waitingSession(), PayBanks.find(bank)!!)
+        assertEquals(LaunchKind.PREFILLED, open("mb"))
+        assertEquals(LaunchKind.MANUAL, open("vcb", opens = false))
+        assertTrue(copied.isEmpty())
+        assertEquals(LaunchKind.APP_ONLY, open("vcb"))
+        assertEquals(listOf("0011001234567"), copied)
+    }
+
+    @Test
+    fun `the return page is accepted and the pretend bank is not a real choice`() {
+        val config = PayConfig(vietQrEnabled = true, returnUrl = PayConfig.RETURN_URL)
+        val launcher = VietQrLauncher(config, { START }, { true })
+        assertEquals(LaunchKind.PREFILLED, launcher.kind(waitingSession(), mb))
+        assertFalse(PayBanks.demo in launcher.banks)
+        assertEquals(PayBanks.demo, PayBanks.find("demo"))
     }
 
     @Test

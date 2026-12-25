@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Nội dung chuyển</string>
     <string name="scanner_pay_no_content">Không có</string>
     <string name="scanner_pay_add_code">Thêm mã đối chiếu</string>
-    <string name="scanner_pay_add_code_text">Mã QR này không có nội dung. Ví sẽ gửi một mã SX để nhận ra giao dịch của bạn.</string>
+    <string name="scanner_pay_add_code_text">Mã QR này không có nội dung. Ví thêm mã SX để ngân hàng điền sẵn được và để nhận ra giao dịch của bạn.</string>
     <string name="scanner_pay_content_kept">Nội dung trong mã QR được giữ nguyên.</string>
     <string name="scanner_pay_auto">Tự ghi chi</string>
     <string name="scanner_pay_auto_text">Chỉ ghi khi SePay báo tiền ra đúng mã SX và đúng số tiền. Tắt được bất cứ lúc nào.</string>
     <string name="scanner_pay_disclosure_prefill">Ví sẽ mở trang VietQR.io, có thể có quảng cáo. Trang này nhận số tài khoản người nhận, số tiền và nội dung chuyển.</string>
-    <string name="scanner_pay_disclosure_app">Ví sẽ mở trang VietQR.io để chuyển sang ứng dụng ngân hàng. Bạn tự nhập thông tin chuyển khoản.</string>
+    <string name="scanner_pay_disclosure_app">Ví sẽ mở trang VietQR.io để chuyển sang ứng dụng ngân hàng và sao chép sẵn số tài khoản. Bạn dán số tài khoản rồi tự nhập phần còn lại.</string>
     <string name="scanner_pay_disclosure_manual">Ví sẽ hiện thông tin để bạn sao chép sang ứng dụng ngân hàng.</string>
     <string name="scanner_pay_check_name">Kiểm tra tên người nhận do ngân hàng hiển thị trước khi xác nhận.</string>
     <string name="scanner_pay_open_bank">Mở %1$s</string>

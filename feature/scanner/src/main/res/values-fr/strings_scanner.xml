@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Libellé du virement</string>
     <string name="scanner_pay_no_content">Aucun</string>
     <string name="scanner_pay_add_code">Ajouter un code de rapprochement</string>
-    <string name="scanner_pay_add_code_text">Ce QR code n\'a pas de libellé. Le Portefeuille enverra un code SX pour reconnaître ta transaction.</string>
+    <string name="scanner_pay_add_code_text">Ce QR code n\'a pas de libellé. Le Portefeuille ajoute un code SX pour que la banque remplisse le virement et pour reconnaître ta transaction.</string>
     <string name="scanner_pay_content_kept">Le libellé du QR code reste inchangé.</string>
     <string name="scanner_pay_auto">Enregistrer automatiquement</string>
     <string name="scanner_pay_auto_text">Seulement si SePay signale un débit avec le code SX et le montant exacts. Désactivable à tout moment.</string>
     <string name="scanner_pay_disclosure_prefill">Le Portefeuille ouvrira VietQR.io, qui peut afficher de la publicité. La page reçoit le compte du destinataire, le montant et le libellé.</string>
-    <string name="scanner_pay_disclosure_app">Le Portefeuille ouvrira VietQR.io pour passer à l\'appli bancaire. Tu saisis toi-même les informations du virement.</string>
+    <string name="scanner_pay_disclosure_app">Le Portefeuille ouvrira VietQR.io pour passer à l\'appli bancaire et copiera le numéro de compte. Colle-le puis saisis le reste.</string>
     <string name="scanner_pay_disclosure_manual">Le Portefeuille affichera les informations à copier dans ton appli bancaire.</string>
     <string name="scanner_pay_check_name">Vérifie le nom du destinataire affiché par ta banque avant de confirmer.</string>
     <string name="scanner_pay_open_bank">Ouvrir %1$s</string>

@@ -80,11 +80,17 @@ internal fun PayWaitingPage(
                 }
             }
             if (session.open) {
-                OutlinedButton(
-                    onClick = { onIntent(PayIntent.Ask(PayQuestion.Manual)) },
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.scanner_pay_manual)) }
+                if (state.hasEvidence) {
+                    OutlinedButton(
+                        onClick = { onIntent(PayIntent.Ask(PayQuestion.Manual)) },
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.scanner_pay_manual)) }
+                } else {
+                    ScannerAction(stringResource(R.string.scanner_pay_manual), !state.busy) {
+                        onIntent(PayIntent.Ask(PayQuestion.Manual))
+                    }
+                }
                 TextButton(
                     onClick = { onIntent(PayIntent.Ask(PayQuestion.NotPaid)) },
                     enabled = !state.busy,

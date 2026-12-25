@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -102,6 +103,31 @@ class PayViewModelTest {
         advanceUntilIdle()
         assertEquals(PayStatus.WAITING, vm.uiState.value.session?.status)
         assertNull(vm.uiState.value.question)
+    }
+
+    @Test
+    fun `a code without content starts with the wallet code on`() = runTest {
+        store.data.value = PayData()
+        val open = viewModel(payments.create(staticQr, expense()))
+        advanceUntilIdle()
+        assertTrue(open.uiState.value.addCode)
+        val merchant = viewModel(payments.create(staticQr.copy(content = "DH 001", hasReference = true), expense()))
+        advanceUntilIdle()
+        assertFalse(merchant.uiState.value.addCode)
+    }
+
+    @Test
+    fun `evidence is judged for the bank that paid`() = runTest {
+        evidence.state.value = EvidenceState(banks = setOf("mb"))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasEvidence)
+        store.data.value = PayData(listOf(waitingSession().copy(bankId = "vcb")))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.hasEvidence)
+        vm.resume()
+        advanceUntilIdle()
+        assertEquals(0, evidence.questions)
     }
 
     @Test

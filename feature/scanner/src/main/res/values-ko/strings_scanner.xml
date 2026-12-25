@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">이체 내용</string>
     <string name="scanner_pay_no_content">없음</string>
     <string name="scanner_pay_add_code">대조 코드 추가</string>
-    <string name="scanner_pay_add_code_text">이 QR 코드에는 이체 내용이 없습니다. 거래를 구분하기 위해 SX 코드를 보냅니다.</string>
+    <string name="scanner_pay_add_code_text">이 QR 코드에는 이체 내용이 없습니다. 은행 앱에 자동으로 입력하고 거래를 구분하기 위해 SX 코드를 추가합니다.</string>
     <string name="scanner_pay_content_kept">QR 코드의 이체 내용은 그대로 유지됩니다.</string>
     <string name="scanner_pay_auto">자동 기록</string>
     <string name="scanner_pay_auto_text">SePay가 SX 코드와 금액이 정확히 맞는 출금을 알릴 때만 기록합니다. 언제든지 끌 수 있습니다.</string>
     <string name="scanner_pay_disclosure_prefill">VietQR.io 페이지를 엽니다. 광고가 표시될 수 있습니다. 받는 계좌번호, 금액, 이체 내용이 이 페이지로 전송됩니다.</string>
-    <string name="scanner_pay_disclosure_app">VietQR.io 페이지를 통해 은행 앱으로 이동합니다. 이체 정보는 직접 입력하세요.</string>
+    <string name="scanner_pay_disclosure_app">VietQR.io 페이지를 통해 은행 앱으로 이동하고 계좌번호를 복사합니다. 붙여넣은 뒤 나머지는 직접 입력하세요.</string>
     <string name="scanner_pay_disclosure_manual">은행 앱에 복사할 수 있도록 이체 정보를 표시합니다.</string>
     <string name="scanner_pay_check_name">확인하기 전에 은행에 표시된 받는 사람 이름을 확인하세요.</string>
     <string name="scanner_pay_open_bank">%1$s 열기</string>

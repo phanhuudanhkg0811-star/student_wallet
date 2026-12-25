@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">ข้อความการโอน</string>
     <string name="scanner_pay_no_content">ไม่มี</string>
     <string name="scanner_pay_add_code">เพิ่มรหัสตรวจสอบ</string>
-    <string name="scanner_pay_add_code_text">QR นี้ไม่มีข้อความ กระเป๋าเงินจะส่งรหัส SX เพื่อระบุธุรกรรมของคุณ</string>
+    <string name="scanner_pay_add_code_text">QR นี้ไม่มีข้อความ กระเป๋าเงินจะเพิ่มรหัส SX เพื่อให้ธนาคารกรอกข้อมูลให้และเพื่อระบุธุรกรรมของคุณ</string>
     <string name="scanner_pay_content_kept">ข้อความใน QR จะไม่ถูกเปลี่ยน</string>
     <string name="scanner_pay_auto">บันทึกอัตโนมัติ</string>
     <string name="scanner_pay_auto_text">เฉพาะเมื่อ SePay แจ้งเงินออกที่รหัส SX และจำนวนเงินตรงกัน ปิดได้ทุกเมื่อ</string>
     <string name="scanner_pay_disclosure_prefill">กระเป๋าเงินจะเปิดหน้า VietQR.io ซึ่งอาจมีโฆษณา หน้านี้จะได้รับเลขบัญชีผู้รับ จำนวนเงิน และข้อความการโอน</string>
-    <string name="scanner_pay_disclosure_app">กระเป๋าเงินจะเปิดหน้า VietQR.io เพื่อไปยังแอปธนาคาร คุณต้องกรอกข้อมูลการโอนเอง</string>
+    <string name="scanner_pay_disclosure_app">กระเป๋าเงินจะเปิดหน้า VietQR.io เพื่อไปยังแอปธนาคารและคัดลอกเลขบัญชีให้ วางเลขบัญชีแล้วกรอกส่วนที่เหลือเอง</string>
     <string name="scanner_pay_disclosure_manual">กระเป๋าเงินจะแสดงข้อมูลให้คุณคัดลอกไปยังแอปธนาคาร</string>
     <string name="scanner_pay_check_name">ตรวจสอบชื่อผู้รับที่ธนาคารแสดงก่อนยืนยัน</string>
     <string name="scanner_pay_open_bank">เปิด %1$s</string>

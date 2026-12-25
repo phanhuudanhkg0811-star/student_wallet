@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">转账附言</string>
     <string name="scanner_pay_no_content">无</string>
     <string name="scanner_pay_add_code">添加核对码</string>
-    <string name="scanner_pay_add_code_text">此二维码没有附言。钱包将发送一个 SX 码来识别您的交易。</string>
+    <string name="scanner_pay_add_code_text">此二维码没有附言。钱包会添加一个 SX 码，以便银行自动填写并识别您的交易。</string>
     <string name="scanner_pay_content_kept">二维码中的附言保持不变。</string>
     <string name="scanner_pay_auto">自动记账</string>
     <string name="scanner_pay_auto_text">仅当 SePay 报告的扣款与 SX 码和金额完全一致时才记录。可随时关闭。</string>
     <string name="scanner_pay_disclosure_prefill">钱包将打开 VietQR.io 页面，可能显示广告。该页面会收到收款账号、金额和转账附言。</string>
-    <string name="scanner_pay_disclosure_app">钱包将通过 VietQR.io 页面跳转到银行应用。转账信息需要您自行输入。</string>
+    <string name="scanner_pay_disclosure_app">钱包将通过 VietQR.io 页面跳转到银行应用，并复制收款账号。请粘贴账号并自行填写其余信息。</string>
     <string name="scanner_pay_disclosure_manual">钱包将显示转账信息，供您复制到银行应用。</string>
     <string name="scanner_pay_check_name">确认前，请核对银行显示的收款人姓名。</string>
     <string name="scanner_pay_open_bank">打开 %1$s</string>

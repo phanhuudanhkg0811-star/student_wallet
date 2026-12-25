@@ -18,7 +18,7 @@ internal class BankEvidence(
 
     override val state = combine(server.bankBin, inbox.state) { bin, notices ->
         val banks = PayBanks.all.filter { it.bin == bin }.mapTo(mutableSetOf()) { it.id }
-        EvidenceState(available = banks.isNotEmpty() || notices.enabled, banks = banks)
+        EvidenceState(notices = notices.enabled, banks = banks)
     }
 
     override suspend fun register(session: PaySession) {

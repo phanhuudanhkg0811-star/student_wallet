@@ -97,7 +97,9 @@ internal class BankPayments(
         state.copy(banks = state.banks.filterTo(mutableSetOf(), config::canReconcile))
     }
 
-    private suspend fun canReconcile(bankId: String?) = evidenceState.first().let { it.available && bankId in it.banks }
+    private suspend fun canReconcile(bankId: String?) = bankId in evidenceState.first().banks
+
+    val banks: List<PayBank> get() = launcher.banks
 
     fun kind(session: PaySession, bank: PayBank) = launcher.kind(session, bank)
 
@@ -189,7 +191,7 @@ internal class BankPayments(
     /** Asks once. Records by itself only when every condition of [mayRecordAlone] holds. */
     suspend fun check(id: String) {
         val asked = mutex.withLock { store.data.first().find(id)?.let { sync(it) } } ?: return
-        if (!evidence.state.first().available || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
+        if (!evidence.state.first().covers(asked.bankId) || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
         setCheck(id) { it.copy(running = true) }
         // Not under the lock, so a slow connection never blocks a manual entry.
         val found = try {

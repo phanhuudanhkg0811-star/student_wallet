@@ -34,14 +34,17 @@ internal fun transferBlock(payment: PaymentQr): TransferBlock? {
     }
 }
 
-/** Only a reusable account code without any content or reference may get the app's own code. */
+/** Only a code without any content or reference may get the app's own code, because nobody reads the content then. */
 internal fun canAddCode(payment: PaymentQr): Boolean =
-    transferBlock(payment) == null && payment.isStatic == true && !payment.hasReference && payment.content == null
+    transferBlock(payment) == null && !payment.hasReference && payment.content == null
 
 /** Bank app the user pays from. [prefill] is what VietQR.io publishes for Android. */
 internal data class PayBank(val id: String, val name: String, val bin: String, val prefill: Boolean)
 
 internal object PayBanks {
+    /** Offered in debug builds only, so the whole flow can be shown without a bank. */
+    val demo = PayBank("demo", "Ngân hàng giả lập", "970422", prefill = true)
+
     val all = listOf(
         PayBank("mb", "MB Bank", "970422", prefill = true),
         PayBank("icb", "VietinBank iPay", "970415", prefill = true),
@@ -65,15 +68,15 @@ internal object PayBanks {
         "970457" to "wvn", "546034" to "cake", "546035" to "ubank", "963388" to "timo",
     )
 
-    fun find(id: String?): PayBank? = all.firstOrNull { it.id == id }
+    fun find(id: String?): PayBank? = (all + demo).firstOrNull { it.id == id }
 
     fun receiverCode(bin: String?): String? = receivers[bin]
 }
 
-/** Every outside connection starts switched off and is enabled per bank after a real check. */
+/** SePay checks start switched off and are enabled per bank after a real check. */
 internal data class PayConfig(
     val vietQrEnabled: Boolean = false,
-    /** HTTPS page owned by the project. VietQR.io requires one, and it never proves a payment. */
+    /** HTTPS page of the project with a button back to the app. VietQR.io requires one, and it never proves a payment. */
     val returnUrl: String? = null,
     /** Bank apps that must not be opened, for example after the bank changes its link. */
     val disabledBanks: Set<String> = emptySet(),
@@ -81,4 +84,8 @@ internal data class PayConfig(
     val verifiedBanks: Set<String> = emptySet(),
 ) {
     fun canReconcile(bankId: String?): Boolean = bankId in verifiedBanks && bankId !in disabledBanks
+
+    companion object {
+        const val RETURN_URL = "https://student-wallet-f22.student-wallet-f22.workers.dev/pay/return"
+    }
 }

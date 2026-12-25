@@ -110,13 +110,16 @@ internal class PayViewModel(
         val session = data.find(sessionId)
         _uiState.update { old ->
             val first = old.session == null && session != null
+            // Without any content the bank form cannot be filled in, so the code is offered switched on.
+            val addCode = if (first) session.codeAllowed else old.addCode
             old.copy(
                 loading = false,
                 session = session,
-                bank = PayBanks.find(session?.bankId) ?: if (first) PayBanks.find(data.lastBank) else old.bank,
-                kinds = if (first) kinds(session, codeAdded = false) else old.kinds,
-                reconcilable = if (evidence.available) evidence.banks else emptySet(),
-                hasEvidence = evidence.available,
+                bank = PayBanks.find(session?.bankId) ?: if (first) payments.banks.find { it.id == data.lastBank } else old.bank,
+                addCode = addCode,
+                kinds = if (first) kinds(session, addCode) else old.kinds,
+                reconcilable = evidence.banks,
+                hasEvidence = evidence.covers(session?.bankId),
                 autoRecord = data.autoRecord,
                 check = check,
                 windowOver = session != null && PayMatcher.windowOver(session, now()),
@@ -125,7 +128,7 @@ internal class PayViewModel(
     }
 
     /** An empty content cannot be filled in, so agreeing to the code can change what a bank supports. */
-    private fun kinds(session: PaySession, codeAdded: Boolean) = PayBanks.all.associate { bank ->
+    private fun kinds(session: PaySession, codeAdded: Boolean) = payments.banks.associate { bank ->
         bank.id to payments.kind(if (codeAdded) session.copy(code = SAMPLE_CODE) else session, bank)
     }
 

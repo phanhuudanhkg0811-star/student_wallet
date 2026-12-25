@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,8 +27,15 @@ internal val payModule = module {
     viewModel { PayListViewModel(get()) }
 }
 
+internal fun vietQrLauncher(context: Context, config: PayConfig): VietQrLauncher =
+    VietQrLauncher(config, System::currentTimeMillis, browser(context), clipboard(context))
+
+private fun clipboard(context: Context): (String) -> Unit = { text ->
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("", text))
+}
+
 /** Opens the address in the browser the user chose. */
-internal fun browser(context: Context): (String) -> Boolean = { url ->
+private fun browser(context: Context): (String) -> Boolean = { url ->
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true

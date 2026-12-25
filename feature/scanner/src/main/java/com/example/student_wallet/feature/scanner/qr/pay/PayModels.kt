@@ -93,14 +93,19 @@ internal interface ExpenseEvidence {
     suspend fun finish(signals: List<DebitSignal>) = Unit
 }
 
-/** [banks] are the ones whose debits can be tied to the app's code. */
-internal data class EvidenceState(val available: Boolean = false, val banks: Set<String> = emptySet())
+/** [notices] covers every bank. [banks] are the ones whose debits can be tied to the app's code. */
+internal data class EvidenceState(val notices: Boolean = false, val banks: Set<String> = emptySet()) {
+    fun covers(bankId: String?): Boolean = notices || bankId in banks
+}
 
 /** [offline] means one source did not answer. Signals from the others are still valid. */
 internal data class Evidence(val signals: List<DebitSignal> = emptyList(), val offline: Boolean = false)
 
 /** Opens a bank app. The result says how it was opened and nothing about the payment. */
 internal interface BankLauncher {
+    /** Banks the user can pay from. */
+    val banks: List<PayBank> get() = PayBanks.all
+
     fun kind(session: PaySession, bank: PayBank): LaunchKind
     fun open(session: PaySession, bank: PayBank): LaunchKind
 }

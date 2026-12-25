@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">振込内容</string>
     <string name="scanner_pay_no_content">なし</string>
     <string name="scanner_pay_add_code">照合コードを追加</string>
-    <string name="scanner_pay_add_code_text">このQRコードには振込内容がありません。取引を見分けるためにSXコードを送ります。</string>
+    <string name="scanner_pay_add_code_text">このQRコードには振込内容がありません。銀行アプリへの自動入力と取引の確認のために、SXコードを追加します。</string>
     <string name="scanner_pay_content_kept">QRコードの振込内容は変更しません。</string>
     <string name="scanner_pay_auto">自動で記録</string>
     <string name="scanner_pay_auto_text">SePayがSXコードと金額の一致する出金を知らせた場合だけ記録します。いつでもオフにできます。</string>
     <string name="scanner_pay_disclosure_prefill">VietQR.ioのページを開きます。広告が表示される場合があります。受取口座番号、金額、振込内容がこのページに送られます。</string>
-    <string name="scanner_pay_disclosure_app">VietQR.ioのページから銀行アプリに移動します。振込情報はご自身で入力してください。</string>
+    <string name="scanner_pay_disclosure_app">VietQR.ioのページから銀行アプリに移動し、口座番号をコピーします。貼り付けて、残りはご自身で入力してください。</string>
     <string name="scanner_pay_disclosure_manual">銀行アプリにコピーできるよう、振込情報を表示します。</string>
     <string name="scanner_pay_check_name">確定する前に、銀行が表示する受取人名を確認してください。</string>
     <string name="scanner_pay_open_bank">%1$sを開く</string>

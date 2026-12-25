@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Verwendungszweck</string>
     <string name="scanner_pay_no_content">Keiner</string>
     <string name="scanner_pay_add_code">Abgleichcode hinzufügen</string>
-    <string name="scanner_pay_add_code_text">Dieser QR-Code enthält keinen Verwendungszweck. Das Wallet sendet einen SX-Code, um deine Transaktion zu erkennen.</string>
+    <string name="scanner_pay_add_code_text">Dieser QR-Code enthält keinen Verwendungszweck. Das Wallet fügt einen SX-Code hinzu, damit die Bank das Formular ausfüllen und das Wallet deine Transaktion erkennen kann.</string>
     <string name="scanner_pay_content_kept">Der Verwendungszweck aus dem QR-Code bleibt unverändert.</string>
     <string name="scanner_pay_auto">Automatisch erfassen</string>
     <string name="scanner_pay_auto_text">Nur wenn SePay eine Abbuchung mit genau diesem SX-Code und Betrag meldet. Jederzeit abschaltbar.</string>
     <string name="scanner_pay_disclosure_prefill">Das Wallet öffnet VietQR.io, dort kann Werbung erscheinen. Die Seite erhält Kontonummer des Empfängers, Betrag und Verwendungszweck.</string>
-    <string name="scanner_pay_disclosure_app">Das Wallet öffnet VietQR.io, um zur Bank-App zu wechseln. Die Überweisungsdaten gibst du selbst ein.</string>
+    <string name="scanner_pay_disclosure_app">Das Wallet öffnet VietQR.io, um zur Bank-App zu wechseln, und kopiert die Kontonummer. Füge sie ein und gib den Rest selbst ein.</string>
     <string name="scanner_pay_disclosure_manual">Das Wallet zeigt die Daten an, damit du sie in deine Bank-App kopieren kannst.</string>
     <string name="scanner_pay_check_name">Prüfe vor dem Bestätigen den Empfängernamen, den deine Bank anzeigt.</string>
     <string name="scanner_pay_open_bank">%1$s öffnen</string>

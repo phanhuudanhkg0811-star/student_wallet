@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Mensagem</string>
     <string name="scanner_pay_no_content">Nenhuma</string>
     <string name="scanner_pay_add_code">Adicionar código de verificação</string>
-    <string name="scanner_pay_add_code_text">Este QR code não tem mensagem. A Carteira enviará um código SX para reconhecer a sua transação.</string>
+    <string name="scanner_pay_add_code_text">Este QR code não tem mensagem. A Carteira adiciona um código SX para o banco preencher os dados e para reconhecer a sua transação.</string>
     <string name="scanner_pay_content_kept">A mensagem do QR code não é alterada.</string>
     <string name="scanner_pay_auto">Registrar automaticamente</string>
     <string name="scanner_pay_auto_text">Só quando a SePay informar um débito com o código SX e o valor exatos. Pode desativar a qualquer momento.</string>
     <string name="scanner_pay_disclosure_prefill">A Carteira abrirá o VietQR.io, que pode mostrar anúncios. A página recebe a conta do destinatário, o valor e a mensagem.</string>
-    <string name="scanner_pay_disclosure_app">A Carteira abrirá o VietQR.io para passar ao app do banco. Você preenche os dados da transferência manualmente.</string>
+    <string name="scanner_pay_disclosure_app">A Carteira abrirá o VietQR.io para passar ao app do banco e copiará o número da conta. Cole-o e preencha o resto.</string>
     <string name="scanner_pay_disclosure_manual">A Carteira mostrará os dados para você copiar no app do banco.</string>
     <string name="scanner_pay_check_name">Confirme o nome do destinatário mostrado pelo banco antes de confirmar.</string>
     <string name="scanner_pay_open_bank">Abrir %1$s</string>

@@ -77,7 +77,9 @@ class PayUiTest {
         rule.onNodeWithText("Thêm mã đối chiếu").performScrollTo().performClick()
         assertEquals(PayIntent.AddCode(true), events.single())
 
+        rule.onNodeWithText("Không có").assertExists()
         ui = ui.copy(bank = mb, addCode = true)
+        rule.onNodeWithText("SX••••••••").assertExists()
         rule.onNodeWithText("Tự ghi chi").performScrollTo().performClick()
         assertEquals(PayIntent.AutoRecord(true), events.last())
         rule.onNodeWithText("Mở MB Bank").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
@@ -118,6 +120,11 @@ class PayUiTest {
         ui = state(waiting, PayCheck(PayMatch.Review(ReviewReason.AMOUNT, listOf(signal))))
         rule.onNodeWithText("Cần bạn kiểm tra").assertExists()
         rule.onNodeWithText("Ghi khoản chi này").assertDoesNotExist()
+
+        ui = state(waiting).copy(hasEvidence = false)
+        rule.onNodeWithText("Kiểm tra lại").assertDoesNotExist()
+        rule.onNodeWithText("Đã trả, ghi thủ công").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.Ask(PayQuestion.Manual), events.last())
 
         ui = state(waiting, found)
         rule.onNodeWithText("Đã phát hiện tiền ra").assertExists()

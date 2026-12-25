@@ -93,10 +93,10 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
                     Icon(Icons.Filled.ExpandMore, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                PayDetails(session)
+                PayDetails(session, codeAdded = state.addCode)
             }
         }
-        if (session.codeAllowed && state.hasEvidence) {
+        if (session.codeAllowed) {
             PaySwitch(
                 title = stringResource(R.string.scanner_pay_add_code),
                 text = stringResource(R.string.scanner_pay_add_code_text),
@@ -141,7 +141,9 @@ private fun BankSheet(state: PayUiState, onDismiss: () -> Unit, onChoose: (Strin
 /** The bank used last comes first. */
 @Composable
 internal fun BankChoices(state: PayUiState, onChoose: (String) -> Unit) {
-    val banks = remember(state.bank) { PayBanks.all.sortedByDescending { it.id == state.bank?.id } }
+    val banks = remember(state.bank, state.kinds) {
+        state.kinds.keys.mapNotNull(PayBanks::find).sortedByDescending { it.id == state.bank?.id }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp)) {
         Text(
             stringResource(R.string.scanner_pay_choose_bank),
@@ -208,9 +210,9 @@ internal fun PayAmountCard(session: PaySession) {
 }
 
 @Composable
-internal fun PayDetails(session: PaySession) {
+internal fun PayDetails(session: PaySession, codeAdded: Boolean = false) {
     val none = stringResource(R.string.scanner_pay_no_content)
-    RowText(stringResource(R.string.scanner_pay_content), session.transferContent.ifEmpty { none })
+    RowText(stringResource(R.string.scanner_pay_content), session.transferContent.ifEmpty { if (codeAdded) "SX••••••••" else none })
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     RowText(
         stringResource(R.string.scanner_form_category),

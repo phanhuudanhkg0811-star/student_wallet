@@ -353,12 +353,12 @@
     <string name="scanner_pay_content">Transfer content</string>
     <string name="scanner_pay_no_content">None</string>
     <string name="scanner_pay_add_code">Add a matching code</string>
-    <string name="scanner_pay_add_code_text">This QR code has no content. Wallet will send an SX code to recognize your transaction.</string>
+    <string name="scanner_pay_add_code_text">This QR code has no content. Wallet adds an SX code so your bank can fill in the form and Wallet can recognize the transaction.</string>
     <string name="scanner_pay_content_kept">The content of the QR code is kept unchanged.</string>
     <string name="scanner_pay_auto">Record automatically</string>
     <string name="scanner_pay_auto_text">Only when SePay reports a debit with the exact SX code and amount. You can turn this off at any time.</string>
     <string name="scanner_pay_disclosure_prefill">Wallet will open VietQR.io, which may show ads. The page receives the recipient\'s account number, the amount and the transfer content.</string>
-    <string name="scanner_pay_disclosure_app">Wallet will open VietQR.io to switch to your bank app. You enter the transfer details yourself.</string>
+    <string name="scanner_pay_disclosure_app">Wallet will open VietQR.io to switch to your bank app and copy the account number. Paste it and enter the rest yourself.</string>
     <string name="scanner_pay_disclosure_manual">Wallet will show the details so you can copy them into your bank app.</string>
     <string name="scanner_pay_check_name">Check the recipient name shown by your bank before you confirm.</string>
     <string name="scanner_pay_open_bank">Open %1$s</string>
