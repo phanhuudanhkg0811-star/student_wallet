@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import jwt from "jsonwebtoken";
-import { openDatabase, type WalletDb } from "../src/db.js";
+import { openDatabase, runInTransaction, type WalletDb } from "../src/db.js";
 import { readConfig, type ServerConfig } from "../src/config.js";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { computeMinCashFlow } from "../src/minCashFlow.js";
@@ -999,5 +999,316 @@ test("EmailService sanitizes SMTP errors in response detail while recording raw 
     assert.equal(row.error_message, "535 auth failed internal.host");
   } finally {
     db.close();
+  }
+});
+
+test("Malformed JSON body returns 400 without leaking SyntaxError or stack details", async () => {
+  const ctx = await startTestServer();
+  try {
+    const res = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad json",
+    });
+    const text = await res.text();
+    const json = JSON.parse(text) as Record<string, unknown>;
+    assert.equal(res.status, 400);
+    assert.equal(typeof json.error, "string");
+    assert.equal(text.includes("SyntaxError"), false);
+    assert.equal(text.includes("stack"), false);
+    assert.equal(text.includes("JSON.parse"), false);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("FIXED split mode rejects omitted or empty customSplits without inserting rows", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "fixedempty@student.edu.vn", "Fixed Empty");
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Empty Fixed Group" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+
+    const omitted = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Missing customSplits",
+        totalAmount: 100000,
+        splitMode: "FIXED",
+      },
+    });
+    assert.equal(omitted.status, 400);
+
+    const empty = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Empty customSplits",
+        totalAmount: 100000,
+        splitMode: "FIXED",
+        customSplits: [],
+      },
+    });
+    assert.equal(empty.status, 400);
+
+    const expenseCount = ctx.db
+      .prepare("SELECT COUNT(*) AS cnt FROM linked_expenses WHERE group_id = ?")
+      .get(groupId) as { cnt: number };
+    const splitCount = ctx.db
+      .prepare("SELECT COUNT(*) AS cnt FROM linked_expense_splits")
+      .get() as { cnt: number };
+    assert.equal(Number(expenseCount.cnt), 0);
+    assert.equal(Number(splitCount.cnt), 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("FIXED split mode rejects duplicate userId entries with 400", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "dupfixa@student.edu.vn", "Dup Fix A");
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Dup Fixed Group" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+
+    const dupFixed = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Duplicate fixed user",
+        totalAmount: 100000,
+        splitMode: "FIXED",
+        customSplits: [
+          { userId: userA.userId, shareAmount: 50000 },
+          { userId: userA.userId, shareAmount: 50000 },
+        ],
+      },
+    });
+    assert.equal(dupFixed.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("EQUAL split mode rejects duplicate and non-member participantUserIds with 400", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "eqa@student.edu.vn", "Eq A");
+    const outsider = await registerUser(ctx.baseUrl, "eqout@student.edu.vn", "Eq Out");
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Equal Validation Group" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+
+    const dupParticipants = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Duplicate participants",
+        totalAmount: 100000,
+        splitMode: "EQUAL",
+        participantUserIds: [userA.userId, userA.userId],
+      },
+    });
+    assert.equal(dupParticipants.status, 400);
+
+    const nonMemberParticipant = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Non-member participant",
+        totalAmount: 100000,
+        splitMode: "EQUAL",
+        participantUserIds: [userA.userId, outsider.userId],
+      },
+    });
+    assert.equal(nonMemberParticipant.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("runInTransaction rolls back prior inserts when an inner operation throws", () => {
+  const db = openDatabase(":memory:");
+  try {
+    assert.throws(() => {
+      runInTransaction(db, () => {
+        db.prepare(
+          `INSERT INTO users (email, password_hash, display_name, created_at)
+           VALUES (?, ?, ?, ?)`,
+        ).run("rollback@student.edu.vn", "hash", "Rollback User", Date.now());
+        throw new Error("Simulated failure");
+      });
+    }, /Simulated failure/);
+
+    const countRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM users WHERE email = ?")
+      .get("rollback@student.edu.vn") as { cnt: number };
+    assert.equal(Number(countRow.cnt), 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("Concurrent POST /api/auth/register with identical email returns one 201 and one 409", async () => {
+  const ctx = await startTestServer();
+  try {
+    const body = {
+      email: "race@student.edu.vn",
+      password: "password123",
+      displayName: "Race User",
+    };
+    const [r1, r2] = await Promise.all([
+      apiJson(ctx.baseUrl, "/api/auth/register", { method: "POST", body }),
+      apiJson(ctx.baseUrl, "/api/auth/register", { method: "POST", body }),
+    ]);
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    assert.deepEqual(statuses, [201, 409]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Concurrent POST /api/auth/google for same new sub returns two 200s with the same user.id", async () => {
+  const ctx = await startTestServer({
+    appOptions: {
+      googleVerifier: async () => ({
+        sub: "google-sub-race-001",
+        email: "googlerace@gmail.com",
+        displayName: "Google Race",
+        avatarUrl: "https://example.com/avatar.png",
+      }),
+    },
+  });
+  try {
+    const body = { idToken: "valid-google-race-token-1234567890" };
+    const [r1, r2] = await Promise.all([
+      apiJson(ctx.baseUrl, "/api/auth/google", { method: "POST", body }),
+      apiJson(ctx.baseUrl, "/api/auth/google", { method: "POST", body }),
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r1.data.user.id, r2.data.user.id);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Rate limits enforce 429 with Retry-After on POST /api/auth/login and POST /api/groups/join", async () => {
+  const ctx = await startTestServer();
+  try {
+    // 21st failed login for same IP + email -> 429 with Retry-After
+    for (let i = 0; i < 20; i++) {
+      const res = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "brute@student.edu.vn", password: "wrong" }),
+      });
+      assert.equal(res.status, 401, `Login attempt ${i + 1} should return 401`);
+    }
+    const loginThrottled = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "brute@student.edu.vn", password: "wrong" }),
+    });
+    assert.equal(loginThrottled.status, 429);
+    assert.ok(Number(loginThrottled.headers.get("retry-after")) >= 1);
+
+    // 16th invalid join code for same user -> 429 with Retry-After
+    const user = await registerUser(ctx.baseUrl, "joinbrute@student.edu.vn", "Join Brute");
+    for (let i = 0; i < 15; i++) {
+      const res = await fetch(`${ctx.baseUrl}/api/groups/join`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user.token}`,
+        },
+        body: JSON.stringify({ inviteCode: `SW-BAD${String(i).padStart(2, "0")}` }),
+      });
+      assert.equal(res.status, 404, `Join attempt ${i + 1} should return 404`);
+    }
+    const joinThrottled = await fetch(`${ctx.baseUrl}/api/groups/join`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${user.token}`,
+      },
+      body: JSON.stringify({ inviteCode: "SW-BAD99" }),
+    });
+    assert.equal(joinThrottled.status, 429);
+    assert.ok(Number(joinThrottled.headers.get("retry-after")) >= 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Double-confirm settlement guard returns 409 and writes no duplicate SETTLEMENT_CONFIRMED audit log", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "confirma@student.edu.vn", "Confirm A");
+    const userB = await registerUser(ctx.baseUrl, "confirmb@student.edu.vn", "Confirm B");
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Double Confirm Group" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+    const inviteCode = groupRes.data.group.inviteCode as string;
+
+    const joinRes = await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: userB.token,
+      body: { inviteCode },
+    });
+    assert.equal(joinRes.status, 200);
+
+    const submit = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 50000 },
+    });
+    assert.equal(submit.status, 201);
+    const settlementId = submit.data.settlementId as number;
+
+    const firstConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${settlementId}/confirm`,
+      { method: "POST", token: userA.token },
+    );
+    assert.equal(firstConfirm.status, 200);
+    assert.equal(firstConfirm.data.status, "CONFIRMED");
+
+    const secondConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${settlementId}/confirm`,
+      { method: "POST", token: userA.token },
+    );
+    assert.equal(secondConfirm.status, 409);
+
+    const auditCount = ctx.db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM audit_logs
+         WHERE group_id = ? AND reference_id = ? AND event_type = 'SETTLEMENT_CONFIRMED'`,
+      )
+      .get(groupId, settlementId) as { cnt: number };
+    assert.equal(Number(auditCount.cnt), 1);
+  } finally {
+    await ctx.close();
   }
 });
