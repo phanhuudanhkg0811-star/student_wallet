@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets
 object CsvReportWriter {
 
     private const val CRLF = "\r\n"
+    private val SAFE_SIGNED_NUMBER = Regex("""^[+-]\d[\d.,\s]*(?:[đ₫%]|\s?(?:VND|USD|EUR|JPY|KRW|THB|CNY))?$""")
 
     fun write(document: ReportDocument, outputStream: OutputStream) {
         // UTF-8 BOM ensures Microsoft Excel on Windows detects Vietnamese UTF-8 automatically.
@@ -65,10 +66,19 @@ object CsvReportWriter {
         writer.flush()
     }
 
+    internal fun sanitizeFormulaCell(raw: String): String {
+        if (raw.isEmpty()) return raw
+        val first = raw[0]
+        val dangerous = first == '=' || first == '@' || first == '\t' || first == '\r' ||
+            ((first == '+' || first == '-') && !SAFE_SIGNED_NUMBER.matches(raw.trim()))
+        return if (dangerous) "'$raw" else raw
+    }
+
     internal fun escapeCell(raw: String): String {
-        val needsQuotes = raw.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
-        if (!needsQuotes) return raw
-        val escaped = raw.replace("\"", "\"\"")
+        val safe = sanitizeFormulaCell(raw)
+        val needsQuotes = safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
+        if (!needsQuotes) return safe
+        val escaped = safe.replace("\"", "\"\"")
         return "\"$escaped\""
     }
 

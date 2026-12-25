@@ -76,4 +76,18 @@ class CsvReportWriterTest {
         assertTrue(text.contains("Đã tất toán toàn bộ"))
         assertFalse(text.contains("---"))
     }
+
+    @Test
+    fun `escapeCell neutralizes spreadsheet formula injection while preserving signed numbers`() {
+        assertEquals("'=SUM(A1:A2)", CsvReportWriter.escapeCell("=SUM(A1:A2)"))
+        assertEquals("'+cmd|' /C calc'!A0", CsvReportWriter.escapeCell("+cmd|' /C calc'!A0"))
+        assertEquals("\"'-@SUM(1,2)\"", CsvReportWriter.escapeCell("-@SUM(1,2)"))
+        assertEquals("\"'@HYPERLINK(\"\"http://evil\"\")\"", CsvReportWriter.escapeCell("@HYPERLINK(\"http://evil\")"))
+        assertEquals("'\t=1+1", CsvReportWriter.escapeCell("\t=1+1"))
+        assertEquals("\"'\r=1+1\"", CsvReportWriter.escapeCell("\r=1+1"))
+
+        assertEquals("-45.000 đ", CsvReportWriter.escapeCell("-45.000 đ"))
+        assertEquals("+150.000 đ", CsvReportWriter.escapeCell("+150.000 đ"))
+        assertEquals("\"-1,234.50 USD\"", CsvReportWriter.escapeCell("-1,234.50 USD"))
+    }
 }
