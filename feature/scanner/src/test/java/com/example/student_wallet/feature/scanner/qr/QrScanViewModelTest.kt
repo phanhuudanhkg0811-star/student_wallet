@@ -4,14 +4,17 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.scanner.common.form.DraftError
+import com.example.student_wallet.feature.scanner.qr.pay.PaymentDrafts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -340,6 +343,35 @@ class QrScanViewModelTest {
     }
 
     @Test
+    fun `a bank payment leaves the form and never saves it here`() = runTest {
+        val drafts = FakePaymentDrafts()
+        val viewModel = QrScanViewModel(repository, decoder, clock = { NOW }, payments = drafts)
+        advanceUntilIdle()
+        viewModel.scan(validCode)
+        viewModel.onIntent(QrScanIntent.PayWithBank)
+        assertEquals(DraftError.MISSING_CATEGORY.message, viewModel.uiState.value.formError)
+
+        viewModel.chooseCategory()
+        viewModel.onIntent(QrScanIntent.ChangeDraft(viewModel.uiState.value.draft.copy(amountText = "1000")))
+        viewModel.onIntent(QrScanIntent.PayWithBank)
+        assertEquals(QrScanViewModel.AMOUNT_CHANGED_MESSAGE, viewModel.uiState.value.formError)
+        assertTrue(drafts.created.isEmpty())
+
+        viewModel.onIntent(QrScanIntent.ChangeDraft(viewModel.uiState.value.draft.copy(amountText = "150000")))
+        repeat(2) { viewModel.onIntent(QrScanIntent.PayWithBank) }
+        advanceUntilIdle()
+        assertEquals(QrScanEffect.OpenPayment("p1"), viewModel.effects.first())
+        assertEquals(1, drafts.created.size)
+        assertNotNull(viewModel.uiState.value.payment)
+
+        drafts.started.value = setOf("p1")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.payment)
+        assertEquals(3, viewModel.uiState.value.waitingPayments)
+        assertTrue(repository.saved.isEmpty())
+    }
+
+    @Test
     fun `scan another returns to scanning and reports codes again`() = runTest {
         val viewModel = createViewModel()
         viewModel.scan(foreignCode)
@@ -383,5 +415,15 @@ private class QrFakeImageDecoder : QrImageDecoder {
     override suspend fun decode(imageUri: String): List<String> {
         failure?.let { throw QrDecodeException(it) }
         return values
+    }
+}
+
+private class FakePaymentDrafts : PaymentDrafts {
+    override val started = MutableStateFlow(emptySet<String>())
+    override val waiting = MutableStateFlow(3)
+    val created = mutableListOf<Transaction>()
+    override suspend fun create(payment: PaymentQr, expense: Transaction): String {
+        created += expense
+        return "p${created.size}"
     }
 }

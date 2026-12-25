@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import com.example.student_wallet.core.domain.payment.VietnamBanks
@@ -82,10 +84,15 @@ import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
 import com.example.student_wallet.feature.scanner.common.ui.SuccessIcon
 import com.example.student_wallet.feature.scanner.common.ui.rememberDraftExit
+import com.example.student_wallet.feature.scanner.qr.pay.TransferBlock
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun QrScanRoute(onBack: () -> Unit) {
+fun QrScanRoute(
+    onBack: () -> Unit,
+    onOpenPayment: (String) -> Unit = {},
+    onOpenPayments: () -> Unit = {},
+) {
     val viewModel = koinViewModel<QrScanViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -97,9 +104,11 @@ fun QrScanRoute(onBack: () -> Unit) {
         if (uri != null) viewModel.onIntent(QrScanIntent.ImagePicked(uri.toString()))
     }
 
+    val currentOpenPayment by rememberUpdatedState(onOpenPayment)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
+                is QrScanEffect.OpenPayment -> currentOpenPayment(effect.id)
                 is QrScanEffect.CopyToClipboard -> {
                     val localizedLabel = when (effect.label) {
                         PaymentQrDraftMapper.accountLabel(PaymentQr(PaymentQrSource.MOMO)) ->
@@ -154,6 +163,7 @@ fun QrScanRoute(onBack: () -> Unit) {
         },
         onBack = exit,
         onScanAgain = scanAgain,
+        onOpenPayments = onOpenPayments,
     )
 }
 
@@ -165,6 +175,7 @@ private fun QrScanContent(
     onPickImage: () -> Unit,
     onBack: () -> Unit,
     onScanAgain: () -> Unit,
+    onOpenPayments: () -> Unit,
 ) {
     ScannerScaffold(
         title = stringResource(
@@ -211,7 +222,14 @@ private fun QrScanContent(
                 TextButton(onClick = onBack) { Text(stringResource(R.string.scanner_qr_rescan)) }
             }
         } else if (payment == null) {
-            ScanPane(state, onIntent, onPickImage, modifier)
+            Column(modifier) {
+                if (state.waitingPayments > 0) {
+                    TextButton(onClick = onOpenPayments, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.scanner_pay_list_banner, state.waitingPayments))
+                    }
+                }
+                ScanPane(state, onIntent, onPickImage, Modifier.weight(1f).fillMaxWidth())
+            }
         } else {
             ResultPane(payment, state, onIntent, onBack, onScanAgain, modifier)
         }
@@ -439,7 +457,7 @@ private fun ResultPane(
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Filled.Info, null, Modifier.size(20.dp))
-                    Text(stringResource(R.string.scanner_qr_no_transfer_notice), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(state.transferNotice()), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             amountNotice?.let { ErrorText(it) }
@@ -465,12 +483,26 @@ private fun ResultPane(
         }
         state.formError?.takeUnless { message -> DraftError.entries.any { it.message == message } }
             ?.let { ErrorText(localizedQrMessage(it)) }
-        ScannerAction(
-            stringResource(if (state.isSaving) R.string.scanner_action_saving else R.string.scanner_action_save_transaction),
-            !state.isSaving,
-        ) {
+        val save = {
             attempt++
             onIntent(QrScanIntent.Save)
+        }
+        if (state.canPay) {
+            ScannerAction(stringResource(R.string.scanner_pay_with_bank), !state.isSaving) {
+                attempt++
+                onIntent(QrScanIntent.PayWithBank)
+            }
+            OutlinedButton(
+                onClick = save,
+                enabled = !state.isSaving,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.scanner_pay_only_record)) }
+        } else {
+            ScannerAction(
+                stringResource(if (state.isSaving) R.string.scanner_action_saving else R.string.scanner_action_save_transaction),
+                !state.isSaving,
+                save,
+            )
         }
         if (!WindowInsets.isImeVisible) {
             if (state.choices.isNotEmpty()) {
@@ -483,6 +515,17 @@ private fun ResultPane(
             }
         }
     }
+}
+
+private val QrScanUiState.canPay: Boolean
+    get() = transferBlock == null && draft.type == TransactionType.EXPENSE
+
+/** Explains the choice, or why this code can only be recorded. */
+private fun QrScanUiState.transferNotice(): Int = when (transferBlock) {
+    null -> if (canPay) R.string.scanner_pay_choice_notice else R.string.scanner_qr_no_transfer_notice
+    TransferBlock.CARD -> R.string.scanner_pay_block_card
+    TransferBlock.BANK -> R.string.scanner_pay_block_bank
+    TransferBlock.NOT_AN_ACCOUNT, TransferBlock.CURRENCY, TransferBlock.AMOUNT -> R.string.scanner_qr_no_transfer_notice
 }
 
 @Composable
@@ -517,6 +560,7 @@ private fun localizedQrMessage(message: String): String = when (message) {
     QrScanViewModel.CHECKSUM_MESSAGE -> stringResource(R.string.scanner_qr_error_checksum)
     QrScanViewModel.UNSUPPORTED_MESSAGE -> stringResource(R.string.scanner_qr_error_unsupported)
     QrScanViewModel.NO_CODE_IN_IMAGE_MESSAGE -> stringResource(R.string.scanner_qr_error_no_code_in_image)
+    QrScanViewModel.AMOUNT_CHANGED_MESSAGE -> stringResource(R.string.scanner_pay_amount_changed)
     QrScanViewModel.SAVE_FAILED_MESSAGE -> stringResource(R.string.scanner_qr_error_save_failed)
     QrDecodeFailure.MODEL_NOT_READY.message -> stringResource(R.string.scanner_qr_error_model_not_ready)
     QrDecodeFailure.UNREADABLE_IMAGE.message -> stringResource(R.string.scanner_qr_error_unreadable_image)

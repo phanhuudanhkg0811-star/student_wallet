@@ -63,6 +63,8 @@ import java.io.File
 internal fun DebtDetailPage(
     request: RepaymentRequest,
     transaction: Transaction?,
+    review: DebtReview,
+    serverCheck: ServerCheck?,
     isAttaching: Boolean,
     onIntent: (DebtIntent) -> Unit,
     onPickReceipt: (requestId: String) -> Unit,
@@ -82,9 +84,11 @@ internal fun DebtDetailPage(
             Text(request.debtorName, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
-                    stringResource(
-                        if (request.isPaid) R.string.scanner_debt_status_paid else R.string.scanner_debt_status_unpaid,
-                    ),
+                    when {
+                        request.isPaid -> stringResource(R.string.scanner_debt_status_paid)
+                        review.hasEvidence -> review.label
+                        else -> stringResource(R.string.scanner_debt_status_unpaid)
+                    },
                     Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -121,7 +125,7 @@ internal fun DebtDetailPage(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (request.isPaid) SuccessIcon()
+            PaidTick(request.id, request.isPaid)
             Text(MoneyFormatter.format(request.amount), style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold)
         }
@@ -134,16 +138,24 @@ internal fun DebtDetailPage(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
+            Text(request.confirmedBy(),
+                style = MaterialTheme.typography.bodySmall)
             WalletEntry(request, transaction)
         } else if (payload == null) {
             Text(stringResource(R.string.scanner_debt_qr_error), color = MaterialTheme.colorScheme.error)
         } else {
+            if (review.hasEvidence) {
+                Text(review.description(), style = MaterialTheme.typography.bodyMedium,
+                    color = if (review.requiresCheck) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+            if (serverCheck != null) ServerCheckLine(serverCheck) { onIntent(DebtIntent.CheckServer) }
             ScannerCard {
                 Column(
                     Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.scanner_debt_cd_enlarge_qr)) {
                         enlarged = true
                     }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         stringResource(R.string.scanner_debt_vietqr_bank, account.localizedBankName()),
@@ -160,7 +172,15 @@ internal fun DebtDetailPage(
                 }
             }
         }
-        if (!request.isPaid) TransferDetails(request, onCopy)
+        if (!request.isPaid) {
+            if (request.transferContent.isNotBlank()) DetailRow(stringResource(R.string.scanner_field_content), request.transferContent, onCopy)
+            if (payload != null) {
+                QrExport(payload)
+                Text("Ảnh QR chứa đầy đủ số tài khoản. Chỉ gửi cho người cần chuyển.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TransferDetails(request, onCopy)
+        }
         ReceiptSection(
             request = request,
             isAttaching = isAttaching,
@@ -194,11 +214,27 @@ internal fun DebtDetailPage(
     }
 }
 
+/** Draws the tick once, after the confirmation is saved. A request that was already paid opens with it done. */
+@Composable
+internal fun PaidTick(requestId: String, isPaid: Boolean) {
+    var draw by remember(requestId) { mutableStateOf(!isPaid) }
+    LaunchedEffect(requestId, isPaid) { if (!isPaid) draw = true }
+    if (isPaid) SuccessIcon(animate = draw)
+}
+
+internal fun RepaymentRequest.confirmedBy(): String {
+    val sources = listOfNotNull(
+        "kết quả SePay".takeIf { serverVersion != null },
+        "thông báo ngân hàng".takeIf { notificationId != null },
+    )
+    return if (sources.isEmpty()) "Xác nhận thủ công" else "Bạn đã đối chiếu ${sources.joinToString(" và ")}"
+}
+
 @Composable
 private fun TransferDetails(request: RepaymentRequest, onCopy: (String, String) -> Unit) {
     DetailToggle(stringResource(R.string.scanner_debt_transfer_details)) {
         val account = request.account
-        val content = DebtForms.qrContent(request.content)
+        val content = request.transferContent
         DetailRow(stringResource(R.string.scanner_field_bank), account.localizedBankName(), onCopy)
         DetailRow(stringResource(R.string.scanner_field_account_number), account.accountNumber, onCopy, sensitive = true)
         DetailRow(stringResource(R.string.scanner_field_account_holder), account.holderName, onCopy)
@@ -211,7 +247,7 @@ private fun TransferDetails(request: RepaymentRequest, onCopy: (String, String) 
         if (content.isBlank()) {
             Text(stringResource(R.string.scanner_debt_no_qr_content), style = MaterialTheme.typography.bodySmall)
         } else {
-            DetailRow(stringResource(R.string.scanner_field_content), content, onCopy)
+            if (request.isPaid) DetailRow(stringResource(R.string.scanner_field_content), content, onCopy)
         }
     }
 }

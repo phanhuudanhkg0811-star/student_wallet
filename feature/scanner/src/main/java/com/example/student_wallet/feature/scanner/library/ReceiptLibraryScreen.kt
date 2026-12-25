@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +182,7 @@ fun ReceiptLibraryRoute(
                 )
             } else {
                 val context = LocalContext.current
+                val resources = LocalResources.current
                 val scope = rememberCoroutineScope()
                 ScannerScaffold(
                     title = if (selecting) {
@@ -201,7 +203,7 @@ fun ReceiptLibraryRoute(
                                     if (!shareReceipts(context, uiState.selectedPaths)) {
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
-                                                context.getString(R.string.scanner_library_share_failed),
+                                                resources.getString(R.string.scanner_library_share_failed),
                                             )
                                         }
                                     }

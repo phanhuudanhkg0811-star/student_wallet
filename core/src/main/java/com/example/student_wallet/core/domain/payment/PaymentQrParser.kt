@@ -19,7 +19,18 @@ data class PaymentQr(
     val recipientName: String? = null,
     val currency: String? = VietQrSpec.CURRENCY_VND,
     val invalidAmount: Boolean = false,
-)
+    /** NAPAS service of a VietQR code. Only [ACCOUNT_TRANSFER] pays into a bank account. */
+    val service: String? = null,
+    /** True for a reusable code, false for a one-time code, null when the code does not say. */
+    val isStatic: Boolean? = null,
+    /** The code carries transfer content, a bill number or any other merchant reference. */
+    val hasReference: Boolean = false,
+) {
+    companion object {
+        const val ACCOUNT_TRANSFER = VietQrSpec.SERVICE_TO_ACCOUNT
+        const val CARD_TRANSFER = "QRIBFTTC"
+    }
+}
 
 sealed interface PaymentQrResult {
     data class Success(val payment: PaymentQr) : PaymentQrResult
@@ -97,7 +108,8 @@ object PaymentQrParser {
         val amount = rawAmount?.let {
             parseAmount(it, allowGrouping = source == PaymentQrSource.VIETQR && currency == VietQrSpec.CURRENCY_VND)
         }
-        val additionalData = fields.valueOf("62")?.let(EmvcoTlv::decode)
+        val rawAdditionalData = fields.valueOf("62")
+        val additionalData = rawAdditionalData?.let(EmvcoTlv::decode)
 
         return PaymentQrResult.Success(
             PaymentQr(
@@ -109,6 +121,14 @@ object PaymentQrParser {
                 invalidAmount = rawAmount != null && amount == null,
                 content = additionalData?.valueOf("08")?.takeIf { it.isNotBlank() },
                 recipientName = fields.valueOf("59")?.takeIf { it.isNotBlank() },
+                service = vietQrAccount?.valueOf("02"),
+                isStatic = when (fields.valueOf("01")) {
+                    "11" -> true
+                    "12" -> false
+                    else -> null
+                },
+                // Unreadable data and private templates (80 to 99) may identify an order as well.
+                hasReference = !rawAdditionalData.isNullOrEmpty() || fields.any { it.tag in "80".."99" },
             ),
         )
     }

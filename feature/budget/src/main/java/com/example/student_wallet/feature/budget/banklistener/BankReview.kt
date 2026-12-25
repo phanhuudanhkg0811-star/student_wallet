@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.budget.banklistener
 
+import com.example.student_wallet.core.domain.payment.PaymentCodes
+import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
+import kotlinx.coroutines.flow.catch
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -32,6 +35,10 @@ internal fun BankReview(message: (String) -> Unit) {
     val inbox = remember(context) { BankInbox(context) }
     val enabled by inbox.enabled.collectAsStateWithLifecycle(emptySet())
     val pending by inbox.pending.collectAsStateWithLifecycle(emptyList())
+    val directory: PaymentCodeDirectory = koinInject()
+    val references by remember(directory) {
+        directory.observe().catch { message("Chưa đọc được danh sách thu, trả bằng QR.") }
+    }.collectAsStateWithLifecycle(null)
     val repository: TransactionRepository = koinInject()
     val writer: BankTransactionWriter = koinInject()
     val categories by remember(repository) {
@@ -106,7 +113,23 @@ internal fun BankReview(message: (String) -> Unit) {
     }
     Text(stringResource(R.string.budget_bank_pending_count, pending.size), style = MaterialTheme.typography.titleMedium)
     if (pending.isEmpty()) Text(stringResource(R.string.budget_bank_no_pending))
-    pending.forEach { item -> key(item.draft.fingerprint) {
+    val (qrItems, otherItems) = pending.partition { item ->
+        val reference = item.qrReference()
+        reference != null && (references == null || reference in references.orEmpty())
+    }
+    qrItems.forEach { item ->
+        val screen = if (item.draft.direction == BankDirection.INCOME) "Thu tiền bằng QR" else "Trả qua ngân hàng"
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("$screen · ${item.qrReference()}", style = MaterialTheme.typography.titleMedium)
+                Text("Mở Scanner → $screen để kiểm tra. Chỉ ghi vào Ví một lần tại đó.")
+                TextButton(onClick = { change { inbox.finish(item.draft.fingerprint) } }, enabled = !busy) {
+                    Text("Bỏ qua thông báo")
+                }
+            }
+        }
+    }
+    otherItems.forEach { item -> key(item.draft.fingerprint) {
         var input by remember { mutableStateOf(item.draft.amount.toString()) }
         var note by remember { mutableStateOf(item.draft.note) }
         var type by remember { mutableStateOf(TransactionType.valueOf(item.draft.direction.name)) }
@@ -206,4 +229,9 @@ internal fun BankReview(message: (String) -> Unit) {
             dismissButton = { TextButton(onClick = { confirmDuplicate = null }) { Text(stringResource(R.string.budget_bank_review_again)) } },
         )
     }
+}
+
+private fun BankInboxItem.qrReference() = when (draft.direction) {
+    BankDirection.INCOME -> PaymentCodes.extract(draft.note)
+    BankDirection.EXPENSE -> PaymentCodes.extractExpense(draft.note)
 }

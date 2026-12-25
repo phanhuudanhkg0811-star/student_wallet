@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.composable
@@ -27,6 +27,8 @@ import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.debt.DebtPaymentRoute
 import com.example.student_wallet.feature.scanner.library.ReceiptLibraryRoute
 import com.example.student_wallet.feature.scanner.qr.QrScanRoute
+import com.example.student_wallet.feature.scanner.qr.pay.PayListRoute
+import com.example.student_wallet.feature.scanner.qr.pay.PayRoute
 import com.example.student_wallet.feature.scanner.receipt.ReceiptImageViewer
 import com.example.student_wallet.feature.scanner.receipt.ReceiptReviewRoute
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,10 @@ object ScannerRoutes {
     const val QR = "scanner/qr"
     const val LIBRARY = "scanner/library"
     const val DEBT = "scanner/debt"
+    internal const val PAYMENTS = "scanner/pay"
+    internal const val PAYMENT = "scanner/pay/{id}"
+
+    internal fun payment(id: String): String = "$PAYMENTS/$id"
 
     private const val REVIEW_BASE = "scanner/review"
     private const val ARG_IMAGE_PATH = "imagePath"
@@ -108,7 +114,27 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
             },
         )
     }
-    composable(ScannerRoutes.QR) { QrScanRoute(onBack = back) }
+    composable(ScannerRoutes.QR) {
+        QrScanRoute(
+            onBack = back,
+            onOpenPayment = { open(ScannerRoutes.payment(it)) },
+            onOpenPayments = { open(ScannerRoutes.PAYMENTS) },
+        )
+    }
+    composable(ScannerRoutes.PAYMENTS) {
+        PayListRoute(onBack = back, onOpen = { open(ScannerRoutes.payment(it)) })
+    }
+    composable(ScannerRoutes.PAYMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+        PayRoute(
+            sessionId = entry.arguments?.getString("id").orEmpty(),
+            onBack = back,
+            onOpen = { id ->
+                navController.navigate(ScannerRoutes.payment(id)) {
+                    popUpTo(ScannerRoutes.PAYMENT) { inclusive = true }
+                }
+            },
+        )
+    }
     composable(ScannerRoutes.LIBRARY) { entry ->
         ReceiptLibraryRoute(
             onBack = back,
@@ -122,15 +148,15 @@ fun NavGraphBuilder.scannerGraph(navController: NavController) {
 @Composable
 private fun rememberSaveFeedback(entry: NavBackStackEntry): SnackbarHostState {
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var showImage by rememberSaveable { mutableStateOf<String?>(null) }
     val handle = entry.savedStateHandle
     val saved by handle.getStateFlow<Bundle?>("scannerSaved", null).collectAsState()
     LaunchedEffect(saved) {
         val result = saved ?: return@LaunchedEffect
         val action = snackbar.showSnackbar(
-            message = context.getString(R.string.scanner_saved_snackbar, result.getString("summary").orEmpty()),
-            actionLabel = context.getString(R.string.scanner_action_view_image),
+            message = resources.getString(R.string.scanner_saved_snackbar, result.getString("summary").orEmpty()),
+            actionLabel = resources.getString(R.string.scanner_action_view_image),
             duration = SnackbarDuration.Short,
         )
         if (action == SnackbarResult.ActionPerformed) showImage = result.getString("path")

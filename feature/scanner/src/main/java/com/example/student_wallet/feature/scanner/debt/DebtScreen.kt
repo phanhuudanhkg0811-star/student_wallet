@@ -1,5 +1,8 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +61,7 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     // Saved with the screen: the app may be recreated while the photo picker is open.
     var pickingForId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -99,7 +104,7 @@ fun DebtPaymentRoute(onBack: () -> Unit) {
                 .setPrimaryClip(ClipData.newPlainText(label, value))
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(context.getString(R.string.scanner_debt_copied, label))
+                snackbarHostState.showSnackbar(resources.getString(R.string.scanner_debt_copied, label))
             }
         },
     )
@@ -137,7 +142,8 @@ private fun DebtPaymentContent(
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (page == DebtPage.DETAIL && state.selected != null) {
-                DebtStatusAction(state.selected, state.linkedTransaction, onIntent, state.isSaving || state.isAttaching)
+                DebtStatusAction(state.selected, state.linkedTransaction, onIntent, state.isSaving || state.isAttaching,
+                    state.selected.review(state.inbox, state.serverCheck?.payment))
             }
         },
     ) { padding ->
@@ -170,7 +176,9 @@ private fun DebtPaymentContent(
             )
             state.selected != null -> DebtDetailPage(
                 request = state.selected,
+                review = state.selected.review(state.inbox, state.serverCheck?.payment),
                 transaction = state.linkedTransaction,
+                serverCheck = state.serverCheck,
                 isAttaching = state.isAttaching || state.isSaving,
                 onIntent = onIntent,
                 onPickReceipt = onPickReceipt,
@@ -254,6 +262,10 @@ private fun DebtListPage(
                 onIntent(if (state.account == null) DebtIntent.EditAccount else DebtIntent.NewRequest)
             }
         }
+        item(key = "inbox") { NoticeSetup(state.inbox) }
+        if (state.serverAvailable && state.account != null) {
+            item(key = "server") { ServerSetup(state.serverHost, state.isSaving, state.serverError, onIntent) }
+        }
         item(key = "tabs") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -282,6 +294,7 @@ private fun DebtListPage(
         items(requests, key = { "request_${it.id}" }) { request ->
             RequestCard(
                 request = request,
+                review = request.review(state.inbox),
                 onClick = { onIntent(DebtIntent.OpenRequest(request.id)) },
             )
         }
@@ -289,13 +302,18 @@ private fun DebtListPage(
 }
 
 @Composable
-private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
+private fun RequestCard(request: RepaymentRequest, review: DebtReview, onClick: () -> Unit) {
     ScannerCard(Modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    Text(request.debtorName.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = request.debtorName,
@@ -306,6 +324,11 @@ private fun RequestCard(request: RepaymentRequest, onClick: () -> Unit) {
                 if (request.content.isNotBlank()) {
                     Text(request.content, style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (!request.isPaid) {
+                    Text(listOfNotNull(review.label, request.paymentCode).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (review.requiresCheck) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
                 val paidAt = request.paidAtEpochMillis
                 val status = if (paidAt == null) {

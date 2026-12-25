@@ -180,4 +180,31 @@ class VietQrTest {
         assertEquals(PaymentQrResult.Unsupported, PaymentQrParser.parse("https://example.com"))
         assertEquals(PaymentQrResult.Unsupported, PaymentQrParser.parse(""))
     }
+
+    @Test
+    fun `reads the service, initiation method and references`() {
+        val static = parsedPayment(VietQrBuilder.build(VietQrRequest("970436", "0011001234567")))
+        assertEquals(PaymentQr.ACCOUNT_TRANSFER, static.service)
+        assertEquals(true, static.isStatic)
+        assertEquals(false, static.hasReference)
+
+        val dynamic = parsedPayment(VietQrBuilder.build(request))
+        assertEquals(false, dynamic.isStatic)
+        assertEquals(true, dynamic.hasReference)
+    }
+
+    @Test
+    fun `card codes, missing initiation and every reference field are visible`() {
+        val beneficiary = "0006970436" + "0116" + "9704360000000018"
+        val card = "38" + "56" + "0010A000000727" + "01" + "30" + beneficiary + "0208QRIBFTTC"
+        val base = "000201" + card.replaceRange(2, 4, (card.length - 4).toString()) + "5303704"
+        val payment = parsedPayment(signed(base))
+        assertEquals(PaymentQr.CARD_TRANSFER, payment.service)
+        assertEquals(null, payment.isStatic)
+        assertEquals(false, payment.hasReference)
+
+        for (extra in listOf("62080104HD01", "62080504REF1", "62080704POS1", "6203abc", "62050801 ", "80040000")) {
+            assertEquals(extra, true, parsedPayment(signed(base + extra)).hasReference)
+        }
+    }
 }

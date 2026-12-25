@@ -83,8 +83,9 @@ internal fun DebtStatusAction(
     transaction: Transaction?,
     onIntent: (DebtIntent) -> Unit,
     busy: Boolean,
+    review: DebtReview = DebtReview(emptyList(), request.amount),
 ) {
-    var confirming by rememberSaveable(request.id, request.isPaid, transaction) { mutableStateOf(false) }
+    var confirming by rememberSaveable(request.id, request.isPaid, transaction, review) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         if (request.isPaid) {
             OutlinedButton(
@@ -93,13 +94,18 @@ internal fun DebtStatusAction(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.scanner_debt_action_undo_confirm)) }
         } else {
-            ScannerAction(stringResource(R.string.scanner_debt_action_mark_paid), !busy) { confirming = true }
+            ScannerAction(when {
+                review.requiresCheck -> "Kiểm tra khoản thu"
+                review.matched -> "Đối chiếu và xác nhận"
+                else -> stringResource(R.string.scanner_debt_action_mark_paid)
+            }, !busy) { confirming = true }
         }
     }
     if (confirming) {
         DebtSheet(onDismiss = { confirming = false }) {
             val eligible = request.amount in 1..TransactionDrafts.MAX_AMOUNT
-            var record by rememberSaveable(request.id) { mutableStateOf(eligible) }
+            var record by rememberSaveable(request.id) { mutableStateOf(eligible && request.recordInWallet) }
+            var checked by rememberSaveable(request.id, review) { mutableStateOf(false) }
             val changed = transaction != null && !request.matchesIncome(transaction)
             Text(
                 stringResource(
@@ -121,7 +127,16 @@ internal fun DebtStatusAction(
                     else -> stringResource(R.string.scanner_debt_undo_without_wallet)
                 })
             } else {
-                Text(stringResource(R.string.scanner_debt_confirm_check_bank))
+                Text(if (review.hasEvidence) review.description()
+                    else stringResource(R.string.scanner_debt_confirm_check_bank))
+                if (review.requiresCheck) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(checked, role = Role.Checkbox) { checked = it },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, null)
+                        Text("Tôi đã kiểm tra và nhận đủ số tiền yêu cầu. Xác nhận thủ công.")
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         .toggleable(value = record, enabled = eligible, role = Role.Checkbox) { record = it },
@@ -146,7 +161,7 @@ internal fun DebtStatusAction(
             }
             ScannerAction(
                 stringResource(if (request.isPaid) R.string.scanner_action_undo else R.string.scanner_action_confirm),
-                !busy && !changed,
+                !busy && !changed && (!review.requiresCheck || checked),
             ) {
                 confirming = false
                 onIntent(DebtIntent.SetPaid(
@@ -154,6 +169,11 @@ internal fun DebtStatusAction(
                     paid = !request.isPaid,
                     recordInWallet = !request.isPaid && record,
                     expectedTransactionId = request.walletTransactionId,
+                    notificationId = review.exact?.fingerprint,
+                    manuallyReviewed = if (review.noticesNeedCheck && checked) {
+                        review.candidates.mapTo(mutableSetOf()) { it.fingerprint }
+                    } else emptySet(),
+                    seenServer = review.server.takeIf { !request.isPaid },
                 ))
             }
             TextButton(onClick = { confirming = false }, modifier = Modifier.fillMaxWidth()) {

@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.budget.banklistener
 
+import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.feature.budget.BudgetEngine
 
 import java.security.MessageDigest
@@ -36,6 +37,13 @@ object BankNotificationParser {
         val note = text.substringAfter(Regex("(?:noi dung|nội dung|ND)\\s*:", RegexOption.IGNORE_CASE).find(text)?.value ?: "\u0000", "").trim().take(500)
         val hash = MessageDigest.getInstance("SHA-256").digest("$packageName|$notificationKey|${text.trim()}".toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        return BankDraft(amount, direction, note, hash)
+        // Keep just the reference for QR credits, including banks without an ND: label.
+        val reference = if (direction == BankDirection.INCOME) PaymentCodes.extract(text) else null
+        val safeNote = if (direction == BankDirection.INCOME && reference == null && PaymentCodes.extract(note) != null) "" else note
+        // Money out keeps its note, and gains the reference when the bank printed it elsewhere.
+        val expenseReference = if (direction == BankDirection.EXPENSE) PaymentCodes.extractExpense(text) else null
+        val expenseNote = if (expenseReference == null || expenseReference in note.uppercase()) safeNote
+            else "$expenseReference $safeNote".trim()
+        return BankDraft(amount, direction, reference ?: expenseNote, hash)
     }
 }

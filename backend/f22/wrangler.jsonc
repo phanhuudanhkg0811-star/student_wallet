@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "student-wallet-f22",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request logs would contain the payer's data, so they stay off.
+  "observability": { "enabled": false },
+  // Removes expired demo data once a day.
+  "triggers": { "crons": ["17 19 * * *"] },
+  "vars": { "REQUEST_TTL_HOURS": "24", "EXPENSE_TTL_MINUTES": "30", "RETENTION_DAYS": "7" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "student-wallet-f22",
+      "database_id": "82dfe2a2-f463-4ea6-83c2-e2ef1ad82ac7",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

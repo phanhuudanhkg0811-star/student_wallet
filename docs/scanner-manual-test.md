@@ -64,10 +64,20 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 7. Với mã EMVCo có ngoại tệ, thiếu loại tiền hoặc số tiền lẻ, kiểm tra có cảnh báo và ô số tiền trống. Không tự quy đổi.
 8. Nếu có thêm ảnh VietQR ghi `30,000` ở trường số tiền (mã tiền tệ VND), kiểm tra bản nháp tự điền 30.000 đ và không báo lỗi. Với `30,50` hoặc `3,00,000`, ô số tiền phải để trống và có cảnh báo.
 
-### F22 · Thu nợ bằng QR
+**Trả qua ngân hàng (bản debug, không có tiền thật):**
 
-1. Từ trung tâm Scanner, chọn **Thu nợ bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
-2. Bấm **Tạo yêu cầu trả nợ**, nhập Minh Anh, `120000`, nội dung **Chia tiền ăn tối**. Bấm **Tạo mã VietQR**.
+1. Quét mã VietQR không kèm số tiền và nội dung, nhập số tiền, chọn danh mục rồi bấm **Thanh toán qua ngân hàng**. Chọn **MB Bank** và bật **Thêm mã đối chiếu**.
+2. Khi chưa kết nối máy chủ, màn **Ngân hàng giả lập** có sẵn các tình huống: SePay báo tiền ra, chỉ có thông báo, sai số tiền, hai giao dịch, mất mạng và hủy.
+3. Để thử với máy chủ thật trên máy tính, ghép nối ở **Thu tiền bằng QR → Kết nối SePay** với tài khoản MB Bank. Chỉ ngân hàng của máy chủ có nhãn **Tự đối chiếu**. Gửi webhook tiền ra mẫu có đúng mã SX rồi bấm **Kiểm tra lại**.
+4. Ví chỉ thêm một khoản chi sau khi bạn bấm **Ghi khoản chi này**. Gửi lại webhook hoặc mở lại ứng dụng không được thêm khoản nào.
+5. Gửi hai giao dịch cùng mã. App phải báo **Cần bạn kiểm tra** và không ghi. Tắt mạng rồi quay lại, khoản chờ vẫn còn.
+
+### F22 · Thu tiền bằng QR
+
+Xem thêm [hướng dẫn thiết lập, kiểm tra thông báo và kiểm soát chi phí](f22-setup.md). Không chuyển tiền đến tài khoản mẫu.
+
+1. Từ trung tâm Scanner, chọn **Thu tiền bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
+2. Bấm **Tạo yêu cầu thu tiền**, nhập Minh Anh, `120000`, nội dung **Chia tiền ăn tối**. Thử chọn **100k**, nhập lại 120000 rồi bấm **Tạo mã VietQR**. Kiểm tra mã SW đứng đầu nội dung, lưu ảnh QR và đọc lại bằng Scanner. Số tiền và nội dung phải trùng. Không xác nhận chuyển tiền.
 3. Mở yêu cầu trong **Chờ nhận**, bấm QR để phóng to rồi chạm để đóng. Tổng chờ nhận phải tăng 120.000 đ so với trước khi tạo.
 4. Chọn **Đánh dấu đã nhận tiền** rồi **Hủy**. Kiểm tra yêu cầu vẫn chờ nhận và số dư Ví chưa đổi. Mở lại, giữ **Ghi vào Ví** và bấm **Xác nhận** liên tiếp. Đính kèm ảnh **02**.
 5. Kiểm tra tổng chờ nhận giảm 120.000 đ. Ví và tổng thu tăng đúng 120.000 đ với một khoản **Thu hồi nợ** bằng chuyển khoản. Mở lại ứng dụng, vào **Đã nhận → Xem giao dịch** để kiểm tra số tiền và ghi chú.
@@ -76,6 +86,7 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 8. Với yêu cầu mẫu khác đã ghi vào Ví, sửa giao dịch trong Ví. Kiểm tra F22 hiển thị dữ liệu mới và chặn hoàn tác để tránh xóa nhầm. Xóa yêu cầu mẫu này và kiểm tra giao dịch vẫn còn trong Ví.
 9. Tạo yêu cầu 1.000.000.000 đ. Kiểm tra **Ghi vào Ví** bị vô hiệu hóa kèm lý do vượt giới hạn, vẫn có thể xác nhận đã nhận.
 10. Thử nhập 13 chữ số ở ô tiền và 20 ký tự ở ô tài khoản. Bấm nút tạo hoặc lưu, kiểm tra có báo lỗi và đầu vào không bị cắt. Bấm quay lại rồi **Tiếp tục sửa**, kiểm tra dữ liệu còn nguyên. Sau đó chọn **Bỏ bản nháp**.
+11. Khi xác nhận một khoản, dấu tick phải tự vẽ đúng một lần sau khi lưu. Mở lại khoản đó, tick hiện sẵn và không chạy lại. Khi tắt hiệu ứng động trong Android, tick hiện ngay.
 
 ### F18 · Ảnh và biên lai
 
@@ -85,7 +96,7 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 4. Nhấn giữ một ảnh, chọn thêm ảnh khác và kiểm tra số lượng. Mở chia sẻ rồi quay lại trước khi chọn người nhận.
 5. Chọn xóa, đọc số giao dịch và yêu cầu trả nợ bị ảnh hưởng, bấm **Hủy**. Cả hai ảnh phải còn nguyên.
 6. Chuyển lưới sang danh sách rồi trở lại. Kiểm tra đầu mỗi tháng có số ảnh. Thêm một ảnh có ngày ở tháng trước để thử nhóm tháng. Gõ nhanh, xóa liên tiếp từ khóa và đổi bộ lọc khi bàn phím đang mở.
-7. Chỉ trên ví thử, chọn hai ảnh vừa tạo và xác nhận xóa. Trở về **Giao dịch** và **Thu nợ bằng QR**, kiểm tra giao dịch lẫn yêu cầu còn nguyên và đã gỡ ảnh. Đóng hẳn ứng dụng rồi mở lại để xác minh lần nữa.
+7. Chỉ trên ví thử, chọn hai ảnh vừa tạo và xác nhận xóa. Trở về **Giao dịch** và **Thu tiền bằng QR**, kiểm tra giao dịch lẫn yêu cầu còn nguyên và đã gỡ ảnh. Đóng hẳn ứng dụng rồi mở lại để xác minh lần nữa.
 
 ## 5. Màn hình nhỏ và kiểm tra cuối
 
