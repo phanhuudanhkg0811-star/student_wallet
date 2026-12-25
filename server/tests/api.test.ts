@@ -33,7 +33,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
   const db = openDatabase(":memory:");
   const config = readConfig({
     dbPath: ":memory:",
-    jwtSecret: "test-secret-key",
+    jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
     googleWebClientIds: ["test-web-client-id.apps.googleusercontent.com"],
     smtpUser: "",
     smtpPass: "",
@@ -231,9 +231,23 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     });
     assert.equal(unregRes.status, 200);
 
-    // 13. Offline/unlinked optional Gmail receipt endpoint remains available with no login
+    // 13. Offline/unlinked optional Gmail receipt endpoint requires authentication
+    const unauthOfflineMail = await apiJson(baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      body: {
+        recipientEmail: "friend@gmail.com",
+        groupName: "Nhom An Trua Offline",
+        fromName: "Toi",
+        toName: "Minh",
+        amount: 55000,
+        note: "Tra tien com trua",
+      },
+    });
+    assert.equal(unauthOfflineMail.status, 401);
+
     const offlineMail = await apiJson(baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
+      token: anToken,
       body: {
         recipientEmail: "friend@gmail.com",
         groupName: "Nhom An Trua Offline",
