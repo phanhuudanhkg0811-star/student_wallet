@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">核对码一致，但金额不同。请在银行核对。</string>
     <string name="scanner_pay_review_time">核对码一致，但超出 30 分钟核对时间。请在银行核对。</string>
     <string name="scanner_pay_review_bank">扣款银行与所选银行不同。</string>
+    <string name="scanner_pay_ask_title">您已支付 %1$s 吗？</string>
+    <string name="scanner_pay_ask_text">如不确定，请先查看银行应用中的记录，不要再次转账。</string>
+    <string name="scanner_pay_yes">已支付，记入钱包</string>
+    <string name="scanner_pay_no">尚未支付</string>
+    <string name="scanner_pay_kind_image">扫描二维码图片</string>
+    <string name="scanner_pay_disclosure_image">钱包会将含金额的二维码图片保存到相册，然后通过 VietQR.io 打开银行应用。请在银行应用中打开扫码并选择最新的图片。</string>
+    <string name="scanner_pay_image_hint">在%1$s中打开扫码，选择相册里最新的图片，无需手动输入。</string>
+    <string name="scanner_qr_scan_hint">扫描后，可通过银行付款，也可仅记账。</string>
     <string name="scanner_pay_do_not_repeat">结果不明确时，请勿再次转账。请先查看银行交易记录。</string>
     <string name="scanner_pay_transfer_details">转账信息</string>
     <string name="scanner_pay_check_again">再次检查</string>

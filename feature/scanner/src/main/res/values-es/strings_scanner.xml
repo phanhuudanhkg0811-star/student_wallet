@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">El código coincide, pero el importe no. Revísalo en tu banco.</string>
     <string name="scanner_pay_review_time">El código coincide, pero está fuera de los 30 minutos. Revísalo en tu banco.</string>
     <string name="scanner_pay_review_bank">El dinero salió de un banco distinto del elegido.</string>
+    <string name="scanner_pay_ask_title">¿Has pagado %1$s?</string>
+    <string name="scanner_pay_ask_text">Si no estás seguro, revisa antes el historial en la app del banco y no transfieras otra vez.</string>
+    <string name="scanner_pay_yes">Pagado, registrar en la Billetera</string>
+    <string name="scanner_pay_no">Todavía no</string>
+    <string name="scanner_pay_kind_image">Escanear imagen QR</string>
+    <string name="scanner_pay_disclosure_image">La Billetera guardará en la galería una imagen QR con el importe y abrirá el banco mediante VietQR.io. En el banco, abre el escáner QR y elige la imagen más reciente.</string>
+    <string name="scanner_pay_image_hint">En %1$s, abre el escáner QR y elige la imagen más reciente de la galería, sin escribir los datos.</string>
+    <string name="scanner_qr_scan_hint">Después puedes pagar con tu banco o solo registrarlo.</string>
     <string name="scanner_pay_do_not_repeat">No transfieras otra vez mientras el resultado no esté claro. Revisa antes el historial del banco.</string>
     <string name="scanner_pay_transfer_details">Datos de la transferencia</string>
     <string name="scanner_pay_check_again">Comprobar de nuevo</string>

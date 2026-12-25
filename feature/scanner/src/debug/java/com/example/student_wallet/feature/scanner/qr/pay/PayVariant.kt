@@ -68,7 +68,7 @@ internal class FakeBank(private val real: BankLauncher) : BankLauncher {
         else -> LaunchKind.APP_ONLY
     }
 
-    override fun open(session: PaySession, bank: PayBank): LaunchKind {
+    override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
         if (bank != PayBanks.demo) return real.open(session, bank)
         opened.value = session
         return kind(session, bank)

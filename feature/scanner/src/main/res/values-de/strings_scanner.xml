@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">Der Code stimmt, der Betrag aber nicht. Prüfe das bei deiner Bank.</string>
     <string name="scanner_pay_review_time">Der Code stimmt, die Zeit liegt aber außerhalb der 30 Minuten. Prüfe das bei deiner Bank.</string>
     <string name="scanner_pay_review_bank">Das Geld wurde bei einer anderen Bank als der gewählten abgebucht.</string>
+    <string name="scanner_pay_ask_title">Hast du %1$s bezahlt?</string>
+    <string name="scanner_pay_ask_text">Wenn du unsicher bist, prüfe zuerst den Verlauf in der Bank-App und überweise nicht noch einmal.</string>
+    <string name="scanner_pay_yes">Bezahlt, im Wallet erfassen</string>
+    <string name="scanner_pay_no">Noch nicht bezahlt</string>
+    <string name="scanner_pay_kind_image">QR-Bild scannen</string>
+    <string name="scanner_pay_disclosure_image">Das Wallet speichert ein QR-Bild mit dem Betrag in der Galerie und öffnet die Bank über VietQR.io. Öffne dort den QR-Scanner und wähle das neueste Bild.</string>
+    <string name="scanner_pay_image_hint">Öffne in %1$s den QR-Scanner und wähle das neueste Bild aus der Galerie, statt alles einzutippen.</string>
+    <string name="scanner_qr_scan_hint">Danach kannst du über deine Bank bezahlen oder nur erfassen.</string>
     <string name="scanner_pay_do_not_repeat">Überweise nicht noch einmal, solange das Ergebnis unklar ist. Prüfe zuerst den Bankverlauf.</string>
     <string name="scanner_pay_transfer_details">Überweisungsdaten</string>
     <string name="scanner_pay_check_again">Erneut prüfen</string>

@@ -48,7 +48,7 @@ class BankPaymentsTest {
         var statusWhenOpened: PayStatus? = null
         val spying = object : BankLauncher {
             override fun kind(session: PaySession, bank: PayBank) = LaunchKind.PREFILLED
-            override fun open(session: PaySession, bank: PayBank): LaunchKind {
+            override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
                 statusWhenOpened = store.data.value.find(session.id)?.status
                 return LaunchKind.PREFILLED
             }

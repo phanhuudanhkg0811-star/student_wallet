@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">코드는 맞지만 금액이 다릅니다. 은행에서 확인하세요.</string>
     <string name="scanner_pay_review_time">코드는 맞지만 30분 대조 시간을 벗어났습니다. 은행에서 확인하세요.</string>
     <string name="scanner_pay_review_bank">선택한 은행이 아닌 다른 은행에서 출금되었습니다.</string>
+    <string name="scanner_pay_ask_title">%1$s을(를) 결제했나요?</string>
+    <string name="scanner_pay_ask_text">확실하지 않으면 먼저 은행 앱의 내역을 확인하고 다시 송금하지 마세요.</string>
+    <string name="scanner_pay_yes">결제함, 지갑에 기록</string>
+    <string name="scanner_pay_no">아직 안 했어요</string>
+    <string name="scanner_pay_kind_image">QR 이미지 스캔</string>
+    <string name="scanner_pay_disclosure_image">금액이 포함된 QR 이미지를 갤러리에 저장한 뒤 VietQR.io를 통해 은행 앱을 엽니다. 은행 앱의 QR 스캔에서 최신 이미지를 선택하세요.</string>
+    <string name="scanner_pay_image_hint">%1$s에서 QR 스캔을 열고 갤러리의 최신 이미지를 선택하세요. 직접 입력할 필요가 없습니다.</string>
+    <string name="scanner_qr_scan_hint">스캔 후 은행으로 결제하거나 기록만 할 수 있습니다.</string>
     <string name="scanner_pay_do_not_repeat">결과가 확실하지 않을 때는 다시 송금하지 마세요. 먼저 은행 내역을 확인하세요.</string>
     <string name="scanner_pay_transfer_details">이체 정보</string>
     <string name="scanner_pay_check_again">다시 확인</string>

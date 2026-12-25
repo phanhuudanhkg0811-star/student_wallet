@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">コードは一致しますが、金額が異なります。銀行で確認してください。</string>
     <string name="scanner_pay_review_time">コードは一致しますが、30分の照合時間外です。銀行で確認してください。</string>
     <string name="scanner_pay_review_bank">選択した銀行とは別の銀行から出金されました。</string>
+    <string name="scanner_pay_ask_title">%1$sを支払いましたか？</string>
+    <string name="scanner_pay_ask_text">不明な場合は、先に銀行アプリの履歴を確認し、もう一度送金しないでください。</string>
+    <string name="scanner_pay_yes">支払い済み、記録する</string>
+    <string name="scanner_pay_no">まだ</string>
+    <string name="scanner_pay_kind_image">QR画像を読み取り</string>
+    <string name="scanner_pay_disclosure_image">金額入りのQR画像をギャラリーに保存し、VietQR.ioから銀行アプリを開きます。銀行アプリのQR読み取りで最新の画像を選んでください。</string>
+    <string name="scanner_pay_image_hint">%1$sのQR読み取りで、ギャラリーの最新の画像を選んでください。入力は不要です。</string>
+    <string name="scanner_qr_scan_hint">読み取り後、銀行で支払うか、記録だけにするかを選べます。</string>
     <string name="scanner_pay_do_not_repeat">結果が不明な間は、もう一度送金しないでください。先に銀行の履歴を確認してください。</string>
     <string name="scanner_pay_transfer_details">振込情報</string>
     <string name="scanner_pay_check_again">再確認</string>

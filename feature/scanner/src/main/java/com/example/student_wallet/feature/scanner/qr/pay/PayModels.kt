@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.Flow
 /** What the app knows for certain. Evidence from a bank is read again each time, never stored as fact. */
 internal enum class PayStatus { DRAFT, WAITING, RECORDED, NOT_PAID, DUPLICATE }
 
-internal enum class LaunchKind { PREFILLED, APP_ONLY, MANUAL }
+/** With [QR_IMAGE] the bank app scans a picture the wallet saved, because it cannot be filled in. */
+internal enum class LaunchKind { PREFILLED, QR_IMAGE, APP_ONLY, MANUAL }
 
 /** Who confirmed the recorded expense. None of them proves that the receiver got the money. */
 internal enum class RecordSource { SEPAY_AUTO, SEPAY, NOTICE, MANUAL }
@@ -107,5 +108,5 @@ internal interface BankLauncher {
     val banks: List<PayBank> get() = PayBanks.all
 
     fun kind(session: PaySession, bank: PayBank): LaunchKind
-    fun open(session: PaySession, bank: PayBank): LaunchKind
+    suspend fun open(session: PaySession, bank: PayBank): LaunchKind
 }

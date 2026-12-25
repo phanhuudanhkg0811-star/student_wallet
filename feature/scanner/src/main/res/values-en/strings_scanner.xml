@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">The code matches but the amount differs. Check with your bank.</string>
     <string name="scanner_pay_review_time">The code matches but the time is outside the 30-minute window. Check with your bank.</string>
     <string name="scanner_pay_review_bank">The money left a different bank from the one you chose.</string>
+    <string name="scanner_pay_ask_title">Did you pay %1$s?</string>
+    <string name="scanner_pay_ask_text">Not sure? Check the history in your bank app first, and don\'t transfer again.</string>
+    <string name="scanner_pay_yes">Paid, record in Wallet</string>
+    <string name="scanner_pay_no">Not yet</string>
+    <string name="scanner_pay_kind_image">Scan a QR image</string>
+    <string name="scanner_pay_disclosure_image">Wallet will save a QR image with the amount to your gallery, then open your bank through VietQR.io. In the bank app, open its QR scanner and pick the newest image.</string>
+    <string name="scanner_pay_image_hint">In %1$s, open the QR scanner and pick the newest image in your gallery instead of typing.</string>
+    <string name="scanner_qr_scan_hint">After scanning, pay through your bank or just record it.</string>
     <string name="scanner_pay_do_not_repeat">Don\'t transfer again while the result is unclear. Check your bank history first.</string>
     <string name="scanner_pay_transfer_details">Transfer details</string>
     <string name="scanner_pay_check_again">Check again</string>

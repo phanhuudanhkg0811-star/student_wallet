@@ -90,6 +90,31 @@ class PayViewModelTest {
     }
 
     @Test
+    fun `one answer after coming back is enough`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repeat(3) { vm.onIntent(PayIntent.Paid) }
+        advanceUntilIdle()
+        assertEquals(1, transactions.rows.value.size)
+        assertEquals(RecordSource.MANUAL, vm.uiState.value.session?.recordedBy)
+    }
+
+    @Test
+    fun `an equal expense is still asked about and not paid records nothing`() = runTest {
+        transactions.addTransaction(expense())
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onIntent(PayIntent.Paid)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.question is PayQuestion.Similar)
+        vm.onIntent(PayIntent.Dismiss)
+        vm.onIntent(PayIntent.NotPaid)
+        advanceUntilIdle()
+        assertEquals(PayStatus.NOT_PAID, vm.uiState.value.session?.status)
+        assertEquals(1, transactions.rows.value.size)
+    }
+
+    @Test
     fun `the last bank is selected and a repeated payment asks before opening`() = runTest {
         val draft = payments.create(staticQr, expense())
         val vm = viewModel(draft)

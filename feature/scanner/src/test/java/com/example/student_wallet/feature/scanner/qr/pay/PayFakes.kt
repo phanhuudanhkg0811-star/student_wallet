@@ -94,7 +94,7 @@ internal class FakeEvidence : ExpenseEvidence {
 internal class FakeLauncher(var result: LaunchKind = LaunchKind.PREFILLED) : BankLauncher {
     val opened = mutableListOf<PaySession>()
     override fun kind(session: PaySession, bank: PayBank) = LaunchKind.PREFILLED
-    override fun open(session: PaySession, bank: PayBank): LaunchKind {
+    override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
         opened += session
         return result
     }

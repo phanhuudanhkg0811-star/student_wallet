@@ -9,6 +9,7 @@ import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.core.domain.payment.VietnamBanks
 import java.net.URI
 import java.net.URLDecoder
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -27,7 +28,7 @@ class PayRulesTest {
         val blocked = mapOf(
             staticQr.copy(service = PaymentQr.CARD_TRANSFER) to TransferBlock.CARD,
             staticQr.copy(service = null) to TransferBlock.NOT_AN_ACCOUNT,
-            staticQr.copy(source = PaymentQrSource.MOMO) to TransferBlock.NOT_AN_ACCOUNT,
+            PaymentQr(PaymentQrSource.MOMO, accountNumber = "0900000000") to TransferBlock.NOT_AN_ACCOUNT,
             staticQr.copy(source = PaymentQrSource.EMVCO, accountNumber = null) to TransferBlock.NOT_AN_ACCOUNT,
             staticQr.copy(accountNumber = "12 34") to TransferBlock.NOT_AN_ACCOUNT,
             staticQr.copy(currency = "840") to TransferBlock.CURRENCY,
@@ -59,6 +60,18 @@ class PayRulesTest {
         assertFalse(canAddCode(parse(null, "SW12AB34CD")))
         assertTrue(canAddCode(parse(50_000, "")))
         assertNull(transferBlock(parse(50_000, "SW12AB34CD TIEN AN")))
+    }
+
+    @Test
+    fun `wallet codes that carry a bank account can be paid from a bank`() {
+        for ((bin, account) in listOf("970454" to "99MM00000000000001", "971025" to "0900000000", "970454" to "99ZP00000000000001")) {
+            val qr = (PaymentQrParser.parse(
+                VietQrBuilder.build(VietQrRequest(bin, account, 30_000, "TIEN NUOC")),
+            ) as PaymentQrResult.Success).payment
+            assertNull(account, transferBlock(qr))
+            assertTrue(VietnamBanks.findByBin(bin) != null)
+        }
+        assertFalse(VietnamBanks.all.any { it.bin == "971025" })
     }
 
     @Test
@@ -94,7 +107,7 @@ class PayRulesTest {
     }
 
     @Test
-    fun `everything is off until it is configured`() {
+    fun `everything is off until it is configured`() = runTest {
         val visited = mutableListOf<String>()
         fun launcher(config: PayConfig) = VietQrLauncher(config, { START }, { visited += it; true })
         assertEquals(LaunchKind.MANUAL, launcher(PayConfig()).open(waitingSession(), mb))
@@ -108,15 +121,39 @@ class PayRulesTest {
     }
 
     @Test
-    fun `only a bank that cannot be filled in gets the account on the clipboard`() {
+    fun `only a bank that cannot be filled in gets the account on the clipboard`() = runTest {
         val copied = mutableListOf<String>()
-        fun open(bank: String, opens: Boolean = true) =
+        suspend fun open(bank: String, opens: Boolean = true) =
             VietQrLauncher(open, { START }, { opens }, { copied += it }).open(waitingSession(), PayBanks.find(bank)!!)
         assertEquals(LaunchKind.PREFILLED, open("mb"))
-        assertEquals(LaunchKind.MANUAL, open("vcb", opens = false))
         assertTrue(copied.isEmpty())
         assertEquals(LaunchKind.APP_ONLY, open("vcb"))
         assertEquals(listOf("0011001234567"), copied)
+        assertEquals(LaunchKind.MANUAL, open("vcb", opens = false))
+    }
+
+    @Test
+    fun `a bank that cannot be filled in scans a saved image with the same payment`() = runTest {
+        val saved = mutableListOf<String>()
+        var works = true
+        val launcher = VietQrLauncher(open, { START }, { true }, saveImage = { saved += it; works })
+        val vcb = PayBanks.find("vcb")!!
+        assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb))
+        assertTrue(saved.isEmpty())
+        assertEquals(LaunchKind.QR_IMAGE, launcher.open(waitingSession(), vcb))
+        val read = (PaymentQrParser.parse(saved.single()) as PaymentQrResult.Success).payment
+        assertEquals(listOf("970436", "0011001234567", 35_000L, "SX12AB34CD"), listOf(read.bankBin, read.accountNumber, read.amount, read.content))
+        works = false
+        assertEquals(LaunchKind.APP_ONLY, launcher.open(waitingSession(), vcb))
+    }
+
+    @Test
+    fun `no image is made when a detail would be lost`() {
+        assertNotEquals(null, transferQr(waitingSession(code = null)))
+        assertNotEquals(null, transferQr(waitingSession().copy(content = "DH 001")))
+        assertNull(transferQr(waitingSession().copy(content = "Đơn hàng 1")))
+        assertNull(transferQr(waitingSession().copy(content = "X".repeat(26))))
+        assertNull(transferQr(waitingSession(code = null).copy(codeAllowed = false)))
     }
 
     @Test
@@ -129,7 +166,7 @@ class PayRulesTest {
     }
 
     @Test
-    fun `the sixth link in a minute and a missing browser fall back to manual entry`() {
+    fun `the sixth link in a minute and a missing browser fall back to manual entry`() = runTest {
         var time = START
         val launcher = VietQrLauncher(open, { time }, { true })
         repeat(5) { assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb)) }

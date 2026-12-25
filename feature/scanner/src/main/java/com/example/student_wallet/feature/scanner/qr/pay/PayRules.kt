@@ -2,8 +2,10 @@ package com.example.student_wallet.feature.scanner.qr.pay
 
 import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.core.domain.payment.PaymentQr
-import com.example.student_wallet.core.domain.payment.PaymentQrSource
+import com.example.student_wallet.core.domain.payment.PaymentQrParser
+import com.example.student_wallet.core.domain.payment.PaymentQrResult
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
+import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import java.security.SecureRandom
 
@@ -23,7 +25,6 @@ enum class TransferBlock { NOT_AN_ACCOUNT, CARD, CURRENCY, AMOUNT, BANK }
 internal fun transferBlock(payment: PaymentQr): TransferBlock? {
     val amount = payment.amount
     return when {
-        payment.source != PaymentQrSource.VIETQR -> TransferBlock.NOT_AN_ACCOUNT
         payment.service == PaymentQr.CARD_TRANSFER -> TransferBlock.CARD
         payment.service != PaymentQr.ACCOUNT_TRANSFER -> TransferBlock.NOT_AN_ACCOUNT
         !VietQrBuilder.isValidAccountNumber(payment.accountNumber.orEmpty()) -> TransferBlock.NOT_AN_ACCOUNT
@@ -37,6 +38,28 @@ internal fun transferBlock(payment: PaymentQr): TransferBlock? {
 /** Only a code without any content or reference may get the app's own code, because nobody reads the content then. */
 internal fun canAddCode(payment: PaymentQr): Boolean =
     transferBlock(payment) == null && !payment.hasReference && payment.content == null
+
+/**
+ * The same payment as a new code with the amount and content in it. Null when a detail would get lost,
+ * for example a reference in the scanned code or a content that is too long.
+ */
+internal fun transferQr(session: PaySession): String? {
+    if (session.content == null && !session.codeAllowed) return null
+    val text = try {
+        VietQrBuilder.build(
+            VietQrRequest(
+                session.bankBin, session.accountNumber, session.amount, session.transferContent, session.recipientName.orEmpty(),
+            ),
+        )
+    } catch (_: IllegalArgumentException) {
+        return null
+    }
+    val read = (PaymentQrParser.parse(text) as? PaymentQrResult.Success)?.payment
+    return text.takeIf {
+        read?.accountNumber == session.accountNumber && read.bankBin == session.bankBin &&
+            read.amount == session.amount && read.content.orEmpty() == session.transferContent
+    }
+}
 
 /** Bank app the user pays from. [prefill] is what VietQR.io publishes for Android. */
 internal data class PayBank(val id: String, val name: String, val bin: String, val prefill: Boolean)
@@ -66,6 +89,7 @@ internal object PayBanks {
         "970425" to "abb", "970428" to "nab", "970409" to "bab", "970412" to "pvcb", "970427" to "vab",
         "970452" to "klb", "970438" to "bvb", "970400" to "sgicb", "970419" to "ncb", "970424" to "shbvn",
         "970457" to "wvn", "546034" to "cake", "546035" to "ubank", "963388" to "timo",
+        "971025" to "momo", "971101" to "zalopay",
     )
 
     fun find(id: String?): PayBank? = (all + demo).firstOrNull { it.id == id }

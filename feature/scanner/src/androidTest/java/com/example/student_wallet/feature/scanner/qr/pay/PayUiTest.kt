@@ -112,10 +112,11 @@ class PayUiTest {
         rule.onNodeWithText("Đã ghi chi").assertDoesNotExist()
         rule.onNodeWithText("Mở MB Bank").assertDoesNotExist()
         rule.onNodeWithText("đừng chuyển lần nữa", substring = true).assertExists()
+        rule.onNodeWithText("Bạn đã trả 35.000 đ chưa?").assertIsDisplayed()
 
         ui = state(waiting, PayCheck(offline = true))
         rule.onNodeWithText("Mất kết nối").assertExists()
-        rule.onNodeWithText("Đã trả, ghi thủ công").assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithText("Đã trả, ghi vào Ví").assertIsDisplayed().assertIsEnabled()
 
         ui = state(waiting, PayCheck(PayMatch.Review(ReviewReason.AMOUNT, listOf(signal))))
         rule.onNodeWithText("Cần bạn kiểm tra").assertExists()
@@ -123,8 +124,14 @@ class PayUiTest {
 
         ui = state(waiting).copy(hasEvidence = false)
         rule.onNodeWithText("Kiểm tra lại").assertDoesNotExist()
-        rule.onNodeWithText("Đã trả, ghi thủ công").assertIsDisplayed().performClick()
-        assertEquals(PayIntent.Ask(PayQuestion.Manual), events.last())
+        rule.onNodeWithText("Chưa phát hiện tiền ra").assertDoesNotExist()
+        rule.onNodeWithText("Đã trả, ghi vào Ví").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.Paid, events.last())
+        rule.onNodeWithText("Chưa trả").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.NotPaid, events.last())
+
+        ui = state(waiting.copy(bankId = "vcb", launch = LaunchKind.QR_IMAGE))
+        rule.onNodeWithText("Trong VCB Digibank", substring = true).assertExists()
 
         ui = state(waiting, found)
         rule.onNodeWithText("Đã phát hiện tiền ra").assertExists()

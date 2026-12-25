@@ -67,6 +67,10 @@ internal sealed interface PayIntent {
     data class Ask(val question: PayQuestion) : PayIntent
     data object Accept : PayIntent
     data object AlreadyInWallet : PayIntent
+
+    /** Answers to "have you paid?". An equal expense is still asked about before recording. */
+    data object Paid : PayIntent
+    data object NotPaid : PayIntent
     data object Dismiss : PayIntent
 }
 
@@ -171,6 +175,8 @@ internal class PayViewModel(
                 _uiState.update { it.copy(question = null) }
                 act { payments.markInWallet(sessionId) }
             }
+            PayIntent.Paid -> record(null)
+            PayIntent.NotPaid -> act { payments.markNotPaid(sessionId) }
             PayIntent.Dismiss -> _uiState.update { it.copy(question = null, failed = false) }
         }
     }

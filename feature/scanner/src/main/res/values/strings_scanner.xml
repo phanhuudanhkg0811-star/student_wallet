@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">Đúng mã nhưng khác số tiền. Kiểm tra trong ngân hàng.</string>
     <string name="scanner_pay_review_time">Đúng mã nhưng ngoài 30 phút đối chiếu. Kiểm tra trong ngân hàng.</string>
     <string name="scanner_pay_review_bank">Tiền ra từ ngân hàng khác với ngân hàng đã chọn.</string>
+    <string name="scanner_pay_ask_title">Bạn đã trả %1$s chưa?</string>
+    <string name="scanner_pay_ask_text">Chưa chắc thì xem lịch sử trong ứng dụng ngân hàng trước, đừng chuyển lần nữa.</string>
+    <string name="scanner_pay_yes">Đã trả, ghi vào Ví</string>
+    <string name="scanner_pay_no">Chưa trả</string>
+    <string name="scanner_pay_kind_image">Quét ảnh QR</string>
+    <string name="scanner_pay_disclosure_image">Ví sẽ lưu một ảnh QR có sẵn số tiền vào thư viện, rồi mở ngân hàng qua trang VietQR.io. Trong ngân hàng, vào quét QR và chọn ảnh mới nhất.</string>
+    <string name="scanner_pay_image_hint">Trong %1$s, vào quét QR rồi chọn ảnh mới nhất trong thư viện, không cần nhập lại.</string>
+    <string name="scanner_qr_scan_hint">Quét xong, bạn có thể trả qua ngân hàng hoặc chỉ ghi vào sổ.</string>
     <string name="scanner_pay_do_not_repeat">Khi chưa rõ kết quả, đừng chuyển lần nữa. Hãy xem lịch sử ngân hàng trước.</string>
     <string name="scanner_pay_transfer_details">Thông tin chuyển khoản</string>
     <string name="scanner_pay_check_again">Kiểm tra lại</string>

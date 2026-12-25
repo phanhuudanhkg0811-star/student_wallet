@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">รหัสตรงกันแต่จำนวนเงินต่างกัน โปรดตรวจสอบกับธนาคาร</string>
     <string name="scanner_pay_review_time">รหัสตรงกันแต่อยู่นอกช่วง 30 นาที โปรดตรวจสอบกับธนาคาร</string>
     <string name="scanner_pay_review_bank">เงินออกจากธนาคารอื่นที่ไม่ใช่ธนาคารที่เลือก</string>
+    <string name="scanner_pay_ask_title">คุณจ่าย %1$s แล้วหรือยัง?</string>
+    <string name="scanner_pay_ask_text">หากไม่แน่ใจ โปรดดูประวัติในแอปธนาคารก่อน และอย่าโอนซ้ำ</string>
+    <string name="scanner_pay_yes">จ่ายแล้ว บันทึกลงกระเป๋าเงิน</string>
+    <string name="scanner_pay_no">ยังไม่ได้จ่าย</string>
+    <string name="scanner_pay_kind_image">สแกนรูป QR</string>
+    <string name="scanner_pay_disclosure_image">กระเป๋าเงินจะบันทึกรูป QR ที่มียอดเงินลงในแกลเลอรี แล้วเปิดธนาคารผ่าน VietQR.io ในแอปธนาคาร ให้เปิดสแกน QR แล้วเลือกรูปล่าสุด</string>
+    <string name="scanner_pay_image_hint">ใน %1$s ให้เปิดสแกน QR แล้วเลือกรูปล่าสุดในแกลเลอรี โดยไม่ต้องพิมพ์เอง</string>
+    <string name="scanner_qr_scan_hint">หลังสแกน คุณจ่ายผ่านธนาคารหรือบันทึกอย่างเดียวได้</string>
     <string name="scanner_pay_do_not_repeat">หากยังไม่ทราบผล อย่าโอนซ้ำ โปรดดูประวัติธนาคารก่อน</string>
     <string name="scanner_pay_transfer_details">ข้อมูลการโอน</string>
     <string name="scanner_pay_check_again">ตรวจสอบอีกครั้ง</string>

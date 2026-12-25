@@ -42,22 +42,30 @@ internal class VietQrLauncher(
     private val browse: (String) -> Boolean,
     /** Puts the account number on the clipboard for banks that cannot be filled in. */
     private val copy: (String) -> Unit = {},
+    /** Saves a code to the gallery and returns whether it worked. Null when this Android version cannot. */
+    private val saveImage: (suspend (String) -> Boolean)? = null,
 ) : BankLauncher {
     private val recent = ArrayDeque<Long>()
 
     override fun kind(session: PaySession, bank: PayBank): LaunchKind = when {
         !config.vietQrEnabled || bank.id in config.disabledBanks -> LaunchKind.MANUAL
         VietQrLink.prefilled(session, bank, config.returnUrl) != null -> LaunchKind.PREFILLED
+        saveImage != null && transferQr(session) != null -> LaunchKind.QR_IMAGE
         else -> LaunchKind.APP_ONLY
     }
 
-    override fun open(session: PaySession, bank: PayBank): LaunchKind {
-        val kind = kind(session, bank)
-        if (kind == LaunchKind.MANUAL || !takeTurn()) return LaunchKind.MANUAL
+    override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
+        val planned = kind(session, bank)
+        if (planned == LaunchKind.MANUAL || !takeTurn()) return LaunchKind.MANUAL
+        val kind = if (planned == LaunchKind.QR_IMAGE && !saved(session)) LaunchKind.APP_ONLY else planned
         val link = VietQrLink.prefilled(session, bank, config.returnUrl).takeIf { kind == LaunchKind.PREFILLED }
-        if (!browse(link ?: VietQrLink.appOnly(bank))) return LaunchKind.MANUAL
         if (link == null) copy(session.accountNumber)
-        return kind
+        return if (browse(link ?: VietQrLink.appOnly(bank))) kind else LaunchKind.MANUAL
+    }
+
+    private suspend fun saved(session: PaySession): Boolean {
+        val text = transferQr(session) ?: return false
+        return saveImage?.invoke(text) == true
     }
 
     /** VietQR.io publishes 5 and 10 links per minute in different places. The lower one is used. */

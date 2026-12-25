@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">O código corresponde, mas o valor não. Verifique no banco.</string>
     <string name="scanner_pay_review_time">O código corresponde, mas está fora dos 30 minutos. Verifique no banco.</string>
     <string name="scanner_pay_review_bank">O dinheiro saiu de um banco diferente do escolhido.</string>
+    <string name="scanner_pay_ask_title">Você pagou %1$s?</string>
+    <string name="scanner_pay_ask_text">Na dúvida, veja primeiro o histórico no app do banco e não transfira outra vez.</string>
+    <string name="scanner_pay_yes">Pago, registrar na Carteira</string>
+    <string name="scanner_pay_no">Ainda não</string>
+    <string name="scanner_pay_kind_image">Ler imagem do QR</string>
+    <string name="scanner_pay_disclosure_image">A Carteira salvará na galeria uma imagem QR com o valor e abrirá o banco pelo VietQR.io. No banco, abra o leitor de QR e escolha a imagem mais recente.</string>
+    <string name="scanner_pay_image_hint">Em %1$s, abra o leitor de QR e escolha a imagem mais recente da galeria, sem digitar.</string>
+    <string name="scanner_qr_scan_hint">Depois, pague pelo banco ou apenas registre.</string>
     <string name="scanner_pay_do_not_repeat">Não transfira outra vez enquanto o resultado não for claro. Veja primeiro o histórico do banco.</string>
     <string name="scanner_pay_transfer_details">Dados da transferência</string>
     <string name="scanner_pay_check_again">Verificar novamente</string>

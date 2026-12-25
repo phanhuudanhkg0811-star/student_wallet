@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,11 +55,29 @@ internal fun PayWaitingPage(
     modifier: Modifier,
 ) {
     val found = state.found
+    // Nothing is known yet, so the page simply asks.
+    val asking = session.open && state.check.match == PayMatch.None
+    val bank = PayBanks.find(session.bankId)?.name.orEmpty()
     PayPage(
         modifier,
         actions = {
             if (state.failed) PayError()
             when {
+                asking -> {
+                    ScannerAction(stringResource(R.string.scanner_pay_yes), !state.busy) { onIntent(PayIntent.Paid) }
+                    OutlinedButton(
+                        onClick = { onIntent(PayIntent.NotPaid) },
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.scanner_pay_no)) }
+                    if (state.hasEvidence) {
+                        TextButton(
+                            onClick = { onIntent(PayIntent.CheckAgain) },
+                            enabled = !state.check.running,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.scanner_pay_check_again)) }
+                    }
+                }
                 session.status == PayStatus.DUPLICATE ->
                     ScannerAction(stringResource(R.string.scanner_action_done), onClick = onBack)
                 found != null ->
@@ -79,18 +98,12 @@ internal fun PayWaitingPage(
                     }
                 }
             }
-            if (session.open) {
-                if (state.hasEvidence) {
-                    OutlinedButton(
-                        onClick = { onIntent(PayIntent.Ask(PayQuestion.Manual)) },
-                        enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.scanner_pay_manual)) }
-                } else {
-                    ScannerAction(stringResource(R.string.scanner_pay_manual), !state.busy) {
-                        onIntent(PayIntent.Ask(PayQuestion.Manual))
-                    }
-                }
+            if (session.open && !asking) {
+                OutlinedButton(
+                    onClick = { onIntent(PayIntent.Ask(PayQuestion.Manual)) },
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.scanner_pay_manual)) }
                 TextButton(
                     onClick = { onIntent(PayIntent.Ask(PayQuestion.NotPaid)) },
                     enabled = !state.busy,
@@ -107,11 +120,13 @@ internal fun PayWaitingPage(
                 warning = found != null,
             )
             else -> {
-                PaySteps(state, session)
-                PayNote(stringResource(R.string.scanner_pay_do_not_repeat), warning = true)
+                if (asking) PayAsk(session)
+                if (asking && session.launch == LaunchKind.QR_IMAGE) PayNote(stringResource(R.string.scanner_pay_image_hint, bank))
+                if (!asking || state.hasEvidence) PaySteps(state, session)
+                if (!asking) PayNote(stringResource(R.string.scanner_pay_do_not_repeat), warning = true)
             }
         }
-        if (session.launch == LaunchKind.PREFILLED) {
+        if (session.launch == LaunchKind.PREFILLED || session.launch == LaunchKind.QR_IMAGE) {
             DetailToggle(stringResource(R.string.scanner_pay_transfer_details)) { CopyFields(session) }
         } else if (session.open) {
             ScannerCard { Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { CopyFields(session) } }
@@ -123,6 +138,22 @@ internal fun PayWaitingPage(
                 checked = state.autoRecord,
             ) { onIntent(PayIntent.AutoRecord(it)) }
         }
+    }
+}
+
+@Composable
+private fun PayAsk(session: PaySession) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.scanner_pay_ask_title, MoneyFormatter.format(session.amount)),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+            stringResource(R.string.scanner_pay_ask_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -388,6 +388,14 @@
     <string name="scanner_pay_review_amount">Le code correspond, mais pas le montant. Vérifie auprès de ta banque.</string>
     <string name="scanner_pay_review_time">Le code correspond, mais hors du délai de 30 minutes. Vérifie auprès de ta banque.</string>
     <string name="scanner_pay_review_bank">L\'argent est parti d\'une autre banque que celle choisie.</string>
+    <string name="scanner_pay_ask_title">As-tu payé %1$s ?</string>
+    <string name="scanner_pay_ask_text">En cas de doute, consulte d\'abord l\'historique dans l\'appli bancaire et ne refais pas le virement.</string>
+    <string name="scanner_pay_yes">Payé, enregistrer dans le Portefeuille</string>
+    <string name="scanner_pay_no">Pas encore</string>
+    <string name="scanner_pay_kind_image">Scanner une image QR</string>
+    <string name="scanner_pay_disclosure_image">Le Portefeuille enregistre dans la galerie une image QR avec le montant, puis ouvre la banque via VietQR.io. Dans la banque, ouvre le scanner QR et choisis l\'image la plus récente.</string>
+    <string name="scanner_pay_image_hint">Dans %1$s, ouvre le scanner QR et choisis l\'image la plus récente de la galerie, sans rien saisir.</string>
+    <string name="scanner_qr_scan_hint">Ensuite, paie via ta banque ou enregistre seulement.</string>
     <string name="scanner_pay_do_not_repeat">Ne refais pas le virement tant que le résultat n\'est pas clair. Consulte d\'abord l\'historique bancaire.</string>
     <string name="scanner_pay_transfer_details">Informations du virement</string>
     <string name="scanner_pay_check_again">Vérifier à nouveau</string>
