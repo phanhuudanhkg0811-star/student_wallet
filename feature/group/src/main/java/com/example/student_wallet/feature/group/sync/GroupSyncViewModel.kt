@@ -347,10 +347,30 @@ class GroupSyncViewModel(
         val email = recipientEmail.trim()
         if (email.isBlank()) return
         val session = sessionStore.session.value
+        val token = session.token
+        val subject = "[Student Wallet] Biên nhận tất toán $groupName"
         viewModelScope.launch {
+            if (!session.isLoggedIn || token.isNullOrBlank()) {
+                _effects.send(
+                    GroupSyncEffect.OpenMailFallback(
+                        recipientEmail = email,
+                        subject = subject,
+                        body = buildOfflineMailFallbackBody(
+                            groupName = groupName,
+                            fromName = fromName,
+                            toName = toName,
+                            amount = amount,
+                            currency = currency,
+                            note = note,
+                        ),
+                    ),
+                )
+                return@launch
+            }
             try {
                 val res = api.sendOfflineSettlementEmail(
                     serverUrl = session.serverUrl,
+                    token = token,
                     recipientEmail = email,
                     groupName = groupName,
                     fromName = fromName,
@@ -362,33 +382,59 @@ class GroupSyncViewModel(
                 if (res.status == "SENT") {
                     _effects.send(GroupSyncEffect.ShowMessage("${res.detail} (Mã ${res.verificationHash})"))
                 } else {
-                    val subject = "[Student Wallet] Biên nhận tất toán $groupName"
-                    val body = buildString {
-                        appendLine("Biên nhận tất toán từ Student Wallet:")
-                        appendLine("- Nhóm: $groupName")
-                        appendLine("- Người trả: $fromName")
-                        appendLine("- Người nhận: $toName")
-                        appendLine("- Số tiền: $amount ${currency.symbol}")
-                        if (note.isNotBlank()) appendLine("- Ghi chú: $note")
-                        appendLine("- Mã đối chiếu: #${res.verificationHash}")
-                    }
-                    _effects.send(GroupSyncEffect.OpenMailFallback(email, subject, body))
+                    _effects.send(
+                        GroupSyncEffect.OpenMailFallback(
+                            recipientEmail = email,
+                            subject = subject,
+                            body = buildOfflineMailFallbackBody(
+                                groupName = groupName,
+                                fromName = fromName,
+                                toName = toName,
+                                amount = amount,
+                                currency = currency,
+                                note = note,
+                                verificationHash = res.verificationHash,
+                            ),
+                        ),
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                val subject = "[Student Wallet] Biên nhận tất toán $groupName"
-                val body = buildString {
-                    appendLine("Biên nhận tất toán từ Student Wallet:")
-                    appendLine("- Nhóm: $groupName")
-                    appendLine("- Người trả: $fromName")
-                    appendLine("- Người nhận: $toName")
-                    appendLine("- Số tiền: $amount ${currency.symbol}")
-                    if (note.isNotBlank()) appendLine("- Ghi chú: $note")
-                }
-                _effects.send(GroupSyncEffect.OpenMailFallback(email, subject, body))
+                _effects.send(
+                    GroupSyncEffect.OpenMailFallback(
+                        recipientEmail = email,
+                        subject = subject,
+                        body = buildOfflineMailFallbackBody(
+                            groupName = groupName,
+                            fromName = fromName,
+                            toName = toName,
+                            amount = amount,
+                            currency = currency,
+                            note = note,
+                        ),
+                    ),
+                )
             }
         }
+    }
+
+    private fun buildOfflineMailFallbackBody(
+        groupName: String,
+        fromName: String,
+        toName: String,
+        amount: Long,
+        currency: CurrencyOption,
+        note: String,
+        verificationHash: String? = null,
+    ): String = buildString {
+        appendLine("Biên nhận tất toán từ Student Wallet:")
+        appendLine("- Nhóm: $groupName")
+        appendLine("- Người trả: $fromName")
+        appendLine("- Người nhận: $toName")
+        appendLine("- Số tiền: $amount ${currency.symbol}")
+        if (note.isNotBlank()) appendLine("- Ghi chú: $note")
+        if (!verificationHash.isNullOrBlank()) appendLine("- Mã đối chiếu: #$verificationHash")
     }
 
     private fun runBusy(block: suspend () -> Unit) {

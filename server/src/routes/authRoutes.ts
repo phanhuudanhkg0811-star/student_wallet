@@ -118,7 +118,7 @@ export function createAuthRouter(
   pushService: PushService,
 ): Router {
   const router = Router();
-  const requireAuth = createAuthMiddleware(config.jwtSecret);
+  const requireAuth = createAuthMiddleware(config.jwtSecret, db);
 
   // Public auth capabilities discovery for Android client (Google OIDC Web Client ID & FCM status)
   router.get("/config", (_req, res) => {
@@ -153,15 +153,22 @@ export function createAuthRouter(
     let userRow = existingBySub;
     if (!userRow) {
       const existingByEmail = db
-        .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE email = ?`)
+        .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE email = ? AND is_guest = 0`)
         .get(identity.email) as unknown as Omit<UserRow, "password_hash"> | undefined;
 
       if (existingByEmail) {
+        const rotatedHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
         db.prepare(
           `UPDATE users
-           SET google_sub = ?, auth_provider = 'google', avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
+           SET google_sub = ?, auth_provider = 'google', password_hash = ?, avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
            WHERE id = ?`,
-        ).run(identity.sub, identity.avatarUrl, identity.avatarUrl, existingByEmail.id);
+        ).run(
+          identity.sub,
+          rotatedHash,
+          identity.avatarUrl,
+          identity.avatarUrl,
+          existingByEmail.id,
+        );
 
         userRow = db
           .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
@@ -255,10 +262,14 @@ export function createAuthRouter(
 
     const email = parsed.data.email.toLowerCase();
     const row = db
-      .prepare(`SELECT ${PUBLIC_USER_COLUMNS}, password_hash FROM users WHERE email = ?`)
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS}, password_hash FROM users WHERE email = ? AND is_guest = 0`)
       .get(email) as unknown as UserRow | undefined;
 
-    if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
+    if (
+      !row ||
+      row.auth_provider !== "local" ||
+      !(await verifyPassword(parsed.data.password, row.password_hash))
+    ) {
       res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
       return;
     }

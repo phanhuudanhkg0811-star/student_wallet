@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
+import type { WalletDb } from "./db.js";
 
 export interface AuthPayload {
   userId: number;
@@ -24,12 +25,14 @@ export async function verifyPassword(
 }
 
 export function signToken(payload: AuthPayload, secret: string): string {
-  return jwt.sign(payload, secret, { expiresIn: "30d" });
+  return jwt.sign(payload, secret, { algorithm: "HS256", expiresIn: "30d" });
 }
 
 export function verifyToken(token: string, secret: string): AuthPayload | null {
   try {
-    const decoded = jwt.verify(token, secret) as AuthPayload;
+    const decoded = jwt.verify(token, secret, {
+      algorithms: ["HS256"],
+    }) as AuthPayload;
     if (typeof decoded.userId !== "number" || typeof decoded.email !== "string") {
       return null;
     }
@@ -39,7 +42,7 @@ export function verifyToken(token: string, secret: string): AuthPayload | null {
   }
 }
 
-export function createAuthMiddleware(jwtSecret: string) {
+export function createAuthMiddleware(jwtSecret: string, db: WalletDb) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     const header = req.header("authorization") || "";
     const match = /^Bearer\s+(.+)$/i.exec(header);
@@ -52,7 +55,14 @@ export function createAuthMiddleware(jwtSecret: string) {
       res.status(401).json({ error: "Phiên đăng nhập hết hạn hoặc không hợp lệ." });
       return;
     }
-    req.auth = payload;
+    const user = db
+      .prepare("SELECT id, email, is_guest FROM users WHERE id = ?")
+      .get(payload.userId) as { id: number; email: string; is_guest: number } | undefined;
+    if (!user || Number(user.is_guest) !== 0) {
+      res.status(401).json({ error: "Phiên đăng nhập không còn hợp lệ." });
+      return;
+    }
+    req.auth = { userId: Number(user.id), email: String(user.email) };
     next();
   };
 }

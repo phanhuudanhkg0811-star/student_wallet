@@ -8,6 +8,8 @@ import { readConfig, type ServerConfig } from "../src/config.js";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { computeMinCashFlow } from "../src/minCashFlow.js";
 import { PushService, type PushSender } from "../src/pushService.js";
+import { GoogleOidcService } from "../src/googleOidc.js";
+import { EmailService } from "../src/emailService.js";
 
 interface SentPushRecord {
   tokens: string[];
@@ -34,7 +36,7 @@ async function startTestServer(
   const db = openDatabase(":memory:");
   const config = readConfig({
     dbPath: ":memory:",
-    jwtSecret: "test-secret-key",
+    jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
     googleWebClientIds: ["test-web-client-id.apps.googleusercontent.com"],
     smtpUser: "",
     smtpPass: "",
@@ -566,7 +568,7 @@ test("PushService handles LOGGED_ONLY, NO_TOKENS, and invalid FCM token pruning"
   try {
     const config = readConfig({
       dbPath: ":memory:",
-      jwtSecret: "test-secret-key",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
       firebaseServiceAccountPath: "",
       firebaseServiceAccountJson: "",
     });
@@ -642,6 +644,359 @@ test("PushService handles LOGGED_ONLY, NO_TOKENS, and invalid FCM token pruning"
         .all(userId1) as Array<{ fcm_token: string }>
     ).map((r) => r.fcm_token);
     assert.deepEqual(remainingTokens, ["good-token-1"]);
+  } finally {
+    db.close();
+  }
+});
+
+test("readConfig fails closed when JWT_SECRET is unset, placeholder, or shorter than 32 chars", () => {
+  const prevSecret = process.env.JWT_SECRET;
+  try {
+    delete process.env.JWT_SECRET;
+    assert.throws(() => readConfig({ dbPath: ":memory:" }), /must be configured/);
+    assert.throws(
+      () => readConfig({ dbPath: ":memory:", jwtSecret: "student-wallet-dev-secret-change-me" }),
+      /placeholder/,
+    );
+    assert.throws(
+      () => readConfig({ dbPath: ":memory:", jwtSecret: "short-secret-under-32" }),
+      /at least 32 characters/,
+    );
+
+    const valid = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    });
+    assert.equal(valid.jwtSecret, "test-jwt-secret-key-at-least-32-chars!");
+  } finally {
+    if (prevSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = prevSecret;
+    }
+  }
+});
+
+test("JWT middleware rejects non-HS256 algorithms, deleted users, and guest users with 401", async () => {
+  const ctx = await startTestServer();
+  try {
+    const user = await registerUser(ctx.baseUrl, "jwttest@student.edu.vn", "JWT User");
+
+    // HS384 token signed with the same secret must be rejected (HS256 pinned)
+    const hs384Token = jwt.sign(
+      { userId: user.userId, email: "jwttest@student.edu.vn" },
+      ctx.config.jwtSecret,
+      { algorithm: "HS384", expiresIn: "1h" },
+    );
+    const hs384Res = await apiJson(ctx.baseUrl, "/api/auth/me", { token: hs384Token });
+    assert.equal(hs384Res.status, 401);
+
+    // Unsigned alg:none token must be rejected
+    const headerB64 = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+    const payloadB64 = Buffer.from(
+      JSON.stringify({ userId: user.userId, email: "jwttest@student.edu.vn" }),
+    ).toString("base64url");
+    const noneRes = await apiJson(ctx.baseUrl, "/api/auth/me", {
+      token: `${headerB64}.${payloadB64}.`,
+    });
+    assert.equal(noneRes.status, 401);
+
+    // Token for a guest user row must be rejected
+    const guestInsert = ctx.db
+      .prepare(
+        `INSERT INTO users (email, password_hash, display_name, is_guest, created_at)
+         VALUES (?, ?, ?, 1, ?)`,
+      )
+      .run("guest@offline.local", "hash", "Guest User", Date.now());
+    const guestToken = jwt.sign(
+      { userId: Number(guestInsert.lastInsertRowid), email: "guest@offline.local" },
+      ctx.config.jwtSecret,
+      { algorithm: "HS256", expiresIn: "1h" },
+    );
+    const guestRes = await apiJson(ctx.baseUrl, "/api/auth/me", { token: guestToken });
+    assert.equal(guestRes.status, 401);
+
+    // Token whose userId has been deleted from SQLite must be rejected
+    ctx.db.prepare("DELETE FROM users WHERE id = ?").run(user.userId);
+    const deletedRes = await apiJson(ctx.baseUrl, "/api/auth/me", { token: user.token });
+    assert.equal(deletedRes.status, 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Google OIDC takeover regression invalidates pre-registered local password login", async () => {
+  const ctx = await startTestServer({
+    appOptions: {
+      googleVerifier: async (idToken) => {
+        if (idToken === "valid-google-oidc-victim-token-123456") {
+          return {
+            sub: "google-sub-victim-001",
+            email: "victim@gmail.com",
+            displayName: "Victim User",
+            avatarUrl: "",
+          };
+        }
+        throw new Error("Invalid token");
+      },
+    },
+  });
+  try {
+    // Attacker pre-registers victim's email with attacker-controlled password
+    const regRes = await apiJson(ctx.baseUrl, "/api/auth/register", {
+      method: "POST",
+      body: {
+        email: "victim@gmail.com",
+        password: "attacker-pass",
+        displayName: "Pre-registered",
+      },
+    });
+    assert.equal(regRes.status, 201);
+
+    // Victim signs in via Google OIDC
+    const googleRes = await apiJson(ctx.baseUrl, "/api/auth/google", {
+      method: "POST",
+      body: { idToken: "valid-google-oidc-victim-token-123456" },
+    });
+    assert.equal(googleRes.status, 200);
+    assert.equal(googleRes.data.user.authProvider, "google");
+
+    // Attacker's old local password must no longer work
+    const attackerLogin = await apiJson(ctx.baseUrl, "/api/auth/login", {
+      method: "POST",
+      body: {
+        email: "victim@gmail.com",
+        password: "attacker-pass",
+      },
+    });
+    assert.equal(attackerLogin.status, 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("GoogleOidcService rejects tokens when email_verified is not strictly true", async () => {
+  const config = readConfig({
+    dbPath: ":memory:",
+    jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    googleWebClientIds: ["test-web-client-id.apps.googleusercontent.com"],
+  });
+  const service = new GoogleOidcService(config);
+
+  (service as any).oauthClient = {
+    verifyIdToken: async () => ({
+      getPayload: () => ({
+        sub: "sub-unverified",
+        email: "unverified@gmail.com",
+        email_verified: undefined,
+      }),
+    }),
+  };
+
+  await assert.rejects(
+    () => service.verifyIdToken("mock-id-token"),
+    /chưa xác minh địa chỉ email/,
+  );
+
+  (service as any).oauthClient = {
+    verifyIdToken: async () => ({
+      getPayload: () => ({
+        sub: "sub-verified",
+        email: "verified@gmail.com",
+        name: "Verified User",
+        email_verified: true,
+      }),
+    }),
+  };
+
+  const identity = await service.verifyIdToken("mock-id-token");
+  assert.equal(identity.email, "verified@gmail.com");
+});
+
+test("Settlement authorization blocks 2-way guest settlements and enforces offline-confirm roles and notifyEmail", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "admina@student.edu.vn", "Admin A");
+    const userB = await registerUser(ctx.baseUrl, "memberb@student.edu.vn", "Member B");
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Authz Test Group" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+    const inviteCode = groupRes.data.group.inviteCode as string;
+
+    const joinRes = await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: userB.token,
+      body: { inviteCode },
+    });
+    assert.equal(joinRes.status, 200);
+
+    const addGuest = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        displayName: "Guest Chi",
+        contactEmail: "chi.offline@gmail.com",
+      },
+    });
+    assert.equal(addGuest.status, 201);
+    const guestChi = addGuest.data.members.find((m: any) => m.isGuest === true);
+    assert.ok(guestChi);
+
+    // 2-way settlement targeting offline guest returns 400
+    const guestTwoWay = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: guestChi.userId, amount: 50000 },
+    });
+    assert.equal(guestTwoWay.status, 400);
+
+    // Uninvolved non-admin member (User B confirming between Guest Chi and User A) -> 403
+    const uninvolvedConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userB.token,
+        body: {
+          fromUserId: guestChi.userId,
+          toUserId: userA.userId,
+          amount: 50000,
+        },
+      },
+    );
+    assert.equal(uninvolvedConfirm.status, 403);
+
+    // Involved non-admin member (User B) sending to arbitrary notifyEmail different from Chi's contactEmail -> 403
+    const arbitraryEmailConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userB.token,
+        body: {
+          fromUserId: guestChi.userId,
+          toUserId: userB.userId,
+          amount: 50000,
+          notifyEmail: "spam.target@gmail.com",
+        },
+      },
+    );
+    assert.equal(arbitraryEmailConfirm.status, 403);
+
+    // Involved non-admin member (User B) with matching contactEmail -> 201
+    const matchingEmailConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userB.token,
+        body: {
+          fromUserId: guestChi.userId,
+          toUserId: userB.userId,
+          amount: 50000,
+          notifyEmail: "chi.offline@gmail.com",
+        },
+      },
+    );
+    assert.equal(matchingEmailConfirm.status, 201);
+    assert.equal(matchingEmailConfirm.data.status, "CONFIRMED");
+
+    // Admin (User A) confirming between Guest Chi and User B -> 201
+    const adminConfirm = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userA.token,
+        body: {
+          fromUserId: guestChi.userId,
+          toUserId: userB.userId,
+          amount: 25000,
+          notifyEmail: "admin.override@gmail.com",
+        },
+      },
+    );
+    assert.equal(adminConfirm.status, 201);
+    assert.equal(adminConfirm.data.status, "CONFIRMED");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /notifications/settlement-email requires auth and rate-limits after 5 requests", async () => {
+  const ctx = await startTestServer();
+  try {
+    const payload = {
+      recipientEmail: "friend@gmail.com",
+      groupName: "Nhom An Trua",
+      fromName: "An",
+      toName: "Binh",
+      amount: 50000,
+      note: "Com trua",
+    };
+
+    const unauth = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      body: payload,
+    });
+    assert.equal(unauth.status, 401);
+
+    const user = await registerUser(ctx.baseUrl, "ratelimit@student.edu.vn", "Rate User");
+    for (let i = 0; i < 5; i++) {
+      const ok = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+        method: "POST",
+        token: user.token,
+        body: payload,
+      });
+      assert.equal(ok.status, 200, `Request ${i + 1} should succeed`);
+    }
+
+    const throttled = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: user.token,
+      body: payload,
+    });
+    assert.equal(throttled.status, 429);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("EmailService sanitizes SMTP errors in response detail while recording raw error in DB", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+      smtpUser: "sender@gmail.com",
+      smtpPass: "app-password",
+    });
+    const emailService = new EmailService(config, db);
+    (emailService as any).transporter = {
+      sendMail: async () => {
+        throw new Error("535 auth failed internal.host");
+      },
+    };
+
+    const result = await emailService.sendSettlementNotice({
+      to: "recipient@gmail.com",
+      subject: "Test",
+      bodyText: "Body",
+    });
+    assert.equal(result.status, "FAILED");
+    assert.equal(result.detail.includes("internal.host"), false);
+    assert.equal(result.detail.includes("535"), false);
+
+    const row = db
+      .prepare("SELECT delivery_status, error_message FROM email_notifications ORDER BY id DESC LIMIT 1")
+      .get() as { delivery_status: string; error_message: string };
+    assert.equal(row.delivery_status, "FAILED");
+    assert.equal(row.error_message, "535 auth failed internal.host");
   } finally {
     db.close();
   }

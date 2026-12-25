@@ -48,7 +48,7 @@ const submitSettlementSchema = z.object({
   transactionRef: z.string().trim().max(80).optional().default(""),
   note: z.string().trim().max(240).optional().default(""),
   proofImageBase64: z.string().max(4_000_000).optional().default(""),
-  notifyEmail: z.string().trim().email("Gmail không hợp lệ.").or(z.literal("")).optional().default(""),
+  notifyEmail: z.string().trim().max(120).email("Gmail không hợp lệ.").or(z.literal("")).optional().default(""),
 });
 
 const rejectSettlementSchema = z.object({
@@ -81,6 +81,7 @@ const offlineConfirmSettlementSchema = z.object({
   notifyEmail: z
     .string()
     .trim()
+    .max(120)
     .email("Gmail không đúng định dạng.")
     .or(z.literal(""))
     .optional()
@@ -88,7 +89,7 @@ const offlineConfirmSettlementSchema = z.object({
 });
 
 const offlineSettlementEmailSchema = z.object({
-  recipientEmail: z.string().trim().email("Vui lòng nhập đúng định dạng Gmail."),
+  recipientEmail: z.string().trim().max(120).email("Vui lòng nhập đúng định dạng Gmail."),
   groupName: z.string().trim().min(1).max(100),
   fromName: z.string().trim().min(1).max(80),
   toName: z.string().trim().min(1).max(80),
@@ -126,7 +127,10 @@ export function createGroupRouter(
   pushService: PushService,
 ): Router {
   const router = Router();
-  const requireAuth = createAuthMiddleware(config.jwtSecret);
+  const requireAuth = createAuthMiddleware(config.jwtSecret, db);
+  const EMAIL_RATE_LIMIT_MAX = 5;
+  const EMAIL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+  const emailRateMap = new Map<number, number[]>();
 
   function assertMembership(groupId: number, userId: number): boolean {
     const row = db
@@ -802,8 +806,14 @@ export function createGroupRouter(
       .prepare("SELECT display_name, email FROM users WHERE id = ?")
       .get(fromUserId) as { display_name: string; email: string };
     const toUser = db
-      .prepare("SELECT display_name, email FROM users WHERE id = ?")
-      .get(toUserId) as { display_name: string; email: string };
+      .prepare("SELECT display_name, email, is_guest FROM users WHERE id = ?")
+      .get(toUserId) as { display_name: string; email: string; is_guest: number } | undefined;
+    if (!toUser || Number(toUser.is_guest) === 1) {
+      res.status(400).json({
+        error: "Thành viên Offline không thể xác nhận 2 chiều — vui lòng dùng xác nhận tất toán tại chỗ.",
+      });
+      return;
+    }
     const group = db
       .prepare("SELECT name FROM linked_groups WHERE id = ?")
       .get(groupId) as { name: string };
@@ -1082,6 +1092,17 @@ export function createGroupRouter(
         return;
       }
 
+      const actorMembership = db
+        .prepare("SELECT role FROM linked_group_members WHERE group_id = ? AND user_id = ?")
+        .get(groupId, actorUserId) as { role: string } | undefined;
+      const actorRole = actorMembership?.role || "MEMBER";
+      if (actorUserId !== fromUserId && actorUserId !== toUserId && actorRole !== "ADMIN") {
+        res.status(403).json({
+          error: "Chỉ thành viên liên quan hoặc quản trị nhóm mới có quyền xác nhận tất toán tại chỗ.",
+        });
+        return;
+      }
+
       const fromUser = db
         .prepare("SELECT display_name, is_guest, contact_email FROM users WHERE id = ?")
         .get(fromUserId) as { display_name: string; is_guest: number; contact_email: string };
@@ -1093,6 +1114,19 @@ export function createGroupRouter(
       if (!involvesGuest) {
         res.status(400).json({
           error: "Cả 2 người đều là thành viên Online — vui lòng dùng luồng xác nhận 2 chiều.",
+        });
+        return;
+      }
+
+      const guestContactEmail =
+        (Number(fromUser.is_guest) === 1 ? fromUser.contact_email : toUser.contact_email) || "";
+      if (
+        notifyEmail &&
+        notifyEmail.toLowerCase() !== guestContactEmail.toLowerCase() &&
+        actorRole !== "ADMIN"
+      ) {
+        res.status(403).json({
+          error: "Chỉ quản trị nhóm mới được gửi biên nhận tới email khác email đã lưu của khách.",
         });
         return;
       }
@@ -1109,10 +1143,7 @@ export function createGroupRouter(
         parsed.data.transferMemo?.trim() ||
         `SW G${groupId} ${sanitizeMemoText(fromUser.display_name).slice(0, 10)}`.trim();
 
-      const resolvedEmail =
-        notifyEmail ||
-        (Number(fromUser.is_guest) === 1 ? fromUser.contact_email : toUser.contact_email) ||
-        "";
+      const resolvedEmail = notifyEmail || guestContactEmail;
 
       const sealedHash = computeVerificationHash({
         stage: "OFFLINE_GUEST_CONFIRMED",
@@ -1272,15 +1303,33 @@ export function createGroupRouter(
     },
   );
 
-  // Optional Gmail notification endpoint for offline / unlinked settlements (no account required!)
-  router.post("/notifications/settlement-email", async (req, res) => {
-    const parsed = offlineSettlementEmailSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin gửi Gmail không hợp lệ." });
-      return;
-    }
+  // Optional Gmail notification endpoint for offline / unlinked settlements (authenticated + rate-limited)
+  router.post(
+    "/notifications/settlement-email",
+    requireAuth,
+    async (req: AuthenticatedRequest, res) => {
+      const parsed = offlineSettlementEmailSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin gửi Gmail không hợp lệ." });
+        return;
+      }
 
-    const { recipientEmail, groupName, fromName, toName, amount, currency, note } = parsed.data;
+      const userId = req.auth!.userId;
+      const now = Date.now();
+      const recent = (emailRateMap.get(userId) ?? []).filter(
+        (ts) => now - ts < EMAIL_RATE_LIMIT_WINDOW_MS,
+      );
+      if (recent.length >= EMAIL_RATE_LIMIT_MAX) {
+        emailRateMap.set(userId, recent);
+        res.status(429).json({
+          error: "Bạn đã gửi quá nhiều email biên nhận. Vui lòng thử lại sau 15 phút.",
+        });
+        return;
+      }
+      recent.push(now);
+      emailRateMap.set(userId, recent);
+
+      const { recipientEmail, groupName, fromName, toName, amount, currency, note } = parsed.data;
     const timestamp = new Date().toISOString();
     const proofCode = computeVerificationHash({
       stage: "OFFLINE_EMAIL_NOTICE",

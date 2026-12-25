@@ -71,7 +71,7 @@ export class EmailService {
       return {
         status: "FAILED",
         recipient,
-        detail: `Không gửi được email: ${msg}`,
+        detail: "Không gửi được email thông báo vào lúc này. Vui lòng thử lại sau.",
       };
     }
   }
