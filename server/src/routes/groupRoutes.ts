@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
-import type { WalletDb } from "../db.js";
+import { isSqliteUniqueConstraintError, runInTransaction, type WalletDb } from "../db.js";
 import type { ServerConfig } from "../config.js";
+import { SlidingWindowRateLimiter } from "../rateLimit.js";
 import {
   computeVerificationHash,
   createAuthMiddleware,
@@ -128,9 +129,8 @@ export function createGroupRouter(
 ): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(config.jwtSecret, db);
-  const EMAIL_RATE_LIMIT_MAX = 5;
-  const EMAIL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-  const emailRateMap = new Map<number, number[]>();
+  const emailLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
+  const joinLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
 
   function assertMembership(groupId: number, userId: number): boolean {
     const row = db
@@ -474,50 +474,66 @@ export function createGroupRouter(
     }
 
     const userId = req.auth!.userId;
-    let inviteCode = generateInviteCode();
+    const now = Date.now();
+    let groupId: number | null = null;
     for (let attempt = 0; attempt < 5; attempt++) {
-      const exists = db
-        .prepare("SELECT 1 FROM linked_groups WHERE invite_code = ?")
-        .get(inviteCode);
-      if (!exists) break;
-      inviteCode = generateInviteCode();
+      const inviteCode = generateInviteCode();
+      try {
+        groupId = runInTransaction(db, () => {
+          const insertRes = db
+            .prepare(
+              `INSERT INTO linked_groups (name, group_type, description, invite_code, creator_user_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .run(
+              parsed.data.name,
+              parsed.data.groupType,
+              parsed.data.description,
+              inviteCode,
+              userId,
+              now,
+            );
+
+          const createdGroupId = Number(insertRes.lastInsertRowid);
+          db.prepare(
+            `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
+             VALUES (?, ?, 'ADMIN', ?)`,
+          ).run(createdGroupId, userId, now);
+
+          appendAudit(
+            createdGroupId,
+            "GROUP_CREATED",
+            userId,
+            `Đã tạo nhóm liên kết "${parsed.data.name}" (mã mời ${inviteCode}).`,
+            createdGroupId,
+          );
+          return createdGroupId;
+        });
+        break;
+      } catch (err) {
+        if (isSqliteUniqueConstraintError(err) && attempt < 4) {
+          continue;
+        }
+        throw err;
+      }
     }
 
-    const now = Date.now();
-    const insertRes = db
-      .prepare(
-        `INSERT INTO linked_groups (name, group_type, description, invite_code, creator_user_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        parsed.data.name,
-        parsed.data.groupType,
-        parsed.data.description,
-        inviteCode,
-        userId,
-        now,
-      );
-
-    const groupId = Number(insertRes.lastInsertRowid);
-    db.prepare(
-      `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
-       VALUES (?, ?, 'ADMIN', ?)`,
-    ).run(groupId, userId, now);
-
-    appendAudit(
-      groupId,
-      "GROUP_CREATED",
-      userId,
-      `Đã tạo nhóm liên kết "${parsed.data.name}" (mã mời ${inviteCode}).`,
-      groupId,
-    );
-
-    const detail = buildGroupDetail(groupId, userId);
+    const detail = buildGroupDetail(groupId!, userId);
     res.status(201).json(detail);
   });
 
   // Join an existing linked group via invite code or QR URI
   router.post("/groups/join", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const userId = req.auth!.userId;
+    const joinRate = joinLimiter.consume(String(userId));
+    if (!joinRate.allowed) {
+      res.setHeader("Retry-After", String(joinRate.retryAfterSeconds));
+      res.status(429).json({
+        error: "Bạn đã thử mã mời quá nhiều lần. Vui lòng thử lại sau.",
+      });
+      return;
+    }
+
     const parsed = joinGroupSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Mã mời không hợp lệ." });
@@ -534,44 +550,57 @@ export function createGroupRouter(
       return;
     }
 
-    const userId = req.auth!.userId;
     const groupId = Number(group.id);
-    if (!assertMembership(groupId, userId)) {
-      const existingMemberIds = (
-        db
-          .prepare(
-            `SELECT u.id AS user_id FROM linked_group_members m
-             JOIN users u ON u.id = m.user_id
-             WHERE m.group_id = ? AND u.is_guest = 0`,
-          )
-          .all(groupId) as Array<{ user_id: number }>
-      ).map((r) => Number(r.user_id));
+    let joinNotice: { existingMemberIds: number[]; displayName: string } | null = null;
+    try {
+      joinNotice = runInTransaction(db, () => {
+        if (assertMembership(groupId, userId)) {
+          return null;
+        }
+        const existingMemberIds = (
+          db
+            .prepare(
+              `SELECT u.id AS user_id FROM linked_group_members m
+               JOIN users u ON u.id = m.user_id
+               WHERE m.group_id = ? AND u.is_guest = 0`,
+            )
+            .all(groupId) as Array<{ user_id: number }>
+        ).map((r) => Number(r.user_id));
 
-      db.prepare(
-        `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
-         VALUES (?, ?, 'MEMBER', ?)`,
-      ).run(groupId, userId, Date.now());
+        db.prepare(
+          `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
+           VALUES (?, ?, 'MEMBER', ?)`,
+        ).run(groupId, userId, Date.now());
 
-      const user = db
-        .prepare("SELECT display_name FROM users WHERE id = ?")
-        .get(userId) as { display_name: string } | undefined;
+        const user = db
+          .prepare("SELECT display_name FROM users WHERE id = ?")
+          .get(userId) as { display_name: string } | undefined;
+        const displayName = user?.display_name || "Thành viên";
 
-      appendAudit(
-        groupId,
-        "MEMBER_JOINED",
-        userId,
-        `${user?.display_name || "Thành viên"} đã liên kết tài khoản vào nhóm qua mã ${code}.`,
-        userId,
-      );
-
-      if (existingMemberIds.length > 0) {
-        await pushService.sendToUsers(existingMemberIds, {
+        appendAudit(
           groupId,
-          eventType: "MEMBER_JOINED",
-          title: `${group.name} · Thành viên mới`,
-          body: `${user?.display_name || "Một thành viên"} vừa liên kết vào nhóm.`,
-        });
+          "MEMBER_JOINED",
+          userId,
+          `${displayName} đã liên kết tài khoản vào nhóm qua mã ${code}.`,
+          userId,
+        );
+
+        return { existingMemberIds, displayName };
+      });
+    } catch (err) {
+      if (!isSqliteUniqueConstraintError(err)) {
+        throw err;
       }
+      joinNotice = null;
+    }
+
+    if (joinNotice && joinNotice.existingMemberIds.length > 0) {
+      await pushService.sendToUsers(joinNotice.existingMemberIds, {
+        groupId,
+        eventType: "MEMBER_JOINED",
+        title: `${group.name} · Thành viên mới`,
+        body: `${joinNotice.displayName} vừa liên kết vào nhóm.`,
+      });
     }
 
     res.json(buildGroupDetail(groupId, userId));
@@ -596,41 +625,43 @@ export function createGroupRouter(
     const internalEmail = `guest.${groupId}.${crypto.randomBytes(8).toString("hex")}@offline.local`;
     const unguessableHash = await hashPassword(crypto.randomBytes(24).toString("hex"));
 
-    const userRes = db
-      .prepare(
-        `INSERT INTO users
-         (email, password_hash, display_name, auth_provider, is_guest, contact_email, bank_bin, bank_name, account_number, account_name, created_at)
-         VALUES (?, ?, ?, 'offline_guest', 1, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        internalEmail,
-        unguessableHash,
-        parsed.data.displayName,
-        parsed.data.contactEmail,
-        parsed.data.bankBin,
-        parsed.data.bankName,
-        parsed.data.accountNumber,
-        parsed.data.accountName,
-        now,
+    runInTransaction(db, () => {
+      const userRes = db
+        .prepare(
+          `INSERT INTO users
+           (email, password_hash, display_name, auth_provider, is_guest, contact_email, bank_bin, bank_name, account_number, account_name, created_at)
+           VALUES (?, ?, ?, 'offline_guest', 1, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          internalEmail,
+          unguessableHash,
+          parsed.data.displayName,
+          parsed.data.contactEmail,
+          parsed.data.bankBin,
+          parsed.data.bankName,
+          parsed.data.accountNumber,
+          parsed.data.accountName,
+          now,
+        );
+
+      const guestUserId = Number(userRes.lastInsertRowid);
+      db.prepare(
+        `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
+         VALUES (?, ?, 'OFFLINE_GUEST', ?)`,
+      ).run(groupId, guestUserId, now);
+
+      const actor = db
+        .prepare("SELECT display_name FROM users WHERE id = ?")
+        .get(actorUserId) as { display_name: string } | undefined;
+
+      appendAudit(
+        groupId,
+        "GUEST_MEMBER_ADDED",
+        actorUserId,
+        `${actor?.display_name || "Thành viên"} đã thêm thành viên Offline "${parsed.data.displayName}" vào nhóm.`,
+        guestUserId,
       );
-
-    const guestUserId = Number(userRes.lastInsertRowid);
-    db.prepare(
-      `INSERT INTO linked_group_members (group_id, user_id, role, joined_at)
-       VALUES (?, ?, 'OFFLINE_GUEST', ?)`,
-    ).run(groupId, guestUserId, now);
-
-    const actor = db
-      .prepare("SELECT display_name FROM users WHERE id = ?")
-      .get(actorUserId) as { display_name: string } | undefined;
-
-    appendAudit(
-      groupId,
-      "GUEST_MEMBER_ADDED",
-      actorUserId,
-      `${actor?.display_name || "Thành viên"} đã thêm thành viên Offline "${parsed.data.displayName}" vào nhóm.`,
-      guestUserId,
-    );
+    });
 
     res.status(201).json(buildGroupDetail(groupId, actorUserId));
   });
@@ -682,7 +713,15 @@ export function createGroupRouter(
     }
 
     let finalSplits: Array<{ userId: number; shareAmount: number }> = [];
-    if (parsed.data.splitMode === "FIXED" && parsed.data.customSplits && parsed.data.customSplits.length > 0) {
+    if (parsed.data.splitMode === "FIXED") {
+      if (!parsed.data.customSplits || parsed.data.customSplits.length === 0) {
+        res.status(400).json({ error: "Chế độ chia cố định yêu cầu danh sách phần chia." });
+        return;
+      }
+      if (new Set(parsed.data.customSplits.map((s) => s.userId)).size !== parsed.data.customSplits.length) {
+        res.status(400).json({ error: "Danh sách chia tiền không được chứa thành viên trùng lặp." });
+        return;
+      }
       const sum = parsed.data.customSplits.reduce((acc, s) => acc + s.shareAmount, 0);
       if (sum !== parsed.data.totalAmount) {
         res.status(400).json({ error: "Tổng phần chia phải bằng đúng tổng số tiền khoản chi." });
@@ -694,10 +733,21 @@ export function createGroupRouter(
       }
       finalSplits = parsed.data.customSplits;
     } else {
-      const participants =
-        parsed.data.participantUserIds && parsed.data.participantUserIds.length > 0
-          ? parsed.data.participantUserIds.filter((id) => memberIds.includes(id))
-          : memberIds;
+      let participants: number[];
+      if (parsed.data.participantUserIds && parsed.data.participantUserIds.length > 0) {
+        const rawIds = parsed.data.participantUserIds;
+        if (rawIds.some((id) => !memberIds.includes(id))) {
+          res.status(400).json({ error: "Có thành viên không thuộc nhóm trong danh sách chia tiền." });
+          return;
+        }
+        if (new Set(rawIds).size !== rawIds.length) {
+          res.status(400).json({ error: "Danh sách thành viên tham gia không được trùng lặp." });
+          return;
+        }
+        participants = rawIds;
+      } else {
+        participants = memberIds;
+      }
       if (participants.length === 0) {
         res.status(400).json({ error: "Cần ít nhất 1 thành viên tham gia chia tiền." });
         return;
@@ -712,37 +762,40 @@ export function createGroupRouter(
     }
 
     const now = Date.now();
-    const expRes = db
-      .prepare(
-        `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        groupId,
-        parsed.data.title,
-        payerId,
-        parsed.data.totalAmount,
-        parsed.data.splitMode,
-        parsed.data.note,
-        userId,
-        now,
+    const expenseId = runInTransaction(db, () => {
+      const expRes = db
+        .prepare(
+          `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          groupId,
+          parsed.data.title,
+          payerId,
+          parsed.data.totalAmount,
+          parsed.data.splitMode,
+          parsed.data.note,
+          userId,
+          now,
+        );
+
+      const createdExpenseId = Number(expRes.lastInsertRowid);
+      const insertSplit = db.prepare(
+        "INSERT INTO linked_expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)",
       );
+      for (const s of finalSplits) {
+        insertSplit.run(createdExpenseId, s.userId, s.shareAmount);
+      }
 
-    const expenseId = Number(expRes.lastInsertRowid);
-    const insertSplit = db.prepare(
-      "INSERT INTO linked_expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)",
-    );
-    for (const s of finalSplits) {
-      insertSplit.run(expenseId, s.userId, s.shareAmount);
-    }
-
-    appendAudit(
-      groupId,
-      "EXPENSE_ADDED",
-      userId,
-      `Thêm khoản chi "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}) chia cho ${finalSplits.length} người.`,
-      expenseId,
-    );
+      appendAudit(
+        groupId,
+        "EXPENSE_ADDED",
+        userId,
+        `Thêm khoản chi "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}) chia cho ${finalSplits.length} người.`,
+        createdExpenseId,
+      );
+      return createdExpenseId;
+    });
 
     const actor = db
       .prepare("SELECT display_name FROM users WHERE id = ?")
@@ -833,36 +886,39 @@ export function createGroupRouter(
       transactionRef,
     });
 
-    const stRes = db
-      .prepare(
-        `INSERT INTO linked_settlements
-         (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-          proof_image_base64, status, submitted_at, verification_hash, notify_email)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?)`,
-      )
-      .run(
-        groupId,
-        fromUserId,
-        toUserId,
-        amount,
-        transferMemo,
-        transactionRef,
-        note,
-        proofImageBase64,
-        submittedAt,
-        verificationHash,
-        notifyEmail,
-      );
+    const settlementId = runInTransaction(db, () => {
+      const stRes = db
+        .prepare(
+          `INSERT INTO linked_settlements
+           (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+            proof_image_base64, status, submitted_at, verification_hash, notify_email)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?)`,
+        )
+        .run(
+          groupId,
+          fromUserId,
+          toUserId,
+          amount,
+          transferMemo,
+          transactionRef,
+          note,
+          proofImageBase64,
+          submittedAt,
+          verificationHash,
+          notifyEmail,
+        );
 
-    const settlementId = Number(stRes.lastInsertRowid);
-    appendAudit(
-      groupId,
-      "SETTLEMENT_SUBMITTED",
-      fromUserId,
-      `${fromUser.display_name} báo đã chuyển ${formatVnd(amount)} cho ${toUser.display_name} (chờ xác nhận).`,
-      settlementId,
-      verificationHash,
-    );
+      const createdSettlementId = Number(stRes.lastInsertRowid);
+      appendAudit(
+        groupId,
+        "SETTLEMENT_SUBMITTED",
+        fromUserId,
+        `${fromUser.display_name} báo đã chuyển ${formatVnd(amount)} cho ${toUser.display_name} (chờ xác nhận).`,
+        createdSettlementId,
+        verificationHash,
+      );
+      return createdSettlementId;
+    });
 
     const pushNotice = await pushService.sendToUsers([toUserId], {
       groupId,
@@ -941,12 +997,6 @@ export function createGroupRouter(
         transactionRef: st.transaction_ref,
       });
 
-      db.prepare(
-        `UPDATE linked_settlements
-         SET status = 'CONFIRMED', confirmed_at = ?, verification_hash = ?
-         WHERE id = ?`,
-      ).run(confirmedAt, sealedHash, settlementId);
-
       const fromUser = db
         .prepare("SELECT display_name, email FROM users WHERE id = ?")
         .get(st.from_user_id) as { display_name: string; email: string };
@@ -957,14 +1007,32 @@ export function createGroupRouter(
         .prepare("SELECT name FROM linked_groups WHERE id = ?")
         .get(groupId) as { name: string };
 
-      appendAudit(
-        groupId,
-        "SETTLEMENT_CONFIRMED",
-        userId,
-        `${toUser.display_name} đã xác nhận nhận ${formatVnd(Number(st.amount))} từ ${fromUser.display_name}.`,
-        settlementId,
-        sealedHash,
-      );
+      const confirmed = runInTransaction(db, () => {
+        const updateRes = db
+          .prepare(
+            `UPDATE linked_settlements
+             SET status = 'CONFIRMED', confirmed_at = ?, verification_hash = ?
+             WHERE id = ? AND group_id = ? AND status = 'PENDING_CONFIRMATION'`,
+          )
+          .run(confirmedAt, sealedHash, settlementId, groupId);
+        if (Number(updateRes.changes) === 0) {
+          return false;
+        }
+        appendAudit(
+          groupId,
+          "SETTLEMENT_CONFIRMED",
+          userId,
+          `${toUser.display_name} đã xác nhận nhận ${formatVnd(Number(st.amount))} từ ${fromUser.display_name}.`,
+          settlementId,
+          sealedHash,
+        );
+        return true;
+      });
+
+      if (!confirmed) {
+        res.status(409).json({ error: "Lệnh tất toán này đã được xử lý trước đó." });
+        return;
+      }
 
       const pushNotice = await pushService.sendToUsers([Number(st.from_user_id)], {
         groupId,
@@ -1026,19 +1094,31 @@ export function createGroupRouter(
       }
 
       const now = Date.now();
-      db.prepare(
-        `UPDATE linked_settlements
-         SET status = 'REJECTED', rejected_at = ?, reject_reason = ?
-         WHERE id = ?`,
-      ).run(now, parsed.data.reason, settlementId);
+      const rejected = runInTransaction(db, () => {
+        const updateRes = db
+          .prepare(
+            `UPDATE linked_settlements
+             SET status = 'REJECTED', rejected_at = ?, reject_reason = ?
+             WHERE id = ? AND group_id = ? AND status = 'PENDING_CONFIRMATION'`,
+          )
+          .run(now, parsed.data.reason, settlementId, groupId);
+        if (Number(updateRes.changes) === 0) {
+          return false;
+        }
+        appendAudit(
+          groupId,
+          "SETTLEMENT_REJECTED",
+          userId,
+          `Từ chối xác nhận lệnh ${formatVnd(Number(st.amount))}: ${parsed.data.reason}`,
+          settlementId,
+        );
+        return true;
+      });
 
-      appendAudit(
-        groupId,
-        "SETTLEMENT_REJECTED",
-        userId,
-        `Từ chối xác nhận lệnh ${formatVnd(Number(st.amount))}: ${parsed.data.reason}`,
-        settlementId,
-      );
+      if (!rejected) {
+        res.status(409).json({ error: "Lệnh tất toán này đã được xử lý trước đó." });
+        return;
+      }
 
       const toUser = db
         .prepare("SELECT display_name FROM users WHERE id = ?")
@@ -1156,37 +1236,40 @@ export function createGroupRouter(
         transactionRef,
       });
 
-      const stRes = db
-        .prepare(
-          `INSERT INTO linked_settlements
-           (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-            proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?)`,
-        )
-        .run(
-          groupId,
-          fromUserId,
-          toUserId,
-          amount,
-          transferMemo,
-          transactionRef,
-          note,
-          proofImageBase64,
-          now,
-          now,
-          sealedHash,
-          resolvedEmail,
-        );
+      const settlementId = runInTransaction(db, () => {
+        const stRes = db
+          .prepare(
+            `INSERT INTO linked_settlements
+             (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+              proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?)`,
+          )
+          .run(
+            groupId,
+            fromUserId,
+            toUserId,
+            amount,
+            transferMemo,
+            transactionRef,
+            note,
+            proofImageBase64,
+            now,
+            now,
+            sealedHash,
+            resolvedEmail,
+          );
 
-      const settlementId = Number(stRes.lastInsertRowid);
-      appendAudit(
-        groupId,
-        "OFFLINE_SETTLEMENT_CONFIRMED",
-        actorUserId,
-        `${actor.display_name} xác nhận tất toán tại chỗ ${formatVnd(amount)} (${fromUser.display_name} → ${toUser.display_name}).`,
-        settlementId,
-        sealedHash,
-      );
+        const createdSettlementId = Number(stRes.lastInsertRowid);
+        appendAudit(
+          groupId,
+          "OFFLINE_SETTLEMENT_CONFIRMED",
+          actorUserId,
+          `${actor.display_name} xác nhận tất toán tại chỗ ${formatVnd(amount)} (${fromUser.display_name} → ${toUser.display_name}).`,
+          createdSettlementId,
+          sealedHash,
+        );
+        return createdSettlementId;
+      });
 
       let emailNotice = null;
       if (resolvedEmail) {
@@ -1315,19 +1398,14 @@ export function createGroupRouter(
       }
 
       const userId = req.auth!.userId;
-      const now = Date.now();
-      const recent = (emailRateMap.get(userId) ?? []).filter(
-        (ts) => now - ts < EMAIL_RATE_LIMIT_WINDOW_MS,
-      );
-      if (recent.length >= EMAIL_RATE_LIMIT_MAX) {
-        emailRateMap.set(userId, recent);
+      const emailRate = emailLimiter.consume(String(userId));
+      if (!emailRate.allowed) {
+        res.setHeader("Retry-After", String(emailRate.retryAfterSeconds));
         res.status(429).json({
           error: "Bạn đã gửi quá nhiều email biên nhận. Vui lòng thử lại sau 15 phút.",
         });
         return;
       }
-      recent.push(now);
-      emailRateMap.set(userId, recent);
 
       const { recipientEmail, groupName, fromName, toName, amount, currency, note } = parsed.data;
     const timestamp = new Date().toISOString();
