@@ -9,6 +9,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.widget.QuickAddWidgetViewModel
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +57,7 @@ class AuditJournalViewModelTest {
             settingsRepository = FakeSettingsRepository(),
             currentMonthProvider = { fixedMonth },
             todayProvider = { fixedToday },
+            computeDispatcher = testDispatcher,
         )
 
         val collectJob = launch { viewModel.uiState.collect {} }
@@ -84,6 +87,35 @@ class AuditJournalViewModelTest {
         viewModel.nextMonth()
         advanceUntilIdle()
         assertEquals(fixedMonth, viewModel.uiState.value.selectedMonth)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `analyzeMonth runs on injected computeDispatcher rather than Main`() = runTest(testDispatcher) {
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            var dispatchCount = 0
+                private set
+
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                dispatchCount++
+                testDispatcher.dispatch(context, block)
+            }
+        }
+        val viewModel = AuditJournalViewModel(
+            transactionRepository = EmptyTransactionRepository(),
+            settingsRepository = FakeSettingsRepository(),
+            currentMonthProvider = { fixedMonth },
+            todayProvider = { fixedToday },
+            computeDispatcher = trackingDispatcher,
+        )
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.toggleSampleData(true)
+        advanceUntilIdle()
+
+        assertTrue(trackingDispatcher.dispatchCount > 0)
+        assertTrue(viewModel.uiState.value.summary.hasData)
         collectJob.cancel()
     }
 
