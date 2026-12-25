@@ -100,7 +100,7 @@ internal sealed interface LedgerOutcome {
     /** As Gemini wrote it, with `{month.out}` where a figure goes. Not to be shown before [LedgerReply] has read it. */
     data class Written(val text: String) : LedgerOutcome
 
-    /** The totals do not hold what was asked. */
-    data object NotInLedger : LedgerOutcome
+    /** The totals do not hold what was asked. [text] is what Gemini said about it, as unchecked as [Written.text]. */
+    data class NotInLedger(val text: String) : LedgerOutcome
     data class Unavailable(val reason: UnavailableReason, val needsConsent: Boolean = false) : LedgerOutcome
 }

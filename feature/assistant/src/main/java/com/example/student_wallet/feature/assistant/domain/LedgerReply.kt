@@ -49,8 +49,14 @@ internal object LedgerReply {
             }
             out.append(named, from, named.length).toString()
         }
-        if (sentences.isEmpty()) return null
+        if (sentences.isEmpty() || brief.asked != null && !answers(brief.asked, used)) return null
         return Reply(sentences.joinToString(" "), used.toList())
+    }
+
+    /** Asked about the weekend and answered with this week: every amount is right and the reply still misses the question. */
+    private fun answers(asked: Period, used: Set<BriefFigure>): Boolean {
+        val shown = used.mapNotNull { it.period }
+        return shown.isEmpty() || asked in shown || asked == Period.LastMonth && used.any { it.id.startsWith("change.") }
     }
 
     private fun value(figure: BriefFigure, money: (Long) -> String) = when (figure.unit) {
@@ -132,7 +138,7 @@ internal object LedgerReply {
     private val EARNED = Cues("thu nhập", "số thu", "khoản thu", "tiền thu", "phần thu")
     /** A change belongs to both months it compares. */
     private val COMPARED = setOf<Period>(Period.ThisMonth, Period.LastMonth)
-    private val SAME_DAYS = Cues("cùng kỳ", "cùng số ngày", "cùng thời điểm", "tới ngày này")
+    private val SAME_DAYS = Cues("cùng kỳ", "cùng ngày", "cùng số ngày", "cùng thời điểm", "tới ngày này")
     private val DENYING = Cues("chưa", "không", "chẳng", "đâu")
     private val UNSURE = Cues("chưa nói được", "không nói được", "chưa biết", "không biết", "chưa rõ", "không rõ", "chưa chắc", "chưa thể nói", "không thể nói")
     private val ADVISING = Cues("nên", "thử", "hãy", "muốn", "để", "cần", "có thể", "thể", "giúp", "nếu", "tránh")

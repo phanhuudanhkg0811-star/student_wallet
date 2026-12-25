@@ -81,6 +81,23 @@ class LedgerReplyTest {
         assertNull(read("Bạn chưa đặt hạn mức mà đã lố rồi.", noBudget))
     }
 
+    /** Gemini did this for real: "cuối tuần rồi" came back as this week. */
+    @Test fun aReplyAboutOtherDaysIsNotShown() {
+        val weekend = Period.Days(7, 6, "cuối tuần từ 21/11 đến 22/11")
+        val about = LedgerBrief.of(totals + ("asked" to listOf(spent("Ăn uống", 240_000))), null, weekend, 0, 28, 30)
+        assertTrue(about.json, "\"about\":\"asked\"" in about.json)
+        assertNull(read("Tuần này bạn đã chi {week.out}.", about))
+        assertEquals("Bạn đã chi 240.000 đ (cuối tuần từ 21/11 đến 22/11).", read("Bạn đã chi {asked.out}.", about))
+        val today = LedgerBrief.of(totals, null, Period.Today, 0, 28, 30)
+        assertNull(read("Tháng này bạn đã chi {month.out}.", today))
+        assertEquals("Hôm nay bạn chi 55.000 đ, cả tháng này 1.205.000 đ.", read("Hôm nay bạn chi {today.out}, cả tháng này {month.out}.", today))
+    }
+
+    @Test fun whatIsLeftOfTheMonth() {
+        assertEquals("Tháng này bạn còn 3.795.000 đ.", read("Tháng này bạn còn {month.left}.", noBudget))
+        assertEquals("Tháng trước tính đến cùng ngày bạn chi 850.000 đ.", read("Tháng trước tính đến cùng ngày bạn chi {before.out}."))
+    }
+
     @Test fun nothingToCompareWithMeansNoComparison() {
         val first = LedgerBrief.of(totals - "before" - "last_month" + mapOf("before" to emptyList(), "last_month" to emptyList()), null, null, 0, 28, 30)
         assertNull(read("Tháng này bạn chi nhiều hơn tháng trước.", first))

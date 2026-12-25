@@ -21,7 +21,10 @@ internal data class BriefBudget(val limit: Long, val left: Long, val perDay: Lon
  * Gemini reads the rounded amounts in [json] to reason with, but writes `{month.out}` where one belongs. [LedgerReply] fills
  * in the exact amount, so a figure in the reply is always one of the ledger's.
  */
-internal class LedgerBrief(val figures: Map<String, BriefFigure>, val names: Map<String, String>, val json: String, val budget: BriefBudget?) {
+internal class LedgerBrief(val figures: Map<String, BriefFigure>, val names: Map<String, String>, val json: String, val budget: BriefBudget?,
+    /** The days the question is about, when it names some. A reply about other days alone does not answer it. */
+    val asked: Period? = null,
+) {
     fun amount(key: String, field: String) = figures["$key.$field"]?.value
 
     /** Money spent this month against the same days of last month, for one category or in all. Null without anything to compare with. */
@@ -43,8 +46,8 @@ internal class LedgerBrief(val figures: Map<String, BriefFigure>, val names: Map
         val PERIODS = listOf("today" to Period.Today, "yesterday" to Period.Yesterday, "week" to Period.ThisWeek, MONTH to Period.ThisMonth, "last_month" to Period.LastMonth)
 
         /**
-         * [totals] by key, with [BEFORE] for last month up to the same day. [asked] are the days the question names when they
-         * are none of [PERIODS]. [idle] counts the days up to today without a single entry.
+         * [totals] by key, with [BEFORE] for last month up to the same day. [asked] are the days the question names; they have
+         * totals of their own under [ASKED] when they are none of [PERIODS]. [idle] counts the days up to today without a single entry.
          */
         fun of(totals: Map<String, List<CategoryTotal>>, budget: BriefBudget?, asked: Period?, idle: Int, dayOfMonth: Int, daysInMonth: Int): LedgerBrief {
             val spent = totals.mapValues { (_, rows) -> rows.filter { it.type == TransactionType.EXPENSE.name && it.amount > 0 } }
@@ -68,7 +71,16 @@ internal class LedgerBrief(val figures: Map<String, BriefFigure>, val names: Map
                     add(BriefFigure("$key.$field", amount, "$name $label", period, BriefFigure.Side.OUT, name))
                     if (amount > 0) part.put(field, thousands(amount))
                 }
+                if (key == ASKED) part.put("days", label)
                 json.put(key, part)
+            }
+            // Named first, so that "cuối tuần rồi" is not taken for this week.
+            asked?.let { period -> json.put("about", PERIODS.firstOrNull { it.second == period }?.first ?: ASKED) }
+            val kept = (figures["$MONTH.$IN"]?.value ?: 0) - (figures["$MONTH.$OUT"]?.value ?: 0)
+            if ((figures["$MONTH.$IN"]?.value ?: 0) > 0) {
+                val field = if (kept < 0) "short" else "left"
+                add(BriefFigure("$MONTH.$field", abs(kept), if (kept < 0) "Tháng này chi vượt thu" else "Thu trừ chi tháng này", Period.ThisMonth))
+                json.getJSONObject(MONTH).put(field, thousands(abs(kept)))
             }
             if (spent[BEFORE].orEmpty().isNotEmpty()) {
                 val change = JSONObject()
@@ -90,7 +102,7 @@ internal class LedgerBrief(val figures: Map<String, BriefFigure>, val names: Map
             }
             add(BriefFigure("month.days_left", (daysInMonth - dayOfMonth).toLong(), "Số ngày còn lại", unit = BriefFigure.Unit.DAYS))
             json.put("calendar", JSONObject().put("day", dayOfMonth).put("days_in_month", daysInMonth).put("days_without_entry", idle))
-            return LedgerBrief(figures, own.associateBy { requireNotNull(fields[it]) }, json.toString(), budget?.takeIf { it.limit > 0 })
+            return LedgerBrief(figures, own.associateBy { requireNotNull(fields[it]) }, json.toString(), budget?.takeIf { it.limit > 0 }, asked)
         }
 
         /** Close enough to reason with, and shorter than whole đồng. */
