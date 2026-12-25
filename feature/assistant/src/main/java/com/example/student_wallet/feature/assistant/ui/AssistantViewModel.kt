@@ -74,6 +74,8 @@ import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswe
 import com.example.student_wallet.feature.assistant.domain.answer.NextSteps
 import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -85,6 +87,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
 internal const val DRAFT_CATEGORY_REQUIRED = "Vui lòng chọn danh mục."
@@ -104,6 +107,7 @@ class AssistantViewModel(
     /** Whether this copy of the app is set up for Gemini and it is not switched off for everyone. */
     private val cloudConfigured: () -> Boolean = { true },
     private val online: () -> Boolean = { true },
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private var places: Set<AppPlace> = emptySet()
 
@@ -519,7 +523,7 @@ class AssistantViewModel(
     private suspend fun advised(plan: AdvicePlan, question: SemanticRequest, text: String, now: Long, again: Boolean = false): Advised {
         val currency = settingsRepository.observeSettings().first().currency
         val stated = GoalSlots(text).let { said -> said.income?.let { Stated(it, said.mandatory) } }
-        val evidence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val evidence = withContext(computeDispatcher) {
             requireNotNull(insights).evidence(plan.tools + listOfNotNull(AdviceTool.PERIOD_COMPARISON.takeIf { Ask.FIND_CAUSE in question.asks && it !in plan.tools && plan.tools.size < AdvicePlan.MAX_TOOLS }), adviceRange(question, plan), now, zoneId, conversation.goal, question.categories, question.untouched)
         }
         val messages = localState.value.messages
@@ -919,6 +923,7 @@ class AssistantViewModel(
     /** Text and any cards for a change to the draft; the old card gives way to a new one below it. */
     private fun revise(turn: Turn, rows: List<Transaction>, before: List<Transaction>, said: String): AssistantAnswer {
         val id = conversation.draftMessageId
+        val availableUndoSteps = conversation.undo.size
         val row = when (turn) {
             is Turn.Edit -> turn.index
             is Turn.Append -> rows.lastIndex
@@ -943,7 +948,10 @@ class AssistantViewModel(
         localState.update { it.copy(canUndo = conversation.canUndo) }
         val prompt = when {
             turn == Turn.Undo -> "Đã hoàn tác chỉnh sửa."
-            turn is Turn.UndoSteps -> conversation.undo.size.let { done -> "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." + if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else "" }
+            turn is Turn.UndoSteps -> availableUndoSteps.let { done ->
+                "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." +
+                    if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else ""
+            }
             rows.isEmpty() -> "Đã bỏ các dòng nháp. Sổ vẫn giữ nguyên."
             rows.size == before.size - 1 -> before.first { it !in rows || before.count(it::equals) > rows.count(it::equals) }.let { gone ->
                 "Đã cập nhật nháp, bỏ ${gone.note.ifBlank { gone.categoryName }} ${MoneyFormatter.format(gone.amount)}, còn ${rows.size} khoản."
@@ -990,7 +998,7 @@ class AssistantViewModel(
             is Turn.Reasoned -> {
                 val goal = conversation.goal
                 remember(conversation.after(turn))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
+                withContext(computeDispatcher) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
             }
             is Turn.Rethink -> error("Handled before")
             is Turn.Cancel -> cancel(turn, categories, now, route, money)
@@ -1061,7 +1069,7 @@ class AssistantViewModel(
             }
             is Turn.Goal -> {
                 remember(conversation.after(turn))
-                val reading = if (turn.missing != null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val reading = if (turn.missing != null) null else withContext(computeDispatcher) {
                     insights?.evidence(listOf(AdviceTool.SAVING_GOAL), Period.ThisMonth, now, zoneId, turn)?.reading
                 }
                 ScenarioMath.goal(turn, money).let { it.copy(text = it.text + ScenarioMath.goalRoom(turn, reading?.usualLeft, reading?.monthsSeen ?: 0, money)) }
@@ -1069,7 +1077,7 @@ class AssistantViewModel(
             is Turn.Analysis, is Turn.Plan, Turn.Recurring, is Turn.Scenario -> {
                 remember(conversation.after(turn))
                 if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) allowance(turn, now, money)?.let { return it }
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                withContext(computeDispatcher) {
                     requireNotNull(insights).answer(turn, categories, now, zoneId, money)
                 }
             }
