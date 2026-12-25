@@ -142,6 +142,18 @@ class PayViewModelTest {
     }
 
     @Test
+    fun `the only app on the phone is chosen the first time`() = runTest {
+        store.data.value = PayData()
+        val launcher = object : BankLauncher by FakeLauncher() {
+            override fun installed() = setOf("vcb", PayBanks.demo.id)
+        }
+        val service = BankPayments(store, writer, launcher, evidence, PayConfig(), transactions, { START })
+        val vm = PayViewModel(service.create(staticQr, expense()), service, transactions, NoSavings, { START })
+        advanceUntilIdle()
+        assertEquals("vcb", vm.uiState.value.bank?.id)
+    }
+
+    @Test
     fun `evidence is judged for the bank that paid`() = runTest {
         evidence.state.value = EvidenceState(banks = setOf("mb"))
         val vm = viewModel()

@@ -109,42 +109,82 @@ class PayRulesTest {
     @Test
     fun `everything is off until it is configured`() = runTest {
         val visited = mutableListOf<String>()
-        fun launcher(config: PayConfig) = VietQrLauncher(config, { START }, { visited += it; true })
-        assertEquals(LaunchKind.MANUAL, launcher(PayConfig()).open(waitingSession(), mb))
+        val apps = FakeApps()
+        fun launcher(config: PayConfig) = VietQrLauncher(config, { START }, apps, { visited += it; true })
+        assertEquals(LaunchKind.APP_ONLY, launcher(PayConfig()).open(waitingSession(), mb))
+        assertEquals(listOf("com.mbmobile"), apps.opened)
         assertEquals(LaunchKind.MANUAL, launcher(open.copy(disabledBanks = setOf("mb"))).open(waitingSession(), mb))
         assertTrue(visited.isEmpty())
         assertTrue(PayBanks.all.none { PayConfig().canReconcile(it.id) })
         assertFalse(PayConfig(verifiedBanks = setOf("mb"), disabledBanks = setOf("mb")).canReconcile("mb"))
 
         assertEquals(LaunchKind.APP_ONLY, launcher(open.copy(returnUrl = null)).open(waitingSession(), mb))
-        assertEquals("https://dl.vietqr.io/pay?app=mb", visited.single())
+        assertTrue(visited.isEmpty())
+        assertEquals(LaunchKind.PREFILLED, launcher(open).open(waitingSession(), mb))
+        assertEquals(1, visited.size)
     }
 
     @Test
-    fun `only a bank that cannot be filled in gets the account on the clipboard`() = runTest {
+    fun `an app that cannot be filled in is opened directly with an image and the account`() = runTest {
         val copied = mutableListOf<String>()
-        suspend fun open(bank: String, opens: Boolean = true) =
-            VietQrLauncher(open, { START }, { opens }, { copied += it }).open(waitingSession(), PayBanks.find(bank)!!)
-        assertEquals(LaunchKind.PREFILLED, open("mb"))
-        assertTrue(copied.isEmpty())
-        assertEquals(LaunchKind.APP_ONLY, open("vcb"))
-        assertEquals(listOf("0011001234567"), copied)
-        assertEquals(LaunchKind.MANUAL, open("vcb", opens = false))
+        val saved = mutableListOf<String>()
+        val visited = mutableListOf<String>()
+        val apps = FakeApps()
+        var works = true
+        val launcher = VietQrLauncher(open, { START }, apps, { visited += it; true }, { copied += it }, { saved += it; works })
+        assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb))
+        assertTrue(copied.isEmpty() && saved.isEmpty() && apps.opened.isEmpty())
+        visited.clear()
+
+        for (id in listOf("vcb", "momo", "stb")) assertEquals(id, LaunchKind.QR_IMAGE, launcher.open(waitingSession(), PayBanks.find(id)!!))
+        assertEquals(listOf("com.VCB", "com.mservice.momotransfer", "com.sacombank.ewallet"), apps.opened)
+        assertTrue(visited.isEmpty())
+        assertEquals("0011001234567", copied.distinct().single())
+        val read = (PaymentQrParser.parse(saved.first()) as PaymentQrResult.Success).payment
+        assertEquals(listOf("970436", "0011001234567", 35_000L, "SX12AB34CD"), listOf(read.bankBin, read.accountNumber, read.amount, read.content))
+
+        // The way out when a bank opens without filling anything in.
+        assertEquals(LaunchKind.QR_IMAGE, launcher.openByImage(waitingSession(), mb))
+        assertEquals("com.mbmobile", apps.opened.last())
+        works = false
+        assertEquals(LaunchKind.APP_ONLY, launcher.open(waitingSession(), PayBanks.find("vcb")!!))
     }
 
     @Test
-    fun `a bank that cannot be filled in scans a saved image with the same payment`() = runTest {
-        val saved = mutableListOf<String>()
-        var works = true
-        val launcher = VietQrLauncher(open, { START }, { true }, saveImage = { saved += it; works })
-        val vcb = PayBanks.find("vcb")!!
-        assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb))
-        assertTrue(saved.isEmpty())
-        assertEquals(LaunchKind.QR_IMAGE, launcher.open(waitingSession(), vcb))
-        val read = (PaymentQrParser.parse(saved.single()) as PaymentQrResult.Success).payment
-        assertEquals(listOf("970436", "0011001234567", 35_000L, "SX12AB34CD"), listOf(read.bankBin, read.accountNumber, read.amount, read.content))
-        works = false
-        assertEquals(LaunchKind.APP_ONLY, launcher.open(waitingSession(), vcb))
+    fun `an app that is not on the phone is never opened`() = runTest {
+        val launcher = VietQrLauncher(open, { START }, FakeApps(missing = setOf("com.VCB", "com.mbmobile")), { error("opened") })
+        for (id in listOf("vcb", "mb")) {
+            assertFalse(id in launcher.installed())
+            assertEquals(LaunchKind.MANUAL, launcher.open(waitingSession(), PayBanks.find(id)!!))
+        }
+        assertTrue("acb" in launcher.installed())
+    }
+
+    @Test
+    fun `other codes are handed over unchanged and never filled in`() {
+        val card = staticQr.copy(service = PaymentQr.CARD_TRANSFER)
+        val phone = PaymentQr(PaymentQrSource.MOMO, accountNumber = "0900000000")
+        val merchant = PaymentQr(PaymentQrSource.EMVCO, currency = "704")
+        for (qr in listOf(card, phone, merchant)) {
+            assertNotEquals(null, transferBlock(qr))
+            assertNull(transferBlock(qr, byImage = true))
+        }
+        assertEquals(TransferBlock.CURRENCY, transferBlock(merchant.copy(currency = "840"), byImage = true))
+        assertEquals(TransferBlock.AMOUNT, transferBlock(merchant.copy(invalidAmount = true), byImage = true))
+        val session = waitingSession().copy(imageOnly = true, original = "2|99|0900000000|MAU", accountNumber = "", bankBin = "")
+        assertEquals("2|99|0900000000|MAU", transferQr(session))
+        assertNull(VietQrLink.prefilled(session, mb, open.returnUrl))
+        assertEquals(listOf("momo"), banksFor(session, PayBanks.all).map { it.id })
+        assertEquals(PayBanks.all, banksFor(session.copy(original = "000201"), PayBanks.all))
+    }
+
+    @Test
+    fun `every app is unique and asked for in the manifest`() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        val asked = Regex("<package android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }.toList()
+        assertEquals(PayBanks.all.map { it.app }, asked)
+        assertEquals(PayBanks.all.size, PayBanks.all.map { it.id }.toSet().size)
+        assertEquals(PayBanks.all.size, asked.toSet().size)
     }
 
     @Test
@@ -154,26 +194,27 @@ class PayRulesTest {
         assertNull(transferQr(waitingSession().copy(content = "Đơn hàng 1")))
         assertNull(transferQr(waitingSession().copy(content = "X".repeat(26))))
         assertNull(transferQr(waitingSession(code = null).copy(codeAllowed = false)))
+        assertEquals("CODE", transferQr(waitingSession(code = null).copy(codeAllowed = false, original = "CODE")))
     }
 
     @Test
     fun `the return page is accepted and the pretend bank is not a real choice`() {
         val config = PayConfig(vietQrEnabled = true, returnUrl = PayConfig.RETURN_URL)
-        val launcher = VietQrLauncher(config, { START }, { true })
+        val launcher = VietQrLauncher(config, { START }, FakeApps(), { true })
         assertEquals(LaunchKind.PREFILLED, launcher.kind(waitingSession(), mb))
         assertFalse(PayBanks.demo in launcher.banks)
         assertEquals(PayBanks.demo, PayBanks.find("demo"))
     }
 
     @Test
-    fun `the sixth link in a minute and a missing browser fall back to manual entry`() = runTest {
+    fun `the sixth link in a minute and a missing browser open the app directly`() = runTest {
         var time = START
-        val launcher = VietQrLauncher(open, { time }, { true })
+        val launcher = VietQrLauncher(open, { time }, FakeApps(), { true })
         repeat(5) { assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb)) }
-        assertEquals(LaunchKind.MANUAL, launcher.open(waitingSession(), mb))
+        assertEquals(LaunchKind.APP_ONLY, launcher.open(waitingSession(), mb))
         time += 60_001
         assertEquals(LaunchKind.PREFILLED, launcher.open(waitingSession(), mb))
-        assertEquals(LaunchKind.MANUAL, VietQrLauncher(open, { time }, { false }).open(waitingSession(), mb))
+        assertEquals(LaunchKind.APP_ONLY, VietQrLauncher(open, { time }, FakeApps(), { false }).open(waitingSession(), mb))
     }
 
     @Test
@@ -188,6 +229,7 @@ class PayRulesTest {
     fun `sessions survive encoding and unknown rows are kept`() {
         val full = waitingSession().copy(
             content = "DH \"1\" ế", transactionId = 7, recordedBy = RecordSource.SEPAY, closedAt = 9, status = PayStatus.RECORDED,
+            original = "2|99|x", imageOnly = true,
         )
         val bare = waitingSession(null).copy(id = "s2", recipientName = null, bankId = null, launch = null)
         val text = PayCodec.encode(listOf(full, bare))

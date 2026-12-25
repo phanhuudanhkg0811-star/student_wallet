@@ -91,12 +91,25 @@ internal class FakeEvidence : ExpenseEvidence {
     }
 }
 
+/** Every app is on the phone unless [missing] names it. */
+internal class FakeApps(private val missing: Set<String> = emptySet()) : InstalledApps {
+    val opened = mutableListOf<String>()
+    override fun has(app: String) = app !in missing
+    override fun open(app: String) = opened.add(app)
+}
+
 internal class FakeLauncher(var result: LaunchKind = LaunchKind.PREFILLED) : BankLauncher {
     val opened = mutableListOf<PaySession>()
+    override val savesImages = true
     override fun kind(session: PaySession, bank: PayBank) = LaunchKind.PREFILLED
     override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
         opened += session
         return result
+    }
+
+    override suspend fun openByImage(session: PaySession, bank: PayBank): LaunchKind {
+        opened += session
+        return LaunchKind.QR_IMAGE
     }
 }
 

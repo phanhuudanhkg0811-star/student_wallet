@@ -104,6 +104,17 @@ class PayUiTest {
         assertEquals("vcb", chosen)
     }
 
+    @Test fun appsOnThePhoneComeFirstAndTheRestIsOneTapAway() {
+        var chosen: String? = null
+        rule.setContent { Phone { BankChoices(state(draft).copy(installed = setOf("vcb", "momo"))) { chosen = it } } }
+        rule.onNodeWithText("VCB Digibank").assertIsDisplayed()
+        rule.onNodeWithText("MoMo").assertIsDisplayed()
+        rule.onNodeWithText("Techcombank Mobile").assertDoesNotExist()
+        rule.onNodeWithText("Xem tất cả ngân hàng và ví").performClick()
+        rule.onNodeWithText("GPBank").performScrollTo().performClick()
+        assertEquals("gpb", chosen)
+    }
+
     @Test fun waitingNeverLooksPaid() {
         var ui by mutableStateOf(state(waiting))
         rule.setContent { Phone(dark = true) { PayContent(ui, { events += it }, {}) } }
@@ -132,6 +143,8 @@ class PayUiTest {
 
         ui = state(waiting.copy(bankId = "vcb", launch = LaunchKind.QR_IMAGE))
         rule.onNodeWithText("Trong VCB Digibank", substring = true).assertExists()
+        rule.onNodeWithText("Mở lại VCB Digibank").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.Reopen, events.last())
 
         ui = state(waiting, found)
         rule.onNodeWithText("Đã phát hiện tiền ra").assertExists()

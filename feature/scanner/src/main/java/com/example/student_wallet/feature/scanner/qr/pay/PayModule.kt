@@ -36,7 +36,19 @@ internal val payModule = module {
 }
 
 internal fun vietQrLauncher(context: Context, config: PayConfig): VietQrLauncher =
-    VietQrLauncher(config, System::currentTimeMillis, browser(context), clipboard(context), gallery(context))
+    VietQrLauncher(config, System::currentTimeMillis, PhoneApps(context), browser(context), clipboard(context), gallery(context))
+
+private class PhoneApps(private val context: Context) : InstalledApps {
+    override fun has(app: String) = intent(app) != null
+
+    override fun open(app: String): Boolean = try {
+        intent(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } != null
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+
+    private fun intent(app: String) = context.packageManager.getLaunchIntentForPackage(app)
+}
 
 private fun clipboard(context: Context): (String) -> Unit = { text ->
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("", text))

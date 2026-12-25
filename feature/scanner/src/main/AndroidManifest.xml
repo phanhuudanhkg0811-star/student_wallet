@@ -8,6 +8,54 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- Bank and wallet apps the user can pay from. Same list as PayBanks. -->
+    <queries>
+        <package android:name="com.mbmobile" />
+        <package android:name="com.vietinbank.ipay" />
+        <package android:name="mobile.acb.com.vn" />
+        <package android:name="com.vnpay.bidv" />
+        <package android:name="vn.com.ocb.awe" />
+        <package android:name="com.VCB" />
+        <package android:name="vn.com.techcombank.bb.app" />
+        <package android:name="com.vnpay.Agribank3g" />
+        <package android:name="com.tpb.mb.gprsandroid" />
+        <package android:name="com.vnpay.vpbankonline" />
+        <package android:name="com.sacombank.ewallet" />
+        <package android:name="com.mservice.momotransfer" />
+        <package android:name="vn.com.vng.zalopay" />
+        <package android:name="com.beeasy.toppay" />
+        <package android:name="com.bplus.vtpay" />
+        <package android:name="vnptpay.vnptmedia.vnpt.com.vnptpay" />
+        <package android:name="com.vib.myvib2" />
+        <package android:name="com.vnpay.hdbank" />
+        <package android:name="vn.shb.saha.mbanking" />
+        <package android:name="vn.com.msb.smartBanking" />
+        <package android:name="vn.com.seabank.mb1" />
+        <package android:name="vn.com.lpbank.digibank" />
+        <package android:name="com.vnpay.EximBankOmni" />
+        <package android:name="ops.namabank.com.vn" />
+        <package android:name="xyz.be.cake" />
+        <package android:name="io.lifestyle.plus" />
+        <package android:name="com.vnpay.SCB" />
+        <package android:name="vn.abbank.retail" />
+        <package android:name="com.pvcombank.retail" />
+        <package android:name="com.sunshine.ksbank" />
+        <package android:name="com.bab.retailUAT" />
+        <package android:name="vn.banvietbank.mobilebanking" />
+        <package android:name="com.ncb.bank" />
+        <package android:name="com.shinhan.global.vn.bank" />
+        <package android:name="com.vn.vietaomni" />
+        <package android:name="com.vnpay.bvbank" />
+        <package android:name="vn.com.woori.smart" />
+        <package android:name="com.vnpay.sgbank" />
+        <package android:name="com.vn.vietbankomni" />
+        <package android:name="pgbankApp.pgbank.com.vn" />
+        <package android:name="com.mbv.mobilebanking" />
+        <package android:name="com.finx.vikki" />
+        <package android:name="com.vnpay.coopbank" />
+        <package android:name="com.gpbank.app" />
+    </queries>
+
     <application>
         <!-- Opened by the page shown after a bank payment. It only brings the app back. -->
         <activity

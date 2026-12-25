@@ -2,6 +2,8 @@ package com.example.student_wallet.feature.scanner.qr.pay
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +32,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +77,18 @@ internal fun PayWaitingPage(
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.scanner_pay_no)) }
+                    if (session.launch != LaunchKind.MANUAL) {
+                        TextButton(
+                            onClick = { onIntent(PayIntent.Reopen) },
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (session.launch == LaunchKind.PREFILLED) stringResource(R.string.scanner_pay_use_image)
+                                else stringResource(R.string.scanner_pay_reopen, bank),
+                            )
+                        }
+                    }
                     if (state.hasEvidence) {
                         TextButton(
                             onClick = { onIntent(PayIntent.CheckAgain) },
@@ -123,6 +142,7 @@ internal fun PayWaitingPage(
                 if (asking) PayAsk(session)
                 if (asking && session.launch == LaunchKind.QR_IMAGE) PayNote(stringResource(R.string.scanner_pay_image_hint, bank))
                 if (!asking || state.hasEvidence) PaySteps(state, session)
+                if (asking && !state.hasEvidence) NoticeHint()
                 if (!asking) PayNote(stringResource(R.string.scanner_pay_do_not_repeat), warning = true)
             }
         }
@@ -155,6 +175,29 @@ private fun PayAsk(session: PaySession) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** Reading notifications is optional and needs a permission, so it is only offered. */
+@Composable
+private fun NoticeHint() {
+    val context = LocalContext.current
+    var show by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { show = true }) { Text(stringResource(R.string.scanner_pay_notice_link)) }
+    if (!show) return
+    AlertDialog(
+        onDismissRequest = { show = false },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(stringResource(R.string.scanner_pay_notice_link)) },
+        text = { Text(stringResource(R.string.scanner_pay_notice_text)) },
+        confirmButton = {
+            TextButton(onClick = {
+                show = false
+                // Some phones hide this page. The steps in the text still work.
+                runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            }) { Text(stringResource(R.string.scanner_pay_notice_open)) }
+        },
+        dismissButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.scanner_action_cancel)) } },
+    )
 }
 
 private enum class StepLook { DONE, RUNNING, ATTENTION, OPEN }
@@ -250,7 +293,9 @@ private fun Dot(color: androidx.compose.ui.graphics.Color, content: @Composable 
 
 @Composable
 private fun CopyFields(session: PaySession) {
-    CopyField(stringResource(R.string.scanner_field_account_number), session.accountNumber)
+    if (session.accountNumber.isNotEmpty()) {
+        CopyField(stringResource(R.string.scanner_field_account_number), session.accountNumber)
+    }
     CopyField(stringResource(R.string.scanner_field_amount), session.amount.toString(), MoneyFormatter.format(session.amount))
     if (session.transferContent.isNotEmpty()) {
         CopyField(stringResource(R.string.scanner_pay_content), session.transferContent)

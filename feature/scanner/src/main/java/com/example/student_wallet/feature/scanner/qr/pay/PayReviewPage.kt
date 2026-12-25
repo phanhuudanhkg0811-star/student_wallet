@@ -71,7 +71,11 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
                     onClick = { onIntent(PayIntent.EnterByHand) },
                     enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.scanner_pay_by_hand)) }
+                ) {
+                    // Only the filled-in form goes through a website.
+                    val label = if (kind == LaunchKind.PREFILLED) R.string.scanner_pay_by_hand else R.string.scanner_pay_show_details
+                    Text(stringResource(label))
+                }
             }
         },
     ) {
@@ -114,9 +118,11 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
             PayNote(
                 when (kind) {
                     LaunchKind.PREFILLED -> stringResource(R.string.scanner_pay_disclosure_prefill)
-                    LaunchKind.QR_IMAGE -> stringResource(R.string.scanner_pay_disclosure_image)
+                    LaunchKind.QR_IMAGE -> stringResource(R.string.scanner_pay_disclosure_image, bank.name)
                     LaunchKind.APP_ONLY -> stringResource(R.string.scanner_pay_disclosure_app)
-                    LaunchKind.MANUAL -> stringResource(R.string.scanner_pay_disclosure_manual)
+                    LaunchKind.MANUAL ->
+                        if (bank.id in state.installed) stringResource(R.string.scanner_pay_disclosure_manual)
+                        else stringResource(R.string.scanner_pay_disclosure_missing, bank.name)
                 },
             )
         }
@@ -151,7 +157,24 @@ internal fun BankChoices(state: PayUiState, onChoose: (String) -> Unit) {
             style = MaterialTheme.typography.titleLarge,
         )
         Column(Modifier.weight(1f, fill = false).sheetScroll().padding(horizontal = 16.dp)) {
-            banks.forEach { bank -> BankRow(state, bank) { onChoose(bank.id) } }
+            val here = banks.filter { it.id in state.installed }
+            if (here.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.scanner_pay_installed),
+                    Modifier.padding(top = 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                here.forEach { bank -> BankRow(state, bank) { onChoose(bank.id) } }
+            }
+            var all by rememberSaveable { mutableStateOf(here.isEmpty()) }
+            if (all) {
+                (banks - here.toSet()).forEach { bank -> BankRow(state, bank) { onChoose(bank.id) } }
+            } else {
+                TextButton(onClick = { all = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.scanner_pay_show_all))
+                }
+            }
         }
     }
 }
@@ -173,7 +196,7 @@ private fun BankRow(state: PayUiState, bank: PayBank, onClick: () -> Unit) {
                         LaunchKind.PREFILLED -> R.string.scanner_pay_kind_prefill
                         LaunchKind.QR_IMAGE -> R.string.scanner_pay_kind_image
                         LaunchKind.APP_ONLY -> R.string.scanner_pay_kind_app
-                        else -> R.string.scanner_pay_kind_manual
+                        else -> if (bank.id in state.installed) R.string.scanner_pay_kind_manual else R.string.scanner_pay_kind_missing
                     },
                 ),
                 if (bank.id in state.reconcilable) stringResource(R.string.scanner_pay_kind_reconcile) else null,
@@ -205,12 +228,14 @@ internal fun PayAmountCard(session: PaySession) {
                 Text(it, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.scanner_pay_name_unverified), style = MaterialTheme.typography.bodySmall)
             }
-            Text(
-                VietnamBanks.findByBin(session.bankBin)?.shortName ?: session.bankBin,
-                Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            PrivateAccount(session.accountNumber)
+            if (session.bankBin.isNotEmpty()) {
+                Text(
+                    VietnamBanks.findByBin(session.bankBin)?.shortName ?: session.bankBin,
+                    Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (session.accountNumber.isNotEmpty()) PrivateAccount(session.accountNumber)
         }
     }
 }

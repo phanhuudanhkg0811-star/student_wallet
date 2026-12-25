@@ -36,6 +36,10 @@ internal data class PaySession(
     val transactionId: Long? = null,
     val recordedBy: RecordSource? = null,
     val closedAt: Long? = null,
+    /** Text of the scanned code. */
+    val original: String? = null,
+    /** The code has no bank account that can be filled in, so it is only handed over as an image. */
+    val imageOnly: Boolean = false,
 ) {
     val transferContent: String get() = content ?: code.orEmpty()
     val open: Boolean get() = status == PayStatus.WAITING
@@ -107,6 +111,15 @@ internal interface BankLauncher {
     /** Banks the user can pay from. */
     val banks: List<PayBank> get() = PayBanks.all
 
+    /** Ids of the ones on this phone. */
+    fun installed(): Set<String> = emptySet()
+
+    /** Whether a scanned code can be handed to another app as an image. */
+    val savesImages: Boolean get() = false
+
     fun kind(session: PaySession, bank: PayBank): LaunchKind
     suspend fun open(session: PaySession, bank: PayBank): LaunchKind
+
+    /** Opens the app without filling anything in, with an image to scan when possible. */
+    suspend fun openByImage(session: PaySession, bank: PayBank): LaunchKind = open(session, bank)
 }

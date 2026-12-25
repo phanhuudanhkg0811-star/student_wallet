@@ -25,13 +25,20 @@ interface PaymentDrafts {
     val started: Flow<Set<String>>
     val waiting: Flow<Int>
 
-    /** Keeps the checked form until the user reviews it. @throws IOException when it cannot be saved. */
-    suspend fun create(payment: PaymentQr, expense: Transaction): String
+    /** Codes without a usable bank account can still be handed to another app as an image. */
+    val byImage: Boolean
+
+    /**
+     * Keeps the checked form until the user reviews it. [original] is the text of the scanned code.
+     * @throws IOException when it cannot be saved.
+     */
+    suspend fun create(payment: PaymentQr, expense: Transaction, original: String? = null): String
 
     object Disabled : PaymentDrafts {
         override val started = flowOf(emptySet<String>())
         override val waiting = flowOf(0)
-        override suspend fun create(payment: PaymentQr, expense: Transaction) = throw IOException("Unavailable")
+        override val byImage = false
+        override suspend fun create(payment: PaymentQr, expense: Transaction, original: String?) = throw IOException("Unavailable")
     }
 }
 
@@ -100,17 +107,22 @@ internal class BankPayments(
     private suspend fun canReconcile(bankId: String?) = bankId in evidenceState.first().banks
 
     val banks: List<PayBank> get() = launcher.banks
+    override val byImage get() = launcher.savesImages
+
+    fun installed() = launcher.installed()
 
     fun kind(session: PaySession, bank: PayBank) = launcher.kind(session, bank)
 
-    override suspend fun create(payment: PaymentQr, expense: Transaction): String = mutex.withLock {
-        require(transferBlock(payment) == null && expense.type == TransactionType.EXPENSE)
+    override suspend fun create(payment: PaymentQr, expense: Transaction, original: String?): String = mutex.withLock {
+        val imageOnly = transferBlock(payment) != null
+        require(!imageOnly || (original != null && transferBlock(payment, byImage) == null))
+        require(expense.type == TransactionType.EXPENSE)
         require(payment.amount == null || payment.amount == expense.amount)
         val time = now()
         val draft = PaySession(
             id = UUID.randomUUID().toString(),
-            bankBin = requireNotNull(payment.bankBin),
-            accountNumber = requireNotNull(payment.accountNumber),
+            bankBin = payment.bankBin.orEmpty(),
+            accountNumber = if (imageOnly) "" else requireNotNull(payment.accountNumber),
             recipientName = payment.recipientName,
             amount = expense.amount,
             content = payment.content,
@@ -120,6 +132,8 @@ internal class BankPayments(
             categoryEmoji = expense.categoryEmoji,
             note = expense.note,
             createdAt = time,
+            original = original,
+            imageOnly = imageOnly,
         )
         addDraft(draft)
     }
@@ -152,7 +166,8 @@ internal class BankPayments(
         val bank = PayBanks.find(options.bankId) ?: return StartResult.Gone
         if (!options.acceptRepeat) {
             all.sessions.firstOrNull {
-                it.open && it.bankBin == draft.bankBin && it.accountNumber == draft.accountNumber && it.amount == draft.amount
+                it.open && it.bankBin == draft.bankBin && it.accountNumber == draft.accountNumber && it.amount == draft.amount &&
+                    (!draft.imageOnly || it.original == draft.original)
             }?.let { return StartResult.AlreadyWaiting(it.id) }
         }
         val code = if (options.addCode && draft.codeAllowed) newCode() else null
@@ -177,6 +192,14 @@ internal class BankPayments(
         val opened = launcher.open(session, bank)
         if (opened != session.launch) store.update { data -> data.change(id) { it.copy(launch = opened) } }
         StartResult.Opened(opened)
+    }
+
+    /** Opens the app again with an image to scan. It never changes what is known about the payment. */
+    suspend fun reopen(id: String) = mutex.withLock {
+        val session = store.data.first().find(id)?.takeIf { it.open } ?: return
+        val bank = PayBanks.find(session.bankId) ?: return
+        val launch = launcher.openByImage(session, bank)
+        if (launch != session.launch) store.update { data -> data.change(id) { it.copy(launch = launch) } }
     }
 
     suspend fun setAutoRecord(enabled: Boolean) = store.update { it.copy(autoRecord = enabled) }
@@ -270,7 +293,7 @@ internal class BankPayments(
             categoryName = session.categoryName,
             categoryEmoji = session.categoryEmoji,
             note = session.note,
-            paymentMethod = PaymentMethod.BANK_TRANSFER,
+            paymentMethod = if (session.bankId == "momo") PaymentMethod.MOMO else PaymentMethod.BANK_TRANSFER,
             timestampEpochMillis = minOf(time, now()),
         )
         val result = writer.write(session.id, expense, source, signals.map { it.claim })

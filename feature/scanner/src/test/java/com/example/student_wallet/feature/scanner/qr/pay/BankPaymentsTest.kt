@@ -1,6 +1,9 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.payment.PaymentQr
+import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -41,6 +44,29 @@ class BankPaymentsTest {
         assertEquals(PayStatus.WAITING, session(id).status)
         assertEquals("SX12AB34CD", launcher.opened.single().transferContent)
         assertEquals("mb", store.data.value.lastBank)
+    }
+
+    @Test
+    fun `a code without an account keeps its text and records from the wallet that paid`() = runTest {
+        val qr = PaymentQr(PaymentQrSource.MOMO, accountNumber = "0900000000")
+        val id = payments.create(qr, expense(), "2|99|0900000000|MAU")
+        assertEquals(listOf("", true), listOf(session(id).accountNumber, session(id).imageOnly))
+        payments.start(id, StartOptions("momo", addCode = true))
+        assertNull(session(id).code)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.MOMO, rows.single().paymentMethod)
+    }
+
+    @Test
+    fun `opening again never records and only works while waiting`() = runTest {
+        val id = started()
+        payments.reopen(id)
+        assertEquals(LaunchKind.QR_IMAGE, session(id).launch)
+        assertEquals(2, launcher.opened.size)
+        payments.markNotPaid(id)
+        payments.reopen(id)
+        assertEquals(2, launcher.opened.size)
+        assertTrue(rows.isEmpty())
     }
 
     @Test

@@ -60,7 +60,7 @@ class ExpenseRecoveryTest {
             }
         }
         val payments = BankPayments(
-            store, writer, VietQrLauncher(PayConfig(), { START }, { false }),
+            store, writer, VietQrLauncher(PayConfig(), { START }, NoApps, { false }),
             object : ExpenseEvidence {
                 override val state = flowOf(EvidenceState(notices = true, banks = setOf("mb")))
                 override suspend fun register(session: PaySession) = Unit
@@ -205,4 +205,9 @@ class ExpenseRecoveryTest {
         const val START = 1_800_000_000_000L
         const val CODE = "SX12AB34CD"
     }
+}
+
+private object NoApps : InstalledApps {
+    override fun has(app: String) = false
+    override fun open(app: String) = false
 }

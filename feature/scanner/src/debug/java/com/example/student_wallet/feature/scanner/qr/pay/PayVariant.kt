@@ -57,6 +57,8 @@ private val PaySession.isDemo get() = bankId == PayBanks.demo.id
 
 internal class FakeBank(private val real: BankLauncher) : BankLauncher {
     override val banks = real.banks + PayBanks.demo
+    override val savesImages get() = real.savesImages
+    override fun installed() = real.installed() + PayBanks.demo.id
     val opened = MutableStateFlow<PaySession?>(null)
     private val signals = MutableStateFlow<Map<String, List<DebitSignal>>>(emptyMap())
 
@@ -73,6 +75,9 @@ internal class FakeBank(private val real: BankLauncher) : BankLauncher {
         opened.value = session
         return kind(session, bank)
     }
+
+    override suspend fun openByImage(session: PaySession, bank: PayBank) =
+        if (bank == PayBanks.demo) open(session, bank) else real.openByImage(session, bank)
 
     fun register() {
         if (offline) throw EvidenceException()
