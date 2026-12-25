@@ -56,6 +56,7 @@ import com.example.student_wallet.feature.assistant.domain.CloudAccess
 import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.feature.assistant.domain.CloudLimits
 import com.example.student_wallet.feature.assistant.domain.CloudNeed
+import com.example.student_wallet.feature.assistant.domain.EntryDay
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.LedgerBrief
@@ -363,6 +364,7 @@ class AssistantViewModel(
         val (destination, order) = ActionRequests.destination(asked, help.text)
             ?: (AppDestination(AppPlace.BUDGET) to false).takeIf { "Ngân sách" in help.text && help.status != ReplyStatus.NOT_SUPPORTED }
             ?: (AppDestination(AppPlace.QR_SCAN) to false).takeIf { "Quét QR thanh toán" in help.text }
+            ?: mentioned(help.text)?.let { AppDestination(it) to false }
             ?: return help to null
         if (destination.place !in places) return help to null
         val amount = destination.amount?.let { MoneyFormatter.format(it, uiState.value.currency) }
@@ -377,15 +379,25 @@ class AssistantViewModel(
                 destination.note != null -> ", đã điền nội dung “${destination.note}”. Bạn nhập số tiền và tên người trả"
                 else -> ". Bạn nhập số tiền và tên người trả"
             } + ", sửa nếu cần rồi mới tạo mã. Mình chưa tạo mã và chưa ghi gì vào sổ."
-            AppPlace.BUDGET -> help.text
+            AppPlace.BUDGET -> "Mình mở Ngân sách nhé."
+            AppPlace.GROUP -> "Mình mở tab Nhóm nhé."
+            AppPlace.TRANSACTIONS -> "Mình mở tab Giao dịch nhé."
         }
         return help.copy(text = text, status = if (order) ReplyStatus.ANSWERED else help.status, cards = listOf(AnswerCard.OpenPlace(destination))) to destination.takeIf { order }
     }
 
-    private suspend fun process(text: String, cloudAccess: CloudAccess? = null) {
+    /** The tab a reply sends the user to. Without a button they would have to find it on their own. */
+    private fun mentioned(text: String): AppPlace? = when {
+        "tab Giao dịch" in text -> AppPlace.TRANSACTIONS
+        "tab Nhóm" in text -> AppPlace.GROUP
+        else -> null
+    }
+
+    private suspend fun process(typed: String, cloudAccess: CloudAccess? = null) {
         try {
             val categories = transactionRepository.observeCategories().first()
             val now = clock()
+            val text = EntryDay.expand(typed, now, zoneId, categories.map { it.name }, editing = pendingRows().isNotEmpty())
             val ids = categories.associate { it.id to it.name }
             if (knownCategories.any { (id, name) -> ids[id] != name }) forget()
             knownCategories = ids
@@ -1273,7 +1285,7 @@ class AssistantViewModel(
                     id = messageId,
                     role = ChatRole.ASSISTANT,
                     text = if (priceHint.isEmpty()) answer.text else "${answer.text}\n$priceHint",
-                    cards = answer.cards,
+                    cards = answer.cards + listOfNotNull(mentioned(answer.text)?.takeIf { place -> place in places && answer.cards.none { it is AnswerCard.OpenPlace } }?.let { AnswerCard.OpenPlace(AppDestination(it)) }),
                     status = answer.status,
                     trace = "$reasoning / ${if (result.cloudUsed) CloudNeed.CLOUD_CANDIDATE else CloudNeed.of(answer.status, wantsOpinion)}",
                     source = result.source,

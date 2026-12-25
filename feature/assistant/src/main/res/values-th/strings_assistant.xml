@@ -221,6 +221,8 @@
     <string name="assistant_place_library">คลังใบเสร็จ</string>
     <string name="assistant_place_payment">เก็บเงินด้วย QR</string>
     <string name="assistant_place_budget">เปิดงบประมาณ</string>
+    <string name="assistant_place_group">เปิดกลุ่ม</string>
+    <string name="assistant_place_transactions">เปิดรายการ</string>
     <string name="assistant_show_figures">ดูตัวเลข</string>
     <string name="assistant_manage_title">จัดการผู้ช่วย</string>
     <string name="assistant_cloud_ready">พร้อมตอบคำถามยาก</string>

@@ -221,6 +221,8 @@
     <string name="assistant_place_library">Receipt library</string>
     <string name="assistant_place_payment">Collect with QR</string>
     <string name="assistant_place_budget">Open budget</string>
+    <string name="assistant_place_group">Open groups</string>
+    <string name="assistant_place_transactions">Open transactions</string>
     <string name="assistant_show_figures">Show figures</string>
     <string name="assistant_manage_title">Manage assistant</string>
     <string name="assistant_cloud_ready">Ready for harder questions</string>

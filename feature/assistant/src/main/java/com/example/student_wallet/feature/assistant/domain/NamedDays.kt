@@ -33,6 +33,9 @@ internal object NamedDays {
             add(match, if (start == null || end == null || start > end) null else span(start, end, today))
         }
         for (match in DAY.findAll(s)) {
+            // "ngày 17 đóng tiền trọ" is a day, "bữa 17 đồng" is a price.
+            val rest = text.lower.substring(text.originalRange(match.range.first, match.range.last + 1).last + 1).trimStart()
+            if (rest.startsWith("đồng") || rest.startsWith("dong") && !rest.startsWith("dong tien")) continue
             val (day, month, year, which) = match.destructured
             add(match, date(day, month, year, which, today)?.let { span(it, it, today) })
         }
@@ -43,7 +46,7 @@ internal object NamedDays {
         for (match in WEEKDAY.findAll(s)) {
             // Without marks "thu ba" may be money coming in, and "khoản thứ hai" is a row, not a day.
             val typed = text.lower.substring(text.originalRange(match.range.first, match.range.last + 1))
-            if (match.groupValues[1].isNotEmpty() && !typed.startsWith("thứ") && s != text.lower) continue
+            if (match.groupValues[1].isNotEmpty() && "thứ" !in typed && s != text.lower) continue
             val (name, digit, sunday, week) = match.destructured
             // "thu nam nay" is this year's income.
             if (s == text.lower && name == "nam" && week.isNotEmpty()) continue
@@ -103,8 +106,8 @@ internal object NamedDays {
     private const val NAMED = """(?:(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|t[2-7]|chu nhat|cn|cuoi tuan),? )?"""
     private val SPAN = Regex("""(?:\bcuoi tuan )?\btu (?:ngay |hom |mung |mong )?$DATE (?:den|toi) (?:nay|gio|bay gio|hom nay|(?:ngay |hom |mung |mong )?$DATE)(?![\d/-]| (?:ngay|lan|k|tr|trieu|nghin|ngan)\b)""")
     /** "ngày 2 bữa" and "đến ngày 15" are no days of their own. */
-    private val DAY = Regex("""(?<!\b(?:moi|mot|trong|may|den|toi|het|tu) )\b$NAMED(?:ngay|hom|bua|mung|mong) ?$DATE(?: thang (truoc|roi|nay))?(?![\d/-]| (?:lan|bua|ly|buoi|mon|goi|chuyen|cu|k|tr|trieu|nghin|ngan|dong|nguoi)\b)""")
+    private val DAY = Regex("""(?<!\b(?:moi|mot|trong|may|den|toi|het|tu) )\b$NAMED(?:ngay|hom|bua|mung|mong) ?$DATE(?: thang (truoc|roi|nay))?(?![\d/-]| (?:lan|bua|ly|buoi|mon|goi|chuyen|cu|k|tr|trieu|nghin|ngan|nguoi)\b)""")
     private val SHORT = Regex("""(?<![\d/.,-])\b$NAMED(?!1/[234]\b)(\d{1,2})(?:/| thang |[.](?=\d{1,2}[.]\d{4}))(\d{1,2})(?:(?:/| nam |[.])(\d{4}))?(?![\d/]| (?:lan|ngay)\b)""")
-    private val WEEKDAY = Regex("""(?<!\b(?:khoan|mon|dong|cai|nhom|muc|hang|lan|dung|nhieu|lon|cao|tong|khoang|nguon|ngay thu|muon) )\b(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))\b(?: (tuan truoc|tuan roi|tuan nay|truoc|roi|vua roi|vua qua|nay)\b)?(?! (?:thang|ngay|tuan|khoan|trieu|tr|cu|k|nghin|ngan|tram|nam|nhat)\b)""")
+    private val WEEKDAY = Regex("""(?<!\b(?:khoan|mon|dong|cai|nhom|muc|hang|lan|dung|nhieu|lon|cao|tong|khoang|nguon|ngay thu|muon) )\b(?:(?:hom|bua|vao) )?(?:thu (hai|ba|tu|nam|sau|bay|[2-7])|t([2-7])|(chu nhat|cn))\b(?: (tuan truoc|tuan roi|tuan nay|truoc|roi|vua roi|vua qua|nay)\b)?(?! (?:thang|ngay|tuan|khoan|trieu|tr|cu|k|nghin|ngan|tram|nam|nhat)\b)""")
     private val WEEKEND = Regex("""\bcuoi tuan\b(?: (truoc|roi|vua roi|vua qua|qua|nay)\b)?""")
 }

@@ -120,6 +120,19 @@ class HostFlowTest {
         assertTrue(chat.world.payloads.isEmpty())
     }
 
+    @Test fun tabsAreOpenedByNameAndOfferedWhereAReplyNamesThem() = chat { chat ->
+        for ((text, place) in listOf("Mở tab Nhóm" to AppPlace.GROUP, "mở nhóm" to AppPlace.GROUP, "Mở lịch sử giao dịch" to AppPlace.TRANSACTIONS, "vào ngân sách" to AppPlace.BUDGET)) {
+            assertEquals(text, place, chat.say(text).place()?.place)
+            assertEquals(text, place, chat.opened.last().place)
+        }
+        val before = chat.opened.size
+        for ((text, place) in listOf("Nhóm trọ còn ai chưa trả?" to AppPlace.GROUP, "Sửa giao dịch thế nào?" to AppPlace.TRANSACTIONS, "Chia bill 300k cho 3 người" to AppPlace.GROUP))
+            assertEquals(text, place, chat.say(text).place()?.place)
+        // A reply that only mentions a tab leaves going there to the user.
+        assertEquals(before, chat.opened.size)
+        assertNull(chat.say("mở nhóm chi nhiều nhất tháng này").place())
+    }
+
     @Test fun aRequestAlreadyMadeOrOnlyAskedAboutDoesNotOpenAnything() = chat { chat ->
         for (text in listOf("Đã tạo QR thu 150k tiền ăn tối", "Làm sao để tạo QR thu tiền?")) chat.say(text)
         assertTrue(chat.opened.isEmpty())

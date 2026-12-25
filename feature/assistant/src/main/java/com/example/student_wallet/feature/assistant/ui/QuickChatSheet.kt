@@ -39,6 +39,9 @@ import com.example.student_wallet.feature.assistant.AssistantHost
 import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.ui.components.MoodMascot
 
+/** Places without a Back that leads to the sheet. */
+private val TABS = setOf(AppPlace.BUDGET, AppPlace.SCANNER, AppPlace.GROUP, AppPlace.TRANSACTIONS)
+
 /**
  * The chat in a sheet over the wallet, for one quick entry or question. [onExpand] opens the same chat on the full screen.
  * A [question] is sent once, as if the user had tapped a suggestion.
@@ -47,7 +50,7 @@ import com.example.student_wallet.feature.assistant.ui.components.MoodMascot
 @Composable
 internal fun QuickChatSheet(host: AssistantHost, question: String?, onAsked: () -> Unit, onExpand: () -> Unit, onDismiss: () -> Unit) {
     // A screen that ends with Back leads back to this chat, so the sheet only steps aside for it. Tabs are a place to stay.
-    val leaveFor = { place: AppPlace -> if (place == AppPlace.BUDGET || place == AppPlace.SCANNER) onDismiss() }
+    val leaveFor = { place: AppPlace -> if (place in TABS) onDismiss() }
     val viewModel = sharedAssistantViewModel(host)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(question) {

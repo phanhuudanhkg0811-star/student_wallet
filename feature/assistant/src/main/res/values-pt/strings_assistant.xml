@@ -221,6 +221,8 @@
     <string name="assistant_place_library">Biblioteca de recibos</string>
     <string name="assistant_place_payment">Cobrar com QR</string>
     <string name="assistant_place_budget">Abrir orçamento</string>
+    <string name="assistant_place_group">Abrir grupos</string>
+    <string name="assistant_place_transactions">Abrir transações</string>
     <string name="assistant_show_figures">Ver números</string>
     <string name="assistant_manage_title">Gerenciar assistente</string>
     <string name="assistant_cloud_ready">Pronto para perguntas difíceis</string>

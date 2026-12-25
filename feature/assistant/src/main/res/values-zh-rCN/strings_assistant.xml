@@ -221,6 +221,8 @@
     <string name="assistant_place_library">小票库</string>
     <string name="assistant_place_payment">用二维码收款</string>
     <string name="assistant_place_budget">打开预算</string>
+    <string name="assistant_place_group">打开群组</string>
+    <string name="assistant_place_transactions">打开交易</string>
     <string name="assistant_show_figures">查看数据</string>
     <string name="assistant_manage_title">管理助手</string>
     <string name="assistant_cloud_ready">可回答较难的问题</string>

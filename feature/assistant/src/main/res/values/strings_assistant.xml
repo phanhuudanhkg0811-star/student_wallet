@@ -221,6 +221,8 @@
     <string name="assistant_place_library">Thư viện hóa đơn</string>
     <string name="assistant_place_payment">Thu nợ bằng QR</string>
     <string name="assistant_place_budget">Mở Ngân sách</string>
+    <string name="assistant_place_group">Mở Nhóm</string>
+    <string name="assistant_place_transactions">Mở Giao dịch</string>
     <string name="assistant_show_figures">Xem số liệu</string>
     <string name="assistant_manage_title">Quản lý trợ lý</string>
     <string name="assistant_cloud_ready">Sẵn sàng cho câu khó</string>

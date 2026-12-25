@@ -101,11 +101,31 @@ class WalletSummaryTest {
         assertFalse(both.text, "Di chuyển" in both.text)
     }
 
+    /** The day an entry is written down for, counted back from 28/11/2026, a Saturday. */
+    @Test fun anEntryIsPutOnTheDayItNames() = runTest {
+        fun ChatMessage.days() = cards.flatMap { card -> when (card) { is AnswerCard.DraftTransaction -> listOf(card.draft); is AnswerCard.Batch -> card.rows; else -> emptyList() } }
+            .map { Triple(it.note, it.amount, ((now + 60_000 - it.timestampEpochMillis) / day).toInt()) }
+        for ((text, expected) in listOf(
+            "ngày 17 đóng tiền trọ 2tr" to Triple("Đóng tiền trọ", 2_000_000L, 11), "thứ hai đi chợ 50k" to Triple("Đi chợ", 50_000L, 5), "mua sách 80k hôm thứ tư" to Triple("Mua sách", 80_000L, 3),
+            "25/11 ăn phở 45k" to Triple("Ăn phở", 45_000L, 3), "ngày 30/10 mua áo 200k" to Triple("Mua áo", 200_000L, 29), "chủ nhật xem phim 90k" to Triple("Xem phim", 90_000L, 6),
+            "thứ sáu đổ xăng 60k" to Triple("Đổ xăng", 60_000L, 1))) {
+            val reply = reply(text)
+            assertEquals("$text: ${reply.text}", listOf(expected), reply.days())
+        }
+        val two = reply("ngày 20 ăn bún 35k, cà phê 25k").days()
+        assertEquals(listOf(35_000L to 8, 25_000L to 8), two.map { it.second to it.third })
+        val (_, moved) = replies("bún bò 35k", "đổi ngày thành 17/11")
+        assertEquals(moved.text, listOf(11), moved.days().map { it.third })
+    }
+
+    /** On the 28th the 30th is still to come, and a question about a day is no entry. */
+    @Test fun aDayToComeAndAQuestionStayWhatTheyAre() = runTest {
+        for (text in listOf("ngày 30 đóng tiền trọ 2tr", "ngày 17 tiêu quá 1 triệu chưa", "thứ hai tiêu bao nhiêu")) assertTrue(text, reply(text).cards.none { it is AnswerCard.DraftTransaction })
+        assertTrue(reply("ngày 30 đóng tiền trọ 2tr").text.startsWith("Khoản này chưa diễn ra"))
+    }
+
     @Test fun payingOnADayIsNoPriceOfThatNumber() = runTest {
-        // Whether it was paid already is asked, with a button to record it; the amount itself is understood.
-        val paid = reply("ngày 17 đóng tiền trọ 2tr")
-        assertEquals(paid.text, ReplyStatus.ASKED, paid.status)
-        assertFalse(paid.text, "Kiểm tra lại từng số tiền" in paid.text)
+        assertEquals(2_000_000L, (reply("ngày 17 đóng tiền trọ 2tr").cards.first() as AnswerCard.DraftTransaction).draft.amount)
         assertTrue(reply("đóng tiền trọ 2tr").cards.first() is AnswerCard.DraftTransaction)
     }
 

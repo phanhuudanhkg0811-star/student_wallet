@@ -221,6 +221,8 @@
     <string name="assistant_place_library">Belegsammlung</string>
     <string name="assistant_place_payment">Per QR einfordern</string>
     <string name="assistant_place_budget">Budget öffnen</string>
+    <string name="assistant_place_group">Gruppen öffnen</string>
+    <string name="assistant_place_transactions">Buchungen öffnen</string>
     <string name="assistant_show_figures">Zahlen anzeigen</string>
     <string name="assistant_manage_title">Assistent verwalten</string>
     <string name="assistant_cloud_ready">Bereit für schwierige Fragen</string>

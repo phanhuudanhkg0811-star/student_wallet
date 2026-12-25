@@ -221,6 +221,8 @@
     <string name="assistant_place_library">レシート一覧</string>
     <string name="assistant_place_payment">QR で受け取る</string>
     <string name="assistant_place_budget">予算を開く</string>
+    <string name="assistant_place_group">グループを開く</string>
+    <string name="assistant_place_transactions">取引を開く</string>
     <string name="assistant_show_figures">数値を見る</string>
     <string name="assistant_manage_title">アシスタントの管理</string>
     <string name="assistant_cloud_ready">難しい質問に対応できます</string>
