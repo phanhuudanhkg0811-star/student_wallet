@@ -95,8 +95,8 @@ internal class RecurringStore(
                         // commit and advancing the month, only replay a rolled-back insertion.
                         val committed = plan.pendingId?.let { id ->
                             ledger.openHelper.writableDatabase.query(
-                                "SELECT 1 FROM transactions WHERE id = ? AND timestampEpochMillis = ?",
-                                arrayOf(id, transaction.timestampEpochMillis),
+                                "SELECT 1 FROM transactions WHERE id = ?",
+                                arrayOf(id),
                             ).use { it.moveToFirst() }
                         } == true
                         if (!committed) {

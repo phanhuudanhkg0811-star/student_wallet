@@ -140,4 +140,48 @@ class StatementTest {
         assertThrows(IllegalArgumentException::class.java) { parse("a,b\n" + "1,2\n".repeat(MAX_ROWS)) }
         assertThrows(IllegalArgumentException::class.java) { workbook("<!DOCTYPE worksheet><worksheet/>") }
     }
+
+    @Test fun blankCsvThrowsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) { parse("") }
+        assertThrows(IllegalArgumentException::class.java) { parse("   \r\n\t\n  ") }
+    }
+
+    @Test fun rejectsLowercaseDoctypeAndEntityDeclarations() {
+        assertThrows(IllegalArgumentException::class.java) { workbook("<!doctype worksheet><worksheet/>") }
+        assertThrows(IllegalArgumentException::class.java) { workbook("<!ENTITY xxe 'boom'><worksheet/>") }
+    }
+
+    @Test fun rejectsMalformedSharedStringIndexAndNumericCells() {
+        assertThrows(IllegalArgumentException::class.java) {
+            workbook("<worksheet><sheetData><row><c r=\"A1\" t=\"s\"><v>99</v></c></row></sheetData></worksheet>")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            workbook("<worksheet><sheetData><row><c r=\"A1\" t=\"s\"><v>abc</v></c></row></sheetData></worksheet>")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            workbook("<worksheet><sheetData><row><c r=\"A1\" t=\"n\"><v>not-a-number</v></c></row></sheetData></worksheet>")
+        }
+    }
+
+    @Test fun skipsLargeUnrelatedZipEntriesWithoutExhaustingXmlBudget() {
+        val sheet = """
+            <worksheet><sheetData>
+            <row><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="s"><v>0</v></c></row>
+            <row><c r="A2"><v>45292.5</v></c><c r="B2"><v>-25000</v></c></row>
+            </sheetData></worksheet>
+        """.trimIndent()
+        val buffer = ByteArrayOutputStream()
+        ZipOutputStream(buffer).use { zip ->
+            zip.putNextEntry(ZipEntry("xl/media/logo.bin"))
+            val chunk = ByteArray(64 * 1024)
+            repeat(272) { zip.write(chunk) } // 17 MB uncompressed, well over the 16 MB XML budget
+            zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+            zip.write(sheet.toByteArray())
+            zip.putNextEntry(ZipEntry("xl/sharedStrings.xml"))
+            zip.write("<sst><si><t>Amount</t><rPh><t>ignore</t></rPh></si></sst>".toByteArray())
+        }
+        val file = readStatement(buffer.toByteArray().inputStream())
+        assertEquals(listOf("Date", "Amount"), file.headers)
+        assertEquals(25000L, file.check().single().transaction?.amount)
+    }
 }
