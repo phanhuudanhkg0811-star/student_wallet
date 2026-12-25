@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,16 +73,8 @@ class GroupViewModel(
 
     private fun observeGroupFlows() {
         observeJob?.cancel()
-        val groupSnapshotsFlow = groupRepository.observeGroups().flatMapLatest { groups ->
-            if (groups.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                combine(groups.map { g -> groupRepository.observeGroupDetail(g.id) }) { snapshots ->
-                    groups.mapIndexed { index, group ->
-                        summarizeGroup(group, snapshots.getOrNull(index))
-                    }
-                }
-            }
+        val groupSnapshotsFlow = groupRepository.observeGroupHubSnapshots().map { snapshots ->
+            snapshots.map { snapshot -> summarizeGroup(snapshot.group, snapshot) }
         }
 
         val selectedDetailFlow = selectedGroupId.flatMapLatest { id ->

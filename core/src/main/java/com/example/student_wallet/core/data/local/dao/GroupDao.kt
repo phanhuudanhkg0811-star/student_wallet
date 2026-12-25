@@ -66,6 +66,22 @@ interface GroupDao {
     @Query("SELECT * FROM group_activity_events WHERE groupId = :groupId ORDER BY createdAtMillis DESC, id DESC")
     fun observeGroupActivityEvents(groupId: Long): Flow<List<GroupActivityEventEntity>>
 
+    @Query("SELECT * FROM group_expenses WHERE isReverted = 0 ORDER BY expenseAtMillis DESC, id DESC")
+    fun observeAllActiveExpenses(): Flow<List<GroupExpenseEntity>>
+
+    @Query(
+        """
+        SELECT s.* FROM group_expense_splits s
+        INNER JOIN group_expenses e ON e.id = s.expenseId
+        WHERE e.isReverted = 0
+        ORDER BY s.id ASC
+        """,
+    )
+    fun observeAllActiveSplits(): Flow<List<GroupExpenseSplitEntity>>
+
+    @Query("SELECT * FROM group_settlements WHERE isReverted = 0 ORDER BY settledAtMillis DESC, id DESC")
+    fun observeAllActiveSettlements(): Flow<List<GroupSettlementEntity>>
+
     @Query("SELECT * FROM groups WHERE id = :groupId LIMIT 1")
     suspend fun getGroupById(groupId: Long): GroupEntity?
 
