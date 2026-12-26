@@ -169,21 +169,22 @@ class SecurityViewModel(
     private fun submitCreatePin(newPin: String) {
         viewModelScope.launch {
             localState.update { it.copy(isProcessingPin = true, pinDialogError = null) }
-            runCatching { appLockManager.enablePin(newPin) }
-                .onSuccess {
-                    localState.update {
-                        it.copy(activePinDialog = null, isProcessingPin = false, pinDialogError = null)
-                    }
-                    _effects.send(SecurityEffect.ShowMessage("Đã bật khóa ứng dụng bằng PIN 6 số."))
+            try {
+                appLockManager.enablePin(newPin)
+                localState.update {
+                    it.copy(activePinDialog = null, isProcessingPin = false, pinDialogError = null)
                 }
-                .onFailure { error ->
-                    localState.update {
-                        it.copy(
-                            isProcessingPin = false,
-                            pinDialogError = "Không thể lưu mã PIN: ${error.message ?: "Lỗi bảo mật"}",
-                        )
-                    }
+                _effects.send(SecurityEffect.ShowMessage("Đã bật khóa ứng dụng bằng PIN 6 số."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                localState.update {
+                    it.copy(
+                        isProcessingPin = false,
+                        pinDialogError = "Không thể lưu mã PIN: ${error.message ?: "Lỗi bảo mật"}",
+                    )
                 }
+            }
         }
     }
 
@@ -269,6 +270,8 @@ class SecurityViewModel(
                     reportExporter.exportToStream(doc, state.selectedFormat, output)
                 }
                 _effects.send(SecurityEffect.ShowMessage("Đã xuất báo cáo ${state.selectedFormat.displayLabel} thành công."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _effects.send(SecurityEffect.ShowMessage("Xuất báo cáo thất bại: ${e.message ?: "Lỗi không xác định"}"))
             } finally {
@@ -292,6 +295,8 @@ class SecurityViewModel(
                         title = doc.title,
                     ),
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _effects.send(SecurityEffect.ShowMessage("Không thể tạo tệp chia sẻ: ${e.message ?: "Lỗi không xác định"}"))
             } finally {
@@ -358,6 +363,8 @@ class SecurityViewModel(
                     it.copy(activeBackupDialog = null, backupDialogError = null, isBackupBusy = false)
                 }
                 _effects.send(SecurityEffect.ShowMessage("Đã tạo bản sao lưu mã hóa .wallet thành công."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -389,6 +396,8 @@ class SecurityViewModel(
                         title = "Bản sao lưu StudentWallet (.wallet)",
                     ),
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -497,8 +506,14 @@ class SecurityViewModel(
 
     private fun refreshPendingRecovery() {
         viewModelScope.launch {
-            runCatching { backupCoordinator.hasPendingRecovery() }
-                .onSuccess { pending -> localState.update { it.copy(recoveryPending = pending) } }
+            try {
+                val pending = backupCoordinator.hasPendingRecovery()
+                localState.update { it.copy(recoveryPending = pending) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Unit
+            }
         }
     }
 

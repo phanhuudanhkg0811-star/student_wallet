@@ -78,6 +78,12 @@ internal fun PinSetupSheet(
     LaunchedEffect(externalError) {
         if (externalError != null) {
             shakeTrigger++
+            if (mode == PinDialogMode.CHANGE) {
+                step = PinFlowStep.VERIFY_CURRENT
+                currentPinBuffer = ""
+                newPinBuffer = ""
+                activeInput = ""
+            }
         }
     }
 

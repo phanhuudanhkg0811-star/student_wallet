@@ -251,6 +251,65 @@ class AppLockManagerTest {
         assertEquals(PinVerifyResult.LockedOut(AppLockManager.LOCKOUT_DURATION_MS / 1000L), result)
         scope.cancel()
     }
+
+    @Test
+    fun `enforceAutoLockIfExpired preserves timer before timeout and locks once expired`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val hasher = PinHasher(defaultIterations = 1_000)
+        val protector = FakeSecretProtector()
+        var elapsedMs = 10_000L
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val manager = AppLockManager(
+            lockStore = FakeSecurityLockStore(
+                SecurityLockPrefs(
+                    encryptedPinBlob = protector.encrypt(hasher.hash("654321")),
+                    isPinEnabled = true,
+                    autoLockSeconds = 30,
+                ),
+            ),
+            pinHasher = hasher,
+            secretProtector = protector,
+            scope = scope,
+            elapsedRealtimeMillis = { elapsedMs },
+            computeDispatcher = dispatcher,
+        )
+        advanceUntilIdle()
+        assertTrue(manager.verifyPinToUnlock("654321") is PinVerifyResult.Success)
+        assertFalse(manager.state.value.isLocked)
+
+        manager.onAppBackgrounded()
+        elapsedMs += 20_000L
+        manager.enforceAutoLockIfExpired()
+        assertFalse(manager.state.value.isLocked)
+
+        // Timer was preserved, so 10 more seconds (30s total) must lock immediately.
+        elapsedMs += 10_000L
+        manager.enforceAutoLockIfExpired()
+        assertTrue(manager.state.value.isLocked)
+        scope.cancel()
+    }
+
+    @Test
+    fun `enforceAutoLockIfExpired is a no-op when PIN is disabled`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var elapsedMs = 1_000L
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val manager = AppLockManager(
+            lockStore = FakeSecurityLockStore(SecurityLockPrefs(isPinEnabled = false, autoLockSeconds = 30)),
+            pinHasher = PinHasher(defaultIterations = 1_000),
+            secretProtector = FakeSecretProtector(),
+            scope = scope,
+            elapsedRealtimeMillis = { elapsedMs },
+            computeDispatcher = dispatcher,
+        )
+        advanceUntilIdle()
+
+        manager.onAppBackgrounded()
+        elapsedMs += 60_000L
+        manager.enforceAutoLockIfExpired()
+        assertFalse(manager.state.value.isLocked)
+        scope.cancel()
+    }
 }
 
 internal class FakeSecretProtector : SecretProtector {

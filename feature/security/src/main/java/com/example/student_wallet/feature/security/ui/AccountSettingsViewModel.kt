@@ -87,9 +87,10 @@ class AccountSettingsViewModel(
     }
 
     fun loadServerConfig(serverUrl: String) {
-        val normalized = AccountSessionStore.normalizeServerUrl(serverUrl)
+        val target = serverUrl.trim().trimEnd('/').takeIf { it.isNotBlank() }
+            ?: sessionStore.session.value.serverUrl
         viewModelScope.launch {
-            runCatching { authApi.getAuthConfig(normalized) }
+            suspendRunCatching { authApi.getAuthConfig(target) }
                 .onSuccess { cfg ->
                     localState.update { it.copy(authConfig = cfg, serverOnline = true) }
                 }
@@ -99,7 +100,7 @@ class AccountSettingsViewModel(
     suspend fun resolveGoogleWebClientId(serverUrl: String): String? {
         sessionStore.saveServerUrl(serverUrl)
         val normalized = sessionStore.session.value.serverUrl
-        return runCatching {
+        return suspendRunCatching {
             val cfg = authApi.getAuthConfig(normalized)
             localState.update { it.copy(authConfig = cfg, serverOnline = true, errorMessage = null) }
             cfg.googleWebClientId.takeIf { it.isNotBlank() }
@@ -118,7 +119,7 @@ class AccountSettingsViewModel(
         runBusy {
             val normalized = sessionStore.session.value.serverUrl
             val ok = authApi.checkHealth(normalized)
-            val cfg = if (ok) runCatching { authApi.getAuthConfig(normalized) }.getOrNull() else null
+            val cfg = if (ok) suspendRunCatching { authApi.getAuthConfig(normalized) }.getOrNull() else null
             localState.update {
                 it.copy(serverOnline = ok, authConfig = cfg ?: it.authConfig)
             }
@@ -137,7 +138,7 @@ class AccountSettingsViewModel(
             val auth = authApi.loginWithGoogle(normalized, idToken)
             sessionStore.saveAuth(auth.token, auth.user)
             val synced = pushManager.syncDevicePushToken()
-            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
@@ -157,7 +158,7 @@ class AccountSettingsViewModel(
             val auth = authApi.login(normalized, email, password)
             sessionStore.saveAuth(auth.token, auth.user)
             val synced = pushManager.syncDevicePushToken()
-            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
@@ -182,7 +183,7 @@ class AccountSettingsViewModel(
             )
             sessionStore.saveAuth(auth.token, auth.user)
             val synced = pushManager.syncDevicePushToken()
-            val status = runCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
@@ -199,7 +200,7 @@ class AccountSettingsViewModel(
         val session = sessionStore.session.value
         val token = session.token ?: return
         viewModelScope.launch {
-            runCatching { authApi.fetchMe(session.serverUrl, token) }
+            suspendRunCatching { authApi.fetchMe(session.serverUrl, token) }
                 .onSuccess { user ->
                     sessionStore.updateUser(user)
                     localState.update { it.copy(serverOnline = true) }
@@ -212,7 +213,7 @@ class AccountSettingsViewModel(
         val token = session.token ?: return
         viewModelScope.launch {
             val synced = pushManager.syncDevicePushToken()
-            val status = runCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            val status = suspendRunCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
             localState.update {
                 it.copy(
                     isFirebaseConfigured = pushManager.isFirebaseConfigured(),
@@ -229,7 +230,7 @@ class AccountSettingsViewModel(
         runBusy {
             pushManager.syncDevicePushToken()
             val res = authApi.sendTestPush(session.serverUrl, token)
-            val status = runCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            val status = suspendRunCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
             localState.update {
                 it.copy(
                     isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
@@ -311,6 +312,14 @@ class AccountSettingsViewModel(
                 localState.update { it.copy(isLoading = false) }
             }
         }
+    }
+
+    private suspend inline fun <T> suspendRunCatching(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     private data class LocalState(

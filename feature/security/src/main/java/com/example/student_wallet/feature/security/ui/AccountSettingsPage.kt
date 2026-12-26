@@ -120,7 +120,9 @@ internal fun AccountSettingsPage(
                 onTestServer = viewModel::testConnection,
                 onGoogleOidcClick = { url ->
                     scope.launch {
-                        val webClientId = uiState.authConfig.googleWebClientId.ifBlank {
+                        val webClientId = if (url.trim() == uiState.session.serverUrl && uiState.authConfig.googleWebClientId.isNotBlank()) {
+                            uiState.authConfig.googleWebClientId
+                        } else {
                             viewModel.resolveGoogleWebClientId(url).orEmpty()
                         }
                         if (webClientId.isBlank()) {
@@ -164,7 +166,7 @@ private fun AccountSignInSection(
     var isRegister by rememberSaveable { mutableStateOf(false) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.serverOnline) {
         if (uiState.serverOnline == false) serverExpanded = true
