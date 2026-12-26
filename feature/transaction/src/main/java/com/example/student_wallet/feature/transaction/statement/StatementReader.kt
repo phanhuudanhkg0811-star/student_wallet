@@ -16,7 +16,11 @@ internal data class Statement(val headers: List<String>, val rows: List<List<Str
 
 internal fun readStatement(input: InputStream): Statement {
     val bytes = input.bounded(5 * MB)
-    val excel = bytes.take(2) == listOf(80.toByte(), 75.toByte())
+    val excel = bytes.size >= 4 &&
+        bytes[0] == 0x50.toByte() &&
+        bytes[1] == 0x4B.toByte() &&
+        bytes[2] == 0x03.toByte() &&
+        bytes[3] == 0x04.toByte()
     val table = if (excel) workbook(bytes) else csv(bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF"))
     // Only strip metadata when both the report signature and all column names match.
     if (table.firstOrNull()?.singleOrNull()?.startsWith("Báo cáo tài chính cá nhân (") == true) {

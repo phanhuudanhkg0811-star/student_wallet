@@ -184,4 +184,11 @@ class StatementTest {
         assertEquals(listOf("Date", "Amount"), file.headers)
         assertEquals(25000L, file.check().single().transaction?.amount)
     }
+
+    @Test fun csvStartingWithPkHeaderIsNotMisclassifiedAsXlsx() {
+        val file = parse("PK_ID,Date,Amount,Note\n1,2026-12-01,-50000,Coffee")
+        assertFalse(file.excel)
+        assertEquals("PK_ID", file.headers.first())
+        assertEquals(1, file.rows.size)
+    }
 }

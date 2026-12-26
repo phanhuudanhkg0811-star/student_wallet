@@ -188,4 +188,14 @@ class ConversationResolverTest {
         assertEquals(AssistantIntent.SpendingQuery(Period.ThisMonth, categoryName = Names.TRANSPORT),
             follow("không phải ăn uống mà là đi lại", AssistantIntent.SpendingQuery(Period.ThisMonth, categoryName = Names.FOOD)))
     }
+
+    @Test fun leadingCommaRevisionClauseDoesNotCrash() {
+        val rows = listOf(row("Phở", 45000), row("Trà đá", 5000))
+        val ctx = ConversationContext(draftMessageId = "m", now = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), zone = zone)
+        val revised = turn(", xóa phở", ctx, rows)
+        assertNotNull(revised)
+        val indexed = turn(", bỏ khoản 1", ctx, rows)
+        assertTrue(indexed is Turn.Revised)
+        assertEquals(listOf(5000L), (indexed as Turn.Revised).rows.map { it.amount })
+    }
 }

@@ -432,7 +432,8 @@ internal object ConversationResolver {
         if (s.startsWith("sua ") && !edit.containsMatchIn(s) && !indexed.containsMatchIn(s)) return null
         if ("da luu" in s || "trong so" in s || "giao dich" in s) return Turn.Question("Mở giao dịch đã lưu để kiểm tra trước khi sửa nhé.", ctx)
         val split = Regex("""(?:,\s*|\s+va\s+)(?=(?:bo|xoa|doi|sua|khoan|dong)\b)""")
-        val clauses = split.split(s)
+        val clauses = split.split(s).map { it.trim() }.filter { it.isNotEmpty() }
+        if (clauses.isEmpty()) return null
         if (clauses.size == 1 && edit.containsMatchIn(s) && !indexed.containsMatchIn(s) && !s.startsWith("doi ngay") && !paymentChange) return null
         val changes = mutableMapOf<Int, Transaction?>()
         fun unclear() = Turn.Unclear(if (clauses.any { it.startsWith("bo ") || it.startsWith("xoa ") }) Hold.REMOVE else Hold.CHANGE)
@@ -444,7 +445,7 @@ internal object ConversationResolver {
             } else {
                 // The clause as it was typed: without its marks "giờ" would name a row called "chả giò".
                 val at = s.indexOf(clause)
-                val typed = if (at < 0) clause else text.original.substring(text.originalRange(at, at + clause.length))
+                val typed = if (at < 0 || clause.isEmpty()) clause else text.original.substring(text.originalRange(at, at + clause.length))
                 val matches = RowReference.named(typed, drafts)
                 matches.singleOrNull() ?: if (drafts.size == 1 && ("do" in clause || "khoan" in clause || "doi ngay" in clause)) 0 else return unclear()
             }
