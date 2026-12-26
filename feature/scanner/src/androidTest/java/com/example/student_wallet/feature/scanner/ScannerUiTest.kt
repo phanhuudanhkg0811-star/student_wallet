@@ -47,7 +47,7 @@ class ScannerUiTest {
         rule.onNodeWithText(text(R.string.scanner_ask_who_label)).performTextReplacement("Gia Huy")
         rule.onNodeWithText(text(R.string.scanner_ask_each_label)).performTextReplacement("95000")
         rule.onNodeWithText(text(R.string.scanner_ask_reason_label)).performTextReplacement("Chia tiền mua sách")
-        rule.runOnIdle { assertEquals(RequestForm("Gia Huy", "95000", "Chia tiền mua sách"), saved) }
+        rule.runOnIdle { assertEquals(RequestForm("95000", "Chia tiền mua sách", typing = "Gia Huy"), saved) }
     }
 
     @Test fun revealAndHideAccount() {

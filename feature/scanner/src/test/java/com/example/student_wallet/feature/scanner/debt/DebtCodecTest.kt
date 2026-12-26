@@ -64,6 +64,22 @@ class DebtCodecTest {
     }
 
     @Test
+    fun groupsAndCashSurviveAndOlderRecordsKeepTheirFormat() {
+        val coded = plain.copy(paymentCode = "SW12AB34CD")
+        val all = listOf(
+            coded.copy(groupId = "g|1"),
+            coded.copy(id = "2", groupId = "g|1", changed = true, askedAtEpochMillis = 9L, askedVia = "Zalo"),
+            coded.copy(id = "3", byCash = true, paidAtEpochMillis = 20L, walletTransactionId = 5L, serverVersion = 2, notificationId = "n"),
+            coded.copy(id = "4"),
+        )
+        val text = DebtCodec.encodeRequests(all)
+        assertEquals(listOf("6", "6", "6", "3"), text.lines().map { it.substringBefore('|') })
+        assertEquals(all, DebtCodec.decodeRequests(text).requests)
+        val broken = text.lines().first().replace("|false|false", "|false|maybe")
+        assertEquals(listOf(broken), DebtCodec.decodeRequests(broken).unreadable)
+    }
+
+    @Test
     fun emptyTextHoldsNoRequests() {
         val decoded = DebtCodec.decodeRequests(DebtCodec.encodeRequests(emptyList()))
 

@@ -27,7 +27,7 @@ internal fun RepaymentRequest.income(at: Long, categoryId: Long, emoji: String) 
     categoryName = RECOVERY_CATEGORY,
     categoryEmoji = emoji,
     note = listOf(debtorName, content).filter { it.isNotBlank() }.joinToString(" · "),
-    paymentMethod = PaymentMethod.BANK_TRANSFER,
+    paymentMethod = if (byCash) PaymentMethod.CASH else PaymentMethod.BANK_TRANSFER,
     timestampEpochMillis = at,
 )
 
@@ -128,6 +128,8 @@ internal class DebtPayments(
                         walletTransactionId = transactionId,
                         notificationId = noticeId,
                         serverVersion = serverVersion,
+                        // Taken back means the money never came, so it is owed like any other.
+                        byCash = it.byCash && intent.paid,
                     )
                 }
             }

@@ -1,9 +1,11 @@
 package com.example.student_wallet.feature.scanner.debt
 
+import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
 import com.example.student_wallet.feature.scanner.qr.pay.PayStore
 import kotlinx.coroutines.flow.combine
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
+import com.example.student_wallet.feature.scanner.qr.QrImageDecoder
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -30,6 +32,12 @@ val debtModule = module {
             payments = get(),
             imageStore = get(),
             deleteOrphan = deletion::deleteOrphan,
+            readPicture = get<QrImageDecoder>()::decode,
+            profileAccount = {
+                get<AccountSessionStore>().session.value.user?.bankProfile?.takeIf { it.isConfigured }?.let {
+                    ReceivingAccount(it.bankBin, it.accountNumber, it.accountName)
+                }
+            },
         )
     }
 }

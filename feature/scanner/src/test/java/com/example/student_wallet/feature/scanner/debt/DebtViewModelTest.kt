@@ -44,6 +44,9 @@ class DebtViewModelTest {
     private val messages = mutableListOf<String>()
     private val received = mutableListOf<String>()
     private val opened = mutableListOf<String>()
+    private val undoable = mutableListOf<String>()
+    private var picture = emptyList<String>()
+    private var profile: ReceivingAccount? = null
     private var clock = 1_000L
     private var nextId = 0
 
@@ -67,6 +70,8 @@ class DebtViewModelTest {
             payments = payments,
             imageStore = images,
             deleteOrphan = { images.delete(it) },
+            readPicture = { picture },
+            profileAccount = { profile },
             now = { clock },
             newId = { "id${++nextId}" },
         )
@@ -79,6 +84,7 @@ class DebtViewModelTest {
                     is DebtEffect.ShowMessage -> messages.add(effect.message)
                     is DebtEffect.Received -> received.add(effect.id)
                     is DebtEffect.OpenSend -> opened.add(effect.id)
+                    is DebtEffect.Undoable -> undoable.add(effect.message)
                 }
             }
         }
@@ -147,7 +153,7 @@ class DebtViewModelTest {
         assertEquals(RequestError.MISSING_DEBTOR, viewModel.uiState.value.requestError)
         assertTrue(store.state.value.requests.isEmpty())
 
-        send(viewModel, DebtIntent.ChangeRequestForm(prefill.copy(debtorName = "Bình", amountText = "160000")))
+        send(viewModel, DebtIntent.ChangeRequestForm(prefill.copy(people = listOf(Payer("Bình")), amountText = "160000")))
         assertTrue(viewModel.uiState.value.edited)
         viewModel.onIntent(DebtIntent.CreateRequest)
         viewModel.onIntent(DebtIntent.CreateRequest)
@@ -195,13 +201,13 @@ class DebtViewModelTest {
         val viewModel = createViewModel()
 
         send(viewModel, DebtIntent.NewRequest)
-        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("Bình", "50000", "Tiền ăn")))
+        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("50000", "Tiền ăn", listOf(Payer("Bình")))))
         viewModel.onIntent(DebtIntent.CreateRequest)
         viewModel.onIntent(DebtIntent.CreateRequest)
         advanceUntilIdle()
 
         val created = store.state.value.requests.single()
-        assertEquals(RepaymentRequest("id1", "Bình", 50_000L, "Tiền ăn", account, 1_000L), created.copy(paymentCode = null))
+        assertEquals(RepaymentRequest("id1", "Bình", 50_000L, "Tiền ăn", account, 1_000L, groupId = "id1"), created.copy(paymentCode = null))
         assertTrue(Regex("SW[A-F0-9]{8}").matches(created.paymentCode.orEmpty()))
         val state = viewModel.uiState.value
         assertEquals(DebtPage.DETAIL, state.page)
@@ -215,7 +221,7 @@ class DebtViewModelTest {
         store.state.value = DebtData(account = account)
         val vm = createViewModel()
         send(vm, DebtIntent.NewRequest)
-        send(vm, DebtIntent.ChangeRequestForm(DebtForms.newForm.copy(names = listOf("An", "Bình"), debtorName = "Chi", amountText = "500000", content = "Lẩu")))
+        send(vm, DebtIntent.ChangeRequestForm(DebtForms.newForm.copy(people = listOf("An", "Bình", "Chi").map { Payer(it) }, amountText = "500000", content = "Lẩu")))
         vm.onIntent(DebtIntent.CreateRequest)
         vm.onIntent(DebtIntent.CreateRequest)
         advanceUntilIdle()
@@ -238,7 +244,7 @@ class DebtViewModelTest {
 
     @Test
     fun oneTapRecordsOnceAndUndoTakesItBack() = runTest(dispatcher) {
-        store.state.value = DebtData(account, listOf(coded))
+        store.state.value = DebtData(account, listOf(coded), askBeforeReceive = false)
         val vm = createViewModel()
         vm.onIntent(DebtIntent.Receive("r"))
         vm.onIntent(DebtIntent.Receive("r"))
@@ -268,7 +274,7 @@ class DebtViewModelTest {
 
     @Test
     fun anAmountAboveTheWalletLimitIsReceivedWithoutAnEntry() = runTest(dispatcher) {
-        store.state.value = DebtData(account, listOf(coded.copy(amount = 1_000_000_000L)))
+        store.state.value = DebtData(account, listOf(coded.copy(amount = 1_000_000_000L)), askBeforeReceive = false)
         val vm = createViewModel()
         send(vm, DebtIntent.Receive("r"))
         assertTrue(store.state.value.requests.single().isPaid)
@@ -314,7 +320,7 @@ class DebtViewModelTest {
 
     @Test
     fun openingAChatAppIsRememberedButNeverCountsAsPaid() = runTest(dispatcher) {
-        store.state.value = DebtData(account, listOf(coded))
+        store.state.value = DebtData(account, listOf(coded), askBeforeReceive = false)
         val vm = createViewModel()
         clock = 9_000L
         send(vm, DebtIntent.Asked("r", "Zalo"))
@@ -330,7 +336,7 @@ class DebtViewModelTest {
         val viewModel = createViewModel()
 
         send(viewModel, DebtIntent.NewRequest)
-        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("Bình", "", "")))
+        send(viewModel, DebtIntent.ChangeRequestForm(RequestForm("", "", listOf(Payer("Bình")))))
         send(viewModel, DebtIntent.CreateRequest)
 
         assertTrue(store.state.value.requests.isEmpty())
@@ -549,6 +555,7 @@ class DebtViewModelTest {
 
     @Test
     fun dismissingTheDeleteDialogKeepsTheRequest() = runTest(dispatcher) {
+        val request = request.copy(receiptPath = "old.webp")
         store.state.value = DebtData(account, listOf(request))
         val viewModel = createViewModel()
 
@@ -576,6 +583,217 @@ class DebtViewModelTest {
         assertEquals(listOf(other), store.state.value.requests)
         assertEquals(listOf("old.webp"), images.deleted)
         assertEquals(DebtPage.LIST, viewModel.uiState.value.page)
+    }
+
+    private fun lunch() = DebtForms.newForm.copy(
+        amountText = "500000", content = "Lẩu",
+        people = listOf(Payer("An", 50_000, inCash = true), Payer("Bình"), Payer("Chi"), Payer("Huy")),
+    )
+
+    @Test
+    fun cashIsRecordedOnItsOwnAndCreatingCanBeUndone() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val vm = createViewModel()
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(lunch()))
+        send(vm, DebtIntent.CreateRequest)
+
+        val made = store.state.value.requests
+        assertEquals(listOf("An" to 50_000L, "An" to 50_000L, "Bình" to 100_000L, "Chi" to 100_000L, "Huy" to 100_000L), made.map { it.debtorName to it.amount })
+        val cash = made.single { it.byCash }
+        assertTrue(cash.isPaid)
+        assertEquals(PaymentMethod.CASH, wallet.row.value?.paymentMethod)
+        assertEquals(50_000L, wallet.row.value?.amount)
+        // The cash is no code to send.
+        assertEquals(4, vm.uiState.value.batch.size)
+        val group = vm.uiState.value.openGroups.single()
+        assertEquals(listOf(4, 0), listOf(group.people, group.paidPeople))
+        assertEquals(50_000L, group.received)
+
+        send(vm, DebtIntent.UndoLast)
+        assertTrue(store.state.value.requests.isEmpty())
+        assertNull(wallet.row.value)
+        assertEquals(lunch(), vm.uiState.value.requestForm)
+        // Undoing works once.
+        send(vm, DebtIntent.CreateRequest)
+        send(vm, DebtIntent.UndoLast)
+        send(vm, DebtIntent.UndoLast)
+        assertTrue(store.state.value.requests.isEmpty())
+    }
+
+    @Test
+    fun cashThatCannotBeRecordedLeavesOnlyTheCodes() = runTest(dispatcher) {
+        store.state.value = DebtData(account = account)
+        val vm = createViewModel()
+        wallet.failing = true
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(lunch()))
+        send(vm, DebtIntent.CreateRequest)
+        assertEquals(4, store.state.value.requests.size)
+        assertTrue(store.state.value.requests.none { it.byCash || it.isPaid })
+        assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun receivingAsksFirstUntilToldNotTo() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(coded, coded.copy(id = "2", paymentCode = "SW12AB34CE")))
+        val vm = createViewModel()
+        send(vm, DebtIntent.Receive("r"))
+        assertEquals("r", vm.uiState.value.pendingReceive?.id)
+        assertEquals(0, wallet.count)
+        send(vm, DebtIntent.DismissDialog)
+        send(vm, DebtIntent.ConfirmReceive(stopAsking = true))
+        assertEquals(0, wallet.count)
+        assertTrue(store.state.value.askBeforeReceive)
+
+        send(vm, DebtIntent.Receive("r"))
+        send(vm, DebtIntent.ConfirmReceive(stopAsking = true))
+        assertNull(vm.uiState.value.pendingReceive)
+        assertEquals(1, wallet.count)
+        assertFalse(store.state.value.askBeforeReceive)
+        send(vm, DebtIntent.TakeBack("r"))
+        assertNull(wallet.row.value)
+        send(vm, DebtIntent.Receive("2"))
+        assertEquals(2, wallet.count)
+
+        send(vm, DebtIntent.AskBeforeReceive(true))
+        send(vm, DebtIntent.TakeBack("2"))
+        assertEquals("2", vm.uiState.value.pendingReceive?.id)
+        send(vm, DebtIntent.ConfirmReceive(stopAsking = false))
+        assertTrue(store.state.value.requests.none { it.isPaid })
+        assertTrue(store.state.value.askBeforeReceive)
+    }
+
+    @Test
+    fun aChangedAmountGetsANewCodeAndHasToBeSentAgain() = runTest(dispatcher) {
+        val sent = coded.copy(groupId = "g", askedAtEpochMillis = 5L, askedVia = "Zalo")
+        store.state.value = DebtData(account, listOf(sent, coded.copy(id = "2", groupId = "g", paymentCode = "SW12AB34CE")))
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest("r"))
+        send(vm, DebtIntent.Edit("r", "Bình", 30_000, cash = true))
+
+        val (rest, cash, other) = store.state.value.requests
+        assertEquals(30_000L to 20_000L, rest.amount to cash.amount)
+        assertTrue(rest.changed && rest.paymentCode != "SW12AB34CD" && rest.id != "r" && rest.askedVia == null)
+        assertTrue(cash.byCash && cash.isPaid)
+        assertEquals("2", other.id)
+        assertEquals(rest.id, vm.uiState.value.selected?.id)
+        send(vm, DebtIntent.Asked(rest.id, "Zalo"))
+        assertFalse(store.state.value.requests.first().changed)
+
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(listOf(sent, other), store.state.value.requests)
+        assertNull(wallet.row.value)
+        assertEquals("r", vm.uiState.value.selected?.id)
+    }
+
+    @Test
+    fun aNewNameKeepsTheCodeAndEverythingInCashClosesTheRequest() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(coded))
+        val vm = createViewModel()
+        send(vm, DebtIntent.Edit("r", " Bình Tân ", 50_000, cash = false))
+        assertEquals(coded.copy(debtorName = "Bình Tân"), store.state.value.requests.single())
+        send(vm, DebtIntent.Edit("r", "Bình", 0, cash = false))
+        assertEquals(50_000L, store.state.value.requests.single().amount)
+        send(vm, DebtIntent.Edit("r", "Bình", 0, cash = true))
+        assertTrue(store.state.value.requests.single().let { it.byCash && it.isPaid && it.amount == 50_000L })
+        assertTrue(vm.uiState.value.openGroups.isEmpty())
+        send(vm, DebtIntent.UndoLast)
+        assertEquals("r", store.state.value.requests.single().id)
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun deletingComesBackInTheSamePlace() = runTest(dispatcher) {
+        val rows = listOf("1", "2", "3").map { coded.copy(id = it, paymentCode = "SW12AB34C$it", groupId = "g") }
+        store.state.value = DebtData(account, rows)
+        val vm = createViewModel()
+        send(vm, DebtIntent.AskDelete("2"))
+        assertEquals(listOf("1", "3"), store.state.value.requests.map { it.id })
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(rows, store.state.value.requests)
+
+        // Paying one leaves every row where it was.
+        store.state.value = store.state.value.updateRequest("1") { it.copy(paidAtEpochMillis = 9L) }
+        advanceUntilIdle()
+        assertEquals(listOf("1", "2", "3"), vm.uiState.value.groups.single().requests.map { it.id })
+        store.state.value = DebtData(account, rows)
+        advanceUntilIdle()
+
+        send(vm, DebtIntent.AskDeleteGroup("g"))
+        assertEquals("g", vm.uiState.value.pendingGroupDelete?.key)
+        assertEquals(3, store.state.value.requests.size)
+        send(vm, DebtIntent.ConfirmDelete)
+        assertTrue(store.state.value.requests.isEmpty())
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(rows, store.state.value.requests)
+    }
+
+    @Test
+    fun peopleJoinAGroupAndAnOldOneToo() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(coded))
+        val vm = createViewModel()
+        send(vm, DebtIntent.AddPeople(vm.uiState.value.groups.single().key, "Lan, bình, Mai", 20_000))
+        assertEquals(listOf("Bình", "Lan", "Mai"), store.state.value.requests.map { it.debtorName })
+        assertEquals(listOf(50_000L, 20_000L, 20_000L), store.state.value.requests.map { it.amount })
+        assertEquals(3, vm.uiState.value.groups.single().people)
+        send(vm, DebtIntent.AddPeople(vm.uiState.value.groups.single().key, "Lan", 20_000))
+        assertEquals(3, store.state.value.requests.size)
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(listOf("Bình"), store.state.value.requests.map { it.debtorName })
+    }
+
+    @Test
+    fun repeatingStartsFromTheLastTimeWithoutLeavingTheScreen() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(coded.copy(paidAtEpochMillis = 20L, groupId = "g")))
+        val vm = createViewModel()
+        send(vm, DebtIntent.Repeat("g"))
+        val state = vm.uiState.value
+        assertEquals(listOf(Payer("Bình", 50_000, before = 50_000)), state.requestForm?.people)
+        assertFalse(state.edited)
+        assertFalse(state.leavesOnBack)
+    }
+
+    @Test
+    fun theAccountIsFilledFromTheFirstUsableCode() = runTest(dispatcher) {
+        val good = requireNotNull(DebtForms.payload(account, MyCode()))
+        val vm = createViewModel()
+        send(vm, DebtIntent.EditAccount)
+        assertEquals(AccountStep.CHOOSE, vm.uiState.value.accountStep)
+        send(vm, DebtIntent.ReadAccountCodes(listOf(good)))
+        assertEquals(AccountForm(), vm.uiState.value.accountForm)
+        send(vm, DebtIntent.ShowAccountStep(AccountStep.SCAN))
+        send(vm, DebtIntent.ReadAccountCodes(emptyList()))
+        assertNull(vm.uiState.value.accountNote)
+        send(vm, DebtIntent.ReadAccountCodes(listOf("https://example.com")))
+        assertEquals(AccountNote.NOT_AN_ACCOUNT, vm.uiState.value.accountNote)
+        send(vm, DebtIntent.ReadAccountCodes(listOf("https://example.com", good)))
+        assertEquals(AccountStep.FORM to AccountNote.READ, vm.uiState.value.accountStep to vm.uiState.value.accountNote)
+        assertNull(store.state.value.account)
+
+        // Back goes to the other ways first, and nothing read stays behind.
+        assertFalse(vm.uiState.value.leavesOnBack)
+        send(vm, DebtIntent.Close)
+        assertEquals(AccountStep.CHOOSE to AccountForm(), vm.uiState.value.accountStep to vm.uiState.value.accountForm)
+
+        send(vm, DebtIntent.ReadAccountPicture("content://x"))
+        assertEquals(1, messages.size)
+        picture = listOf(good)
+        send(vm, DebtIntent.ReadAccountPicture("content://x"))
+        send(vm, DebtIntent.SaveAccount)
+        assertEquals("0123456789", store.state.value.account?.accountNumber)
+        assertEquals(DebtPage.LIST, vm.uiState.value.page)
+    }
+
+    @Test
+    fun theProfileOffersItsAccount() = runTest(dispatcher) {
+        profile = account
+        val vm = createViewModel()
+        send(vm, DebtIntent.EditAccount)
+        assertEquals(account, vm.uiState.value.profileAccount)
+        send(vm, DebtIntent.UseProfileAccount)
+        send(vm, DebtIntent.SaveAccount)
+        assertEquals(account, store.state.value.account)
     }
 
     @Test fun readFailureCanBeRetriedWithoutLosingRequests() = runTest(dispatcher) {
@@ -623,7 +841,7 @@ class DebtViewModelTest {
     private val matched = ServerPayment(ServerStatus.MATCHED, 2, false, 50_000L)
 
     private fun TestScope.openPaired(answer: ServerPayment = pending): DebtViewModel {
-        store.state.value = DebtData(account, listOf(coded))
+        store.state.value = DebtData(account, listOf(coded), askBeforeReceive = false)
         server.answer = answer
         server.host.value = "f22.test"
         val viewModel = createViewModel()

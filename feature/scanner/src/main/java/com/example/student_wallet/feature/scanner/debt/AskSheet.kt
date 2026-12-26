@@ -65,15 +65,18 @@ internal fun askReason(content: String, language: String): String {
     return if (rest.length > 1 && rest[1].isUpperCase()) rest else rest.replaceFirstChar { it.lowercase() }
 }
 
-internal fun Resources.askMessage(request: RepaymentRequest, bank: String, tone: AskTone, language: String): String {
+/** Goes into the picture, so it also arrives in apps that drop the text. */
+internal fun Resources.askMessage(request: RepaymentRequest, tone: AskTone, language: String): String {
     val amount = MoneyFormatter.format(request.amount)
     val reason = askReason(request.content, language)
     val what = if (reason.isEmpty()) amount else getString(R.string.scanner_ask_what, amount, reason)
-    val details = getString(
-        R.string.scanner_ask_msg_details, bank, request.account.accountNumber, request.account.holderName, request.transferContent,
-    )
-    return getString(tone.text, request.debtorName, what) + "\n\n" + details
+    return getString(tone.text, request.debtorName, what)
 }
+
+/** The same details as on the card, for copying. */
+internal fun Resources.askDetails(request: RepaymentRequest, bank: String): String = getString(
+    R.string.scanner_ask_msg_details, bank, request.account.accountNumber, request.account.holderName, request.transferContent,
+)
 
 /** Shows exactly what the other person gets, then hands it to the app the user picks. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +115,7 @@ internal fun AskContent(
     val sharing = remember(context) { CardSharing(context) }
     val chats = remember(sharing) { sharing.installed() }
     val scope = rememberCoroutineScope()
-    val card = request.payCard(payload)
+    val plain = request.payCard(payload)
     val bank = request.account.localizedBankName()
     val tip = stringResource(R.string.scanner_ask_msg_tip)
     val failed = stringResource(R.string.scanner_ask_failed)
@@ -120,7 +123,9 @@ internal fun AskContent(
     val sms = stringResource(R.string.scanner_ask_sms)
     val more = stringResource(R.string.scanner_ask_more)
     var tone by rememberSaveable(request.id) { mutableStateOf(if (remind) AskTone.SOFT else AskTone.FIRST) }
-    var message by rememberSaveable(request.id) { mutableStateOf(resources.askMessage(request, bank, tone, language)) }
+    var message by rememberSaveable(request.id) { mutableStateOf(resources.askMessage(request, tone, language)) }
+    val card = plain.copy(message = message.trim().ifEmpty { null })
+    val details = listOf(message.trim(), resources.askDetails(request, bank)).filter { it.isNotEmpty() }.joinToString("\n\n")
     var busy by remember { mutableStateOf(false) }
     val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         if (uri != null) scope.launch {
@@ -153,18 +158,14 @@ internal fun AskContent(
                 style = MaterialTheme.typography.titleLarge,
             )
             if (remind) {
-                Text(listOf(card.title, request.content).filter { it.isNotBlank() }.joinToString(" · "),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AskTone.entries.filter { it != AskTone.FIRST }.forEach { choice ->
                         FilterChip(tone == choice, {
                             tone = choice
-                            message = resources.askMessage(request, bank, choice, language)
+                            message = resources.askMessage(request, choice, language)
                         }, { Text(stringResource(choice.label)) })
                     }
                 }
-            } else {
-                PayCardView(card, Modifier.widthIn(max = 280.dp).align(Alignment.CenterHorizontally))
             }
             OutlinedTextField(
                 message, { message = it.take(MAX_MESSAGE) }, Modifier.fillMaxWidth(),
@@ -172,16 +173,17 @@ internal fun AskContent(
                 supportingText = { Text(stringResource(R.string.scanner_ask_copied_note)) },
                 shape = MaterialTheme.shapes.small,
             )
+            PayCardView(card, Modifier.widthIn(max = 280.dp).align(Alignment.CenterHorizontally))
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 chats.forEach { chat ->
                     SendButton(chat.label, chat.label.take(1), !busy) {
-                        run(chat.label) { sharing.send(card, "$message\n\n$tip", chat, "") }
+                        run(chat.label) { sharing.send(card, "$details\n\n$tip", chat, "") }
                     }
                 }
-                SendButton(sms, "SMS", !busy) { run(sms) { sharing.sms(message) } }
-                SendButton(more, "•••", !busy) { run("") { sharing.send(card, "$message\n\n$tip", null, more) } }
+                SendButton(sms, "SMS", !busy) { run(sms) { sharing.sms(details) } }
+                SendButton(more, "•••", !busy) { run("") { sharing.send(card, "$details\n\n$tip", null, more) } }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onShow, Modifier.weight(1f).heightIn(min = 48.dp), !busy) { Text(stringResource(R.string.scanner_ask_here)) }
@@ -209,4 +211,4 @@ private fun SendButton(label: String, mark: String, enabled: Boolean, onClick: (
     }
 }
 
-private const val MAX_MESSAGE = 600
+private const val MAX_MESSAGE = 160

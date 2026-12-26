@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.payment.VietnamBanks
 import com.example.student_wallet.feature.scanner.R
+import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -90,6 +93,12 @@ fun DebtPaymentRoute(prefill: RequestForm? = null, onBack: () -> Unit) {
                     val undo = resources.getString(R.string.scanner_action_undo)
                     val result = snackbarHostState.showSnackbar(effect.message, undo, duration = SnackbarDuration.Long)
                     if (result == SnackbarResult.ActionPerformed) viewModel.onIntent(DebtIntent.Undo(effect.id))
+                }
+                is DebtEffect.Undoable -> launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val undo = resources.getString(R.string.scanner_action_undo)
+                    val result = snackbarHostState.showSnackbar(effect.message, undo, duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.onIntent(DebtIntent.UndoLast)
                 }
                 is DebtEffect.OpenSend -> asking = effect.id
             }
@@ -146,20 +155,32 @@ private fun DebtPaymentContent(
     var notices by rememberSaveable { mutableStateOf(false) }
     var server by rememberSaveable { mutableStateOf(false) }
     var showing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Ids of what a sheet is open for. Each sheet closes itself when its request is gone.
+    var groupMenu by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var personMenu by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = page != DebtPage.LIST, onBack = exit)
 
     ScannerScaffold(
         title = when (page) {
             DebtPage.LIST -> stringResource(R.string.scanner_debt_title)
             DebtPage.ACCOUNT_FORM -> stringResource(R.string.scanner_debt_account_title)
-            DebtPage.REQUEST_FORM -> stringResource(R.string.scanner_debt_new_request_title)
+            DebtPage.REQUEST_FORM -> stringResource(R.string.scanner_ask_new)
             DebtPage.MY_CODE -> stringResource(R.string.scanner_ask_my)
             DebtPage.BATCH -> stringResource(R.string.scanner_ask_batch_title)
             DebtPage.DETAIL -> state.selected?.debtorName.orEmpty()
         },
         onBack = exit,
         snackbarHostState = snackbarHostState,
+        barColor = if (page == DebtPage.LIST && !state.isLoading && !state.loadFailed) headerColor else Color.Unspecified,
         bottomBar = {
+            if (!state.isLoading && !state.loadFailed && (page == DebtPage.LIST || page == DebtPage.BATCH)) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    if (page == DebtPage.LIST) ScannerAction(stringResource(R.string.scanner_ask_new)) { onIntent(DebtIntent.NewRequest) }
+                    else BatchAction(state.batch) { onIntent(DebtIntent.Close) }
+                }
+            }
             if (page == DebtPage.DETAIL && state.selected != null) {
                 val busy = state.isSaving || state.isAttaching
                 val review = state.selected.review(state.inbox, state.serverCheck?.payment)
@@ -176,7 +197,12 @@ private fun DebtPaymentContent(
                     Icon(Icons.Filled.MoreVert, stringResource(R.string.scanner_ask_menu))
                 }
                 DebtPage.DETAIL -> state.selected?.let { request ->
-                    DetailMenu(request, !state.isSaving && !state.isAttaching, onIntent, onPickReceipt, onCopy)
+                    val busy = state.isSaving || state.isAttaching
+                    val settled = request.isPaid || request.review(state.inbox, state.serverCheck?.payment).hasEvidence
+                    if (!settled) IconButton({ editing = request.id }, enabled = !busy) {
+                        Icon(Icons.Filled.Edit, stringResource(R.string.scanner_ask_edit))
+                    }
+                    DetailMenu(request, !busy, onIntent, onPickReceipt, onCopy)
                 }
                 else -> Unit
             }
@@ -194,13 +220,7 @@ private fun DebtPaymentContent(
             state.isLoading -> Box(modifier, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            state.accountForm != null -> AccountFormPage(
-                initialForm = state.accountForm,
-                error = state.accountError,
-                isSaving = state.isSaving,
-                onIntent = onIntent,
-                modifier = modifier,
-            )
+            state.accountForm != null -> AccountPages(state, state.accountForm, onIntent, modifier)
             state.requestForm != null -> RequestFormPage(
                 initialForm = state.requestForm,
                 account = state.account,
@@ -223,8 +243,10 @@ private fun DebtPaymentContent(
                 onShow = { showing = state.selected.id },
                 modifier = modifier,
             )
-            state.batch.isNotEmpty() -> BatchPage(state.batch, { onAsk(it.id) }, { onIntent(DebtIntent.Close) }, modifier)
-            else -> DebtListPage(state, onIntent, { onAsk(it.id) }, modifier)
+            state.batch.isNotEmpty() -> BatchPage(
+                state.batch, { onAsk(it.id) }, { onIntent(DebtIntent.OpenRequest(it.id)) }, { personMenu = it.id }, modifier,
+            )
+            else -> DebtListPage(state, onIntent, { onAsk(it.id) }, { groupMenu = it.key }, modifier)
         }
     }
 
@@ -235,7 +257,7 @@ private fun DebtPaymentContent(
             AskSheet(
                 request = request,
                 payload = payload,
-                remind = request.wasAsked && state.batch.isEmpty(),
+                remind = request.canRemind && state.batch.isEmpty(),
                 onAsked = { onIntent(DebtIntent.Asked(request.id, it)) },
                 onShow = {
                     onAsk(null)
@@ -253,12 +275,46 @@ private fun DebtPaymentContent(
             onAccount = { menu = false; onIntent(DebtIntent.EditAccount) },
             onNotices = { menu = false; notices = true },
             onServer = { menu = false; server = true },
+            onAskBefore = { onIntent(DebtIntent.AskBeforeReceive(it)) },
             onDismiss = { menu = false },
         )
     }
     if (notices) NoticeDialog { notices = false }
     if (server) ServerDialog(state.serverHost, state.isSaving, state.serverError, onIntent) { server = false }
 
+    state.groups.find { it.key == groupMenu }?.let { group ->
+        GroupMenu(
+            group,
+            onAdd = { groupMenu = null; addingTo = group.key },
+            onRepeat = { groupMenu = null; onIntent(DebtIntent.Repeat(group.key)) },
+            onDelete = { groupMenu = null; onIntent(DebtIntent.AskDeleteGroup(group.key)) },
+            onDismiss = { groupMenu = null },
+        )
+    }
+    state.groups.find { it.key == addingTo }?.let { group ->
+        AddPeopleSheet(group, { addingTo = null; onIntent(it) }) { addingTo = null }
+    }
+    requests.find { it.id == personMenu }?.let { request ->
+        PersonMenu(
+            request,
+            onEdit = { personMenu = null; editing = request.id },
+            onDelete = { personMenu = null; onIntent(DebtIntent.AskDelete(request.id)) },
+            onDismiss = { personMenu = null },
+        )
+    }
+    requests.find { it.id == editing && !it.isPaid }?.let { request ->
+        EditSheet(
+            request,
+            onSave = { editing = null; onIntent(it) },
+            onDelete = { editing = null; onIntent(DebtIntent.AskDelete(request.id)) },
+            onDismiss = { editing = null },
+        )
+    }
+
+    state.pendingReceive?.let { request ->
+        ReceiveDialog(request, state.receiveRecords, { onIntent(DebtIntent.ConfirmReceive(it)) }) { onIntent(DebtIntent.DismissDialog) }
+    }
+    state.pendingGroupDelete?.let { DeleteDialog(it.title, it.requests, onIntent) }
     state.pendingDelete?.let { DeleteRequestDialog(request = it, onIntent = onIntent) }
     state.pendingReceiptRemoval?.let { RemoveReceiptDialog(onIntent = onIntent) }
 }

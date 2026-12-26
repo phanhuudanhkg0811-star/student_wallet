@@ -1,6 +1,10 @@
 package com.example.student_wallet.feature.scanner.debt
 
 import com.example.student_wallet.core.domain.payment.PaymentCodes
+import com.example.student_wallet.core.domain.payment.PaymentQr
+import com.example.student_wallet.core.domain.payment.PaymentQrParser
+import com.example.student_wallet.core.domain.payment.PaymentQrResult
+import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietQrRequest
 import com.example.student_wallet.core.domain.payment.VietnamBanks
@@ -12,20 +16,46 @@ data class AccountForm(
     val holderName: String = "",
 )
 
+/** Someone on the form. [amount] is null until it is changed by hand, so it follows the common share. */
+data class Payer(
+    val name: String,
+    val amount: Long? = null,
+    /** What is missing from the common share was handed over in cash. */
+    val inCash: Boolean = false,
+    /** What this person paid last time, when an earlier collection is repeated. */
+    val before: Long? = null,
+)
+
 data class RequestForm(
-    /** Text of the name field. It may still hold a name that was not added to [names]. */
-    val debtorName: String = "",
     val amountText: String = "",
     val content: String = "",
+    val people: List<Payer> = emptyList(),
+    /** Text of the name field. Nobody in it is asked before being added to [people]. */
+    val typing: String = "",
     val recordInWallet: Boolean = true,
-    val names: List<String> = emptyList(),
     /** The amount is a bill to share instead of what each person owes. */
     val split: Boolean = false,
     val includeMe: Boolean = true,
+    /** Title of the collection this one repeats. */
+    val copiedFrom: String? = null,
 )
 
-/** What one person pays. The rest is either the user's own share or a few thousand dong lost to rounding. */
-data class Shares(val each: Long, val mine: Long)
+/** What one person pays by code. [change] is the difference from the common share. */
+data class Share(val payer: Payer, val amount: Long, val change: Long) {
+    val cash: Long get() = if (payer.inCash && change < 0) -change else 0
+}
+
+/** Changing one person never moves the [bill] or anybody else. */
+data class Shares(val bill: Long, val each: Long, val mine: Long, val rows: List<Share>) {
+    val byCode: Long get() = rows.sumOf { it.amount }
+    val cash: Long get() = rows.sumOf { it.cash }
+
+    /** Below zero when part of the bill is given up, above it when more than the bill is collected. */
+    val outside: Long get() = rows.sumOf { it.change } + cash
+}
+
+/** Names that just joined the form, and the ones that were already on it. */
+data class NamesAdded(val form: RequestForm, val added: List<String>, val known: List<String>)
 
 /** The user's own code, shown to someone standing next to them. */
 data class MyCode(val amountText: String = "")
@@ -39,6 +69,7 @@ enum class AccountError(val message: String) {
 enum class RequestError(val message: String) {
     MISSING_DEBTOR("Hãy nhập tên người nợ."),
     EXTRA_CODE("Hãy bỏ mã SW trong ghi chú. Ví tự tạo mã riêng cho khoản này."),
+    UNFINISHED_NAME("Bấm Thêm để đưa tên đang gõ vào danh sách."),
     INVALID_AMOUNT("Số tiền phải lớn hơn 0 và không quá 999.999.999.999 đ."),
 }
 
@@ -51,58 +82,90 @@ object DebtForms {
     const val MAX_PEOPLE = 30
     private const val ROUND_TO = 1_000L
 
+    /** One tap on the buttons beside an amount. */
+    const val STEP = 10_000L
+
     /** Sharing a bill is the usual reason to ask, so a form opened by hand starts there. */
     val newForm = RequestForm(split = true)
 
     fun splitNames(text: String): List<String> =
         text.split(',', ';', '\n').map { it.trim().take(MAX_NAME_INPUT_LENGTH) }.filter { it.isNotEmpty() }
 
-    /** Everyone the form asks, including a name that is still being typed. */
-    fun people(form: RequestForm): List<String> =
-        (form.names + splitNames(form.debtorName)).distinctBy { it.lowercase() }.take(MAX_PEOPLE)
+    /** Puts one name, or several split by commas, on the form. */
+    fun add(form: RequestForm, text: String): NamesAdded {
+        val names = splitNames(text).distinctBy { it.lowercase() }
+        val (known, fresh) = names.partition { name -> form.people.any { it.name.equals(name, ignoreCase = true) } }
+        val added = fresh.take(MAX_PEOPLE - form.people.size)
+        return NamesAdded(form.copy(people = form.people + added.map { Payer(it) }), added, known)
+    }
+
+    /** An amount equal to the common share follows it again. */
+    fun setAmount(form: RequestForm, name: String, amount: Long): RequestForm {
+        val each = shares(form).each
+        return form.change(name) {
+            it.copy(amount = amount.coerceIn(0, VietQrBuilder.MAX_AMOUNT).takeIf { own -> own != each || it.before != null })
+        }
+    }
+
+    fun RequestForm.change(name: String, transform: (Payer) -> Payer) =
+        copy(people = people.map { if (it.name == name) transform(it) else it })
+
+    fun shares(form: RequestForm): Shares {
+        val amount = parseAmount(form.amountText) ?: 0
+        val count = form.people.size
+        val each = if (form.split && count > 0) {
+            val exact = amount / (count + if (form.includeMe) 1 else 0)
+            if (exact >= ROUND_TO) exact / ROUND_TO * ROUND_TO else exact
+        } else amount
+        val rows = form.people.map { payer ->
+            val own = payer.amount ?: each
+            Share(payer, own, if (each > 0) own - each else 0)
+        }
+        return Shares(amount, each, if (form.split) amount - each * count else 0, rows)
+    }
 
     /**
-     * The form after the name field changed to [text]. Only names in front of a separator are finished. The keyboard may
-     * still send the old text with the next letter, so what follows the separator always stays in the field.
+     * One request per person, so every transfer can be told apart. Cash gets its own request, which is recorded and taken
+     * back on its own. Empty while [validate] reports an error.
      */
-    fun typeName(form: RequestForm, text: String): RequestForm {
-        val cut = text.indexOfLast { it == ',' || it == ';' || it == '\n' }
-        if (cut < 0) return form.copy(debtorName = text.take(MAX_NAME_INPUT_LENGTH))
-        return form.copy(
-            names = people(form.copy(debtorName = text.take(cut))),
-            debtorName = text.drop(cut + 1).trimStart().take(MAX_NAME_INPUT_LENGTH),
-        )
-    }
-
-    /** Adds a suggested name. It completes what was typed when that is its beginning. */
-    fun pickName(form: RequestForm, name: String): RequestForm {
-        val typed = form.debtorName.trim()
-        val kept = if (name.startsWith(typed, ignoreCase = true)) "" else typed
-        return form.copy(names = people(form.copy(debtorName = "$kept,$name")), debtorName = "")
-    }
-
-    /** Null while the amount or the people are missing, or nothing is left to share. */
-    fun shares(form: RequestForm): Shares? {
-        val amount = parseAmount(form.amountText) ?: return null
-        val people = people(form).size
-        if (people == 0) return null
-        if (!form.split) return Shares(amount, 0)
-        val exact = amount / (people + if (form.includeMe) 1 else 0)
-        val each = if (exact >= ROUND_TO) exact / ROUND_TO * ROUND_TO else exact
-        return if (each == 0L) null else Shares(each, amount - each * people)
-    }
-
-    /** One request per person, so every transfer can be told apart. Empty while [validate] reports an error. */
     fun toRequests(
         form: RequestForm, account: ReceivingAccount, createdAtEpochMillis: Long, newId: () -> String,
     ): List<RepaymentRequest> {
         if (validate(form) != null) return emptyList()
-        val each = shares(form)?.each ?: return emptyList()
-        return people(form).mapNotNull { name ->
-            toRequest(
-                RequestForm(name, each.toString(), form.content), account, newId(), createdAtEpochMillis,
-            )?.copy(recordInWallet = form.recordInWallet)
+        val made = shares(form).rows.flatMap { row ->
+            fun ask(amount: Long, cash: Boolean) = RepaymentRequest(
+                id = newId(), debtorName = row.payer.name, amount = amount, content = form.content.trim(), account = account,
+                createdAtEpochMillis = createdAtEpochMillis, recordInWallet = form.recordInWallet, byCash = cash,
+            )
+            listOfNotNull(
+                if (row.amount > 0) ask(row.amount, cash = false) else null,
+                if (row.cash > 0) ask(row.cash, cash = true) else null,
+            )
         }
+        return made.map { it.copy(groupId = made.first().id) }
+    }
+
+    /** The same people and amounts again, for something collected every month. */
+    fun repeat(group: DebtGroup): RequestForm = RequestForm(
+        content = group.title.take(MAX_CONTENT_INPUT_LENGTH),
+        people = group.requests.groupBy { it.debtorName.lowercase() }.values.take(MAX_PEOPLE).map { rows ->
+            val paid = rows.sumOf { it.amount }.coerceAtMost(VietQrBuilder.MAX_AMOUNT)
+            Payer(rows.first().debtorName, paid, before = paid)
+        },
+        recordInWallet = group.requests.first().recordInWallet,
+        copiedFrom = group.title,
+    )
+
+    /** The receiving account in a scanned code. Null for shops, wallets and codes that only pay into a card. */
+    fun accountFrom(code: String): AccountForm? {
+        val payment = (PaymentQrParser.parse(code) as? PaymentQrResult.Success)?.payment ?: return null
+        val form = AccountForm(
+            bankBin = payment.bankBin,
+            accountNumber = payment.accountNumber.orEmpty(),
+            holderName = payment.recipientName.orEmpty().trim().take(MAX_NAME_INPUT_LENGTH),
+        )
+        val usable = payment.source == PaymentQrSource.VIETQR && payment.service in listOf(null, PaymentQr.ACCOUNT_TRANSFER)
+        return form.takeIf { usable && validate(it) in listOf(null, AccountError.MISSING_HOLDER_NAME) }
     }
 
     /** Text of the user's own code. Without an amount the payer types it. */
@@ -178,29 +241,18 @@ object DebtForms {
         holderName = account.holderName,
     )
 
-    fun validate(form: RequestForm): RequestError? = when {
-        people(form).isEmpty() -> RequestError.MISSING_DEBTOR
-        shares(form) == null -> RequestError.INVALID_AMOUNT
-        PaymentCodes.extract(notePreview(form.content)) != null -> RequestError.EXTRA_CODE
-        else -> null
-    }
-
-    /** Returns null while [validate] still reports an error. */
-    fun toRequest(
-        form: RequestForm,
-        account: ReceivingAccount,
-        id: String,
-        createdAtEpochMillis: Long,
-    ): RepaymentRequest? {
-        if (validate(form) != null) return null
-        return RepaymentRequest(
-            id = id,
-            debtorName = form.debtorName.trim(),
-            amount = parseAmount(form.amountText) ?: return null,
-            content = form.content.trim(),
-            account = account,
-            createdAtEpochMillis = createdAtEpochMillis,
-        )
+    fun validate(form: RequestForm): RequestError? {
+        val shares = shares(form)
+        val needsAmount = form.split || form.amountText.isNotEmpty()
+        return when {
+            form.typing.isNotBlank() -> RequestError.UNFINISHED_NAME
+            form.people.isEmpty() -> RequestError.MISSING_DEBTOR
+            needsAmount && parseAmount(form.amountText) == null -> RequestError.INVALID_AMOUNT
+            // Nothing is left to ask only when everything was handed over in cash.
+            shares.rows.any { it.amount == 0L && it.cash == 0L || it.amount > VietQrBuilder.MAX_AMOUNT } -> RequestError.INVALID_AMOUNT
+            PaymentCodes.extract(notePreview(form.content)) != null -> RequestError.EXTRA_CODE
+            else -> null
+        }
     }
 
     /** Text to render as the personal VietQR, or null when the stored details cannot form one. */

@@ -120,7 +120,7 @@ internal fun ReceiveActions(request: RepaymentRequest, busy: Boolean, onIntent: 
             stringResource(if (records) R.string.scanner_ask_received_record else R.string.scanner_ask_received_only), !busy,
         ) { onIntent(DebtIntent.Receive(request.id)) }
         OutlinedButton(onAsk, Modifier.fillMaxWidth().heightIn(min = 50.dp), !busy) {
-            Text(stringResource(if (request.wasAsked) R.string.scanner_ask_remind_to else R.string.scanner_ask_send_to, request.debtorName))
+            Text(stringResource(if (request.canRemind) R.string.scanner_ask_remind_to else R.string.scanner_ask_send_to, request.debtorName))
         }
     }
 }
@@ -160,7 +160,7 @@ internal fun DetailMenu(
             item(R.string.scanner_debt_action_change_receipt) { onPickReceipt(request.id) }
             item(R.string.scanner_debt_action_remove_receipt) { onIntent(DebtIntent.AskRemoveReceipt(request.id)) }
         }
-        item(R.string.scanner_debt_action_delete_request, danger = true) { onIntent(DebtIntent.AskDelete(request.id)) }
+        item(R.string.scanner_ask_delete_one, danger = true) { onIntent(DebtIntent.AskDelete(request.id)) }
     }
 }
 
@@ -191,6 +191,7 @@ internal fun PaidTick(requestId: String, isPaid: Boolean) {
 }
 
 internal fun RepaymentRequest.confirmedBy(): String {
+    if (byCash) return "Đưa tiền mặt"
     val sources = listOfNotNull(
         "kết quả SePay".takeIf { serverVersion != null },
         "thông báo ngân hàng".takeIf { notificationId != null },
@@ -259,28 +260,32 @@ private fun ReceiptSection(
 }
 
 @Composable
-internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtIntent) -> Unit) {
-    val baseMessage = stringResource(
-        R.string.scanner_debt_delete_message_base,
-        MoneyFormatter.format(request.amount),
-        request.debtorName,
+internal fun DeleteRequestDialog(request: RepaymentRequest, onIntent: (DebtIntent) -> Unit) =
+    DeleteDialog(null, listOf(request), onIntent)
+
+/** [group] is the title of a whole collection. Null deletes a single request. */
+@Composable
+internal fun DeleteDialog(group: String?, requests: List<RepaymentRequest>, onIntent: (DebtIntent) -> Unit) {
+    val first = requests.first()
+    val base = if (group == null) {
+        stringResource(R.string.scanner_debt_delete_message_base, MoneyFormatter.format(first.amount), first.debtorName)
+    } else {
+        stringResource(R.string.scanner_ask_delete_group_text, requests.distinctBy { it.debtorName.lowercase() }.size)
+    }
+    val notes = listOfNotNull(
+        if (requests.any { it.walletTransactionId != null }) stringResource(R.string.scanner_debt_delete_message_wallet) else null,
+        if (requests.any { it.receiptPath != null }) stringResource(R.string.scanner_debt_delete_message_picture) else null,
     )
-    val pictureNote = if (request.receiptPath != null) {
-        stringResource(R.string.scanner_debt_delete_message_picture)
-    } else {
-        null
-    }
-    val walletNote = if (request.walletTransactionId != null) {
-        stringResource(R.string.scanner_debt_delete_message_wallet)
-    } else {
-        null
-    }
     AlertDialog(
         onDismissRequest = { onIntent(DebtIntent.DismissDialog) },
-        title = { Text(stringResource(R.string.scanner_debt_delete_title)) },
-        text = {
-            Text(listOfNotNull(baseMessage, pictureNote, walletNote).joinToString(" "))
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                if (group == null) stringResource(R.string.scanner_debt_delete_title)
+                else stringResource(R.string.scanner_ask_delete_group_title, group.ifEmpty { stringResource(R.string.scanner_ask_other_group) }),
+            )
         },
+        text = { Text((listOf(base) + notes).joinToString(" ")) },
         confirmButton = {
             TextButton(onClick = { onIntent(DebtIntent.ConfirmDelete) }) {
                 Text(stringResource(R.string.scanner_action_delete), color = MaterialTheme.colorScheme.error)

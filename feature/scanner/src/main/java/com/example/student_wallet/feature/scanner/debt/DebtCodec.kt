@@ -20,6 +20,7 @@ object DebtCodec {
     private const val SERVER_VERSION = "4"
     private const val LINKED_VERSION = "2"
     private const val ASKED_VERSION = "5"
+    private const val GROUP_VERSION = "6"
     private const val FIELD_SEPARATOR = '|'
     private const val RECORD_SEPARATOR = '\n'
     private const val ESCAPE = '\\'
@@ -61,6 +62,7 @@ object DebtCodec {
     private fun encodeRequest(request: RepaymentRequest): String = encodeRecord(
         listOf(
             when {
+                request.isGrouped -> GROUP_VERSION
                 request.askedAtEpochMillis != null && request.paymentCode != null -> ASKED_VERSION
                 request.serverVersion != null -> SERVER_VERSION
                 request.paymentCode != null -> CODE_VERSION
@@ -77,7 +79,20 @@ object DebtCodec {
             request.createdAtEpochMillis.toString(),
             request.paidAtEpochMillis?.toString().orEmpty(),
             request.receiptPath.orEmpty(),
-        ) + if (request.paymentCode != null) {
+        ) + if (request.isGrouped) {
+            listOf(
+                request.walletTransactionId?.toString().orEmpty(),
+                request.paymentCode.orEmpty(),
+                request.recordInWallet.toString(),
+                request.notificationId.orEmpty(),
+                request.serverVersion?.toString().orEmpty(),
+                request.askedAtEpochMillis?.toString().orEmpty(),
+                request.askedVia.orEmpty(),
+                request.groupId.orEmpty(),
+                request.changed.toString(),
+                request.byCash.toString(),
+            )
+        } else if (request.paymentCode != null) {
             listOfNotNull(
                 request.walletTransactionId?.toString().orEmpty(),
                 request.paymentCode,
@@ -90,12 +105,17 @@ object DebtCodec {
         } else listOfNotNull(request.walletTransactionId?.toString()),
     )
 
+    /** Only these need the newest format. Every other record is written as before. */
+    private val RepaymentRequest.isGrouped get() = paymentCode != null && (groupId != null || changed || byCash)
+
     private fun decodeRequest(record: String): RepaymentRequest? {
+        val grouped = record.startsWith("$GROUP_VERSION$FIELD_SEPARATOR")
         val linked = record.startsWith("$LINKED_VERSION$FIELD_SEPARATOR")
         val asked = record.startsWith("$ASKED_VERSION$FIELD_SEPARATOR")
         val served = record.startsWith("$SERVER_VERSION$FIELD_SEPARATOR")
-        val coded = asked || served || record.startsWith("$CODE_VERSION$FIELD_SEPARATOR")
+        val coded = grouped || asked || served || record.startsWith("$CODE_VERSION$FIELD_SEPARATOR")
         val fields = when {
+            grouped -> decodeRecord(record, REQUEST_FIELD_COUNT + 10, GROUP_VERSION)
             asked -> decodeRecord(record, REQUEST_FIELD_COUNT + 7, ASKED_VERSION)
             served -> decodeRecord(record, REQUEST_FIELD_COUNT + 5, SERVER_VERSION)
             coded -> decodeRecord(record, REQUEST_FIELD_COUNT + 4, CODE_VERSION)
@@ -116,10 +136,12 @@ object DebtCodec {
         val code = if (coded) fields[12].takeIf(PaymentCodes::valid) ?: return null else null
         val recordInWallet = if (coded) fields[13].toBooleanStrictOrNull() ?: return null else true
         val notificationId = if (coded) fields[14].ifBlank { null } else null
-        val serverVersion = if (served || (asked && fields[15].isNotEmpty())) {
+        val serverVersion = if (served || ((asked || grouped) && fields[15].isNotEmpty())) {
             fields[15].toIntOrNull()?.takeIf { it > 0 } ?: return null
         } else null
-        val askedAt = if (asked) fields[16].toLongOrNull() ?: return null else null
+        val askedAt = if (asked || (grouped && fields[16].isNotEmpty())) fields[16].toLongOrNull() ?: return null else null
+        val changed = if (grouped) fields[19].toBooleanStrictOrNull() ?: return null else false
+        val byCash = if (grouped) fields[20].toBooleanStrictOrNull() ?: return null else false
         if ((notificationId != null || serverVersion != null) && paidAt == null) return null
         val transactionId = if (linked || (coded && fields[11].isNotEmpty())) {
             if (paidAt == null) return null
@@ -140,7 +162,10 @@ object DebtCodec {
             notificationId = notificationId,
             serverVersion = serverVersion,
             askedAtEpochMillis = askedAt,
-            askedVia = if (asked) fields[17].ifEmpty { null } else null,
+            askedVia = if (asked || grouped) fields[17].ifEmpty { null } else null,
+            groupId = if (grouped) fields[18].ifEmpty { null } else null,
+            changed = changed,
+            byCash = byCash,
         )
     }
 

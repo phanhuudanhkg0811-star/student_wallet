@@ -26,6 +26,10 @@ import com.example.student_wallet.core.domain.payment.PaymentInboxState
 import com.example.student_wallet.core.domain.payment.PaymentNotice
 import com.example.student_wallet.core.ui.locale.ProvideAppLanguage
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,46 +51,78 @@ class AskUiTest {
         }
     }
 
-    @Test fun everyoneIsListedWithTheirShareBeforeAnythingIsCreated() {
+    private fun lastForm() = (events.last { it is DebtIntent.ChangeRequestForm } as DebtIntent.ChangeRequestForm).form
+
+    @Test fun peopleAreAddedAndChangedWithoutMovingTheBill() {
         rule.setContent { Phone { RequestFormPage(DebtForms.newForm, account, null, false, { events += it }, recent = listOf("Duy")) } }
-        rule.onNodeWithText("Tổng đã trả (đ)").performTextInput("480000")
-        rule.onNodeWithText("Thu của ai?").performScrollTo().performTextInput("An,Bình,")
+        rule.onNodeWithText("Tổng bill (đ)").performScrollTo().performTextInput("500000")
+        rule.onNodeWithText("Thu của những ai?").performScrollTo().performTextInput("Huy, An")
+        rule.onNodeWithText("Thêm").performScrollTo().performClick()
+        assertEquals(listOf("Huy", "An"), lastForm().people.map { it.name })
+        assertEquals("", lastForm().typing)
         rule.onNodeWithText("+ Duy").performScrollTo().performClick()
-        rule.onNodeWithText("Mình tự trả").performScrollTo().assertIsDisplayed()
-        assertEquals(4, rule.onAllNodesWithText("120.000 đ").fetchSemanticsNodes().size)
-        rule.onNodeWithText("Tính cả phần của mình").performScrollTo().performClick()
-        assertEquals(3, rule.onAllNodesWithText("160.000 đ").fetchSemanticsNodes().size)
-        rule.onNodeWithText("Tạo 3 mã QR").assertIsDisplayed().performClick()
-        val form = (events.last { it is DebtIntent.ChangeRequestForm } as DebtIntent.ChangeRequestForm).form
-        assertEquals(listOf("An", "Bình", "Duy"), form.names)
+
+        // A name left in the field joins the list first. Nothing is created yet.
+        rule.onNodeWithText("Thu của những ai?").performScrollTo().performTextInput("Chi")
+        rule.onNodeWithText("Tạo 3 mã QR").performClick()
+        rule.onNodeWithText("Vừa thêm Chi", substring = true).assertExists()
+        assertEquals(listOf("Huy", "An", "Duy", "Chi"), lastForm().people.map { it.name })
+        assertFalse(events.any { it == DebtIntent.CreateRequest })
+
+        rule.onNodeWithContentDescription("Tiền của An").performScrollTo().performTextReplacement("50000")
+        rule.onNodeWithText("Bớt 50.000 đ so với mức 100.000 đ").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Đã đưa tiền mặt, ghi 50.000 đ vào Ví").performScrollTo().performClick()
+        rule.onNodeWithText("350.000 đ").performScrollTo().assertIsDisplayed()
+        assertEquals(2, rule.onAllNodesWithText("500.000 đ").fetchSemanticsNodes().size)
+        assertEquals(Payer("An", 50_000, inCash = true), lastForm().people[1])
+        rule.onNodeWithContentDescription("Thêm 10.000 đ cho Huy").performScrollTo().performClick()
+        assertEquals(110_000L, lastForm().people[0].amount)
+        rule.onNodeWithText("Tạo 4 mã QR").assertIsDisplayed().performClick()
         assertEquals(DebtIntent.CreateRequest, events.last())
     }
 
-    @Test fun theListAsksOneTapAndSendsOddEvidenceToACheck() {
+    @Test fun theListAsksAndSendsOddEvidenceToACheck() {
         var asked: String? = null
         var ui by mutableStateOf(DebtUiState(isLoading = false, account = account, unpaid = listOf(request)))
-        rule.setContent { Phone { DebtListPage(ui, { events += it }, { asked = it.id }) } }
-        rule.onNodeWithText("Chưa gửi").assertExists()
+        rule.setContent { Phone { DebtListPage(ui, { events += it }, { asked = it.id }, {}) } }
+        rule.onNodeWithText("Chưa gửi", substring = true).assertExists()
+        rule.onNodeWithText("0/1 người đã trả", substring = true).assertExists()
         rule.onNodeWithText("Gửi mã").performScrollTo().performClick()
         assertEquals("r", asked)
-        rule.onNodeWithText("Đã nhận").performClick()
+        rule.onNodeWithContentDescription("Đã nhận tiền của An").performClick()
         assertEquals(DebtIntent.Receive("r"), events.last())
 
         val at = request.createdAtEpochMillis + 1
         ui = ui.copy(inbox = PaymentInboxState(true, listOf(PaymentNotice("SW12AB34CD", 120_000, at, "a"))))
-        rule.onNodeWithText("Đã thấy tiền vào, đúng mã").assertExists()
+        rule.onNodeWithText("Đã thấy tiền vào, đúng mã", substring = true).assertExists()
         rule.onNodeWithText("Gửi mã").assertDoesNotExist()
         ui = ui.copy(inbox = PaymentInboxState(true, listOf(PaymentNotice("SW12AB34CD", 20_000, at, "a"))))
         rule.onNodeWithText("Kiểm tra").assertExists()
-        rule.onNodeWithText("Đã nhận").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Đã nhận tiền của An").assertDoesNotExist()
+
+        ui = ui.copy(tab = DebtTab.PAID, unpaid = emptyList(), paid = listOf(request.copy(paidAtEpochMillis = at)))
+        rule.onNodeWithText("Thu lại đợt này").performScrollTo().performClick()
+        assertEquals(DebtIntent.Repeat("reason:Lẩu tối"), events.last())
+        rule.onNodeWithContentDescription("Bỏ đánh dấu An đã trả").performClick()
+        assertEquals(DebtIntent.TakeBack("r"), events.last())
+    }
+
+    @Test fun receivingAsksWithAWayToStopAsking() {
+        var answer: Boolean? = null
+        rule.setContent { Phone { ReceiveDialog(request, true, { answer = it }) {} } }
+        rule.onNodeWithText("Đã nhận 120.000 đ từ An?").assertIsDisplayed()
+        rule.onNodeWithText("Không hỏi lại lần sau").performClick()
+        rule.onNodeWithText("Đã nhận").performClick()
+        assertEquals(true, answer)
     }
 
     @Test fun theMessageNamesTheAccountAndChangesWithTheTone() {
         rule.setContent { Phone { AskContent(request, DebtForms.payload(request)!!, true, {}, {}, {}, {}) } }
         fun message(text: String) = rule.onNode(hasSetTextAction() and hasText(text, substring = true)).assertExists()
         message("120.000 đ tiền lẩu tối")
-        message("Vietcombank: DEMO0000")
-        message("SW12AB34CD")
+        // The words are printed on the picture, next to the account that is always there.
+        assertEquals(2, rule.onAllNodesWithText("120.000 đ tiền lẩu tối", substring = true).fetchSemanticsNodes().size)
+        rule.onNodeWithText("Vietcombank · DEMO0000").assertExists()
         rule.onNodeWithText("Vui vui").performClick()
         message("ví mình đang nhớ")
         rule.onNodeWithText("Khác").assertIsDisplayed()
@@ -108,7 +144,21 @@ class AskUiTest {
         for (next in AppLanguage.entries.filter { it != AppLanguage.SYSTEM }) {
             language = next
             rule.waitForIdle()
-            rule.onNode(hasSetTextAction() and hasText("SW12AB34CD", substring = true)).assertExists()
+            rule.onNode(hasSetTextAction() and hasText("120", substring = true)).assertExists()
         }
+    }
+
+    @Test fun theMessageNeverHurtsTheCodeInThePicture() {
+        val payload = DebtForms.payload(request)!!
+        val card = PayCard("120.000 đ", "Lẩu tối · An", payload, "TAI KHOAN MAU", "Vietcombank · DEMO0000", "Nội dung: SW12AB34CD")
+        val heights = listOf(null, "An ơi, cho mình xin 120.000 đ tiền lẩu tối nha.", "Dài ".repeat(40)).map { message ->
+            val bytes = java.io.ByteArrayOutputStream().also { writeCardPng(card.copy(message = message), it) }.toByteArray()
+            val picture = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(picture, 0)
+            val found = com.google.android.gms.tasks.Tasks.await(com.google.mlkit.vision.barcode.BarcodeScanning.getClient().process(image))
+            assertEquals(payload, found.single().rawValue)
+            picture.height
+        }
+        assertTrue(heights[0] < heights[1] && heights[1] < heights[2])
     }
 }
