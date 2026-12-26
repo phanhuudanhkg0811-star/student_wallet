@@ -20,6 +20,7 @@ import com.example.student_wallet.core.domain.model.MemberRemovalResult
 import com.example.student_wallet.core.domain.model.SafeRevertResult
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.ExpenseSplitCalculator
@@ -327,7 +328,22 @@ class GroupViewModel(
                 )
             }
             GroupIntent.SubmitSettlementConfirm -> submitSettlement()
-            GroupIntent.TriggerVietQrPayment -> emitEffect(GroupEffect.OpenVietQrPayment)
+            GroupIntent.TriggerVietQrPayment -> {
+                val confirm = _uiState.value.settlementConfirm
+                val groupName = _uiState.value.selectedGroup?.name.orEmpty()
+                val prefill = if (confirm != null) {
+                    val amount = confirm.amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
+                    VietQrPrefillDraft.fromSettlement(
+                        groupName = groupName,
+                        fromName = confirm.fromMember.displayName,
+                        toName = confirm.toMember.displayName,
+                        amount = amount,
+                    )
+                } else {
+                    null
+                }
+                emitEffect(GroupEffect.OpenVietQrPayment(prefill))
+            }
 
             is GroupIntent.SelectTimelineMemberFilter -> {
                 _uiState.update { current ->

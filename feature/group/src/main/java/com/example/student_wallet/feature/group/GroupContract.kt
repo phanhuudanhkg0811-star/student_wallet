@@ -16,6 +16,7 @@ import com.example.student_wallet.core.domain.model.SettlementTransfer
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import java.io.File
 
 enum class GroupHubFilter(@StringRes val labelRes: Int) {
@@ -324,7 +325,7 @@ sealed interface GroupIntent {
 sealed interface GroupEffect {
     data class ShowMessage(val message: String) : GroupEffect
     data class HapticConfirm(val celebratory: Boolean = false) : GroupEffect
-    data object OpenVietQrPayment : GroupEffect
+    data class OpenVietQrPayment(val prefill: VietQrPrefillDraft? = null) : GroupEffect
     data class ShareExportFile(
         val file: File,
         val mimeType: String,

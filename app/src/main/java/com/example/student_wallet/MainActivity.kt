@@ -469,8 +469,13 @@ private fun StudentWalletMainScreen(
                         pendingLinkedGroupNonce = 0L
                     },
                     onDetailVisibilityChanged = { isGroupDetailVisible = it },
-                    onOpenVietQrPayment = {
-                        navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }
+                    onOpenVietQrPayment = { prefill ->
+                        val target = if (prefill != null) {
+                            ScannerRoutes.debtRequest(prefill.amount, prefill.note)
+                        } else {
+                            ScannerRoutes.DEBT
+                        }
+                        navController.navigate(target) { launchSingleTop = true }
                     },
                     onOpenAccountSettings = {
                         openSecurityAccountRequest++

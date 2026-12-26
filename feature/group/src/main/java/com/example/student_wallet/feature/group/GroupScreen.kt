@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.GroupMemberStatus
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.util.ShareFileHelper
 import com.example.student_wallet.feature.group.sync.GroupSyncEffect
@@ -74,7 +75,7 @@ fun GroupScreen(
     pendingLinkedGroupNonce: Long = 0L,
     onConsumePendingLinkedGroup: () -> Unit = {},
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
-    onOpenVietQrPayment: () -> Unit = {},
+    onOpenVietQrPayment: (VietQrPrefillDraft?) -> Unit = {},
     onOpenAccountSettings: () -> Unit = {},
     viewModel: GroupViewModel = koinViewModel(),
     syncViewModel: GroupSyncViewModel = koinViewModel(),
@@ -96,7 +97,7 @@ fun GroupScreen(
                 is GroupEffect.HapticConfirm -> haptic.performHapticFeedback(
                     if (effect.celebratory) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
                 )
-                GroupEffect.OpenVietQrPayment -> onOpenVietQrPayment()
+                is GroupEffect.OpenVietQrPayment -> onOpenVietQrPayment(effect.prefill)
                 is GroupEffect.ShareExportFile -> {
                     shareExportFile(
                         file = effect.file,
