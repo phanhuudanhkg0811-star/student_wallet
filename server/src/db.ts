@@ -184,6 +184,11 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "users", "bio", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "token_version", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "push_notifications", "read_at", "INTEGER");
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS idx_push_notifications_user_unread
+       ON push_notifications (user_id, created_at DESC)
+       WHERE read_at IS NULL;`,
+  );
   ensureColumn(db, "linked_expenses", "client_mutation_id", "TEXT");
   ensureColumn(db, "linked_settlements", "client_mutation_id", "TEXT");
   ensureColumn(db, "linked_expenses", "client_mutation_fingerprint", "TEXT NOT NULL DEFAULT ''");

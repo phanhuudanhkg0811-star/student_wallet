@@ -2419,3 +2419,96 @@ test("clientMutationId fingerprint enforces 409 on actor/payload/route mismatch 
     await ctx.close();
   }
 });
+
+test("IP login spray cap, unread push partial index, 50-guest cap, and bounded push dispatch", async () => {
+  let releasePush!: () => void;
+  const slowPushGate = new Promise<void>((resolve) => {
+    releasePush = resolve;
+  });
+  const ctx = await startTestServer({
+    appOptions: {
+      pushSender: {
+        async sendEachForMulticast(params) {
+          await slowPushGate;
+          return { successCount: params.tokens.length, invalidTokens: [], errorSummary: "" };
+        },
+      },
+    },
+  });
+  try {
+    // 1. Partial index exists
+    const idxRow = ctx.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_push_notifications_user_unread'",
+      )
+      .get() as { name: string } | undefined;
+    assert.equal(idxRow?.name, "idx_push_notifications_user_unread");
+
+    // 2. 50-guest cap
+    const owner = await registerUser(ctx.baseUrl, "cap-owner@student.edu.vn", "Owner");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: owner.token,
+      body: { name: "Guest Cap Group" },
+    });
+    const groupId = Number(grp.data.group.id);
+    for (let i = 0; i < 50; i++) {
+      const g = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+        method: "POST",
+        token: owner.token,
+        body: { displayName: `Guest ${i + 1}` },
+      });
+      assert.equal(g.status, 201, `Guest ${i + 1} should succeed`);
+    }
+    const overCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: owner.token,
+      body: { displayName: "Guest 51" },
+    });
+    assert.equal(overCap.status, 400);
+
+    // 3. Slow push on /expenses is bounded (does not hang)
+    const member = await registerUser(ctx.baseUrl, "slow-push@student.edu.vn", "Member");
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: member.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    await apiJson(ctx.baseUrl, "/api/auth/me/push-token", {
+      method: "POST",
+      token: member.token,
+      body: { fcmToken: "slow-fcm-token-123456789", platform: "android" },
+    });
+    const start = Date.now();
+    const exp = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: owner.token,
+      body: {
+        title: "Slow Push Meal",
+        totalAmount: 50000,
+        splitMode: "EQUAL",
+        participantUserIds: [owner.userId, member.userId],
+      },
+    });
+    const elapsed = Date.now() - start;
+    assert.equal(exp.status, 201);
+    assert.ok(elapsed < 4000, `Expected bounded push dispatch, took ${elapsed}ms`);
+
+    // 4. IP login spray cap (30/15m across distinct emails)
+    let hit429 = false;
+    for (let i = 0; i < 32; i++) {
+      const r = await apiJson(ctx.baseUrl, "/api/auth/login", {
+        method: "POST",
+        body: { email: `spray-${i}@example.com`, password: "wrong-password" },
+      });
+      if (r.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    assert.equal(hit429, true);
+  } finally {
+    releasePush();
+    await ctx.close();
+  }
+});

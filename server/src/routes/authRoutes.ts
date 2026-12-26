@@ -122,6 +122,7 @@ export function createAuthRouter(
   const router = Router();
   const requireAuth = createAuthMiddleware(config.jwtSecret, db);
   const loginLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
+  const loginIpLimiter = new SlidingWindowRateLimiter(30, 15 * 60 * 1000);
   const registerLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
   const googleLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
   const testPushLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
@@ -163,11 +164,11 @@ export function createAuthRouter(
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
       .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
 
-    // Generate an unguessable password hash before entering the synchronous SQLite transaction
-    // so local password login cannot authenticate OIDC-only or newly linked accounts.
+    // Use a non-bcrypt unmatchable sentinel so local password login can never authenticate
+    // OIDC-only or newly linked accounts without stalling the event loop on bcrypt.
     const preparedPasswordHash = preExistingBySub
       ? null
-      : await hashPassword(crypto.randomBytes(32).toString("hex"));
+      : `!disabled!${crypto.randomBytes(24).toString("hex")}`;
 
     let userRow: Omit<UserRow, "password_hash"> | null;
     try {
@@ -351,7 +352,14 @@ export function createAuthRouter(
       typeof (req.body as { email?: unknown }).email === "string"
         ? (req.body as { email: string }).email.trim().toLowerCase()
         : "";
-    const loginKey = rawEmail ? `${req.ip || "unknown"}:${rawEmail}` : `${req.ip || "unknown"}`;
+    const clientIp = req.ip || "unknown";
+    const ipRate = loginIpLimiter.consume(clientIp);
+    if (!ipRate.allowed) {
+      res.setHeader("Retry-After", String(ipRate.retryAfterSeconds));
+      res.status(429).json({ error: "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau." });
+      return;
+    }
+    const loginKey = rawEmail ? `${clientIp}:${rawEmail}` : clientIp;
     const loginRate = loginLimiter.consume(loginKey);
     if (!loginRate.allowed) {
       res.setHeader("Retry-After", String(loginRate.retryAfterSeconds));
@@ -373,6 +381,7 @@ export function createAuthRouter(
     if (
       !row ||
       row.auth_provider !== "local" ||
+      !row.password_hash.startsWith("$2") ||
       !(await verifyPassword(parsed.data.password, row.password_hash))
     ) {
       res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
