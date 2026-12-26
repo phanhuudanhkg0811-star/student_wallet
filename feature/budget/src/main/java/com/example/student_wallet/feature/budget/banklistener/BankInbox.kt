@@ -6,6 +6,7 @@ import com.example.student_wallet.core.domain.payment.PaymentInboxState
 import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
 import com.example.student_wallet.core.domain.payment.PaymentCodes
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,28 +19,39 @@ private val Context.bankDataStore by preferencesDataStore("bank_notification_inb
 internal data class BankInboxItem(val draft: BankDraft, val source: String, val at: Long)
 
 internal class BankInbox(context: Context) : PaymentNoticeInbox {
-    private val store = context.applicationContext.bankDataStore
+    private val app = context.applicationContext
+    private val store = app.bankDataStore
     private val enabledKey = stringSetPreferencesKey("enabled_packages")
+    private val autoKey = booleanPreferencesKey("auto_record")
     private val pendingKey = stringPreferencesKey("pending")
     private val reviewedKey = stringSetPreferencesKey("reviewed")
     val enabled = store.data.map { it[enabledKey].orEmpty() }
     val pending = store.data.map { decode(it[pendingKey]) }
 
-    override val state = store.data.map { prefs ->
+    override val state = combine(store.data, BankListenerConnection.connected) { prefs, connected ->
         val sources = prefs[enabledKey].orEmpty()
         val (income, expenses) = decode(prefs[pendingKey]).filter { it.source in sources }
             .partition { it.draft.direction == BankDirection.INCOME }
         val credits = income.mapNotNull { item ->
             val code = PaymentCodes.extract(item.draft.note) ?: return@mapNotNull null
-            PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint)
+            PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint, item.source)
         }
         val debits = expenses.map { item ->
-            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint)
+            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint, item.source)
         }
-        PaymentInboxState(sources.isNotEmpty(), credits, debits)
+        PaymentInboxState(
+            sources.isNotEmpty(), credits, debits,
+            sources = sources, connected = connected, autoRecord = prefs[autoKey] == true,
+        )
     }.catch { emit(PaymentInboxState(unavailable = true)) }
 
-    suspend fun select(source: String, enabled: Boolean) {
+    override suspend fun setAutoRecord(enabled: Boolean) {
+        store.edit { it[autoKey] = enabled }
+    }
+
+    override fun reconnect() = BankListenerConnection.ensure(app)
+
+    override suspend fun select(source: String, enabled: Boolean) {
         store.edit { prefs ->
             val packages = prefs[enabledKey].orEmpty()
             prefs[enabledKey] = if (enabled) packages + source else packages - source

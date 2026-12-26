@@ -12,20 +12,33 @@ data class BankDraft(val amount: Long, val direction: BankDirection, val note: S
 /** Conservative parser for explicit VND debit/credit messages. Unknown/ambiguous input needs manual entry. */
 object BankNotificationParser {
     private val amountPattern = Regex("(?:([+-])\\s*)?(\\d[\\d.,]*)(?:\\s*)(VND|VNĐ|đ)(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    private val contentStart = Regex("\\b(ref|noi dung|nd)\\b")
+
+    private fun isBalance(before: String): Boolean {
+        val sentence = plain(before.substringAfterLast(". ").substringAfterLast('|'))
+        return Regex("\\b(so du|sd)\\b").containsMatchIn(sentence) && !Regex("\\b(giam|tang|ghi no|ghi co)\\b").containsMatchIn(sentence)
+    }
+
+    private fun plain(text: String) = Normalizer.normalize(text.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").lowercase()
+
     fun parse(packageName: String, text: String, allowedPackages: Set<String>, notificationKey: String): BankDraft? {
         if (packageName !in allowedPackages || text.length > 8000) return null
-        val normalized = Normalizer.normalize(text.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").lowercase()
-        if (Regex("\\b(otp|xac thuc|khuyen mai|uu dai)\\b").containsMatchIn(normalized)) return null
+        val normalized = plain(text)
+        // What the payer typed says nothing about the direction, and may well contain "thanh toan" or "uu dai".
+        val head = contentStart.find(normalized)?.let { normalized.substring(0, it.range.first) } ?: normalized
+        if (Regex("\\b(otp|xac thuc|khuyen mai|uu dai)\\b").containsMatchIn(head)) return null
         val matches = amountPattern.findAll(text).toList()
         val signed = matches.filter { it.groupValues[1].isNotEmpty() }
         val candidate = if (signed.size == 1) signed.single() else if (matches.size == 1) matches.single() else return null
+        // A card payment in another currency only shows the balance in dong.
+        if (candidate.groupValues[1].isEmpty() && isBalance(text.substring(0, candidate.range.first))) return null
         val rawAmount = candidate.groupValues[2]
         if (!Regex("(?:\\d+|\\d{1,3}(?:[.,]\\d{3})+)").matches(rawAmount)) return null
         val amount = rawAmount.filter(Char::isDigit).toLongOrNull() ?: return null
         if (amount !in 1..BudgetEngine.MAX_AMOUNT) return null
-        val debit = Regex("\\b(giam|ghi no|thanh toan)\\b").containsMatchIn(normalized)
-        val credit = Regex("\\b(tang|ghi co|nhan tien)\\b").containsMatchIn(normalized)
+        val debit = Regex("\\b(giam|ghi no|thanh toan)\\b").containsMatchIn(head)
+        val credit = Regex("\\b(tang|ghi co|nhan tien)\\b").containsMatchIn(head)
         val sign = candidate.groupValues[1]
         val direction = when {
             sign == "-" && !credit -> BankDirection.EXPENSE
