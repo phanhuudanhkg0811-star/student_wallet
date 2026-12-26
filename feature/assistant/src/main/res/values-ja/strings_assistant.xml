@@ -213,7 +213,7 @@
     <string name="assistant_new_chat_confirm">消去</string>
     <string name="assistant_new_message">新着メッセージ</string>
     <string name="assistant_quick_title">何をしましょうか？</string>
-    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_quick_example">ランチ 35k, コーヒー 25k</string>
     <string name="assistant_suggestion_safe">あといくら使える？</string>
     <string name="assistant_place_scanner">スキャンを開く</string>
     <string name="assistant_place_receipt">レシートを読み取る</string>

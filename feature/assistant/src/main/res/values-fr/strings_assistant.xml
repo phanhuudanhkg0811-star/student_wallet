@@ -213,7 +213,7 @@
     <string name="assistant_new_chat_confirm">Effacer</string>
     <string name="assistant_new_message">Nouveau message</string>
     <string name="assistant_quick_title">De quoi as-tu besoin ?</string>
-    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_quick_example">Déjeuner 35k, café 25k</string>
     <string name="assistant_suggestion_safe">Combien puis-je encore dépenser ?</string>
     <string name="assistant_place_scanner">Ouvrir le scanner</string>
     <string name="assistant_place_receipt">Scanner un reçu</string>

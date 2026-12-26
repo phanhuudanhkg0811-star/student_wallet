@@ -97,7 +97,7 @@ internal class AdviceReplies(
     private suspend fun advised(plan: AdvicePlan, question: SemanticRequest, text: String, now: Long, again: Boolean = false): Advised {
         val currency = settingsRepository.observeSettings().first().currency
         val stated = GoalSlots(text).let { said -> said.income?.let { Stated(it, said.mandatory) } }
-        val evidence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val evidence = kotlinx.coroutines.withContext(session.computeDispatcher) {
             requireNotNull(insights).evidence(plan.tools + listOfNotNull(AdviceTool.PERIOD_COMPARISON.takeIf { Ask.FIND_CAUSE in question.asks && it !in plan.tools && plan.tools.size < AdvicePlan.MAX_TOOLS }), adviceRange(question, plan), now, session.zoneId, session.conversation.goal, question.categories, question.untouched)
         }
         val messages = session.state.value.messages

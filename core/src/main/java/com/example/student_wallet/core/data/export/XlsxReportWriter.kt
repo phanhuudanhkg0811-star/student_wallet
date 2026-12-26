@@ -49,7 +49,25 @@ object XlsxReportWriter {
 
     internal fun escapeXml(raw: String): String {
         val out = StringBuilder(raw.length)
-        for (ch in raw) {
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (Character.isHighSurrogate(ch)) {
+                if (i + 1 < raw.length && Character.isLowSurrogate(raw[i + 1])) {
+                    out.append(ch)
+                    out.append(raw[i + 1])
+                    i += 2
+                    continue
+                }
+                // Drop unpaired high surrogate (illegal in XML 1.0).
+                i++
+                continue
+            }
+            if (Character.isLowSurrogate(ch)) {
+                // Drop unpaired low surrogate (illegal in XML 1.0).
+                i++
+                continue
+            }
             when (ch) {
                 '&' -> out.append("&amp;")
                 '<' -> out.append("&lt;")
@@ -57,12 +75,16 @@ object XlsxReportWriter {
                 '"' -> out.append("&quot;")
                 '\'' -> out.append("&apos;")
                 else -> {
-                    // Strip XML 1.0 disallowed control characters while keeping tab, LF, CR.
-                    if (ch.code >= 0x20 || ch == '\t' || ch == '\n' || ch == '\r') {
+                    // Strip XML 1.0 disallowed control characters and non-characters (0xFFFE, 0xFFFF).
+                    val code = ch.code
+                    val validControl = ch == '\t' || ch == '\n' || ch == '\r'
+                    val isNonChar = code == 0xFFFE || code == 0xFFFF
+                    if ((code >= 0x20 || validControl) && !isNonChar) {
                         out.append(ch)
                     }
                 }
             }
+            i++
         }
         return out.toString()
     }

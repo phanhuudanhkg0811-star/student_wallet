@@ -1,9 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const INSECURE_PLACEHOLDER_SECRET = "student-wallet-dev-secret-change-me";
+const MIN_JWT_SECRET_LENGTH = 32;
 
 /** Loads optional .env file from server/ directory without requiring external dotenv packages. */
 function loadDotEnv(): void {
-  const envPath = path.resolve(process.cwd(), ".env");
+  const envPath = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+    ".env",
+  );
   if (!fs.existsSync(envPath)) return;
   const content = fs.readFileSync(envPath, "utf8");
   for (const rawLine of content.split(/\r?\n/)) {
@@ -55,11 +63,22 @@ function parseClientIds(raw: string | undefined): string[] {
 }
 
 export function readConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
+  const jwtSecret = (overrides.jwtSecret ?? process.env.JWT_SECRET ?? "").trim();
+  if (!jwtSecret) {
+    throw new Error(
+      "JWT_SECRET must be configured via environment variable or explicit config override.",
+    );
+  }
+  if (jwtSecret === INSECURE_PLACEHOLDER_SECRET) {
+    throw new Error("JWT_SECRET must not use the default placeholder value.");
+  }
+  if (jwtSecret.length < MIN_JWT_SECRET_LENGTH) {
+    throw new Error("JWT_SECRET must be at least 32 characters long.");
+  }
+
   return {
     port: overrides.port ?? Number(process.env.PORT || 3000),
-    jwtSecret:
-      overrides.jwtSecret ??
-      (process.env.JWT_SECRET || "student-wallet-dev-secret-change-me"),
+    jwtSecret,
     dbPath:
       overrides.dbPath ??
       (process.env.DB_PATH || "./data/student_wallet_sync.db"),

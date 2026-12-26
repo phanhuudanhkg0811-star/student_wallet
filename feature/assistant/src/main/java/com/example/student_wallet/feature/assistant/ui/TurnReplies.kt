@@ -3,14 +3,15 @@ package com.example.student_wallet.feature.assistant.ui
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
-import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.LedgerOperations
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
-import com.example.student_wallet.feature.assistant.AppDestination
-import com.example.student_wallet.feature.assistant.AppPlace
 import com.example.student_wallet.feature.assistant.domain.AdviceTool
 import com.example.student_wallet.feature.assistant.domain.AnalysisKind
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
+import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Cancelled
 import com.example.student_wallet.feature.assistant.domain.CloudAccess
@@ -23,14 +24,7 @@ import com.example.student_wallet.feature.assistant.domain.Period
 import com.example.student_wallet.feature.assistant.domain.RouteResult
 import com.example.student_wallet.feature.assistant.domain.RowReference
 import com.example.student_wallet.feature.assistant.domain.ScenarioMath
-import com.example.student_wallet.feature.assistant.domain.Slot
 import com.example.student_wallet.feature.assistant.domain.Turn
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
-import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
-import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
-import com.example.student_wallet.feature.assistant.domain.toDateRange
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
@@ -42,10 +36,14 @@ internal class TurnReplies(
     private val transactionRepository: TransactionRepository,
     private val settingsRepository: SettingsRepository,
     private val router: IntentRouter,
-    private val answerEngine: AnswerEngine,
+    answerEngine: AnswerEngine,
     private val ledger: LedgerOperations?,
     private val insights: FinancialInsightEngine?,
 ) {
+    private val ledgerRunner = AssistantLedgerAnswerRunner(
+        transactionRepository, settingsRepository, answerEngine, ledger, insights, session.zoneId,
+    )
+
     /** The days without an entry are pointed out once in a chat, not under every figure. */
     var gapNoted = false
 
@@ -108,7 +106,7 @@ internal class TurnReplies(
             is Turn.Reasoned -> {
                 val goal = session.conversation.goal
                 session.remember(session.conversation.after(turn))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).reason(turn.question, now, session.zoneId, goal, money) }
+                kotlinx.coroutines.withContext(session.computeDispatcher) { requireNotNull(insights).reason(turn.question, now, session.zoneId, goal, money) }
             }
             is Turn.Rethink -> error("Handled before")
             is Turn.Cancel -> cancel(turn, categories, now, route, money)
@@ -119,7 +117,7 @@ internal class TurnReplies(
             Turn.Redraft -> {
                 val rows = session.conversation.cancelled
                 session.remember(session.conversation.dropped().copy(cancelled = emptyList()))
-                askForCategory(AssistantAnswer("Mình đã soạn lại nháp. Bạn kiểm tra trước khi lưu nhé.", listOfNotNull(draftCard(rows))), categories)
+                askForCategory(AssistantAnswer("Mình đã soạn lại nháp. Bạn kiểm tra trước khi lưu nhé.", listOfNotNull(draftCardFor(rows))), categories)
             }
             is Turn.OpenSaved -> openSaved(turn.ids)
             is Turn.Unclear -> {
@@ -155,10 +153,10 @@ internal class TurnReplies(
                 AssistantAnswer(turn.text, status = turn.status)
             }
             is Turn.Drafts -> {
-                val rows = turn.entries.rows.map { toDraft(it, categories, now) }
+                val rows = turn.entries.rows.map { toDraftTransaction(it, categories, now, session.zoneId) }
                 if (session.conversation.appending && session.pendingRows().isNotEmpty()) return revise(Turn.Append(turn.entries.rows), session.pendingRows() + rows, session.pendingRows(), said)
                 session.remember(session.conversation.left())
-                val result = requireNotNull(draftCard(rows))
+                val result = requireNotNull(draftCardFor(rows))
                 val prompt = if (rows.size == 1) "Bạn kiểm tra khoản này nhé." else "Mình tìm thấy ${rows.size} khoản. Chạm từng dòng để chỉnh."
                 askForCategory(AssistantAnswer(turn.entries.explanation ?: prompt, listOf(result)), categories)
             }
@@ -167,7 +165,7 @@ internal class TurnReplies(
                 val rows = when (turn) {
                     is Turn.Edit -> before.toMutableList().also { it[turn.index] = turn.row }
                     is Turn.Revised -> turn.rows
-                    is Turn.Append -> before + turn.rows.map { toDraft(it, categories, now) }
+                    is Turn.Append -> before + turn.rows.map { toDraftTransaction(it, categories, now, session.zoneId) }
                     is Turn.UndoSteps -> session.conversation.undo.let { it.getOrNull((it.size - turn.count).coerceAtLeast(0)) }
                     else -> session.conversation.undo.lastOrNull()
                 }
@@ -179,15 +177,15 @@ internal class TurnReplies(
             }
             is Turn.Goal -> {
                 session.remember(session.conversation.after(turn))
-                val reading = if (turn.missing != null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val reading = if (turn.missing != null) null else kotlinx.coroutines.withContext(session.computeDispatcher) {
                     insights?.evidence(listOf(AdviceTool.SAVING_GOAL), Period.ThisMonth, now, session.zoneId, turn)?.reading
                 }
                 ScenarioMath.goal(turn, money).let { it.copy(text = it.text + ScenarioMath.goalRoom(turn, reading?.usualLeft, reading?.monthsSeen ?: 0, money)) }
             }
             is Turn.Analysis, is Turn.Plan, Turn.Recurring, is Turn.Scenario -> {
                 session.remember(session.conversation.after(turn))
-                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) allowance(turn, now, money)?.let { return it }
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) ledgerRunner.allowance(turn, now, money, session.places, session.dailySafe)?.let { return it }
+                kotlinx.coroutines.withContext(session.computeDispatcher) {
                     requireNotNull(insights).answer(turn, categories, now, session.zoneId, money)
                 }
             }
@@ -225,82 +223,29 @@ internal class TurnReplies(
 
     /** Text and any cards for a change to the draft; the old card gives way to a new one below it. */
     private fun revise(turn: Turn, rows: List<Transaction>, before: List<Transaction>, said: String): AssistantAnswer {
-        val id = session.conversation.draftMessageId
-        val row = when (turn) {
-            is Turn.Edit -> turn.index
-            is Turn.Append -> rows.lastIndex
-            is Turn.Revised -> rows.indices.filter { rows.size == before.size && rows[it] != before[it] }.singleOrNull()
-            else -> null
+        val previousId = session.conversation.draftMessageId
+        val outcome = computeDraftRevision(session.conversation, turn, rows, before, said, MAX_UNDO)
+        session.carriedHold = outcome.carriedHold
+        session.conversation = outcome.nextConversation
+        session.state.update { state ->
+            state.copy(
+                canUndo = outcome.nextConversation.canUndo,
+                messages = state.messages.map { message ->
+                    if (message.id == previousId) message.copy(cards = emptyList(), text = "Đã cập nhật ở dưới.")
+                    else message
+                },
+            )
         }
-        val next = when {
-            // Nothing really changed, so there is nothing more to undo.
-            turn != Turn.Undo && rows == before -> session.conversation.dropped()
-            turn == Turn.Undo -> session.conversation.dropped().copy(undo = session.conversation.undo.dropLast(1))
-            turn is Turn.UndoSteps -> session.conversation.dropped().copy(undo = session.conversation.undo.dropLast(turn.count))
-            turn is Turn.Revised && turn.replacesLast -> session.conversation.dropped().copy(lastRow = row, lastEdit = session.conversation.lastEdit)
-            else -> drafts.changed(id, before, row, session.conversation.unfinished?.takeIf { session.conversation.awaiting == Slot.ROW } ?: said)
-        }
-        session.state.update { state -> state.copy(messages = state.messages.map {
-            if (it.id == id) it.copy(cards = emptyList(), text = "Đã cập nhật ở dưới.") else it
-        }) }
-        // The hold follows the draft to its new card, unless this change was the one that had been unclear.
-        val holds = if (turn == Turn.Undo || turn is Turn.UndoSteps) next.holds else drafts.settled(next.holds, id, before, rows)
-        session.carriedHold = holds[id]
-        session.conversation = next.copy(draftMessageId = null, draftFocus = false, holds = if (id == null) holds else holds - id)
-        session.state.update { it.copy(canUndo = session.conversation.canUndo) }
-        val prompt = when {
-            turn == Turn.Undo -> "Đã hoàn tác chỉnh sửa."
-            turn is Turn.UndoSteps -> session.conversation.undo.size.let { done -> "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." + if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else "" }
-            rows.isEmpty() -> "Đã bỏ các dòng nháp. Sổ vẫn giữ nguyên."
-            rows.size == before.size - 1 -> before.first { it !in rows || before.count(it::equals) > rows.count(it::equals) }.let { gone ->
-                "Đã cập nhật nháp, bỏ ${gone.note.ifBlank { gone.categoryName }} ${MoneyFormatter.format(gone.amount)}, còn ${rows.size} khoản."
-            }
-            row != null -> "Đã cập nhật ${rows.size} khoản nháp, khoản ${row + 1} là ${rows[row].note.ifBlank { rows[row].categoryName }} ${MoneyFormatter.format(rows[row].amount)}. Bạn kiểm tra trước khi lưu nhé."
-            else -> "Đã cập nhật ${rows.size} khoản nháp. Bạn kiểm tra trước khi lưu nhé."
-        }
-        return AssistantAnswer(prompt, listOfNotNull(draftCard(rows)))
+        return outcome.answer
     }
 
-    private fun draftCard(rows: List<Transaction>): AnswerCard? = when (rows.size) {
-        0 -> null
-        1 -> AnswerCard.DraftTransaction(rows.single())
-        else -> AnswerCard.Batch(rows)
-    }
-
-    private fun toDraft(entry: AssistantIntent.AddTransaction, categories: List<Category>, now: Long): Transaction {
-        val category = categories.find { it.type == entry.type && it.name == entry.categoryName }
-        return Transaction(
-            amount = entry.amount, type = entry.type, note = entry.note,
-            categoryId = category?.id ?: 0L, categoryName = category?.name.orEmpty(), categoryEmoji = category?.emoji.orEmpty(),
-            paymentMethod = entry.paymentMethod,
-            timestampEpochMillis = java.time.Instant.ofEpochMilli(now).atZone(session.zoneId).plusDays(entry.dayOffset.toLong()).toInstant().toEpochMilli(),
-        )
-    }
-
-    /** Safe to spend is the budget feature's own figure. What was spent today and what the budget has left are said apart from it. */
-    private suspend fun allowance(turn: Turn.Analysis, now: Long, money: (Long) -> String): AssistantAnswer? {
-        val safe = if (turn.period != Period.Today) null else try {
-            session.dailySafe?.invoke()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        val button = listOf(AnswerCard.OpenPlace(AppDestination(AppPlace.BUDGET))).filter { AppPlace.BUDGET in session.places }
-        if (safe == null) return if (button.isEmpty()) null else requireNotNull(insights).answer(turn, emptyList(), now, session.zoneId, money).let { it.copy(cards = it.cards + button) }
-        val today = Period.Today.toDateRange(now, session.zoneId).let { range -> ledger?.between(range.startInclusive, range.endExclusive).orEmpty() }.filter { it.type == TransactionType.EXPENSE && !it.isDeleted }.sumOf { it.amount }
-        val spent = if (today == 0L) "Hôm nay bạn chưa ghi khoản chi nào." else "Hôm nay bạn đã chi ${money(today)}."
-        val text = if (safe.remaining <= 0) "Ngân sách kỳ này đã dùng hết" + (if (safe.remaining < 0) " và vượt ${money(-safe.remaining)}" else "") + ", nên mức chi an toàn là 0 đ. $spent"
-            else "Mức chi an toàn theo Ngân sách là ${money(safe.perDay)} mỗi ngày, tính từ hôm nay. Ngân sách còn ${money(safe.remaining)} cho ${safe.daysLeft} ngày. $spent"
-        return AssistantAnswer(text, button)
-    }
-
-    /** Opens the entry the user just saved. Changing it still takes their own tap on Save. */
     private suspend fun openSaved(ids: List<Long>): AssistantAnswer {
         val shown = session.state.value.messages.flatMap { it.cards }.flatMap { card -> when (card) { is AnswerCard.DraftTransaction -> listOf(card.draft); is AnswerCard.TransactionList -> card.items; else -> emptyList() } }.associateBy { it.id }
         // After a restore the same id can be someone else's entry. An edited one still shares its price, note or time.
-        val rows = transactionRepository.observeTransactions().first().filter { row ->
-            row.id in ids && !row.isDeleted && shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
+        val active = ledger?.findActiveByIds(ids)
+            ?: transactionRepository.observeTransactions().first().filter { it.id in ids && !it.isDeleted }
+        val rows = active.filter { row ->
+            shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
         }
         val message = session.state.value.messages.lastOrNull { m -> m.cards.any { it is AnswerCard.DraftTransaction && it.draft.id in ids || it is AnswerCard.TransactionList && it.items.any { row -> row.id in ids } } }
         return when {
@@ -314,35 +259,8 @@ internal class TurnReplies(
         }
     }
 
-    suspend fun buildAnswer(
-        intent: AssistantIntent,
-        categories: List<Category>,
-        now: Long,
-    ): AssistantAnswer {
-        val needsData = intent !is AssistantIntent.Unknown && intent != AssistantIntent.Help
-        val period = when (intent) {
-            is AssistantIntent.SpendingQuery -> intent.period
-            is AssistantIntent.TopCategories -> intent.period
-            is AssistantIntent.TopTransactions -> intent.period
-            is AssistantIntent.CountTransactions -> intent.period
-            AssistantIntent.ForecastTop -> Period.ThisMonth
-            else -> null
-        }
-        val transactions = when {
-            !needsData || intent is AssistantIntent.AddTransaction -> emptyList()
-            ledger != null && period != null -> period.toDateRange(now, session.zoneId).let { ledger.between(it.startInclusive, it.endExclusive) }
-            else -> transactionRepository.observeTransactions().first()
-        }
-        val currency = if (needsData) settingsRepository.observeSettings().first().currency else session.currency
-        return answerEngine.answer(
-            intent = intent,
-            transactions = transactions,
-            categories = categories,
-            nowEpochMillis = now,
-            zoneId = session.zoneId,
-            formatMoney = { MoneyFormatter.format(it, currency) },
-        )
-    }
+    suspend fun buildAnswer(intent: AssistantIntent, categories: List<Category>, now: Long): AssistantAnswer =
+        ledgerRunner.buildAnswer(intent, categories, now, session.currency)
 
     private companion object {
         const val GAP_DAYS = 3

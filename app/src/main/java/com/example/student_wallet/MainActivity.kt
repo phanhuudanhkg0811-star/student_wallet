@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -102,6 +103,9 @@ private object AppRoutes {
     const val ASSISTANT_DESTINATION = "$ASSISTANT?$SHOW_MEAL_SUGGESTIONS={$SHOW_MEAL_SUGGESTIONS}"
 }
 
+internal fun extractPendingLinkedGroupId(rawExtra: Long): Long? =
+    rawExtra.takeIf { it > 0L }
+
 private data class PushGroupTarget(
     val groupId: Long,
     val nonce: Long = System.nanoTime(),
@@ -124,14 +128,14 @@ class MainActivity : FragmentActivity() {
     private fun consumePushIntent(intent: Intent?) {
         if (intent == null) return
         val openLinked = intent.getBooleanExtra(AccountPushManager.EXTRA_OPEN_LINKED_TAB, false)
-        val extraGroupId = intent.getLongExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID, -1L)
-        val fcmGroupId = intent.getStringExtra("groupId")?.toLongOrNull() ?: -1L
-        val resolvedGroupId = when {
-            extraGroupId >= 0L -> extraGroupId
-            fcmGroupId >= 0L -> fcmGroupId
-            else -> -1L
-        }
-        if (openLinked || resolvedGroupId >= 0L) {
+        val extraGroupId = extractPendingLinkedGroupId(
+            intent.getLongExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID, -1L),
+        )
+        val fcmGroupId = extractPendingLinkedGroupId(
+            intent.getStringExtra("groupId")?.toLongOrNull() ?: -1L,
+        )
+        val resolvedGroupId = extraGroupId ?: fcmGroupId ?: -1L
+        if (openLinked || resolvedGroupId > 0L) {
             pendingPushGroupTarget.value = PushGroupTarget(groupId = resolvedGroupId)
             intent.removeExtra(AccountPushManager.EXTRA_OPEN_LINKED_TAB)
             intent.removeExtra(AccountPushManager.EXTRA_LINKED_GROUP_ID)
@@ -172,6 +176,15 @@ class MainActivity : FragmentActivity() {
                     statusBarStyle = barStyle,
                     navigationBarStyle = barStyle,
                 )
+                onDispose {}
+            }
+
+            DisposableEffect(lockState.isPinEnabled) {
+                if (lockState.isPinEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 onDispose {}
             }
 
@@ -275,11 +288,13 @@ private fun StudentWalletMainScreen(
         }
     }
 
-    LaunchedEffect(pushGroupTarget?.nonce) {
-        if (pushGroupTarget != null) {
+    LaunchedEffect(pushGroupTarget?.nonce, isAppLocked) {
+        if (pushGroupTarget != null && !isAppLocked) {
             pendingLinkedGroupId = pushGroupTarget.groupId
             pendingLinkedGroupNonce = pushGroupTarget.nonce
-            navigateToTab(AppRoutes.GROUP)
+            if (currentRoute != AppRoutes.GROUP) {
+                navigateToTab(AppRoutes.GROUP)
+            }
             onConsumePushGroupTarget()
         }
     }

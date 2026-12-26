@@ -3,9 +3,19 @@
     <cloud-backup>
         <!-- Exclude device-bound Keystore encrypted PIN store from cloud backup. -->
         <exclude domain="file" path="datastore/student_wallet_security.preferences_pb" />
+        <!-- Exclude Keystore-encrypted linked-account session, JWT, and bank profile. -->
+        <exclude domain="sharedpref" path="student_wallet_group_sync.xml" />
+        <!-- Exclude payment tracking codes and bank notification inbox containing banking details. -->
+        <exclude domain="file" path="datastore/scanner_debts.preferences_pb" />
+        <exclude domain="file" path="datastore/bank_notification_inbox.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <!-- Exclude device-bound Keystore encrypted PIN store from device-to-device transfer. -->
         <exclude domain="file" path="datastore/student_wallet_security.preferences_pb" />
+        <!-- Exclude Keystore-encrypted linked-account session, JWT, and bank profile. -->
+        <exclude domain="sharedpref" path="student_wallet_group_sync.xml" />
+        <!-- Exclude payment tracking codes and bank notification inbox containing banking details. -->
+        <exclude domain="file" path="datastore/scanner_debts.preferences_pb" />
+        <exclude domain="file" path="datastore/bank_notification_inbox.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

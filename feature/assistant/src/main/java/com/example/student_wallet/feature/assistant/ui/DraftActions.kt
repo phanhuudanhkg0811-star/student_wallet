@@ -6,18 +6,15 @@ import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.LedgerOperations
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
-import com.example.student_wallet.feature.assistant.domain.ConversationContext
-import com.example.student_wallet.feature.assistant.domain.DialogueControl
 import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngine
 import com.example.student_wallet.feature.assistant.domain.Hold
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.RouteResult
-import com.example.student_wallet.feature.assistant.domain.RowReference
 import com.example.student_wallet.feature.assistant.domain.Topic
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
-import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
-import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -49,19 +46,7 @@ internal class DraftActions(
         if (batch.rows.any { it.id > 0 } || index !in batch.rows.indices) return
         val left = batch.rows.filterIndexed { i, _ -> i != index }
         updateRows(id, left)
-        session.remember(changed(id, batch.rows, null).let { it.copy(holds = settled(it.holds, id, batch.rows, left)) })
-    }
-
-    /** The memory after a draft changed: how to undo it and which row was touched. */
-    fun changed(id: String?, before: List<Transaction>, row: Int?, edit: String? = null): ConversationContext {
-        val undo = if (id != null && id != session.conversation.draftMessageId && session.conversation.draftMessageId != null) emptyList() else session.conversation.undo
-        return session.conversation.dropped().copy(draftMessageId = id, draftFocus = id != null, undo = (undo + listOf(before)).takeLast(MAX_UNDO), lastRow = row, lastEdit = edit)
-    }
-
-    /** Doing what was unclear settles it: a removal opens a draft held for a removal, a change one held for a change. */
-    fun settled(holds: Map<String, Hold>, id: String?, before: List<Transaction>, after: List<Transaction>): Map<String, Hold> {
-        val hold = holds[id] ?: return holds
-        return if (after.size < before.size && hold != Hold.CHANGE || after.size == before.size && after != before && hold == Hold.CHANGE) holds - id!! else holds
+        session.remember(recordDraftChange(session.conversation, id, batch.rows, null, maxUndo = MAX_UNDO).let { it.copy(holds = settleDraftHolds(it.holds, id, batch.rows, left)) })
     }
 
     /** The Cancel button of a draft card does what "hủy nháp" does, for exactly that card. */
@@ -84,14 +69,7 @@ internal class DraftActions(
         return true
     }
 
-    fun holdText(hold: Hold, rows: List<Transaction>): String {
-        val left = "Nháp đang có ${rows.size} khoản: ${RowReference.list(rows) { MoneyFormatter.format(it, session.currency) }}."
-        return when (hold) {
-            Hold.CANCEL -> "Bạn muốn hủy cả nháp hay chỉ bỏ vài món? $left Nút Lưu tạm khóa cho tới khi bạn chọn."
-            Hold.REMOVE -> "Mình chưa bỏ dòng nào vì chưa rõ bạn muốn bỏ dòng nào. $left Bạn ghi số thứ tự, ví dụ “bỏ dòng 2”, hoặc chọn “${DialogueControl.KEEP_CHIP}” để lưu được."
-            Hold.CHANGE -> "Mình chưa đổi dòng nào vì chưa rõ dòng cần sửa. $left Bạn ghi số thứ tự và giá mới, ví dụ “Sửa dòng 2 thành 80k”, hoặc chọn “${DialogueControl.KEEP_CHIP}” để lưu được."
-        }
-    }
+    fun holdText(hold: Hold, rows: List<Transaction>): String = formatHoldText(hold, rows, session.currency)
 
     fun saveBatch(id: String, seen: List<Transaction>?) {
         val batch = session.card(id) as? AnswerCard.Batch ?: return
@@ -173,6 +151,5 @@ internal class DraftActions(
 
     private companion object {
         val AFTER_SAVING = listOf("Hôm nay tiêu bao nhiêu?", "Chi tiêu tháng này")
-        const val MAX_UNDO = 20
     }
 }

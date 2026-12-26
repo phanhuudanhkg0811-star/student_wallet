@@ -7,7 +7,9 @@ import com.example.student_wallet.core.domain.model.UserSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 import java.util.Properties
@@ -48,6 +50,29 @@ internal object WalletBackupArchive {
     private const val MAX_UNCOMPRESSED_BYTES = 128L * 1024L * 1024L
     private const val SQLITE_HEADER_PREFIX = "SQLite format 3\u0000"
 
+    fun packToStream(
+        dbFile: File,
+        dbVersion: Int,
+        createdAtEpochMillis: Long,
+        transactionCount: Int,
+        categoryCount: Int,
+        settings: UserSettings,
+        receiptEntries: List<ReceiptBackupEntry>,
+        output: OutputStream,
+    ) {
+        packInternal(
+            dbVersion = dbVersion,
+            createdAtEpochMillis = createdAtEpochMillis,
+            transactionCount = transactionCount,
+            categoryCount = categoryCount,
+            settings = settings,
+            receiptEntries = receiptEntries,
+            output = output,
+        ) { zip ->
+            dbFile.inputStream().use { input -> input.copyTo(zip) }
+        }
+    }
+
     fun packToZipBytes(
         dbBytes: ByteArray,
         dbVersion: Int,
@@ -58,47 +83,76 @@ internal object WalletBackupArchive {
         receiptEntries: List<ReceiptBackupEntry>,
     ): ByteArray {
         val output = ByteArrayOutputStream()
-        ZipOutputStream(output).use { zip ->
-            val manifestProps = Properties().apply {
-                setProperty("formatVersion", "1")
-                setProperty("createdAtEpochMillis", createdAtEpochMillis.toString())
-                setProperty("dbVersion", dbVersion.toString())
-                setProperty("transactionCount", transactionCount.toString())
-                setProperty("categoryCount", categoryCount.toString())
-                setProperty("receiptCount", receiptEntries.size.toString())
-            }
-            writePropertiesEntry(zip, ENTRY_MANIFEST, manifestProps)
-
-            val settingsProps = Properties().apply {
-                setProperty("themeMode", settings.themeMode.name)
-                setProperty("currency", settings.currency.name)
-                setProperty("dynamicColor", settings.dynamicColor.toString())
-                setProperty("language", settings.language.name)
-            }
-            writePropertiesEntry(zip, ENTRY_SETTINGS, settingsProps)
-
-            zip.putNextEntry(ZipEntry(ENTRY_DATABASE))
+        packInternal(
+            dbVersion = dbVersion,
+            createdAtEpochMillis = createdAtEpochMillis,
+            transactionCount = transactionCount,
+            categoryCount = categoryCount,
+            settings = settings,
+            receiptEntries = receiptEntries,
+            output = output,
+        ) { zip ->
             zip.write(dbBytes)
-            zip.closeEntry()
-
-            val receiptMapProps = Properties()
-            val writtenArchives = HashSet<String>()
-            receiptEntries.forEach { entry ->
-                val normalizedName = entry.archiveEntryName.removePrefix(RECEIPTS_PREFIX)
-                receiptMapProps.setProperty(entry.originalPath, normalizedName)
-                val fullEntryPath = "$RECEIPTS_PREFIX$normalizedName"
-                if (writtenArchives.add(fullEntryPath) && entry.sourceFile.isFile) {
-                    zip.putNextEntry(ZipEntry(fullEntryPath))
-                    entry.sourceFile.inputStream().use { input -> input.copyTo(zip) }
-                    zip.closeEntry()
-                }
-            }
-            writePropertiesEntry(zip, ENTRY_RECEIPTS_MAP, receiptMapProps)
         }
         return output.toByteArray()
     }
 
-    fun unpackToDirectory(zipBytes: ByteArray, destinationDir: File): ExtractedBackupPayload {
+    private fun packInternal(
+        dbVersion: Int,
+        createdAtEpochMillis: Long,
+        transactionCount: Int,
+        categoryCount: Int,
+        settings: UserSettings,
+        receiptEntries: List<ReceiptBackupEntry>,
+        output: OutputStream,
+        writeDatabase: (ZipOutputStream) -> Unit,
+    ) {
+        val zip = ZipOutputStream(output)
+        val manifestProps = Properties().apply {
+            setProperty("formatVersion", "1")
+            setProperty("createdAtEpochMillis", createdAtEpochMillis.toString())
+            setProperty("dbVersion", dbVersion.toString())
+            setProperty("transactionCount", transactionCount.toString())
+            setProperty("categoryCount", categoryCount.toString())
+            setProperty("receiptCount", receiptEntries.size.toString())
+        }
+        writePropertiesEntry(zip, ENTRY_MANIFEST, manifestProps)
+
+        val settingsProps = Properties().apply {
+            setProperty("themeMode", settings.themeMode.name)
+            setProperty("currency", settings.currency.name)
+            setProperty("dynamicColor", settings.dynamicColor.toString())
+            setProperty("language", settings.language.name)
+        }
+        writePropertiesEntry(zip, ENTRY_SETTINGS, settingsProps)
+
+        zip.putNextEntry(ZipEntry(ENTRY_DATABASE))
+        writeDatabase(zip)
+        zip.closeEntry()
+
+        val receiptMapProps = Properties()
+        val writtenArchives = HashSet<String>()
+        receiptEntries.forEach { entry ->
+            val normalizedName = entry.archiveEntryName.removePrefix(RECEIPTS_PREFIX)
+            receiptMapProps.setProperty(entry.originalPath, normalizedName)
+            val fullEntryPath = "$RECEIPTS_PREFIX$normalizedName"
+            if (writtenArchives.add(fullEntryPath) && entry.sourceFile.isFile) {
+                zip.putNextEntry(ZipEntry(fullEntryPath))
+                entry.sourceFile.inputStream().use { input -> input.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        writePropertiesEntry(zip, ENTRY_RECEIPTS_MAP, receiptMapProps)
+        zip.finish()
+        zip.flush()
+    }
+
+    fun unpackToDirectory(zipBytes: ByteArray, destinationDir: File): ExtractedBackupPayload =
+        ByteArrayInputStream(zipBytes).use { input ->
+            unpackFromStream(input, destinationDir)
+        }
+
+    fun unpackFromStream(zipInput: InputStream, destinationDir: File): ExtractedBackupPayload {
         if (!destinationDir.exists() && !destinationDir.mkdirs()) {
             throw WalletBackupException(
                 WalletBackupErrorReason.IO_FAILURE,
@@ -114,7 +168,7 @@ internal object WalletBackupArchive {
         var totalBytesRead = 0L
 
         try {
-            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+            ZipInputStream(zipInput).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
                     if (!entry.isDirectory) {

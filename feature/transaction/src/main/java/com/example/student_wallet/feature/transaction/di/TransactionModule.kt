@@ -19,7 +19,7 @@ val transactionModule = module {
         TransactionViewModel(repository = get(), editor = get(), settings = get(), index = RoomLedgerIndex(androidContext()))
     }
     single { RecurringStore(androidContext().expenseSchedules, get(), get(), WorkExpenseScheduler(androidContext())) }
-    viewModel { RecurringViewModel(get()) }
+    viewModel { RecurringViewModel(get<RecurringStore>()) }
     viewModel {
         ImportViewModel(
             documentReader = ContentResolverStatementReader(androidContext().contentResolver),

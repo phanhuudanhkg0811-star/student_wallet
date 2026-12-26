@@ -114,6 +114,106 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun hubSummaries_useBatchedSnapshotsWithoutPerGroupDetailSubscriptions() = runTest {
+        val (g1, g1Me, g1Other) = repository.seedTwoMemberGroup()
+        val g2 = repository.createGroup(
+            name = "Đà Lạt",
+            groupType = GroupType.TRAVEL,
+            description = "",
+            defaultSplitMode = SplitMode.EQUAL,
+            members = listOf(
+                MemberDraft.Existing(g1Me),
+                MemberDraft.Existing(g1Other),
+            ),
+        ).getOrThrow()
+        val g3 = repository.createGroup(
+            name = "Cơm trưa",
+            groupType = GroupType.ROOMMATE,
+            description = "",
+            defaultSplitMode = SplitMode.EQUAL,
+            members = listOf(
+                MemberDraft.Existing(g1Me),
+                MemberDraft.Existing(g1Other),
+            ),
+        ).getOrThrow()
+
+        // Group 1: I paid 200k split equally -> other owes me 100k.
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = g1,
+                title = "Tiền điện",
+                payerMemberId = g1Me,
+                totalAmount = 200_000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(
+                    ExpenseSplitShare(memberId = g1Me, shareAmount = 100_000L),
+                    ExpenseSplitShare(memberId = g1Other, shareAmount = 100_000L),
+                ),
+            ),
+        ).getOrThrow()
+        // Group 2: Other paid 120k split equally -> I owe other 60k, settled 20k -> I owe 40k.
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = g2,
+                title = "Homestay",
+                payerMemberId = g1Other,
+                totalAmount = 120_000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(
+                    ExpenseSplitShare(memberId = g1Me, shareAmount = 60_000L),
+                    ExpenseSplitShare(memberId = g1Other, shareAmount = 60_000L),
+                ),
+            ),
+        ).getOrThrow()
+        repository.recordSettlement(
+            DebtSettlementDraft(
+                groupId = g2,
+                fromMemberId = g1Me,
+                toMemberId = g1Other,
+                amount = 20_000L,
+            ),
+        ).getOrThrow()
+        // Group 3: I paid 100k split equally, fully settled 50k.
+        repository.recordExpense(
+            GroupExpenseDraft(
+                groupId = g3,
+                title = "Phở",
+                payerMemberId = g1Me,
+                totalAmount = 100_000L,
+                splitMode = SplitMode.EQUAL,
+                shares = listOf(
+                    ExpenseSplitShare(memberId = g1Me, shareAmount = 50_000L),
+                    ExpenseSplitShare(memberId = g1Other, shareAmount = 50_000L),
+                ),
+            ),
+        ).getOrThrow()
+        repository.recordSettlement(
+            DebtSettlementDraft(
+                groupId = g3,
+                fromMemberId = g1Other,
+                toMemberId = g1Me,
+                amount = 50_000L,
+            ),
+        ).getOrThrow()
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(3, state.hubGroups.size)
+        assertEquals(420_000L, state.totalActiveSpend)
+        assertEquals(2, state.unsettledGroupCount)
+        assertEquals(100_000L, state.totalUserReceivable)
+        assertEquals(40_000L, state.totalUserPayable)
+        assertEquals(0, repository.observeGroupDetailCallCount)
+        assertTrue(repository.observeGroupHubSnapshotsCallCount > 0)
+
+        // Opening a group detail subscribes to observeGroupDetail once.
+        viewModel.onIntent(GroupIntent.OpenGroupDetail(g1))
+        advanceUntilIdle()
+        assertEquals(1, repository.observeGroupDetailCallCount)
+    }
+
+    @Test
     fun expenseSubmission_ignoresDuplicateWhileSaving_andAllowsRetryAfterFailure() = runTest {
         val (groupId, payerId, _) = repository.seedTwoMemberGroup()
         viewModel.onIntent(GroupIntent.OpenGroupDetail(groupId))
@@ -1157,6 +1257,8 @@ class GroupViewModelTest {
 
     private class FakeGroupRepository : GroupRepository {
         var shouldThrowOnObserve: Boolean = false
+        var observeGroupDetailCallCount = 0
+        var observeGroupHubSnapshotsCallCount = 0
         var expenseCalls = 0
         var settlementCalls = 0
         var expenseGate: CompletableDeferred<Unit>? = null
@@ -1204,8 +1306,9 @@ class GroupViewModelTest {
                 groups.values.toList()
             }
 
-        override fun observeGroupDetail(groupId: Long): Flow<GroupDetailSnapshot?> =
-            revision.map {
+        override fun observeGroupDetail(groupId: Long): Flow<GroupDetailSnapshot?> {
+            observeGroupDetailCallCount++
+            return revision.map {
                 val g = groups[groupId] ?: return@map null
                 GroupDetailSnapshot(
                     group = g,
@@ -1214,6 +1317,22 @@ class GroupViewModelTest {
                     activityEvents = events[groupId].orEmpty().sortedByDescending { it.createdAtMillis },
                 )
             }
+        }
+
+        override fun observeGroupHubSnapshots(): Flow<List<GroupDetailSnapshot>> {
+            observeGroupHubSnapshotsCallCount++
+            return revision.map {
+                if (shouldThrowOnObserve) error("Lỗi đọc cơ sở dữ liệu nhóm")
+                groups.values.map { g ->
+                    GroupDetailSnapshot(
+                        group = g,
+                        expenses = expenses[g.id].orEmpty().filter { !it.isReverted },
+                        settlements = settlements[g.id].orEmpty().filter { !it.isReverted },
+                        activityEvents = emptyList(),
+                    )
+                }
+            }
+        }
 
         override fun observeAllMembers(): Flow<List<GroupMember>> =
             revision.map { members.values.toList() }

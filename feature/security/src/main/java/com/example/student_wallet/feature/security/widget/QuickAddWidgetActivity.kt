@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.security.widget
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -55,7 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,6 +79,7 @@ import com.example.student_wallet.core.ui.motion.AnimatedMetricText
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.security.R
+import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.ui.WalletHeroEnd
 import com.example.student_wallet.feature.security.ui.WalletHeroMint
 import com.example.student_wallet.feature.security.ui.WalletHeroStart
@@ -113,6 +115,22 @@ class QuickAddWidgetActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
+            val appLockManager: AppLockManager = koinInject()
+            val lockState by appLockManager.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(lockState.isInitialized, lockState.isLocked) {
+                if (lockState.isInitialized && lockState.isLocked) {
+                    packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    }?.let(::startActivity)
+                    finish()
+                }
+            }
+
+            if (!lockState.isInitialized || lockState.isLocked) {
+                return@setContent
+            }
+
             val settingsRepository: SettingsRepository = koinInject()
             val settings by settingsRepository.observeSettings()
                 .collectAsStateWithLifecycle(initialValue = UserSettings(language = initialLanguage))
@@ -126,7 +144,7 @@ class QuickAddWidgetActivity : ComponentActivity() {
             }
 
             ProvideAppLanguage(language = settings.language) {
-                val localizedContext = LocalContext.current
+                val localizedResources = LocalResources.current
                 Student_walletTheme(
                     darkTheme = darkTheme,
                     dynamicColor = settings.dynamicColor,
@@ -147,7 +165,7 @@ class QuickAddWidgetActivity : ComponentActivity() {
                                 }
                                 Toast.makeText(
                                     applicationContext,
-                                    localizedContext.getString(
+                                    localizedResources.getString(
                                         R.string.security_quickadd_saved_toast,
                                         MoneyFormatter.format(savedAmount, currency),
                                     ),

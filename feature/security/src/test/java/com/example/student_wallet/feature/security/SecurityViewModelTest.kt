@@ -22,6 +22,7 @@ import com.example.student_wallet.feature.security.crypto.PinHasher
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.lock.FakeSecretProtector
 import com.example.student_wallet.feature.security.lock.FakeSecurityLockStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -294,6 +295,129 @@ class SecurityViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `confirmRestore_enteringRecoveryNeeded_dismissesRestoreDialogAndExposesRecoveryBanner`() = runTest(testDispatcher) {
+        val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+            confirmThrowsRecoveryNeeded = true
+        }
+        val viewModel = SecurityViewModel(
+            FakeSettingsRepository(),
+            FakeTransactionRepository(),
+            FakeReportExporter(),
+            createAppLockManager(),
+            coordinator,
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onIntent(
+            SecurityIntent.BackupFilePicked(
+                fileName = "backup.wallet",
+                openStream = { ByteArrayInputStream("encrypted".toByteArray()) },
+            ),
+        )
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.activeBackupDialog)
+        assertNull(viewModel.uiState.value.backupDialogError)
+        assertFalse(viewModel.uiState.value.isBackupBusy)
+        assertTrue(viewModel.uiState.value.recoveryPending)
+        assertNotNull(viewModel.uiState.value.recoveryError)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `confirmRestore_ignoresDuplicateTapWhileBusy`() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<RestoreSummary>()
+        val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+            confirmGate = gate
+        }
+        val viewModel = SecurityViewModel(
+            FakeSettingsRepository(),
+            FakeTransactionRepository(),
+            FakeReportExporter(),
+            createAppLockManager(),
+            coordinator,
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onIntent(
+            SecurityIntent.BackupFilePicked(
+                fileName = "backup.wallet",
+                openStream = { ByteArrayInputStream("encrypted".toByteArray()) },
+            ),
+        )
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(1, coordinator.confirmCallCount)
+        assertTrue(viewModel.uiState.value.isBackupBusy)
+
+        gate.complete(RestoreSummary(18, 7, 2))
+        advanceUntilIdle()
+
+        assertEquals(1, coordinator.confirmCallCount)
+        assertFalse(viewModel.uiState.value.isBackupBusy)
+        assertNull(viewModel.uiState.value.activeBackupDialog)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `dismissBackupDialog_isIgnoredWhileBackupBusy`() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<RestoreSummary>()
+        val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+            confirmGate = gate
+        }
+        val viewModel = SecurityViewModel(
+            FakeSettingsRepository(),
+            FakeTransactionRepository(),
+            FakeReportExporter(),
+            createAppLockManager(),
+            coordinator,
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onIntent(
+            SecurityIntent.BackupFilePicked(
+                fileName = "backup.wallet",
+                openStream = { ByteArrayInputStream("encrypted".toByteArray()) },
+            ),
+        )
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        testDispatcher.scheduler.runCurrent()
+        assertTrue(viewModel.uiState.value.isBackupBusy)
+
+        val discardsBeforeDismiss = coordinator.discardCallCount
+        viewModel.onIntent(SecurityIntent.DismissBackupDialog)
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.activeBackupDialog)
+        assertTrue(viewModel.uiState.value.isBackupBusy)
+        assertEquals(discardsBeforeDismiss, coordinator.discardCallCount)
+
+        gate.complete(RestoreSummary(18, 7, 2))
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.activeBackupDialog)
+        assertFalse(viewModel.uiState.value.isBackupBusy)
+        collectJob.cancel()
+    }
+
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow
@@ -339,6 +463,10 @@ class SecurityViewModelTest {
         var confirmedRestore = false
         var pendingRecovery = false
         var retryError = false
+        var confirmThrowsRecoveryNeeded = false
+        var confirmGate: CompletableDeferred<RestoreSummary>? = null
+        var confirmCallCount = 0
+        var discardCallCount = 0
         private var hasStaged = false
 
         override suspend fun getCurrentBackupStats(): BackupStats = BackupStats(18, 7, 2)
@@ -375,7 +503,22 @@ class SecurityViewModelTest {
         }
 
         override suspend fun confirmStagedRestore(): RestoreSummary {
+            confirmCallCount++
             check(hasStaged)
+            confirmGate?.let { gate ->
+                val result = gate.await()
+                confirmedRestore = true
+                hasStaged = false
+                return result
+            }
+            if (confirmThrowsRecoveryNeeded) {
+                hasStaged = false
+                pendingRecovery = true
+                throw WalletBackupException(
+                    WalletBackupErrorReason.RECOVERY_NEEDED,
+                    "Cần khôi phục ví.",
+                )
+            }
             confirmedRestore = true
             hasStaged = false
             return RestoreSummary(18, 7, 2)
@@ -392,6 +535,7 @@ class SecurityViewModelTest {
         }
 
         override fun discardStagedRestore() {
+            discardCallCount++
             hasStaged = false
         }
     }

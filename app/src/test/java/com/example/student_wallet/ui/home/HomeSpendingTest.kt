@@ -42,6 +42,39 @@ class HomeSpendingTest {
         assertEquals(entries.sumOf { it.amount }, spending.sumOf { it.amount })
     }
 
+    @Test
+    fun recentHomeTransactionsExcludesFutureDatesInLocalZone() {
+        val endOfToday = expense(1, 10, "2026-12-11T16:59:59.999Z") // 23:59:59.999 Asia/Ho_Chi_Minh
+        val startOfTomorrow = expense(2, 20, "2026-12-11T17:00:00.000Z") // 00:00:00.000 next day
+        val nextWeek = expense(3, 30, "2026-12-18T02:00:00Z")
+
+        val recent = recentHomeTransactions(listOf(nextWeek, startOfTomorrow, endOfToday), today, zone)
+
+        assertEquals(listOf(endOfToday), recent)
+    }
+
+    @Test
+    fun recentHomeTransactionsExcludesSoftDeletedItems() {
+        val active = expense(1, 10, "2026-12-11T01:00:00Z")
+        val deleted = expense(2, 20, "2026-12-11T02:00:00Z").copy(isDeleted = true)
+
+        val recent = recentHomeTransactions(listOf(active, deleted), today, zone)
+
+        assertEquals(listOf(active), recent)
+    }
+
+    @Test
+    fun recentHomeTransactionsReturnsAtMostThreeSortedDescending() {
+        val t1 = expense(1, 10, "2026-12-09T01:00:00Z")
+        val t2 = expense(2, 20, "2026-12-10T01:00:00Z")
+        val t3 = expense(3, 30, "2026-12-10T12:00:00Z")
+        val t4 = expense(4, 40, "2026-12-11T01:00:00Z")
+
+        val recent = recentHomeTransactions(listOf(t2, t4, t1, t3), today, zone)
+
+        assertEquals(listOf(t4, t3, t2), recent)
+    }
+
     private fun expense(category: Long, amount: Long, instant: String = "2026-12-11T02:00:00Z") = Transaction(
         amount = amount,
         type = TransactionType.EXPENSE,

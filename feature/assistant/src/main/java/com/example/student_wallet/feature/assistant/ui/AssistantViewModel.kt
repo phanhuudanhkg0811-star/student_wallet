@@ -15,12 +15,17 @@ import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.domain.AdviceMemory
 import com.example.student_wallet.feature.assistant.domain.AdvicePlan
 import com.example.student_wallet.feature.assistant.domain.AdviceTool
 import com.example.student_wallet.feature.assistant.domain.AnalysisKind
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
+import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.CloudAccess
 import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
@@ -46,15 +51,13 @@ import com.example.student_wallet.feature.assistant.domain.Topic
 import com.example.student_wallet.feature.assistant.domain.TopicSwitch
 import com.example.student_wallet.feature.assistant.domain.Turn
 import com.example.student_wallet.feature.assistant.domain.UnavailableReason
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
-import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
-import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -75,12 +78,13 @@ class AssistantViewModel(
     /** Whether this copy of the app is set up for Gemini and it is not switched off for everyone. */
     cloudConfigured: () -> Boolean = { true },
     online: () -> Boolean = { true },
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /** Shared by the parts below. Everything a user can do comes in through [onIntent] and is handed to one of them. */
-    internal val session = ChatSession(settingsRepository, transactionRepository, viewModelScope, clock, zoneId, hasInsights = insights != null)
+    internal val session = ChatSession(settingsRepository, transactionRepository, viewModelScope, clock, zoneId, hasInsights = insights != null, computeDispatcher = computeDispatcher)
     private val usage = GeminiUsage(session, preferences, limits, cloudConfigured, online)
     private val drafts = DraftActions(session, transactionRepository, settingsRepository, ledger, insights)
-    private val editor = DraftEditor(session, drafts, transactionRepository, transactionEditor)
+    private val editor = DraftEditor(session, drafts, transactionRepository, transactionEditor, ledger)
     private val turns = TurnReplies(session, drafts, editor, transactionRepository, settingsRepository, router, answerEngine, ledger, insights)
     private val advice = AdviceReplies(session, usage, turns, settingsRepository, router, ledger, insights)
     private val ledgerQuestion = LedgerQuestion(session, usage, transactionRepository, settingsRepository, router, insights)
@@ -165,7 +169,7 @@ class AssistantViewModel(
                 }
             }
             is AssistantUiIntent.UpdateDraftCategory -> editor.update { it.copy(categoryId = intent.categoryId, error = null) }
-            is AssistantUiIntent.UpdateDraftNote -> editor.update { it.copy(note = intent.note.take(MAX_NOTE_LENGTH)) }
+            is AssistantUiIntent.UpdateDraftNote -> editor.update { it.copy(note = intent.note.takeSafeChars(MAX_NOTE_LENGTH)) }
             is AssistantUiIntent.UpdateDraftPaymentMethod -> editor.update { it.copy(paymentMethod = intent.method) }
             AssistantUiIntent.ConfirmDraft -> editor.confirm()
             AssistantUiIntent.DismissDraft -> session.state.update {
@@ -351,7 +355,7 @@ class AssistantViewModel(
                 return
             }
             (result.intent as? AdvicePlan)?.let { return advice.showAdvice(it, question, text, now, result) }
-            val undecided = result.intent is AssistantIntent.Unknown && result.cloudFallbackReason != UnavailableReason.UNFAITHFUL && (beyond || contextual || towards || after != null || result.cloudUsed || cloudProblem(result) != null || result.cloudFallbackReason == UnavailableReason.NOT_CONSENTED || result.cloudFallbackReason == UnavailableReason.DISABLED)
+            val undecided = result.intent is AssistantIntent.Unknown && result.cloudFallbackReason != UnavailableReason.UNFAITHFUL && (beyond || contextual || towards || after != null || result.cloudUsed || describeCloudProblem(result) != null || result.cloudFallbackReason == UnavailableReason.NOT_CONSENTED || result.cloudFallbackReason == UnavailableReason.DISABLED)
             // Without Gemini the ledger still has something to say about most open questions.
             if (undecided && insights != null && advice.showOwnView(turn, question, categories, text, now, result)) return
             val financialTurn = when (val intent = result.intent) {
@@ -367,7 +371,7 @@ class AssistantViewModel(
             val drafts = session.pendingRows()
             val notUnderstood = result.intent is AssistantIntent.Unknown && result.source == IntentSource.ON_DEVICE && session.conversation.topic != Topic.NONE
             session.remember(session.conversation.after(result.intent))
-            val answer = cloudProblem(result) ?: if (notUnderstood) AssistantAnswer("Mình chưa hiểu câu này, mình chỉ hỗ trợ chuyện thu chi. " + DialogueControl.waiting(session.conversation, drafts), status = ReplyStatus.NOT_UNDERSTOOD)
+            val answer = describeCloudProblem(result) ?: if (notUnderstood) AssistantAnswer("Mình chưa hiểu câu này, mình chỉ hỗ trợ chuyện thu chi. " + DialogueControl.waiting(session.conversation, drafts), status = ReplyStatus.NOT_UNDERSTOOD)
                 else turns.askForCategory(turns.buildAnswer(result.intent, categories, now), categories)
             session.append(turns.noteGap(answer), result)
         } catch (e: CancellationException) {

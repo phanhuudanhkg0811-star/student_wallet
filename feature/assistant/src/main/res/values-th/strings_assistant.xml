@@ -213,7 +213,7 @@
     <string name="assistant_new_chat_confirm">ล้าง</string>
     <string name="assistant_new_message">ข้อความใหม่</string>
     <string name="assistant_quick_title">ให้ช่วยอะไรดี</string>
-    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_quick_example">ข้าวเที่ยง 35k, กาแฟ 25k</string>
     <string name="assistant_suggestion_safe">ยังใช้ได้อีกเท่าไร</string>
     <string name="assistant_place_scanner">เปิดหน้าสแกน</string>
     <string name="assistant_place_receipt">สแกนใบเสร็จ</string>

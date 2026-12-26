@@ -95,4 +95,11 @@ class XlsxReportWriterTest {
         assertTrue(sheetXml.contains("""s="${XlsxReportWriter.STYLE_BODY_NUMERIC}""""))
         assertTrue(sheetXml.indexOf("Tóm tắt") < sheetXml.indexOf("Chi tiết các khoản chi hiệu lực"))
     }
+
+    @Test
+    fun `escapeXml strips invalid XML 1_0 chars and unpaired surrogates while keeping valid emoji`() {
+        val raw = "a\uD83Db\uDE00c\uFFFD\uFFFE\uFFFF\u0007d🍜e<>&\"'f\t\n\r"
+        val escaped = XlsxReportWriter.escapeXml(raw)
+        assertEquals("abc\uFFFDd🍜e&lt;&gt;&amp;&quot;&apos;f\t\n\r", escaped)
+    }
 }

@@ -159,3 +159,23 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+/**
+ * Non-destructive schema migration from Room v3 to v4 adding secondary indexes for hot
+ * transaction, category, budget reallocation, saving contribution, and group settlement queries.
+ */
+val MIGRATION_3_4_INDEX_STATEMENTS: List<String> = listOf(
+    "CREATE INDEX IF NOT EXISTS `index_transactions_isDeleted_timestampEpochMillis` ON `transactions` (`isDeleted`, `timestampEpochMillis`)",
+    "CREATE INDEX IF NOT EXISTS `index_transactions_isDeleted_type_categoryId_timestampEpochMillis` ON `transactions` (`isDeleted`, `type`, `categoryId`, `timestampEpochMillis`)",
+    "CREATE INDEX IF NOT EXISTS `index_transactions_receiptImagePath` ON `transactions` (`receiptImagePath`)",
+    "CREATE INDEX IF NOT EXISTS `index_categories_type_name` ON `categories` (`type`, `name`)",
+    "CREATE INDEX IF NOT EXISTS `index_budget_reallocations_periodKey` ON `budget_reallocations` (`periodKey`)",
+    "CREATE INDEX IF NOT EXISTS `index_saving_contributions_goalId` ON `saving_contributions` (`goalId`)",
+    "CREATE INDEX IF NOT EXISTS `index_group_settlements_groupId_settledAtMillis` ON `group_settlements` (`groupId`, `settledAtMillis`)",
+)
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        MIGRATION_3_4_INDEX_STATEMENTS.forEach(db::execSQL)
+    }
+}

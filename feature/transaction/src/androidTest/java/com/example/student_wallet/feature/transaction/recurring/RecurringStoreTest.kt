@@ -13,6 +13,7 @@ import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
 import java.io.File
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -119,5 +120,22 @@ class RecurringStoreTest {
         assertEquals(1, store.postDue(january.plusMonths(3)))
         assertEquals(1, repository.observeTransactions().first().size)
         assertEquals(YearMonth.of(2028, 4), store.schedules.first().single().month)
+    }
+
+    @Test fun recoveryDoesNotDuplicateWhenTimezoneChanges() = runBlocking {
+        store.add(rent, january)
+        val plan = store.schedules.first().single()
+        val category = repository.observeCategories().first().first { it.id == rent.categoryId }
+        val id = repository.addTransaction(plan.transaction(category, ZoneOffset.ofHours(7)))
+        data.edit { prefs ->
+            val key = stringPreferencesKey(plan.id)
+            prefs[key] = JSONObject(prefs[key]!!).put("pending", id).toString()
+        }
+        val movedZoneNow = ZonedDateTime.parse("2028-02-15T10:00:00+09:00")
+        store.postDue(movedZoneNow)
+        assertEquals(1, repository.observeTransactions().first().size)
+        val updated = store.schedules.first().single()
+        assertEquals(null, updated.pendingId)
+        assertEquals(YearMonth.of(2028, 2), updated.month)
     }
 }

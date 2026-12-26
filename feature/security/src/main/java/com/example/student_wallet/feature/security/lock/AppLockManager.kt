@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 
@@ -24,6 +26,7 @@ data class AppLockState(
     val autoLockSeconds: Int = SecurityLockPrefs.DEFAULT_AUTO_LOCK_SECONDS,
     val failedAttempts: Int = 0,
     val lockoutUntilEpochMillis: Long = 0L,
+    val lockoutUntilElapsedMillis: Long = 0L,
 )
 
 sealed interface PinVerifyResult {
@@ -50,6 +53,8 @@ class AppLockManager(
     private val _state = MutableStateFlow(AppLockState())
     val state: StateFlow<AppLockState> = _state.asStateFlow()
 
+    private val pinMutex = Mutex()
+
     @Volatile
     private var latestPrefs = SecurityLockPrefs()
 
@@ -74,6 +79,7 @@ class AppLockManager(
                         autoLockSeconds = prefs.autoLockSeconds,
                         failedAttempts = prefs.failedAttempts,
                         lockoutUntilEpochMillis = prefs.lockoutUntilEpochMillis,
+                        lockoutUntilElapsedMillis = prefs.lockoutUntilElapsedMillis,
                     )
                 }
             }
@@ -105,22 +111,61 @@ class AppLockManager(
         }
     }
 
+    fun remainingLockoutMillis(): Long = remainingLockoutMillis(latestPrefs)
+
+    private fun remainingLockoutMillis(prefs: SecurityLockPrefs): Long {
+        val nowElapsed = elapsedRealtimeMillis()
+        val elapsedUntil = prefs.lockoutUntilElapsedMillis
+        if (elapsedUntil > 0L) {
+            val diff = elapsedUntil - nowElapsed
+            // If device rebooted, elapsedRealtime restarted near 0 so diff could exceed LOCKOUT_DURATION_MS;
+            // clamp to LOCKOUT_DURATION_MS or fall back to wall-clock capped at LOCKOUT_DURATION_MS.
+            if (diff in 1L..LOCKOUT_DURATION_MS) return diff
+            if (diff > LOCKOUT_DURATION_MS) {
+                val wallDiff = prefs.lockoutUntilEpochMillis - wallClockEpochMillis()
+                return wallDiff.coerceIn(0L, LOCKOUT_DURATION_MS)
+            }
+            return 0L
+        }
+        // Legacy persisted record written before monotonic elapsed key existed:
+        val wallDiff = prefs.lockoutUntilEpochMillis - wallClockEpochMillis()
+        return wallDiff.coerceIn(0L, LOCKOUT_DURATION_MS)
+    }
+
     fun unlockWithBiometric() {
         backgroundedElapsedMillis = null
-        _state.update { it.copy(isLocked = false, failedAttempts = 0, lockoutUntilEpochMillis = 0L) }
+        _state.update {
+            it.copy(
+                isLocked = false,
+                failedAttempts = 0,
+                lockoutUntilEpochMillis = 0L,
+                lockoutUntilElapsedMillis = 0L,
+            )
+        }
         scope.launch { lockStore.resetFailedAttempts() }
     }
 
-    suspend fun verifyPinToUnlock(pin: String): PinVerifyResult {
-        val result = verifyStoredPin(pin)
+    suspend fun verifyPinToUnlock(pin: String): PinVerifyResult = pinMutex.withLock {
+        val result = verifyStoredPinLocked(pin)
         if (result is PinVerifyResult.Success) {
             backgroundedElapsedMillis = null
-            _state.update { it.copy(isLocked = false, failedAttempts = 0, lockoutUntilEpochMillis = 0L) }
+            _state.update {
+                it.copy(
+                    isLocked = false,
+                    failedAttempts = 0,
+                    lockoutUntilEpochMillis = 0L,
+                    lockoutUntilElapsedMillis = 0L,
+                )
+            }
         }
-        return result
+        result
     }
 
-    suspend fun enablePin(newPin: String) {
+    suspend fun enablePin(newPin: String) = pinMutex.withLock {
+        enablePinLocked(newPin)
+    }
+
+    private suspend fun enablePinLocked(newPin: String) {
         val encryptedBlob = withContext(computeDispatcher) {
             val hashed = pinHasher.hash(newPin)
             secretProtector.encrypt(hashed)
@@ -130,16 +175,16 @@ class AppLockManager(
         _state.update { it.copy(isLocked = false, isPinEnabled = true) }
     }
 
-    suspend fun changePin(oldPin: String, newPin: String): PinVerifyResult {
-        val check = verifyStoredPin(oldPin)
+    suspend fun changePin(oldPin: String, newPin: String): PinVerifyResult = pinMutex.withLock {
+        val check = verifyStoredPinLocked(oldPin)
         if (check is PinVerifyResult.Success) {
-            enablePin(newPin)
+            enablePinLocked(newPin)
         }
-        return check
+        check
     }
 
-    suspend fun disablePin(currentPin: String): PinVerifyResult {
-        val check = verifyStoredPin(currentPin)
+    suspend fun disablePin(currentPin: String): PinVerifyResult = pinMutex.withLock {
+        val check = verifyStoredPinLocked(currentPin)
         if (check is PinVerifyResult.Success) {
             backgroundedElapsedMillis = null
             lockStore.clearPinAndDisableLock()
@@ -150,13 +195,14 @@ class AppLockManager(
                     isBiometricEnabled = false,
                     failedAttempts = 0,
                     lockoutUntilEpochMillis = 0L,
+                    lockoutUntilElapsedMillis = 0L,
                 )
             }
         }
-        return check
+        check
     }
 
-    suspend fun resetAfterCorruptedKeystore() {
+    suspend fun resetAfterCorruptedKeystore() = pinMutex.withLock {
         backgroundedElapsedMillis = null
         lockStore.clearPinAndDisableLock()
         _state.update {
@@ -166,6 +212,7 @@ class AppLockManager(
                 isBiometricEnabled = false,
                 failedAttempts = 0,
                 lockoutUntilEpochMillis = 0L,
+                lockoutUntilElapsedMillis = 0L,
             )
         }
     }
@@ -179,12 +226,12 @@ class AppLockManager(
         lockStore.setAutoLockSeconds(seconds)
     }
 
-    private suspend fun verifyStoredPin(pin: String): PinVerifyResult {
+    private suspend fun verifyStoredPinLocked(pin: String): PinVerifyResult {
         val prefs = lockStore.lockPrefsFlow.first()
-        val nowMillis = wallClockEpochMillis()
+        val remainingMs = remainingLockoutMillis(prefs)
 
-        if (prefs.lockoutUntilEpochMillis > nowMillis) {
-            val remainingSec = ceil((prefs.lockoutUntilEpochMillis - nowMillis) / 1000.0).toLong()
+        if (remainingMs > 0L) {
+            val remainingSec = ceil(remainingMs / 1000.0).toLong()
             return PinVerifyResult.LockedOut(remainingSec.coerceAtLeast(1L))
         }
 
@@ -200,14 +247,20 @@ class AppLockManager(
         }
 
         // Start a fresh attempt window if a prior temporary lockout already expired.
-        val baselineAttempts = if (prefs.lockoutUntilEpochMillis > 0L) 0 else prefs.failedAttempts
+        val baselineAttempts =
+            if (prefs.lockoutUntilElapsedMillis > 0L || prefs.lockoutUntilEpochMillis > 0L) {
+                0
+            } else {
+                prefs.failedAttempts
+            }
         val newAttempts = baselineAttempts + 1
         return if (newAttempts >= MAX_FAILED_ATTEMPTS) {
-            val lockoutUntil = nowMillis + LOCKOUT_DURATION_MS
-            lockStore.recordFailedAttempt(newAttempts, lockoutUntil)
+            val lockoutUntilWall = wallClockEpochMillis() + LOCKOUT_DURATION_MS
+            val lockoutUntilElapsed = elapsedRealtimeMillis() + LOCKOUT_DURATION_MS
+            lockStore.recordFailedAttempt(newAttempts, lockoutUntilWall, lockoutUntilElapsed)
             PinVerifyResult.LockedOut(LOCKOUT_DURATION_MS / 1000L)
         } else {
-            lockStore.recordFailedAttempt(newAttempts, 0L)
+            lockStore.recordFailedAttempt(newAttempts, 0L, 0L)
             PinVerifyResult.Incorrect(MAX_FAILED_ATTEMPTS - newAttempts)
         }
     }

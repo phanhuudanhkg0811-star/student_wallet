@@ -1,12 +1,13 @@
 package com.example.student_wallet.feature.assistant.ui
 
 import com.example.student_wallet.core.domain.format.MoneyFormatter
-import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.repository.LedgerOperations
 import com.example.student_wallet.core.domain.repository.TransactionEditor
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
@@ -20,6 +21,7 @@ internal class DraftEditor(
     private val drafts: DraftActions,
     private val transactionRepository: TransactionRepository,
     private val transactionEditor: TransactionEditor,
+    private val ledger: LedgerOperations?,
 ) {
     private var draftBaseline: DraftEditorState? = null
 
@@ -43,8 +45,9 @@ internal class DraftEditor(
         }
         session.scope.launch {
             try {
-                val stored = transactionRepository.observeTransactions().first()
-                    .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                val active = ledger?.findActiveByIds(listOf(transaction.id))
+                    ?: transactionRepository.observeTransactions().first()
+                val stored = active.firstOrNull { it.id == transaction.id && !it.isDeleted }
                 if (stored == null) {
                     session.effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
                 } else if (session.state.value.draft == null) {
@@ -70,7 +73,7 @@ internal class DraftEditor(
             return
         }
         val type = TransactionType.EXPENSE
-        val categoryId = resolveCategoryId(categories, type, null, categoryName)
+        val categoryId = resolveAssistantCategoryId(categories, type, null, categoryName)
         val category = categories.firstOrNull { it.id == categoryId }
         val transaction = Transaction(
             amount = 0,
@@ -78,7 +81,7 @@ internal class DraftEditor(
             categoryId = category?.id ?: 0,
             categoryName = category?.name.orEmpty(),
             categoryEmoji = category?.emoji.orEmpty(),
-            note = note.take(MAX_NOTE_LENGTH),
+            note = note.takeSafeChars(MAX_NOTE_LENGTH),
             paymentMethod = PaymentMethod.CASH,
             timestampEpochMillis = session.clock(),
         )
@@ -94,18 +97,8 @@ internal class DraftEditor(
         session.remember(session.conversation.left().copy(draftMessageId = message.id, draftFocus = true, undo = emptyList()))
     }
 
-    fun editorState(messageId: String, transaction: Transaction) = DraftEditorState(
-        messageId = messageId,
-        amountText = transaction.amount.takeIf { it > 0 }?.toString().orEmpty(),
-        type = transaction.type,
-        categoryId = resolveCategoryId(session.latestCategories(), transaction.type, transaction.categoryId, transaction.categoryName),
-        note = transaction.note,
-        paymentMethod = transaction.paymentMethod,
-        timestampEpochMillis = if (transaction.id > 0 || transaction.timestampEpochMillis > 0) {
-            transaction.timestampEpochMillis
-        } else session.clock(),
-        transactionId = transaction.id.takeIf { it > 0 },
-    ).also { draftBaseline = it }
+    fun editorState(messageId: String, transaction: Transaction) =
+        buildDraftEditorState(messageId, transaction, session.latestCategories(), session.clock()).also { draftBaseline = it }
 
     fun confirm() {
         val draft = session.state.value.draft ?: return
@@ -150,7 +143,7 @@ internal class DraftEditor(
                     val revised = batch.rows.toMutableList()
                     revised[draft.batchIndex] = transaction
                     drafts.updateRows(draft.messageId, revised)
-                    session.remember(drafts.changed(draft.messageId, batch.rows, draft.batchIndex).let { it.copy(holds = drafts.settled(it.holds, draft.messageId, batch.rows, revised)) })
+                    session.remember(recordDraftChange(session.conversation, draft.messageId, batch.rows, draft.batchIndex, maxUndo = MAX_UNDO).let { it.copy(holds = settleDraftHolds(it.holds, draft.messageId, batch.rows, revised)) })
                     session.state.update { it.copy(draft = null) }
                     return@launch
                 }
@@ -208,20 +201,6 @@ internal class DraftEditor(
 
     private fun showSaveError(draft: DraftEditorState, message: String) {
         session.state.update { it.copy(draft = draft.copy(error = message, isSaving = false)) }
-    }
-
-    private fun resolveCategoryId(
-        categories: List<Category>,
-        type: TransactionType,
-        preferredId: Long?,
-        preferredName: String?,
-    ): Long? {
-        val ofType = categories.filter { it.type == type && it.id > 0 }
-        if (preferredId != null && preferredId > 0) {
-            return ofType.firstOrNull { it.id == preferredId }?.id
-        }
-        val name = preferredName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return ofType.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
     }
 
     private companion object {

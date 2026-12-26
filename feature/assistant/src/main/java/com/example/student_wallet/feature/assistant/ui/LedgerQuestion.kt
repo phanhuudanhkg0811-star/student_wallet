@@ -54,7 +54,7 @@ internal class LedgerQuestion(
             val names = categories.map { it.name }
             val money = settingsRepository.observeSettings().first().currency.let { currency -> { amount: Long -> MoneyFormatter.format(amount, currency) } }
             val safe = try { session.dailySafe?.invoke() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-            val brief: LedgerBrief = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).brief(now, session.zoneId, SemanticFrame(asked, names, now, session.zoneId).period, safe) }
+            val brief: LedgerBrief = kotlinx.coroutines.withContext(session.computeDispatcher) { requireNotNull(insights).brief(now, session.zoneId, SemanticFrame(asked, names, now, session.zoneId).period, safe) }
             val outcome = router.askLedger(asked, ParseContext(categoryNames = names, nowEpochMillis = now, zoneId = session.zoneId), brief) {
                 usage.access().also { access -> if (access == CloudAccess.ALLOWED) session.state.update { it.copy(isUsingCloud = true) } }
             }
@@ -78,7 +78,7 @@ internal class LedgerQuestion(
                 LedgerOutcome.OffTopic -> session.append(AssistantAnswer("Câu này không hỏi về thu chi nên mình không trả lời từ sổ được. Bạn thử hỏi về tiền thu, tiền chi hoặc ngân sách nhé.", status = ReplyStatus.NOT_SUPPORTED),
                     RouteResult(AssistantIntent.Unknown(asked), IntentSource.CLOUD_AND_LEDGER, cloudUsed = true), "Gemini đã đọc câu hỏi và thấy không liên quan tới thu chi. Câu này vẫn được tính một lượt.")
                 is LedgerOutcome.Unavailable -> RouteResult(AssistantIntent.Unknown(asked), IntentSource.ON_DEVICE, cloudFallbackReason = outcome.reason).let { result ->
-                    fail(cloudProblem(result)?.text ?: "Chưa hỏi được Gemini. Bạn xem câu trả lời trên máy ở trên nhé.", routingDetail(result))
+                    fail(describeCloudProblem(result)?.text ?: "Chưa hỏi được Gemini. Bạn xem câu trả lời trên máy ở trên nhé.", describeRoutingDetail(result))
                 }
             }
         } catch (e: CancellationException) {

@@ -17,4 +17,6 @@ interface LedgerOperations {
     suspend fun categoryTotals(start: Long, endExclusive: Long): List<CategoryTotal>
     suspend fun between(start: Long, endExclusive: Long): List<Transaction>
     suspend fun balanceBefore(endExclusive: Long): Long
+    suspend fun findActiveByIds(ids: List<Long>): List<Transaction>? = null
+    suspend fun recentActive(limit: Int): List<Transaction>? = null
 }

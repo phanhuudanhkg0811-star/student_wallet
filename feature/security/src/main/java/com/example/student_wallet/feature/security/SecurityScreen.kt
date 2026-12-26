@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -137,6 +138,7 @@ fun SecurityScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var biometricAvailability by remember(context) {
         mutableStateOf(BiometricPromptHelper.checkAvailability(context))
@@ -191,14 +193,14 @@ fun SecurityScreen(
             when (effect) {
                 is SecurityEffect.SettingWriteFailed -> {
                     val settingLabel = when (effect.setting) {
-                        SecuritySetting.THEME -> context.getString(R.string.security_setting_theme)
-                        SecuritySetting.CURRENCY -> context.getString(R.string.security_setting_currency)
-                        SecuritySetting.DYNAMIC_COLOR -> context.getString(R.string.security_setting_dynamic_color)
-                        SecuritySetting.LANGUAGE -> context.getString(R.string.security_setting_language)
-                        SecuritySetting.BIOMETRIC_LOCK -> context.getString(R.string.security_setting_biometric)
-                        SecuritySetting.AUTO_LOCK_DELAY -> context.getString(R.string.security_setting_auto_lock)
+                        SecuritySetting.THEME -> resources.getString(R.string.security_setting_theme)
+                        SecuritySetting.CURRENCY -> resources.getString(R.string.security_setting_currency)
+                        SecuritySetting.DYNAMIC_COLOR -> resources.getString(R.string.security_setting_dynamic_color)
+                        SecuritySetting.LANGUAGE -> resources.getString(R.string.security_setting_language)
+                        SecuritySetting.BIOMETRIC_LOCK -> resources.getString(R.string.security_setting_biometric)
+                        SecuritySetting.AUTO_LOCK_DELAY -> resources.getString(R.string.security_setting_auto_lock)
                     }
-                    snackbarHostState.showSnackbar(context.getString(R.string.security_setting_save_failed, settingLabel))
+                    snackbarHostState.showSnackbar(resources.getString(R.string.security_setting_save_failed, settingLabel))
                 }
                 is SecurityEffect.LaunchCreateDocument -> {
                     createDocumentLauncher.launch(effect)
@@ -241,7 +243,7 @@ fun SecurityScreen(
             if (!requestPinWalletWidget(context)) {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
-                        context.getString(R.string.security_widget_pin_unsupported),
+                        resources.getString(R.string.security_widget_pin_unsupported),
                     )
                 }
             }
@@ -252,50 +254,52 @@ fun SecurityScreen(
         modifier = modifier,
     )
 
-    uiState.activePinDialog?.let { mode ->
-        PinSetupSheet(
-            mode = mode,
-            externalError = uiState.pinDialogError,
-            isProcessing = uiState.isProcessingPin,
-            onDismiss = { viewModel.onIntent(SecurityIntent.DismissPinDialog) },
-            onSubmitCreate = { newPin -> viewModel.onIntent(SecurityIntent.SubmitCreatePin(newPin)) },
-            onSubmitChange = { oldPin, newPin ->
-                viewModel.onIntent(SecurityIntent.SubmitChangePin(oldPin, newPin))
-            },
-            onSubmitDisable = { currentPin ->
-                viewModel.onIntent(SecurityIntent.SubmitDisablePin(currentPin))
-            },
-        )
-    }
+    if (!isAppLocked) {
+        uiState.activePinDialog?.let { mode ->
+            PinSetupSheet(
+                mode = mode,
+                externalError = uiState.pinDialogError,
+                isProcessing = uiState.isProcessingPin,
+                onDismiss = { viewModel.onIntent(SecurityIntent.DismissPinDialog) },
+                onSubmitCreate = { newPin -> viewModel.onIntent(SecurityIntent.SubmitCreatePin(newPin)) },
+                onSubmitChange = { oldPin, newPin ->
+                    viewModel.onIntent(SecurityIntent.SubmitChangePin(oldPin, newPin))
+                },
+                onSubmitDisable = { currentPin ->
+                    viewModel.onIntent(SecurityIntent.SubmitDisablePin(currentPin))
+                },
+            )
+        }
 
-    when (val backupDialog = uiState.activeBackupDialog) {
-        BackupDialogState.CreatePassphrase -> {
-            BackupCreateSheet(
-                isBusy = uiState.isBackupBusy,
-                externalError = uiState.backupDialogError,
-                onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
-                onSaveToDevice = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.RequestSaveBackup(passphrase))
-                },
-                onShareFile = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.RequestShareBackup(passphrase))
-                },
-            )
+        when (val backupDialog = uiState.activeBackupDialog) {
+            BackupDialogState.CreatePassphrase -> {
+                BackupCreateSheet(
+                    isBusy = uiState.isBackupBusy,
+                    externalError = uiState.backupDialogError,
+                    onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
+                    onSaveToDevice = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.RequestSaveBackup(passphrase))
+                    },
+                    onShareFile = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.RequestShareBackup(passphrase))
+                    },
+                )
+            }
+            is BackupDialogState.RestoreFlow -> {
+                BackupRestoreSheet(
+                    fileName = backupDialog.fileName,
+                    preview = backupDialog.preview,
+                    isBusy = uiState.isBackupBusy,
+                    externalError = uiState.backupDialogError,
+                    onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
+                    onInspectWithPassphrase = { passphrase ->
+                        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase(passphrase))
+                    },
+                    onConfirmRestore = { viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup) },
+                )
+            }
+            null -> Unit
         }
-        is BackupDialogState.RestoreFlow -> {
-            BackupRestoreSheet(
-                fileName = backupDialog.fileName,
-                preview = backupDialog.preview,
-                isBusy = uiState.isBackupBusy,
-                externalError = uiState.backupDialogError,
-                onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
-                onInspectWithPassphrase = { passphrase ->
-                    viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase(passphrase))
-                },
-                onConfirmRestore = { viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup) },
-            )
-        }
-        null -> Unit
     }
 }
 

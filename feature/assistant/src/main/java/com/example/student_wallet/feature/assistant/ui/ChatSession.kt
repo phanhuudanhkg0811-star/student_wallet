@@ -1,38 +1,29 @@
 package com.example.student_wallet.feature.assistant.ui
 
-import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
-import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.AppDestination
 import com.example.student_wallet.feature.assistant.AppPlace
 import com.example.student_wallet.feature.assistant.DailySafe
-import com.example.student_wallet.feature.assistant.data.rules.FoldedText
-import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
-import com.example.student_wallet.feature.assistant.domain.AssistantIntent
+import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
+import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
+import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import com.example.student_wallet.feature.assistant.domain.CloudNeed
 import com.example.student_wallet.feature.assistant.domain.ConversationContext
-import com.example.student_wallet.feature.assistant.domain.DialogueControl
 import com.example.student_wallet.feature.assistant.domain.Hold
 import com.example.student_wallet.feature.assistant.domain.IntentSource
 import com.example.student_wallet.feature.assistant.domain.RouteResult
-import com.example.student_wallet.feature.assistant.domain.Slot
 import com.example.student_wallet.feature.assistant.domain.Topic
-import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
-import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
-import com.example.student_wallet.feature.assistant.domain.answer.NextSteps
-import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
-import com.example.student_wallet.feature.assistant.domain.label
 import java.time.ZoneId
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -48,6 +39,7 @@ internal class ChatSession(
     val zoneId: ZoneId,
     /** Without it no question can go on about the ledger. */
     private val hasInsights: Boolean,
+    val computeDispatcher: kotlinx.coroutines.CoroutineDispatcher,
 ) {
     var places: Set<AppPlace> = emptySet()
 
@@ -152,40 +144,9 @@ internal class ChatSession(
         val messageId = nextId()
         val draft = answer.cards.firstOrNull()
         val priceHint = if (draft is AnswerCard.DraftTransaction || draft is AnswerCard.Batch) {
-            val raw = state.value.messages.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
-            val input = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
-            VietnameseAmountParser.findAllAmounts(input).mapNotNull { amount ->
-                val phrase = input.substring(amount.start, amount.endExclusive)
-                if (Regex("""\b(?:lop|lit|xi|xich|cu|chai|canh)\b""").containsMatchIn(FoldedText.fold(phrase))) {
-                    "$phrase = ${MoneyFormatter.format(amount.amount)}"
-                } else null
-            }.distinct().take(3).joinToString(" · ")
+            extractPriceSlangHint(state.value.messages.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty())
         } else ""
-        val suggestions = when {
-            answer.next.isNotEmpty() -> answer.next
-            draft is AnswerCard.Batch -> listOf("Bỏ món cuối", "Hủy nháp", "Chi tiêu tháng này")
-            draft is AnswerCard.DraftTransaction -> listOf("Hủy nháp", "Chi tiêu tháng này")
-            conversation.holds[conversation.draftMessageId] != null -> listOf(DialogueControl.KEEP_CHIP, "Hủy nháp") + if (conversation.awaiting == Slot.ROW) pendingRows().indices.take(4).map { "Dòng ${it + 1}" } else emptyList()
-            conversation.awaiting == Slot.ROW -> pendingRows().indices.take(4).map { "Dòng ${it + 1}" } + "Hủy nháp"
-            conversation.awaiting == Slot.CATEGORY -> latestCategories().filter { it.type == TransactionType.EXPENSE }.take(4).map { it.name }
-            conversation.topic == Topic.DRAFT -> listOf("Hoàn tác").filter { conversation.canUndo } + listOf("Hủy nháp", "Chi tiêu tháng này")
-            conversation.planning || conversation.topic == Topic.ENTRY -> listOf("Hủy")
-            conversation.cancelled.isNotEmpty() && conversation.topic == Topic.NONE -> listOf(DialogueControl.REDRAFT_CHIP, "Chi tiêu tháng này")
-            conversation.scenario != null -> requireNotNull(conversation.scenario).period.let { period ->
-                listOfNotNull(NextSteps.neighbour(period)?.let { "Còn ${it.label()}?" }, "Chi tiêu ${period.label()}")
-            }
-            conversation.goal != null -> when (conversation.awaiting) {
-                Slot.PRICE -> listOf("Hủy")
-                Slot.SAVED -> listOf("Chưa có gì", "Dừng mục tiêu")
-                Slot.MONTHS -> listOf("3 tháng", "6 tháng", "12 tháng")
-                else -> listOfNotNull(conversation.goal?.months?.let { "Nếu ${it + 2} tháng?" }, "Dừng mục tiêu", "Lập kế hoạch tháng tới")
-            }
-            draft is AnswerCard.Plan -> listOf("Dự báo cuối tháng", "Khoản chi định kỳ")
-            // A question, a refusal or an error did not answer anything, so no figure is there to follow up on.
-            answer.status == ReplyStatus.ANSWERED || answer.status == ReplyStatus.NO_DATA ->
-                NextSteps.after(conversation.lastQuery, answer, conversation.comparing) ?: AssistantDefaults.SUGGESTIONS
-            else -> AssistantDefaults.SUGGESTIONS
-        }
+        val suggestions = computeAssistantSuggestions(answer, draft, conversation, pendingRows(), latestCategories())
         state.update {
             it.copy(
                 isThinking = false,
@@ -198,7 +159,7 @@ internal class ChatSession(
                     status = answer.status,
                     trace = "${reasoning} / ${if (result.cloudUsed) CloudNeed.CLOUD_CANDIDATE else CloudNeed.of(answer.status, wantsOpinion)}",
                     source = result.source,
-                    routingDetail = detail ?: routingDetail(result),
+                    routingDetail = detail ?: describeRoutingDetail(result),
                     timestampEpochMillis = clock(),
                     parts = answer.parts,
                     question = question.takeIf { mayAskAgain(answer) },
@@ -206,7 +167,7 @@ internal class ChatSession(
             )
         }
         question = null
-        named(answer)?.let { conversation = conversation.copy(referent = it) }
+        extractReferentCategory(conversation, answer)?.let { conversation = conversation.copy(referent = it) }
         // Only now does the card exist that the memory points to.
         remember(if (draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction && draft.draft.id == 0L) conversation.copy(draftMessageId = messageId, draftFocus = true, holds = conversation.holds + listOfNotNull(carriedHold?.let { messageId to it })) else conversation)
         carriedHold = null
@@ -215,15 +176,6 @@ internal class ChatSession(
     /** This was a question about the ledger, answered without Gemini seeing any figure, and nothing is open that a second reply would get in the way of. */
     private fun mayAskAgain(answer: AssistantAnswer): Boolean = hasInsights && answer.status in setOf(ReplyStatus.ANSWERED, ReplyStatus.ASKED, ReplyStatus.NO_DATA, ReplyStatus.NOT_UNDERSTOOD) && conversation.topic in setOf(Topic.NONE, Topic.LEDGER, Topic.SCENARIO) &&
         answer.cards.none { it is AnswerCard.DraftTransaction || it is AnswerCard.Batch || it is AnswerCard.Plan }
-
-    /** The one category an answer points out, which "nhóm đó" can mean next. A tie points out none. */
-    private fun named(answer: AssistantAnswer): String? = when (conversation.lastQuery) {
-        is AssistantIntent.TopCategories, AssistantIntent.ForecastTop -> answer.cards.filterIsInstance<AnswerCard.CategoryBreakdown>().firstOrNull()?.items
-            ?.takeIf { items -> items.isNotEmpty() && items.count { it.amount == items[0].amount } == 1 }?.first()?.name
-        is AssistantIntent.TopTransactions -> answer.cards.filterIsInstance<AnswerCard.TransactionList>().firstOrNull()?.items?.singleOrNull()?.categoryName
-        is AssistantIntent.SpendingQuery -> answer.cards.filterIsInstance<AnswerCard.Analysis>().firstOrNull()?.takeIf { conversation.comparing && conversation.category == null && answer.facts.any { it.id == "top_change" } }?.rows?.firstOrNull()?.label
-        else -> null
-    }
 
     fun latestCategories(): List<Category> = categoriesState.value.orEmpty()
 

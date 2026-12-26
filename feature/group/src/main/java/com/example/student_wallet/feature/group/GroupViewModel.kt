@@ -7,7 +7,6 @@ import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.DebtSettlement
 import com.example.student_wallet.core.domain.model.DebtSettlementDraft
-import com.example.student_wallet.core.domain.model.ExpenseGroup
 import com.example.student_wallet.core.domain.model.GroupActivityEvent
 import com.example.student_wallet.core.domain.model.GroupActivityType
 import com.example.student_wallet.core.domain.model.GroupDeleteResult
@@ -25,7 +24,6 @@ import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.ExpenseSplitCalculator
 import com.example.student_wallet.feature.group.domain.GroupSettlementReportBuilder
-import com.example.student_wallet.feature.group.domain.GroupBalanceSummaryCalculator
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.MinCashFlowOptimizer
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
@@ -41,6 +39,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,16 +71,8 @@ class GroupViewModel(
 
     private fun observeGroupFlows() {
         observeJob?.cancel()
-        val groupSnapshotsFlow = groupRepository.observeGroups().flatMapLatest { groups ->
-            if (groups.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                combine(groups.map { g -> groupRepository.observeGroupDetail(g.id) }) { snapshots ->
-                    groups.mapIndexed { index, group ->
-                        summarizeGroup(group, snapshots.getOrNull(index))
-                    }
-                }
-            }
+        val groupSnapshotsFlow = groupRepository.observeGroupHubSnapshots().map { snapshots ->
+            snapshots.map { snapshot -> summarizeGroupSnapshot(snapshot.group, snapshot) }
         }
 
         val selectedDetailFlow = selectedGroupId.flatMapLatest { id ->
@@ -116,7 +107,7 @@ class GroupViewModel(
                     bundle.hubSummaries.forEach { groupSummaryCache[it.group.id] = it }
 
                     _uiState.update { current ->
-                        runCatching { applyDataBundle(current, bundle) }
+                        runCatching { applyGroupDataBundle(current, bundle) }
                             .getOrElse { error ->
                                 current.copy(
                                     isLoading = false,
@@ -126,96 +117,6 @@ class GroupViewModel(
                     }
                 }
         }
-    }
-
-    private fun applyDataBundle(
-        current: GroupUiState,
-        bundle: GroupDataBundle,
-    ): GroupUiState {
-        val activeSummaries = bundle.hubSummaries.filter { !it.group.isArchived }
-        val totalActiveSpend = activeSummaries.sumOf { it.totalSpend }
-        val unsettledCount = activeSummaries.count { it.remainingUnsettledDebt > 0L }
-        val totalUserReceivable = activeSummaries
-            .filter { it.currentUserNetBalance > 0L }
-            .sumOf { it.currentUserNetBalance }
-        val totalUserPayable = activeSummaries
-            .filter { it.currentUserNetBalance < 0L }
-            .sumOf { -it.currentUserNetBalance }
-
-        val snapshot = bundle.detailSnapshot
-        if (snapshot == null) {
-            return current.copy(
-                isLoading = false,
-                loadError = null,
-                currency = bundle.currency,
-                hubGroups = bundle.hubSummaries,
-                totalActiveSpend = totalActiveSpend,
-                unsettledGroupCount = unsettledCount,
-                totalUserReceivable = totalUserReceivable,
-                totalUserPayable = totalUserPayable,
-                allMembers = bundle.allMembers,
-                selectedGroup = null,
-                selectedGroupId = if (current.selectedGroupId != null && current.hubGroups.any { it.group.id == current.selectedGroupId }) {
-                    current.selectedGroupId
-                } else {
-                    null
-                },
-                activeExpenses = emptyList(),
-                allExpenses = emptyList(),
-                revertedSettlementIds = emptySet(),
-                memberBalances = emptyList(),
-                optimizedTransfers = emptyList(),
-                rawDebtPairCount = 0,
-                totalGroupSpend = 0L,
-                totalSettledAmount = 0L,
-                remainingUnsettledDebt = 0L,
-                settlementCompletionRatio = 1f,
-                timelineTypeCounts = emptyMap(),
-                filteredTimelineEvents = emptyList(),
-            )
-        }
-
-        val summary = GroupBalanceSummaryCalculator.calculate(snapshot)
-        val balances = summary.memberBalances
-        val transfers = MinCashFlowOptimizer.optimizeTransfers(balances)
-        val activeExpenses = snapshot.expenses.filter { !it.isReverted }
-        val revertedSettlementIds = snapshot.settlements.filter { it.isReverted }.map { it.id }.toSet()
-
-        val timelineTypeCounts = computeTimelineTypeCounts(
-            events = snapshot.activityEvents,
-            memberId = current.timelineMemberFilterId,
-        )
-        val filteredTimeline = filterEvents(
-            events = snapshot.activityEvents,
-            memberId = current.timelineMemberFilterId,
-            typeFilter = current.timelineTypeFilter,
-        )
-
-        return current.copy(
-            isLoading = false,
-            loadError = null,
-            currency = bundle.currency,
-            hubGroups = bundle.hubSummaries,
-            totalActiveSpend = totalActiveSpend,
-            unsettledGroupCount = unsettledCount,
-            totalUserReceivable = totalUserReceivable,
-            totalUserPayable = totalUserPayable,
-            allMembers = bundle.allMembers,
-            selectedGroupId = snapshot.group.id,
-            selectedGroup = snapshot.group,
-            activeExpenses = activeExpenses,
-            allExpenses = snapshot.expenses,
-            revertedSettlementIds = revertedSettlementIds,
-            memberBalances = balances,
-            optimizedTransfers = transfers,
-            rawDebtPairCount = summary.rawDebtPairCount,
-            totalGroupSpend = summary.activeSpend,
-            totalSettledAmount = summary.totalSettledAmount,
-            remainingUnsettledDebt = summary.remainingUnsettledDebt,
-            settlementCompletionRatio = summary.completionRatio,
-            timelineTypeCounts = timelineTypeCounts,
-            filteredTimelineEvents = filteredTimeline,
-        )
     }
 
     fun onIntent(intent: GroupIntent) {
@@ -419,7 +320,7 @@ class GroupViewModel(
                     current.copy(
                         timelineMemberFilterId = intent.memberId,
                         timelineTypeCounts = computeTimelineTypeCounts(events, intent.memberId),
-                        filteredTimelineEvents = filterEvents(events, intent.memberId, current.timelineTypeFilter),
+                        filteredTimelineEvents = filterTimelineEvents(events, intent.memberId, current.timelineTypeFilter),
                     )
                 }
             }
@@ -428,7 +329,7 @@ class GroupViewModel(
                     val events = latestSnapshot?.activityEvents.orEmpty()
                     current.copy(
                         timelineTypeFilter = intent.filter,
-                        filteredTimelineEvents = filterEvents(events, current.timelineMemberFilterId, intent.filter),
+                        filteredTimelineEvents = filterTimelineEvents(events, current.timelineMemberFilterId, intent.filter),
                     )
                 }
             }
@@ -989,7 +890,7 @@ class GroupViewModel(
             newItemAssigneeIds = participantIds,
         )
         _uiState.update {
-            it.copy(expenseComposer = draft.copy(validation = evaluateComposerSplit(draft)))
+            it.copy(expenseComposer = draft.copy(validation = evaluateComposerSplit(it.selectedGroup, it.currency, draft)))
         }
     }
 
@@ -1110,7 +1011,7 @@ class GroupViewModel(
             updateComposer { copy(hasInteracted = true, submitError = "Số tiền phải từ $minLabel đến $maxLabel", errorTrigger = errorTrigger + 1) }
             return
         }
-        val validation = evaluateComposerSplit(composer)
+        val validation = evaluateComposerSplit(_uiState.value.selectedGroup, _uiState.value.currency, composer)
         if (validation !is SplitCalculationResult.Valid) {
             val reason = (validation as SplitCalculationResult.Invalid).reason
             updateComposer { copy(hasInteracted = true, validation = validation, submitError = reason, errorTrigger = errorTrigger + 1) }
@@ -1148,58 +1049,6 @@ class GroupViewModel(
                     )
                 }
             }
-        }
-    }
-
-    private fun activeComposerMemberIds(composer: ExpenseComposerState): List<Long> {
-        val activeIds = _uiState.value.selectedGroup?.members
-            ?.filter { it.status == GroupMemberStatus.ACTIVE }
-            ?.map { it.member.id }
-            .orEmpty()
-        return if (activeIds.isNotEmpty()) activeIds else composer.participantIds
-    }
-
-    private fun evaluateComposerSplit(composer: ExpenseComposerState): SplitCalculationResult {
-        val total = composer.amountInput.toLongOrNull() ?: 0L
-        val currency = _uiState.value.currency
-        return when (composer.splitMode) {
-            SplitMode.EQUAL -> ExpenseSplitCalculator.calculateEqual(
-                totalAmount = total,
-                payerMemberId = composer.payerMemberId,
-                participantIds = composer.participantIds,
-                currency = currency,
-            )
-            SplitMode.PERCENTAGE -> {
-                val memberIds = activeComposerMemberIds(composer)
-                val bpsEntries = memberIds.map { id ->
-                    val raw = composer.percentageInputs[id].orEmpty().replace(',', '.').toDoubleOrNull() ?: 0.0
-                    id to (raw * 100.0).roundToInt()
-                }
-                ExpenseSplitCalculator.calculatePercentage(
-                    totalAmount = total,
-                    payerMemberId = composer.payerMemberId,
-                    percentageBpsByMember = bpsEntries,
-                    currency = currency,
-                )
-            }
-            SplitMode.FIXED -> {
-                val memberIds = activeComposerMemberIds(composer)
-                val fixedEntries = memberIds.map { id ->
-                    id to (composer.fixedInputs[id]?.toLongOrNull() ?: 0L)
-                }
-                ExpenseSplitCalculator.calculateFixed(
-                    totalAmount = total,
-                    fixedAmountsByMember = fixedEntries,
-                    currency = currency,
-                )
-            }
-            SplitMode.BY_ITEM -> ExpenseSplitCalculator.calculateByItem(
-                totalAmount = total,
-                payerMemberId = composer.payerMemberId,
-                items = composer.lineItems,
-                participantOrder = activeComposerMemberIds(composer),
-                currency = currency,
-            )
         }
     }
 
@@ -1454,55 +1303,6 @@ class GroupViewModel(
         }
     }
 
-    private fun summarizeGroup(
-        group: ExpenseGroup,
-        snapshot: GroupDetailSnapshot?,
-    ): GroupHubSummary {
-        if (snapshot == null) {
-            return GroupHubSummary(
-                group = group,
-                activeExpenseCount = 0,
-                totalSpend = 0L,
-                remainingUnsettledDebt = 0L,
-                settledRatio = 1f,
-            )
-        }
-        val summary = GroupBalanceSummaryCalculator.calculate(snapshot)
-        return GroupHubSummary(
-            group = snapshot.group,
-            activeExpenseCount = summary.activeExpenseCount,
-            totalSpend = summary.activeSpend,
-            remainingUnsettledDebt = summary.remainingUnsettledDebt,
-            settledRatio = summary.completionRatio,
-            currentUserNetBalance = summary.currentUserNetBalance,
-        )
-    }
-
-    private fun computeTimelineTypeCounts(
-        events: List<GroupActivityEvent>,
-        memberId: Long?,
-    ): Map<TimelineTypeFilter, Int> {
-        val memberScoped = events.filter { event ->
-            memberId == null ||
-                event.actorMemberId == memberId ||
-                memberId in event.involvedMemberIds
-        }
-        return TimelineTypeFilter.entries.associateWith { filter ->
-            memberScoped.count { it.eventType.matchesFilter(filter) }
-        }
-    }
-
-    private fun filterEvents(
-        events: List<GroupActivityEvent>,
-        memberId: Long?,
-        typeFilter: TimelineTypeFilter,
-    ): List<GroupActivityEvent> = events.filter { event ->
-        val matchesMember = memberId == null ||
-            event.actorMemberId == memberId ||
-            memberId in event.involvedMemberIds
-        matchesMember && event.eventType.matchesFilter(typeFilter)
-    }
-
     private inline fun updateForm(transform: GroupFormState.() -> GroupFormState) {
         _uiState.update { state ->
             val current = state.groupForm ?: return@update state
@@ -1520,17 +1320,12 @@ class GroupViewModel(
     private inline fun updateComposerAndValidate(transform: ExpenseComposerState.() -> ExpenseComposerState) {
         _uiState.update { state ->
             val updated = (state.expenseComposer ?: return@update state).transform()
-            state.copy(expenseComposer = updated.copy(validation = evaluateComposerSplit(updated)))
+            state.copy(expenseComposer = updated.copy(validation = evaluateComposerSplit(state.selectedGroup, state.currency, updated)))
         }
     }
 
     private fun emitEffect(effect: GroupEffect) {
         viewModelScope.launch { _effects.send(effect) }
-    }
-
-    private fun formatPctInput(pct: Double): String {
-        val rounded = (pct * 100.0).roundToInt() / 100.0
-        return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
     }
 
     companion object {
@@ -1549,10 +1344,3 @@ class GroupViewModel(
         )
     }
 }
-
-private data class GroupDataBundle(
-    val hubSummaries: List<GroupHubSummary>,
-    val allMembers: List<GroupMember>,
-    val detailSnapshot: GroupDetailSnapshot?,
-    val currency: com.example.student_wallet.core.domain.model.CurrencyOption,
-)

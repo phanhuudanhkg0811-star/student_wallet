@@ -275,7 +275,7 @@
     <string name="security_account_close">Fermer</string>
     <string name="security_account_hero_label">Compte lié (Optionnel)</string>
     <string name="security_account_hero_title">Connexion &amp; Profil personnel</string>
-    <string name="security_account_hero_desc">Connectez-vous pour créer votre profil étudiant, enregistrer votre compte VietQR et gérer vos groupes liés. Votre portefeuille reste 100 % hors ligne.</string>
+    <string name="security_account_hero_desc">Connectez-vous pour créer votre profil étudiant, enregistrer votre compte VietQR et gérer vos groupes liés. Votre portefeuille reste 100 %% hors ligne.</string>
     <string name="security_account_google_btn">Continuer avec Google (OpenID)</string>
     <string name="security_account_google_ready_hint">Connexion en un geste via Google (OpenID Connect).</string>
     <string name="security_account_google_setup_hint">Touchez pour vérifier la configuration Google OpenID du serveur.</string>

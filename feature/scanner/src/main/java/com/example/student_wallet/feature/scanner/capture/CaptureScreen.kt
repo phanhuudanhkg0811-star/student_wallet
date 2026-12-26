@@ -236,7 +236,10 @@ private fun FlashEffects(
         }
     }
     LaunchedEffect(controller, state.torchOn, state.hasFlashUnit) {
-        if (state.hasFlashUnit) controller.enableTorch(state.torchOn)
+        if (state.hasFlashUnit) runCatching { controller.enableTorch(state.torchOn) }
+    }
+    DisposableEffect(controller) {
+        onDispose { runCatching { controller.enableTorch(false) } }
     }
 }
 

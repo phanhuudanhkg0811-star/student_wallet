@@ -18,12 +18,18 @@ data class WalletDay(val date: LocalDate, val zone: ZoneId)
 
 data class MonthlyBudget(val day: WalletDay, val limit: Long?)
 
+internal fun millisUntilNextMidnight(now: Instant, zone: ZoneId): Long {
+    val nextMidnight = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+    return (nextMidnight.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(1_000L)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 fun BudgetRepository.observeCurrentMonthlyBudget() = flow {
     while (true) {
+        val now = Instant.now()
         val zone = ZoneId.systemDefault()
-        emit(WalletDay(LocalDate.now(zone), zone))
-        delay(60_000)
+        emit(WalletDay(now.atZone(zone).toLocalDate(), zone))
+        delay(minOf(millisUntilNextMidnight(now, zone), 60 * 60_000L))
     }
 }.distinctUntilChanged().flatMapLatest { day ->
     observeMonthlyTotalLimit(YearMonth.from(day.date)).map { MonthlyBudget(day, it) }

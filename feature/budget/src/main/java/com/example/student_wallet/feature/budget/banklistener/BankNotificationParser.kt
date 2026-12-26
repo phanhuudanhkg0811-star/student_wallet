@@ -21,7 +21,7 @@ object BankNotificationParser {
         val signed = matches.filter { it.groupValues[1].isNotEmpty() }
         val candidate = if (signed.size == 1) signed.single() else if (matches.size == 1) matches.single() else return null
         val rawAmount = candidate.groupValues[2]
-        if (!Regex("(?:\\d+|\\d{1,3}(?:[.,]\\d{3})+)").matches(rawAmount)) return null
+        if (!Regex("(?:\\d+|\\d{1,3}(?:,\\d{3})+|\\d{1,3}(?:\\.\\d{3})+)").matches(rawAmount)) return null
         val amount = rawAmount.filter(Char::isDigit).toLongOrNull() ?: return null
         if (amount !in 1..BudgetEngine.MAX_AMOUNT) return null
         val debit = Regex("\\b(giam|ghi no|thanh toan)\\b").containsMatchIn(normalized)
@@ -34,7 +34,7 @@ object BankNotificationParser {
             sign.isEmpty() && credit && !debit -> BankDirection.INCOME
             else -> return null
         }
-        val note = text.substringAfter(Regex("(?:noi dung|nội dung|ND)\\s*:", RegexOption.IGNORE_CASE).find(text)?.value ?: "\u0000", "").trim().take(500)
+        val note = text.substringAfter(Regex("(?:noi dung|nội dung|ND)\\s*:", RegexOption.IGNORE_CASE).find(text)?.value ?: "\u0000", "").trim().takeSafeChars(500)
         val hash = MessageDigest.getInstance("SHA-256").digest("$packageName|$notificationKey|${text.trim()}".toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         // Keep just the reference for QR credits, including banks without an ND: label.
@@ -46,4 +46,18 @@ object BankNotificationParser {
             else "$expenseReference $safeNote".trim()
         return BankDraft(amount, direction, reference ?: expenseNote, hash)
     }
+
+    internal fun combineNotificationText(title: CharSequence?, body: CharSequence?): String? {
+        val cleanTitle = title?.toString()?.trim().orEmpty()
+        val cleanBody = body?.toString()?.trim().orEmpty()
+        if (cleanBody.isEmpty()) return cleanTitle.takeIf { it.isNotEmpty() }
+        if (cleanTitle.isEmpty() || cleanBody.contains(cleanTitle, ignoreCase = true)) return cleanBody
+        return "$cleanTitle. $cleanBody"
+    }
+}
+
+internal fun String.takeSafeChars(maxChars: Int): String {
+    if (length <= maxChars) return this
+    val end = if (maxChars > 0 && Character.isHighSurrogate(this[maxChars - 1])) maxChars - 1 else maxChars
+    return substring(0, end)
 }

@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import type { ServerConfig } from "./config.js";
 import type { WalletDb } from "./db.js";
 
@@ -9,7 +9,7 @@ export interface EmailDispatchResult {
 }
 
 export class EmailService {
-  private readonly transporter: nodemailer.Transporter | null;
+  private readonly transporter: Transporter | null;
 
   constructor(
     private readonly config: ServerConfig,
@@ -71,7 +71,7 @@ export class EmailService {
       return {
         status: "FAILED",
         recipient,
-        detail: `Không gửi được email: ${msg}`,
+        detail: "Không gửi được email thông báo vào lúc này. Vui lòng thử lại sau.",
       };
     }
   }
