@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStoreOwner
@@ -317,6 +318,7 @@ internal fun ChatPane(
                         onOpenDraft = { draft -> onIntent(AssistantUiIntent.OpenDraft(message.id, draft)) },
                         onStartExpense = { onIntent(AssistantUiIntent.StartExpense(categoryName = it)) },
                         onReport = { onIntent(AssistantUiIntent.ReportMessage(message.id)) },
+                        geminiLeft = state.cloudCallsLeft?.takeIf { message.id == latest?.id && message.question != null && state.cloudStatus != CloudStatus.NOT_CONFIGURED && !state.isThinking },
                         draftActionModifier = if (pendingDraft && message.id == latest.id) Modifier.bringIntoViewRequester(draftAction) else Modifier,
                     )
                 }
@@ -361,6 +363,13 @@ internal fun ChatPane(
                 controls.send()
             },
             onMic = controls.openVoice,
+        )
+        if (conversation.isNotEmpty()) Text(
+            stringResource(R.string.assistant_may_be_wrong),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
     ChatOverlays(viewModel, state, controls.motionEnabled)

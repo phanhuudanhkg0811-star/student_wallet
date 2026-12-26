@@ -23,10 +23,10 @@ import org.koin.compose.koinInject
 
 /** Leads the assistant to the other features. It only opens their screens; what happens there is up to the user. */
 @Composable
-internal fun rememberAssistantHost(navController: NavHostController, openBudget: () -> Unit): AssistantHost {
+internal fun rememberAssistantHost(navController: NavHostController, openTab: (AppPlace) -> Unit): AssistantHost {
     val budgets: BudgetRepository = koinInject()
     val transactions: TransactionRepository = koinInject()
-    val latestOpenBudget by rememberUpdatedState(openBudget)
+    val latestOpenTab by rememberUpdatedState(openTab)
     return remember(navController, budgets, transactions) {
         AssistantHost(
             places = AppPlace.entries.toSet(),
@@ -37,9 +37,9 @@ internal fun rememberAssistantHost(navController: NavHostController, openBudget:
                     AppPlace.QR_SCAN -> ScannerRoutes.QR
                     AppPlace.RECEIPT_LIBRARY -> ScannerRoutes.LIBRARY
                     AppPlace.PAYMENT_REQUEST -> ScannerRoutes.debtRequest(destination.amount, destination.note)
-                    AppPlace.BUDGET -> null
+                    AppPlace.BUDGET, AppPlace.GROUP, AppPlace.TRANSACTIONS -> null
                 }
-                if (route == null) latestOpenBudget() else navController.navigate(route) { launchSingleTop = true }
+                if (route == null) latestOpenTab(destination.place) else navController.navigate(route) { launchSingleTop = true }
             },
             dailySafe = { dailySafe(budgets, transactions) },
         )

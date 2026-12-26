@@ -152,7 +152,7 @@ class AssistantEvalTest {
 
     /** What the conversation remembers, so a wrong turn can be traced to the state it started from. */
     private fun state(vm: AssistantViewModel): JSONObject {
-        val c = AssistantViewModel::class.java.getDeclaredField("conversation").apply { isAccessible = true }.get(vm) as ConversationContext
+        val c = vm.session.conversation
         val memory = JSONObject()
         for (field in c.javaClass.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }) {
             val value = field.apply { isAccessible = true }.get(c)
@@ -178,8 +178,7 @@ class AssistantEvalTest {
             insights = FinancialInsightEngine(repo, Budgets(fixture == "BUDGET", hit), Goals(hit)) { _, _ -> hit() })
         val job = CoroutineScope(Dispatchers.Main).launch { vm.uiState.collect {} }
         // The combined uiState lags behind a send, so completion is read from the state that send() updates directly.
-        @Suppress("UNCHECKED_CAST")
-        val live = AssistantViewModel::class.java.getDeclaredField("localState").apply { isAccessible = true }.get(vm) as StateFlow<AssistantUiState>
+        val live = vm.session.state
         suspend fun settle() {
             withTimeout(5_000) { live.first { !it.isThinking && it.busyMessage == null && it.draft?.isSaving != true } }
             vm.uiState.first { it.messages == live.value.messages && !it.isThinking && it.draft == live.value.draft }
@@ -223,7 +222,7 @@ class AssistantEvalTest {
         if (!text.startsWith("@")) times += "$id\t${(System.nanoTime() - started) / 1_000}"
         val s = vm.uiState.value
         for (m in s.messages) m.cards.firstOrNull()?.let { if (it is AnswerCard.Batch || it is AnswerCard.DraftTransaction && it.draft.id == 0L) offered[m.id] = it }
-        val ctx = AssistantViewModel::class.java.getDeclaredField("conversation").apply { isAccessible = true }.get(vm) as ConversationContext
+        val ctx = vm.session.conversation
         val reply = s.messages.filter { it.id !in seen && it.role == ChatRole.ASSISTANT }
         JSONObject().put("id", id).put("fixture", fixture).put("u", text).put("pre", preText)
             .put("text", reply.joinToString("\n") { it.text }).put("cards", JSONArray(reply.flatMap { it.cards }.map(::json)))

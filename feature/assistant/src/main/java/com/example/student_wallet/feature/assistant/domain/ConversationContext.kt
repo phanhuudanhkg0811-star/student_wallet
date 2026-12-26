@@ -120,7 +120,7 @@ internal data class ConversationContext(
         is Turn.Query -> after(turn.intent)
         is Turn.Analysis -> when (turn.kind) {
             AnalysisKind.INSIGHTS -> left().copy(lastQuery = SpendingQuery(turn.period, categoryName = turn.category), comparing = true)
-            AnalysisKind.CASH_FLOW, AnalysisKind.ALLOWANCE -> left().copy(analysis = turn)
+            AnalysisKind.CASH_FLOW, AnalysisKind.ALLOWANCE -> left().copy(analysis = turn.copy(assumedPeriod = false))
             else -> left()
         }
         is Turn.Scenario -> left().copy(lastQuery = SpendingQuery(turn.period, categoryName = turn.slices.singleOrNull()?.category), comparing = turn.compare, scenario = turn)
@@ -160,6 +160,9 @@ internal data class ConversationContext(
         is Unknown, Help -> this
         is ComparePeriods -> left().copy(lastQuery = SpendingQuery(intent.current, intent.type, intent.categoryName), comparing = true)
         is TopChange -> left().copy(lastQuery = SpendingQuery(intent.current), comparing = true)
+        // The reply named the period it used, so what follows is about that period and does not say so again.
+        is SpendingQuery -> left().copy(lastQuery = intent.copy(assumedPeriod = false))
+        is CountTransactions -> left().copy(lastQuery = intent.copy(assumedPeriod = false))
         else -> left().copy(lastQuery = intent)
     }
 

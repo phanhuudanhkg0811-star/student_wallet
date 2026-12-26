@@ -1,7 +1,7 @@
 package com.example.student_wallet.feature.assistant
 
 /** Screens of the app the assistant can lead to. It never does there what the user has to do. */
-enum class AppPlace { SCANNER, RECEIPT_CAPTURE, QR_SCAN, RECEIPT_LIBRARY, PAYMENT_REQUEST, BUDGET }
+enum class AppPlace { SCANNER, RECEIPT_CAPTURE, QR_SCAN, RECEIPT_LIBRARY, PAYMENT_REQUEST, BUDGET, GROUP, TRANSACTIONS }
 
 /** [amount] and [note] are what the user said, to be filled in on [AppPlace.PAYMENT_REQUEST]. Nothing is created by opening it. */
 data class AppDestination(val place: AppPlace, val amount: Long? = null, val note: String? = null)

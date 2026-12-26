@@ -148,7 +148,7 @@ class AssistantViewModelTest {
         job.cancel()
     }
 
-    private fun AssistantViewModel.memory() = AssistantViewModel::class.java.getDeclaredField("conversation").apply { isAccessible = true }.get(this) as com.example.student_wallet.feature.assistant.domain.ConversationContext
+    private fun AssistantViewModel.memory() = session.conversation
     private fun AssistantViewModel.openCards() = uiState.value.messages.count { m -> m.cards.any { it is AnswerCard.Batch || it is AnswerCard.DraftTransaction && it.draft.id == 0L } }
 
     @Test

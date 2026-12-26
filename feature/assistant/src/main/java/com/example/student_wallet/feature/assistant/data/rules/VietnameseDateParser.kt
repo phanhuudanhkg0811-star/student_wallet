@@ -29,6 +29,25 @@ object VietnameseDateParser {
     /** Southern short forms, only next to the speaker: "qua tui ăn phở", "nay mình chi...". */
     private const val SPEAKER = "(?= (?:tui|toi|minh|em|tao)\\b)"
 
+    /**
+     * "ví nay", "bún nay 30k": today said with "nay" alone, wherever it stands. Not when the word before gives it another
+     * meaning ("tháng nay", "xưa nay", "từ đầu tháng tới nay"), and not a name ("trả Nay 50k").
+     */
+    private val NAY = Regex("""\bnay\b(?! mai\b)""")
+    private val OTHER_NAY = ("thang tuan nam hom bua ngay dao tu den toi truoc xua lau hoi gio khi ky ki quy hoc mua dot hien sau cho he tet vu doi bay may " +
+        "sang trua chieu dem khuya cai mon khoan dong nhom muc kia nhu the do luc ban vua loai so").split(' ').toSet()
+    /** Typed without marks it may as well be "này" or "nãy", so only next to words that leave no doubt. */
+    private val PLAIN_NAY = Regex("""(?<!\b(?:khoan|muc|nhom) chi )(?<=\b(?:vi|tieu|xai|ket) )nay\b(?! mai\b)|^nay(?= (?:tong ket|vi)\b)""")
+
+    private fun bareToday(text: FoldedText): List<IntRange> {
+        if (text.lower.all { it.code < 128 }) return PLAIN_NAY.findAll(text.folded).map { text.originalRange(it.range.first, it.range.last + 1) }.toList()
+        return NAY.findAll(text.folded).mapNotNull { hit ->
+            val range = text.originalRange(hit.range.first, hit.range.last + 1)
+            val before = text.folded.substring(0, hit.range.first).trimEnd().takeLastWhile(Char::isLetterOrDigit)
+            range.takeIf { text.lower.substring(it) == "nay" && before !in OTHER_NAY && (before.isEmpty() || text.original[it.first].isLowerCase()) }
+        }.toList()
+    }
+
     private val OFFSET_RULES: List<Pair<Regex, (MatchResult) -> Int?>> = listOf(
         Regex("""\b(\d{1,3})\s*(?:ngay|hom|bua)\s*(?:truoc|trc)\b""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { -it }
@@ -39,6 +58,11 @@ object VietnameseDateParser {
     )
 
     private val PERIOD_RULES: List<Pair<Regex, (MatchResult) -> Period?>> = listOf(
+        // A few days have no fixed number; the reply says "7 ngày qua".
+        Regex("""\b(?:may|vai) (?:ngay|hom|bua) (?:nay|qua|gan day|vua qua|roi|ray)\b""") to { _ -> Period.LastNDays(7) },
+        Regex("""\btu (?:hom|bua) qua (?:den|toi) (?:nay|gio|bay gio|hom nay)\b""") to { _ -> Period.LastNDays(2) },
+        Regex("""\btu (?:hom|bua) kia (?:den|toi) (?:nay|gio|bay gio|hom nay)\b""") to { _ -> Period.LastNDays(3) },
+        Regex("""\b(?:hom kia|bua kia|hkia)\b""") to { _ -> Period.Days(2, 2, "hôm kia") },
         Regex("""\b(?:trong\s+)?(\d{1,3})\s*ngay(?:\s*(?:qua|gan day|gan nhat|vua qua|truoc|lai day|vua roi|nay))?\b(?! (?:dau|toi|nua|sau)\b)""") to { m ->
             m.groupValues[1].toInt().takeIf { it in 1..MAX_DAYS }?.let { Period.LastNDays(it) }
         },
@@ -64,7 +88,7 @@ object VietnameseDateParser {
                     DayOffsetMatch(offset, r.first, r.last + 1)
                 }
             }.toList()
-        }
+        } + bareToday(text).map { DayOffsetMatch(0, it.first, it.last + 1) }
         return hits.minByOrNull { it.start }
     }
 
@@ -74,14 +98,14 @@ object VietnameseDateParser {
 
     /** Non-overlapping period mentions in reading order. */
     internal fun findPeriods(text: FoldedText): List<PeriodMatch> {
-        val all = PERIOD_RULES.flatMap { (regex, convert) ->
+        val all = (PERIOD_RULES.flatMap { (regex, convert) ->
             regex.findAll(text.folded).mapNotNull { m ->
                 convert(m)?.let { period ->
                     val r = text.originalRange(m.range.first, m.range.last + 1)
                     PeriodMatch(period, r.first, r.last + 1)
                 }
             }.toList()
-        }.sortedWith(compareBy<PeriodMatch> { it.start }.thenByDescending { it.endExclusive - it.start })
+        } + bareToday(text).map { PeriodMatch(Period.Today, it.first, it.last + 1) }).sortedWith(compareBy<PeriodMatch> { it.start }.thenByDescending { it.endExclusive - it.start })
         val kept = mutableListOf<PeriodMatch>()
         for (p in all) {
             if (kept.none { it.start < p.endExclusive && p.start < it.endExclusive }) kept += p

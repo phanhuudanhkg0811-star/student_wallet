@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">Xem cách xử lý câu hỏi</string>
     <string name="assistant_source_on_device_default_detail">Câu hỏi này được xử lý trực tiếp trên thiết bị và không sử dụng lượt Gemini.</string>
     <string name="assistant_action_understood">Đã hiểu</string>
+    <string name="assistant_ask_gemini">Chưa đúng ý? Hỏi Gemini · còn %1$d lượt</string>
+    <string name="assistant_ask_gemini_used_up">Đã hết lượt Gemini hôm nay</string>
+    <string name="assistant_may_be_wrong">Trợ lý có thể nhầm. Hãy kiểm tra lại số liệu quan trọng.</string>
     <string name="assistant_thinking_cloud">Gemini đang phân tích…</string>
     <string name="assistant_thinking_local">Mình đang xem…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">Cho phép trợ lý sử dụng Gemini?</string>
-    <string name="assistant_consent_message">Với câu hỏi mở, Gemini có thể đọc câu hỏi của bạn và gợi ý lời khuyên. Ứng dụng che số tiền và không gửi nguyên câu khi thấy tên người, địa chỉ hay chuyện riêng. Google có thể dùng nội dung này để cải thiện sản phẩm.\n\nBạn vẫn sử dụng được trợ lý trên máy khi không bật tính năng này.</string>
+    <string name="assistant_consent_message">Với câu hỏi mở, Gemini có thể đọc câu hỏi của bạn và gợi ý lời khuyên. Ứng dụng che số tiền và không gửi nguyên câu khi thấy tên người, địa chỉ hay chuyện riêng. Google có thể dùng nội dung này để cải thiện sản phẩm.\n\nKhi bạn bấm “Hỏi Gemini” dưới một câu trả lời, câu hỏi được gửi kèm số tổng hợp của sổ: tổng thu, tổng chi, từng nhóm và ngân sách.\n\nBạn vẫn sử dụng được trợ lý trên máy khi không bật tính năng này.</string>
     <string name="assistant_consent_confirm">Cho phép sử dụng Gemini</string>
     <string name="assistant_consent_decline">Chỉ dùng trên máy</string>
     <string name="assistant_consent_more">Tìm hiểu thêm</string>
-    <string name="assistant_consent_details">Được gửi: câu hỏi bằng lời của bạn, sau khi ứng dụng kiểm tra và thay số tiền, thời hạn bằng nhãn như [INCOME]. Nếu câu có thể chứa chuyện riêng, ứng dụng chỉ gửi mã về loại câu hỏi và vài từ thông dụng. Khi bạn hỏi tiếp, chủ đề của lời khuyên trước được gửi kèm.\n\nKhông gửi: số tiền, số dư, giao dịch, ghi chú, danh mục tự đặt, ảnh và tin nhắn cũ. Số liệu được tính trên máy.\n\nViệc kiểm tra là tự động nên có thể bỏ sót, bạn đừng nhập thông tin nhạy cảm. Với gói miễn phí, người đánh giá của Google có thể đọc phần được gửi. Tính năng này dành cho người từ 18 tuổi. Bạn có thể tắt quyền này bất cứ lúc nào trong Quản lý trợ lý.</string>
+    <string name="assistant_consent_details">Được gửi: câu hỏi bằng lời của bạn, sau khi ứng dụng kiểm tra và thay số tiền, thời hạn bằng nhãn như [INCOME]. Nếu câu có thể chứa chuyện riêng, ứng dụng chỉ gửi mã về loại câu hỏi và vài từ thông dụng. Khi bạn hỏi tiếp, chủ đề của lời khuyên trước được gửi kèm.\n\nKhi bấm “Hỏi Gemini”: gửi thêm tổng thu, tổng chi, tổng từng nhóm và số khoản đã ghi của hôm nay, hôm qua, tuần này, tháng này, tháng trước và ngày bạn hỏi, cùng hạn mức ngân sách. Số được làm tròn đến nghìn đồng, nhóm tự đặt được đổi thành own1, own2.\n\nKhông bao giờ gửi: từng giao dịch, ghi chú, số dư tài khoản, tên danh mục tự đặt, ảnh và tin nhắn cũ. Ngoài nút “Hỏi Gemini”, số tiền trong sổ cũng không được gửi. Số hiển thị luôn do máy điền từ sổ.\n\nViệc kiểm tra là tự động nên có thể bỏ sót, bạn đừng nhập thông tin nhạy cảm. Với gói miễn phí, người đánh giá của Google có thể đọc phần được gửi. Tính năng này dành cho người từ 18 tuổi. Bạn có thể tắt quyền này bất cứ lúc nào trong Quản lý trợ lý.</string>
     <string name="assistant_draft_title_confirm">Xác nhận giao dịch</string>
     <string name="assistant_draft_title_edit">Sửa giao dịch</string>
     <string name="assistant_type_expense">Chi</string>
@@ -218,6 +221,8 @@
     <string name="assistant_place_library">Thư viện hóa đơn</string>
     <string name="assistant_place_payment">Thu nợ bằng QR</string>
     <string name="assistant_place_budget">Mở Ngân sách</string>
+    <string name="assistant_place_group">Mở Nhóm</string>
+    <string name="assistant_place_transactions">Mở Giao dịch</string>
     <string name="assistant_show_figures">Xem số liệu</string>
     <string name="assistant_manage_title">Quản lý trợ lý</string>
     <string name="assistant_cloud_ready">Sẵn sàng cho câu khó</string>

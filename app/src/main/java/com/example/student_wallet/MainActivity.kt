@@ -73,6 +73,7 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.ui.locale.ProvideAppLanguage
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.feature.assistant.AppPlace
 import com.example.student_wallet.feature.assistant.ui.AssistantLauncher
 import com.example.student_wallet.feature.assistant.ui.AssistantScreen
 import com.example.student_wallet.feature.budget.BudgetScreen
@@ -311,7 +312,15 @@ private fun StudentWalletMainScreen(
         WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
-    val assistantHost = rememberAssistantHost(navController) { navigateToTab(AppRoutes.BUDGET) }
+    val assistantHost = rememberAssistantHost(navController) { place ->
+        navigateToTab(
+            when (place) {
+                AppPlace.GROUP -> AppRoutes.GROUP
+                AppPlace.TRANSACTIONS -> AppRoutes.TRANSACTION
+                else -> AppRoutes.BUDGET
+            },
+        )
+    }
     val assistant: @Composable () -> Unit = {
         AssistantLauncher(
             host = assistantHost,

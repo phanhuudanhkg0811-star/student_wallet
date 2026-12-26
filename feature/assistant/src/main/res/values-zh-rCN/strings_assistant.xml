@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">查看问题处理方式</string>
     <string name="assistant_source_on_device_default_detail">此问题直接在本机处理，未使用 Gemini 次数。</string>
     <string name="assistant_action_understood">知道了</string>
+    <string name="assistant_ask_gemini">不是你想问的？问 Gemini · 剩 %1$d 次</string>
+    <string name="assistant_ask_gemini_used_up">今天的 Gemini 次数已用完</string>
+    <string name="assistant_may_be_wrong">助手可能会出错，请核对重要数字。</string>
     <string name="assistant_thinking_cloud">Gemini 正在分析…</string>
     <string name="assistant_thinking_local">正在查看…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">允许助手使用 Gemini？</string>
-    <string name="assistant_consent_message">遇到开放式问题时，Gemini 可以阅读你的问题并给出建议。应用会隐藏金额；如果发现人名、地址或私人内容，就不会发送原句。Google 可能会使用这些内容改进产品。\n\n不开启此功能时，本机助手仍可正常使用。</string>
+    <string name="assistant_consent_message">遇到开放式问题时，Gemini 可以阅读你的问题并给出建议。应用会隐藏金额；如果发现人名、地址或私人内容，就不会发送原句。Google 可能会使用这些内容改进产品。\n\n点按回答下方的“问 Gemini”时，问题会连同账本的汇总数字一起发送：总收入、总支出、各分类和预算。\n\n不开启此功能时，本机助手仍可正常使用。</string>
     <string name="assistant_consent_confirm">允许使用 Gemini</string>
     <string name="assistant_consent_decline">仅在本机使用</string>
     <string name="assistant_consent_more">了解更多</string>
-    <string name="assistant_consent_details">会发送：你用自己的话写的问题。发送前应用会先检查，并把金额和期限换成 [INCOME] 之类的标签。如果句子可能包含私人内容，则只发送问题类型的代码和几个常用词。继续追问时，会附上上一条建议的主题。\n\n不会发送：金额、余额、交易、备注、自定义分类、照片和以前的消息。数字在本机计算。\n\n检查是自动进行的，可能会有遗漏，请不要输入敏感信息。在免费层级中，Google 的审核人员可能会阅读发送的内容。此功能面向年满 18 岁的用户。你可以随时在管理助手中关闭此权限。</string>
+    <string name="assistant_consent_details">会发送：你用自己的话写的问题。发送前应用会先检查，并把金额和期限换成 [INCOME] 之类的标签。如果句子可能包含私人内容，则只发送问题类型的代码和几个常用词。继续追问时，会附上上一条建议的主题。\n\n点按“问 Gemini”时：还会发送今天、昨天、本周、本月、上月以及你所问日期的收入、支出和各分类合计与记录笔数，以及预算上限。金额四舍五入到千盾，自定义分类改为 own1、own2。\n\n绝不会发送：单笔交易、备注、账户余额、自定义分类的名称、照片和以前的消息。不使用“问 Gemini”时，账本金额也不会发送。显示的数字始终由本机从账本填入。\n\n检查是自动进行的，可能会有遗漏，请不要输入敏感信息。在免费层级中，Google 的审核人员可能会阅读发送的内容。此功能面向年满 18 岁的用户。你可以随时在管理助手中关闭此权限。</string>
     <string name="assistant_draft_title_confirm">确认交易</string>
     <string name="assistant_draft_title_edit">编辑交易</string>
     <string name="assistant_type_expense">支出</string>
@@ -218,6 +221,8 @@
     <string name="assistant_place_library">小票库</string>
     <string name="assistant_place_payment">用二维码收款</string>
     <string name="assistant_place_budget">打开预算</string>
+    <string name="assistant_place_group">打开群组</string>
+    <string name="assistant_place_transactions">打开交易</string>
     <string name="assistant_show_figures">查看数据</string>
     <string name="assistant_manage_title">管理助手</string>
     <string name="assistant_cloud_ready">可回答较难的问题</string>

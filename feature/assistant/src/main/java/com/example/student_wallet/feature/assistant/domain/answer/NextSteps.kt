@@ -39,6 +39,6 @@ internal object NextSteps {
         Period.LastWeek -> Period.ThisWeek
         Period.ThisMonth -> Period.LastMonth
         Period.LastMonth -> Period.ThisMonth
-        is Period.LastNDays -> null
+        is Period.LastNDays, is Period.Days -> null
     }
 }

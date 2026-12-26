@@ -75,7 +75,7 @@ interface AssistantPreferences {
          * 3: also a built-in product name, what to keep or avoid, and up to twelve common words.
          * 4: the sentence itself when nothing in it looks personal, with labels in place of figures, and the topic of the last advice.
          */
-        const val CONSENT_VERSION = 4
+        const val CONSENT_VERSION = 5
     }
 }
 
