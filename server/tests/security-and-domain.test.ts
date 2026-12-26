@@ -2656,3 +2656,35 @@ test("has_proof column is maintained on insert and app.locals.shutdown closes cl
     await ctx.close();
   }
 });
+
+test("PushService.pruneOldNotifications deletes rows older than 90 days and retains newer rows", () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    });
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const userId = Number(
+      db
+        .prepare(
+          "INSERT INTO users (email, password_hash, display_name, created_at) VALUES ('p@test.local', '!disabled!', 'P', ?)",
+        )
+        .run(now).lastInsertRowid,
+    );
+    const ins = db.prepare(
+      "INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, created_at) VALUES (?, 1, 'EXPENSE_ADDED', 'T', 'B', 'SENT', ?)",
+    );
+    ins.run(userId, now - 91 * dayMs);
+    ins.run(userId, now - 89 * dayMs);
+
+    const pushService = new PushService(config, db);
+    const deleted = pushService.pruneOldNotifications(90, now);
+    assert.equal(deleted, 1);
+    const remaining = db.prepare("SELECT COUNT(*) AS cnt FROM push_notifications").get() as { cnt: number };
+    assert.equal(Number(remaining.cnt), 1);
+  } finally {
+    db.close();
+  }
+});

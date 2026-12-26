@@ -37,6 +37,22 @@ if (ephemeralWarning) {
 }
 
 const db = openDatabase(config.dbPath);
+const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+function pruneExpiredPushNotifications(): void {
+  try {
+    const cutoff = Date.now() - RETENTION_MS;
+    const res = db.prepare("DELETE FROM push_notifications WHERE created_at < ?").run(cutoff);
+    if (Number(res.changes || 0) > 0) {
+      console.log(`[db] Pruned ${Number(res.changes)} expired push_notifications older than 90 days.`);
+    }
+  } catch (err) {
+    console.warn("[db] Failed to prune push_notifications:", err instanceof Error ? err.message : String(err));
+  }
+}
+pruneExpiredPushNotifications();
+const pruneTimer = setInterval(pruneExpiredPushNotifications, 24 * 60 * 60 * 1000);
+pruneTimer.unref();
+
 const app = createApp(db, config);
 
 const server = app.listen(config.port, "0.0.0.0", () => {
@@ -58,6 +74,7 @@ let shuttingDown = false;
 function gracefulShutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
+  clearInterval(pruneTimer);
   console.log(`[server] Received ${signal}, shutting down gracefully...`);
   (app.locals.shutdown as (() => void) | undefined)?.();
   const forceTimer = setTimeout(() => {
