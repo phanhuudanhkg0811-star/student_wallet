@@ -31,7 +31,6 @@
     <string name="core_payment_bank_transfer">Chuyển khoản</string>
     <string name="core_payment_momo">MoMo</string>
     <string name="core_payment_other">Khác</string>
-    <string name="core_placeholder_features">Tính năng trong module này:</string>
 
     <!-- App Language display names (in current UI language) -->
     <string name="core_lang_system">Theo ngôn ngữ thiết bị</string>

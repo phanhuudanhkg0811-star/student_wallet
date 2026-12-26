@@ -70,7 +70,7 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **Language & UI** | 100% Kotlin (`2.2.10`), Jetpack Compose (`BOM 2026.02.01`), Material Design 3, `Lottie Compose`, `Coil` |
 | **Build Toolchain** | Android Gradle Plugin `9.4.1` (Built-in Kotlin), Gradle `9.6.0`, JDK `25` Daemon Toolchain, Version Catalog (`libs.versions.toml`) |
 | **Android SDK Targets** | `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, Java `11` bytecode compatibility |
-| **Local Persistence** | Room Persistence Library (`AppDatabase` v4, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
+| **Local Persistence** | Room Persistence Library (`AppDatabase` v5, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
 | **Background & Widgets** | `WorkManager` (`PeriodicWorkRequest`), `androidx.glance` AppWidget |
 | **Computer Vision** | `CameraX`, Google `ML Kit Text Recognition v2` (On-device OCR), `ML Kit Barcode Scanning` |
 | **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
@@ -105,7 +105,7 @@ student_wallet/
 ├── app/                            # Application entry point & root 5-tab navigation shell
 ├── core/                           # Single shared module across all features
 │   └── src/main/java/com/example/student_wallet/core/
-│       ├── data/                   # Room DB v4, DAOs, repositories, DataStore, export writers
+│       ├── data/                   # Room DB v5, DAOs, repositories, DataStore, export writers
 │       ├── domain/                 # Shared domain models, repository interfaces, QR/export logic
 │       └── ui/                     # Material 3 theme, colors, typography & shared UI
 ├── feature/                        # 6 isolated feature modules

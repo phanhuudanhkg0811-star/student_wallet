@@ -31,7 +31,6 @@
     <string name="core_payment_bank_transfer">Überweisung</string>
     <string name="core_payment_momo">MoMo</string>
     <string name="core_payment_other">Sonstiges</string>
-    <string name="core_placeholder_features">Funktionen in diesem Modul:</string>
 
     <!-- App Language display names (in current UI language) -->
     <string name="core_lang_system">Gerätesprache verwenden</string>
