@@ -2598,3 +2598,61 @@ test("POST /me/notifications/read treats empty array as no-op, enforces IDOR & s
     await ctx.close();
   }
 });
+
+test("has_proof column is maintained on insert and app.locals.shutdown closes cleanly", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "proof-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "proof-b@student.edu.vn", "Bob");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Proof Group" },
+    });
+    const groupId = Number(grp.data.group.id);
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Dinner", totalAmount: 100000, splitMode: "EQUAL" },
+    });
+
+    const noProof = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 20000 },
+    });
+    assert.equal(noProof.status, 201);
+    const withProof = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, proofImageBase64: "data:image/png;base64,iVBORw0KGgo=" },
+    });
+    assert.equal(withProof.status, 201);
+
+    const detail = await apiJson(ctx.baseUrl, `/api/groups/${groupId}`, { token: a.token });
+    const settlements = detail.data.settlements as Array<{ id: number; hasProofImage: boolean }>;
+    assert.equal(settlements.find((s) => s.id === noProof.data.settlementId)?.hasProofImage, false);
+    assert.equal(settlements.find((s) => s.id === withProof.data.settlementId)?.hasProofImage, true);
+
+    const dbRows = ctx.db
+      .prepare("SELECT id, has_proof FROM linked_settlements WHERE group_id = ?")
+      .all(groupId) as Array<{ id: number; has_proof: number }>;
+    assert.equal(dbRows.find((r) => Number(r.id) === noProof.data.settlementId)?.has_proof, 0);
+    assert.equal(dbRows.find((r) => Number(r.id) === withProof.data.settlementId)?.has_proof, 1);
+
+    const summaries = await apiJson(ctx.baseUrl, "/api/groups", { token: a.token });
+    const sum = (summaries.data.groups as Array<{ id: number; totalSpend: number; currentUserNetBalance: number; pendingConfirmationsForMe: number }>).find(
+      (g) => g.id === groupId,
+    )!;
+    assert.equal(sum.totalSpend, 100000);
+    assert.equal(sum.currentUserNetBalance, 50000);
+    assert.equal(sum.pendingConfirmationsForMe, 2);
+  } finally {
+    await ctx.close();
+  }
+});

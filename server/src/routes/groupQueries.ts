@@ -140,7 +140,7 @@ export function createGroupQueries(db: WalletDb) {
     const settlementRows = db
       .prepare(
         `SELECT id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-                length(proof_image_base64) AS proof_len, status, submitted_at, confirmed_at,
+                has_proof, status, submitted_at, confirmed_at,
                 rejected_at, reject_reason, verification_hash, notify_email
          FROM linked_settlements
          WHERE group_id = ?
@@ -154,7 +154,7 @@ export function createGroupQueries(db: WalletDb) {
       transfer_memo: string;
       transaction_ref: string;
       note: string;
-      proof_len: number;
+      has_proof: number;
       status: string;
       submitted_at: number;
       confirmed_at: number | null;
@@ -310,7 +310,7 @@ export function createGroupQueries(db: WalletDb) {
         transferMemo: s.transfer_memo,
         transactionRef: s.transaction_ref,
         note: s.note,
-        hasProofImage: Number(s.proof_len || 0) > 0,
+        hasProofImage: Number(s.has_proof || 0) === 1,
         status: s.status,
         submittedAt: Number(s.submitted_at),
         confirmedAt: s.confirmed_at ? Number(s.confirmed_at) : null,
@@ -333,6 +333,69 @@ export function createGroupQueries(db: WalletDb) {
     };
   }
 
+  function computeGroupNetBalances(groupId: number): Map<number, number> {
+    const members = db
+      .prepare("SELECT user_id FROM linked_group_members WHERE group_id = ?")
+      .all(groupId) as Array<{ user_id: number }>;
+    const netByUser = new Map<number, number>();
+    for (const m of members) {
+      netByUser.set(Number(m.user_id), 0);
+    }
+
+    const paidRows = db
+      .prepare(
+        `SELECT payer_user_id AS user_id, COALESCE(SUM(total_amount), 0) AS total
+         FROM linked_expenses WHERE group_id = ? GROUP BY payer_user_id`,
+      )
+      .all(groupId) as Array<{ user_id: number; total: number }>;
+    for (const r of paidRows) {
+      const uid = Number(r.user_id);
+      netByUser.set(uid, (netByUser.get(uid) || 0) + Number(r.total));
+    }
+
+    const shareRows = db
+      .prepare(
+        `SELECT s.user_id, COALESCE(SUM(s.share_amount), 0) AS total
+         FROM linked_expense_splits s
+         JOIN linked_expenses e ON e.id = s.expense_id
+         WHERE e.group_id = ?
+         GROUP BY s.user_id`,
+      )
+      .all(groupId) as Array<{ user_id: number; total: number }>;
+    for (const r of shareRows) {
+      const uid = Number(r.user_id);
+      netByUser.set(uid, (netByUser.get(uid) || 0) - Number(r.total));
+    }
+
+    const outRows = db
+      .prepare(
+        `SELECT from_user_id AS user_id, COALESCE(SUM(amount), 0) AS total
+         FROM linked_settlements
+         WHERE group_id = ? AND status = 'CONFIRMED'
+         GROUP BY from_user_id`,
+      )
+      .all(groupId) as Array<{ user_id: number; total: number }>;
+    for (const r of outRows) {
+      const uid = Number(r.user_id);
+      netByUser.set(uid, (netByUser.get(uid) || 0) + Number(r.total));
+    }
+
+    const inRows = db
+      .prepare(
+        `SELECT to_user_id AS user_id, COALESCE(SUM(amount), 0) AS total
+         FROM linked_settlements
+         WHERE group_id = ? AND status = 'CONFIRMED'
+         GROUP BY to_user_id`,
+      )
+      .all(groupId) as Array<{ user_id: number; total: number }>;
+    for (const r of inRows) {
+      const uid = Number(r.user_id);
+      netByUser.set(uid, (netByUser.get(uid) || 0) - Number(r.total));
+    }
+
+    return netByUser;
+  }
+
   function buildGroupSummaries(groupRows: GroupSummaryRow[], currentUserId: number) {
     if (groupRows.length === 0) {
       return [];
@@ -349,80 +412,110 @@ export function createGroupQueries(db: WalletDb) {
       )
       .all(...groupIds) as Array<{ group_id: number; user_id: number }>;
 
-    const expenseRows = db
+    const expenseTotals = db
       .prepare(
-        `SELECT id, group_id, payer_user_id, total_amount
+        `SELECT group_id, COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS total
          FROM linked_expenses
-         WHERE group_id IN (${placeholders})`,
+         WHERE group_id IN (${placeholders})
+         GROUP BY group_id`,
       )
-      .all(...groupIds) as Array<{
-      id: number;
-      group_id: number;
-      payer_user_id: number;
-      total_amount: number;
-    }>;
+      .all(...groupIds) as Array<{ group_id: number; cnt: number; total: number }>;
 
-    const splitRows = db
+    const paidByUserRows = db
       .prepare(
-        `SELECT e.group_id, s.user_id, s.share_amount
+        `SELECT group_id, payer_user_id AS user_id, COALESCE(SUM(total_amount), 0) AS total
+         FROM linked_expenses
+         WHERE group_id IN (${placeholders})
+         GROUP BY group_id, payer_user_id`,
+      )
+      .all(...groupIds) as Array<{ group_id: number; user_id: number; total: number }>;
+
+    const shareByUserRows = db
+      .prepare(
+        `SELECT e.group_id, s.user_id, COALESCE(SUM(s.share_amount), 0) AS total
          FROM linked_expense_splits s
          JOIN linked_expenses e ON e.id = s.expense_id
-         WHERE e.group_id IN (${placeholders})`,
+         WHERE e.group_id IN (${placeholders})
+         GROUP BY e.group_id, s.user_id`,
       )
-      .all(...groupIds) as Array<{
-      group_id: number;
-      user_id: number;
-      share_amount: number;
-    }>;
+      .all(...groupIds) as Array<{ group_id: number; user_id: number; total: number }>;
 
-    const settlementRows = db
+    const settledOutRows = db
       .prepare(
-        `SELECT group_id, from_user_id, to_user_id, amount, status
+        `SELECT group_id, from_user_id AS user_id, COALESCE(SUM(amount), 0) AS total
          FROM linked_settlements
-         WHERE group_id IN (${placeholders})`,
+         WHERE group_id IN (${placeholders}) AND status = 'CONFIRMED'
+         GROUP BY group_id, from_user_id`,
       )
-      .all(...groupIds) as Array<{
+      .all(...groupIds) as Array<{ group_id: number; user_id: number; total: number }>;
+
+    const settledInRows = db
+      .prepare(
+        `SELECT group_id, to_user_id AS user_id, COALESCE(SUM(amount), 0) AS total
+         FROM linked_settlements
+         WHERE group_id IN (${placeholders}) AND status = 'CONFIRMED'
+         GROUP BY group_id, to_user_id`,
+      )
+      .all(...groupIds) as Array<{ group_id: number; user_id: number; total: number }>;
+
+    const pendingStatsRows = db
+      .prepare(
+        `SELECT group_id,
+                COUNT(*) AS pending_count,
+                SUM(CASE WHEN to_user_id = ? THEN 1 ELSE 0 END) AS pending_for_me
+         FROM linked_settlements
+         WHERE group_id IN (${placeholders}) AND status = 'PENDING_CONFIRMATION'
+         GROUP BY group_id`,
+      )
+      .all(currentUserId, ...groupIds) as Array<{
       group_id: number;
-      from_user_id: number;
-      to_user_id: number;
-      amount: number;
-      status: string;
+      pending_count: number;
+      pending_for_me: number;
     }>;
 
     const membersByGroup = bucketByGroup(memberRows);
-    const expensesByGroup = bucketByGroup(expenseRows);
-    const splitsByGroup = bucketByGroup(splitRows);
-    const settlementsByGroup = bucketByGroup(settlementRows);
+    const expenseStatsByGroup = new Map<number, { cnt: number; total: number }>();
+    for (const r of expenseTotals) {
+      expenseStatsByGroup.set(Number(r.group_id), { cnt: Number(r.cnt), total: Number(r.total) });
+    }
+    const pendingByGroup = new Map<number, { pending: number; forMe: number }>();
+    for (const r of pendingStatsRows) {
+      pendingByGroup.set(Number(r.group_id), {
+        pending: Number(r.pending_count || 0),
+        forMe: Number(r.pending_for_me || 0),
+      });
+    }
+
+    const netMaps = new Map<number, Map<number, number>>();
+    for (const g of groupIds) {
+      const m = new Map<number, number>();
+      for (const mem of membersByGroup.get(g) || []) m.set(Number(mem.user_id), 0);
+      netMaps.set(g, m);
+    }
+    for (const r of paidByUserRows) {
+      const m = netMaps.get(Number(r.group_id));
+      if (m) m.set(Number(r.user_id), (m.get(Number(r.user_id)) || 0) + Number(r.total));
+    }
+    for (const r of shareByUserRows) {
+      const m = netMaps.get(Number(r.group_id));
+      if (m) m.set(Number(r.user_id), (m.get(Number(r.user_id)) || 0) - Number(r.total));
+    }
+    for (const r of settledOutRows) {
+      const m = netMaps.get(Number(r.group_id));
+      if (m) m.set(Number(r.user_id), (m.get(Number(r.user_id)) || 0) + Number(r.total));
+    }
+    for (const r of settledInRows) {
+      const m = netMaps.get(Number(r.group_id));
+      if (m) m.set(Number(r.user_id), (m.get(Number(r.user_id)) || 0) - Number(r.total));
+    }
 
     return groupRows.map((g) => {
       const groupId = Number(g.id);
       const groupMembers = membersByGroup.get(groupId) || [];
-      const groupExpenses = expensesByGroup.get(groupId) || [];
-      const groupSplits = splitsByGroup.get(groupId) || [];
-      const groupSettlements = settlementsByGroup.get(groupId) || [];
-
       const memberIds = groupMembers.map((m) => Number(m.user_id));
-      const netByUser = new Map<number, number>();
-      for (const uid of memberIds) {
-        netByUser.set(uid, 0);
-      }
-      for (const e of groupExpenses) {
-        const payerId = Number(e.payer_user_id);
-        netByUser.set(payerId, (netByUser.get(payerId) || 0) + Number(e.total_amount));
-      }
-      for (const s of groupSplits) {
-        const uid = Number(s.user_id);
-        netByUser.set(uid, (netByUser.get(uid) || 0) - Number(s.share_amount));
-      }
-      for (const st of groupSettlements) {
-        if (st.status === "CONFIRMED") {
-          const fromId = Number(st.from_user_id);
-          const toId = Number(st.to_user_id);
-          const amt = Number(st.amount);
-          netByUser.set(fromId, (netByUser.get(fromId) || 0) + amt);
-          netByUser.set(toId, (netByUser.get(toId) || 0) - amt);
-        }
-      }
+      const netByUser = netMaps.get(groupId) || new Map<number, number>();
+      const expStats = expenseStatsByGroup.get(groupId) || { cnt: 0, total: 0 };
+      const pendStats = pendingByGroup.get(groupId) || { pending: 0, forMe: 0 };
 
       const suggestedTransferCount = computeMinCashFlow(
         memberIds.map((uid) => ({
@@ -430,18 +523,6 @@ export function createGroupQueries(db: WalletDb) {
           netAmount: netByUser.get(uid) || 0,
         })),
       ).length;
-
-      const totalSpend = groupExpenses.reduce((sum, e) => sum + Number(e.total_amount), 0);
-      let pendingConfirmationsForMe = 0;
-      let pendingSettlementCount = 0;
-      for (const st of groupSettlements) {
-        if (st.status === "PENDING_CONFIRMATION") {
-          pendingSettlementCount++;
-          if (Number(st.to_user_id) === currentUserId) {
-            pendingConfirmationsForMe++;
-          }
-        }
-      }
 
       return {
         id: groupId,
@@ -452,12 +533,12 @@ export function createGroupQueries(db: WalletDb) {
         inviteQrPayload: `studentwallet://join?code=${g.invite_code}`,
         creatorUserId: Number(g.creator_user_id),
         createdAt: Number(g.created_at),
-        totalSpend,
+        totalSpend: expStats.total,
         currentUserNetBalance: netByUser.get(currentUserId) || 0,
-        pendingConfirmationsForMe,
+        pendingConfirmationsForMe: pendStats.forMe,
         memberCount: memberIds.length,
-        expenseCount: groupExpenses.length,
-        pendingSettlementCount,
+        expenseCount: expStats.cnt,
+        pendingSettlementCount: pendStats.pending,
         suggestedTransferCount,
       };
     });
@@ -466,6 +547,7 @@ export function createGroupQueries(db: WalletDb) {
   return {
     assertMembership,
     appendAudit,
+    computeGroupNetBalances,
     buildGroupDetail,
     buildGroupSummaries,
   };

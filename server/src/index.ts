@@ -39,7 +39,7 @@ if (ephemeralWarning) {
 const db = openDatabase(config.dbPath);
 const app = createApp(db, config);
 
-app.listen(config.port, "0.0.0.0", () => {
+const server = app.listen(config.port, "0.0.0.0", () => {
   console.log(`\n🚀 Student Wallet Sync Server running on port ${config.port}`);
   console.log(`   Local:    http://localhost:${config.port}`);
   console.log(`   Emulator: http://10.0.2.2:${config.port}`);
@@ -53,3 +53,32 @@ app.listen(config.port, "0.0.0.0", () => {
   }
   console.log(`   DB Path:  ${config.dbPath}\n`);
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal: string): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] Received ${signal}, shutting down gracefully...`);
+  (app.locals.shutdown as (() => void) | undefined)?.();
+  const forceTimer = setTimeout(() => {
+    try {
+      db.close();
+    } catch {
+      // ignore double-close errors
+    }
+    process.exit(1);
+  }, 5_000);
+  forceTimer.unref();
+  server.close(() => {
+    clearTimeout(forceTimer);
+    try {
+      db.close();
+    } catch {
+      // ignore double-close errors
+    }
+    process.exit(0);
+  });
+}
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));

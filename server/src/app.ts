@@ -157,6 +157,10 @@ export function createApp(
     });
   });
 
+  app.locals.shutdown = () => {
+    pushService.closeAllStreams();
+  };
+
   app.use("/api/auth", createAuthRouter(db, config, googleOidc, pushService));
   app.use("/api", createGroupRouter(db, config, emailService, pushService));
 

@@ -86,16 +86,16 @@ export function registerGroupSettlementRoutes(
       return;
     }
 
-    const detail = queries.buildGroupDetail(groupId, actorUserId);
-    const actorMember = detail?.members.find((m) => m.userId === actorUserId);
-    const targetMember = detail?.members.find((m) => m.userId === toUserId);
-    if (!actorMember || !targetMember || actorMember.netBalance <= 0 || targetMember.netBalance >= 0) {
+    const netBalances = queries.computeGroupNetBalances(groupId);
+    const actorNetBalance = netBalances.get(actorUserId) ?? 0;
+    const targetNetBalance = netBalances.get(toUserId) ?? 0;
+    if (actorNetBalance <= 0 || targetNetBalance >= 0) {
       res.status(400).json({
         error: "Chỉ chủ nợ đang có số dư dương mới được gửi nhắc tới thành viên đang nợ.",
       });
       return;
     }
-    const maxRemindAmount = Math.min(actorMember.netBalance, -targetMember.netBalance);
+    const maxRemindAmount = Math.min(actorNetBalance, -targetNetBalance);
     if (amount > maxRemindAmount) {
       res.status(400).json({
         error: `Số tiền nhắc vượt quá công nợ hợp lệ tối đa (${formatVnd(maxRemindAmount)}).`,
@@ -263,8 +263,8 @@ export function registerGroupSettlementRoutes(
           .prepare(
             `INSERT INTO linked_settlements
              (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-              proof_image_base64, status, submitted_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?, ?, ?)`,
+              proof_image_base64, has_proof, status, submitted_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?, ?, ?)`,
           )
           .run(
             groupId,
@@ -275,6 +275,7 @@ export function registerGroupSettlementRoutes(
             transactionRef,
             note,
             proofImageBase64,
+            proofImageBase64 ? 1 : 0,
             submittedAt,
             verificationHash,
             notifyEmail,
@@ -702,8 +703,8 @@ export function registerGroupSettlementRoutes(
             .prepare(
               `INSERT INTO linked_settlements
                (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-                proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)`,
+                proof_image_base64, has_proof, status, submitted_at, confirmed_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               groupId,
@@ -714,6 +715,7 @@ export function registerGroupSettlementRoutes(
               transactionRef,
               note,
               proofImageBase64,
+              proofImageBase64 ? 1 : 0,
               now,
               now,
               sealedHash,
