@@ -30,10 +30,14 @@ class LinkedOutboxDrainWorker(
 
         val session = sessionStore.session.value
         val token = session.token?.takeIf { it.isNotBlank() } ?: return Result.success()
+        val currentUserId = session.user?.id?.takeIf { it > 0L } ?: return Result.success()
         val serverUrl = session.serverUrl
 
+        val owned = outboxStore.pruneEntriesNotOwnedBy(currentUserId, serverUrl)
+        if (owned.isEmpty()) return Result.success()
+
         val ready = LinkedMutationQueueReducer.nextReadyForGroup(
-            queue = outboxStore.snapshot(),
+            queue = owned,
             nowMillis = System.currentTimeMillis(),
         )
         if (ready.isEmpty()) return Result.success()

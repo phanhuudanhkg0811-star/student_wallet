@@ -24,6 +24,8 @@ data class OutboxEntry(
     val attemptCount: Int = 0,
     val nextAttemptAtMillis: Long = createdAtMillis,
     val lastError: String? = null,
+    val ownerUserId: Long = 0L,
+    val serverUrl: String = "",
 )
 
 sealed interface DeliveryOutcome {

@@ -391,6 +391,12 @@ class GroupSyncViewModel internal constructor(
         localState,
         outboxStore?.entries ?: MutableStateFlow(emptyList()),
     ) { session, settings, local, outboxEntries ->
+        val activeUserId = session.user?.id
+        val ownedOutbox = if (activeUserId != null && activeUserId > 0L) {
+            outboxEntries.filter { it.ownerUserId == activeUserId && it.serverUrl == session.serverUrl }
+        } else {
+            emptyList()
+        }
         GroupSyncUiState(
             session = session,
             currency = settings.currency,
@@ -399,8 +405,8 @@ class GroupSyncViewModel internal constructor(
             selectedDetail = local.selectedDetail,
             activeProof = local.activeProof,
             errorMessage = local.errorMessage,
-            pendingOutboxCount = outboxEntries.count { it.status != OutboxStatus.FAILED_TERMINAL },
-            terminalOutboxErrors = outboxEntries.filter { it.status == OutboxStatus.FAILED_TERMINAL },
+            pendingOutboxCount = ownedOutbox.count { it.status != OutboxStatus.FAILED_TERMINAL },
+            terminalOutboxErrors = ownedOutbox.filter { it.status == OutboxStatus.FAILED_TERMINAL },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -412,12 +418,21 @@ class GroupSyncViewModel internal constructor(
         // React seamlessly whenever the user signs in or out from Settings -> Account!
         viewModelScope.launch {
             gateway.session
-                .map { it.token to it.serverUrl }
+                .map { Triple(it.token, it.serverUrl, it.user?.id) }
                 .distinctUntilChanged()
-                .collect { (token, _) ->
+                .collect { (token, serverUrl, userId) ->
                     if (!token.isNullOrBlank()) {
                         outboxStore?.let { store ->
-                            val updated = store.update { LinkedMutationQueueReducer.resumeAfterAuth(it, System.currentTimeMillis()) }
+                            val scoped = if (userId != null && userId > 0L) {
+                                store.pruneEntriesNotOwnedBy(userId, serverUrl)
+                            } else {
+                                emptyList()
+                            }
+                            val updated = if (scoped.isNotEmpty()) {
+                                store.update { LinkedMutationQueueReducer.resumeAfterAuth(it, System.currentTimeMillis()) }
+                            } else {
+                                emptyList()
+                            }
                             if (updated.any { it.status == OutboxStatus.QUEUED || it.status == OutboxStatus.FAILED_RETRYABLE }) {
                                 scheduleOutboxDrain()
                             }
@@ -573,11 +588,13 @@ class GroupSyncViewModel internal constructor(
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val payload = JSONObject().apply {
                     put("title", title)
                     put("totalAmount", amount)
-                    val resolvedPayer = payerUserId ?: session.user?.id
-                    if (resolvedPayer != null) put("payerUserId", resolvedPayer)
+                    val resolvedPayer = payerUserId ?: ownerUserId
+                    put("payerUserId", resolvedPayer)
                     put("participantUserIds", JSONArray(participantUserIds))
                     put("note", note)
                 }
@@ -587,6 +604,8 @@ class GroupSyncViewModel internal constructor(
                     kind = OutboxMutationKind.ADD_EXPENSE,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
@@ -635,6 +654,8 @@ class GroupSyncViewModel internal constructor(
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val mutationId = UUID.randomUUID().toString()
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
@@ -653,6 +674,8 @@ class GroupSyncViewModel internal constructor(
                     kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
@@ -752,6 +775,8 @@ class GroupSyncViewModel internal constructor(
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val mutationId = UUID.randomUUID().toString()
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
@@ -768,6 +793,8 @@ class GroupSyncViewModel internal constructor(
                     kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
