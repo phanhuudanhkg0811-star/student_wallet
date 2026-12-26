@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. เลือกธนาคารที่คุณใช้</string>
     <string name="scanner_notice_no_banks">ไม่พบแอปธนาคารในเครื่องนี้</string>
     <string name="scanner_notice_auto">บันทึกอัตโนมัติ</string>
-    <string name="scanner_notice_auto_text">เฉพาะเมื่อโค้ด SW หรือ SX ยอดเงิน และธนาคารตรงกัน นอกนั้นจะถามคุณ</string>
+    <string name="scanner_notice_auto_text">เฉพาะเมื่อยอดเงินและธนาคารตรงกัน พร้อมโค้ด SW, SX หรือบัญชีผู้รับ นอกนั้นจะถามคุณ</string>
     <string name="scanner_notice_phone">เครื่อง vivo, iQOO, OPPO, Xiaomi มักหยุดแอปเบื้องหลัง ให้เปิดเริ่มอัตโนมัติและการใช้แบตเตอรี่เบื้องหลัง</string>
     <string name="scanner_notice_phone_open">เปิดการตั้งค่าแอป</string>
     <string name="scanner_notice_channel">บันทึกอัตโนมัติ</string>

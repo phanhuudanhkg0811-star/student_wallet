@@ -37,7 +37,7 @@ internal class BankEvidence(
     }
 
     suspend fun notices(): List<DebitSignal> =
-        inbox.state.first().debits.map { DebitSignal(SignalSource.NOTICE, it.fingerprint, it.amount, it.at, it.code, PayBanks.byApp(it.source)?.id) }
+        inbox.state.first().debits.map { DebitSignal(SignalSource.NOTICE, it.fingerprint, it.amount, it.at, it.code, PayBanks.byApp(it.source)?.id, mentions = it.mentions) }
 
     override suspend fun finish(signals: List<DebitSignal>) {
         try {

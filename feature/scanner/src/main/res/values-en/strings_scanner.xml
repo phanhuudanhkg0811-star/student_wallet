@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. Choose the banks you use</string>
     <string name="scanner_notice_no_banks">No bank app found on this phone.</string>
     <string name="scanner_notice_auto">Record automatically</string>
-    <string name="scanner_notice_auto_text">Only when the SW or SX code, the amount and the bank all match. Otherwise the wallet still asks.</string>
+    <string name="scanner_notice_auto_text">Only when the amount and bank match, plus the SW or SX code or the receiver’s account. Otherwise the wallet still asks.</string>
     <string name="scanner_notice_phone">Phones from vivo, iQOO, OPPO and Xiaomi often stop apps in the background. In the app settings, allow autostart and background battery use.</string>
     <string name="scanner_notice_phone_open">Open app settings</string>
     <string name="scanner_notice_channel">Automatic records</string>

@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. Chọn ngân hàng bạn dùng</string>
     <string name="scanner_notice_no_banks">Chưa thấy ứng dụng ngân hàng nào trên máy.</string>
     <string name="scanner_notice_auto">Tự ghi vào Ví</string>
-    <string name="scanner_notice_auto_text">Chỉ ghi khi khớp đúng mã SW hoặc SX, đúng số tiền và đúng ngân hàng. Còn lại Ví vẫn hỏi bạn.</string>
+    <string name="scanner_notice_auto_text">Chỉ ghi khi đúng số tiền, đúng ngân hàng và đúng mã SW, SX hoặc tài khoản người nhận. Còn lại Ví vẫn hỏi bạn.</string>
     <string name="scanner_notice_phone">Máy vivo, iQOO, OPPO, Xiaomi hay tắt ứng dụng chạy nền. Trong cài đặt ứng dụng, bật Tự khởi động và cho dùng pin ở chế độ nền.</string>
     <string name="scanner_notice_phone_open">Mở cài đặt ứng dụng</string>
     <string name="scanner_notice_channel">Tự ghi vào Ví</string>

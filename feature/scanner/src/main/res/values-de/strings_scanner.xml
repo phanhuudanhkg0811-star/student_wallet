@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. Ihre Banken auswählen</string>
     <string name="scanner_notice_no_banks">Keine Bank-App auf diesem Gerät gefunden.</string>
     <string name="scanner_notice_auto">Automatisch verbuchen</string>
-    <string name="scanner_notice_auto_text">Nur wenn SW- oder SX-Code, Betrag und Bank übereinstimmen. Sonst fragt das Wallet weiterhin.</string>
+    <string name="scanner_notice_auto_text">Nur wenn Betrag und Bank sowie SW- oder SX-Code oder das Empfängerkonto übereinstimmen. Sonst fragt das Wallet weiterhin.</string>
     <string name="scanner_notice_phone">Geräte von vivo, iQOO, OPPO und Xiaomi beenden Apps oft im Hintergrund. Erlauben Sie in den App-Einstellungen Autostart und Akkunutzung im Hintergrund.</string>
     <string name="scanner_notice_phone_open">App-Einstellungen öffnen</string>
     <string name="scanner_notice_channel">Automatische Buchungen</string>

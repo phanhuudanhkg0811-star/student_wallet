@@ -24,7 +24,15 @@ object PaymentCodes {
 data class PaymentNotice(val code: String, val amount: Long, val at: Long, val fingerprint: String, val source: String? = null)
 
 /** Money going out. Many banks leave out the transfer content, so [code] is often missing. */
-data class DebitNotice(val code: String?, val amount: Long, val at: Long, val fingerprint: String, val source: String? = null)
+data class DebitNotice(
+    val code: String?,
+    val amount: Long,
+    val at: Long,
+    val fingerprint: String,
+    val source: String? = null,
+    /** Words of the transfer details that can be an account number, in capitals. Often the receiver is among them. */
+    val mentions: Set<String> = emptySet(),
+)
 
 data class PaymentInboxState(
     val enabled: Boolean = false,

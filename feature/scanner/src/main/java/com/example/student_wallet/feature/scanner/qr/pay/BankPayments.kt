@@ -276,10 +276,20 @@ internal class BankPayments(
         session.open && match.sure && session.registered && session.autoRecord &&
             canReconcile(session.bankId) && store.data.first().autoRecord
 
-    /** The app's own code, the exact amount and the bank the user paid from, reported by that bank's app. */
-    private suspend fun noticeRecordsAlone(session: PaySession, match: PayMatch.Found) =
-        session.open && session.code != null && session.bankId != null && evidence.state.first().noticesRecord &&
-            match.signals.any { it.source == SignalSource.NOTICE && it.code == session.code && it.bankId == session.bankId && !it.changed }
+    /**
+     * The bank the user paid from reported the exact amount, with the app's own code or with the receiver's account. The match
+     * already rules out a second debit. Without the code, two equal payments waiting at once could still be mixed up.
+     */
+    private suspend fun noticeRecordsAlone(session: PaySession, match: PayMatch.Found): Boolean {
+        if (!session.open || session.bankId == null || !evidence.state.first().noticesRecord) return false
+        val notice = match.signals.singleOrNull { it.source == SignalSource.NOTICE } ?: return false
+        if (notice.changed || notice.bankId != session.bankId) return false
+        if (session.code != null && notice.code == session.code) return true
+        val alone = store.data.first().sessions.none {
+            it.id != session.id && it.open && it.accountNumber == session.accountNumber && it.amount == session.amount
+        }
+        return notice.code == null && session.isPaidTo(notice.mentions) && notice.at >= session.createdAt && alone
+    }
 
     /**
      * Records after the user confirmed. [seen] is the evidence shown on screen, or null for a

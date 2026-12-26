@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. 사용하는 은행 선택</string>
     <string name="scanner_notice_no_banks">이 휴대폰에 은행 앱이 없습니다.</string>
     <string name="scanner_notice_auto">자동으로 기록</string>
-    <string name="scanner_notice_auto_text">SW 또는 SX 코드, 금액, 은행이 모두 일치할 때만 기록합니다. 그 외에는 확인합니다.</string>
+    <string name="scanner_notice_auto_text">금액과 은행, 그리고 SW·SX 코드 또는 받는 계좌가 일치할 때만 기록합니다. 그 외에는 확인합니다.</string>
     <string name="scanner_notice_phone">vivo, iQOO, OPPO, Xiaomi 휴대폰은 백그라운드 앱을 자주 종료합니다. 앱 설정에서 자동 시작과 백그라운드 배터리 사용을 허용하세요.</string>
     <string name="scanner_notice_phone_open">앱 설정 열기</string>
     <string name="scanner_notice_channel">자동 기록</string>

@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. 选择你使用的银行</string>
     <string name="scanner_notice_no_banks">本机未找到银行应用。</string>
     <string name="scanner_notice_auto">自动记账</string>
-    <string name="scanner_notice_auto_text">仅当 SW 或 SX 码、金额和银行都一致时才记录，其他情况仍会询问。</string>
+    <string name="scanner_notice_auto_text">仅当金额和银行一致，且 SW、SX 码或收款账号相符时才记录，其他情况仍会询问。</string>
     <string name="scanner_notice_phone">vivo、iQOO、OPPO、小米手机常会停止后台应用。请在应用设置中允许自启动和后台用电。</string>
     <string name="scanner_notice_phone_open">打开应用设置</string>
     <string name="scanner_notice_channel">自动记账</string>

@@ -62,6 +62,14 @@ class BankNotificationParserTest {
         assertEquals(Triple(BankDirection.EXPENSE, 2_000L, "SX56EF78AB"), Triple(expense.direction, expense.amount, expense.note))
     }
 
+    @Test fun theReceiverIsKeptButNotTheOwnAccount() {
+        val expense = parse("Số dư TK VCB 1000000000 -2,000 VND lúc 26-12-2026 10:20:46. Số dư 1,087,194 VND. " +
+            "Ref MBVCB.10000000001.000001.an trua.VQRDEMO00102 tai MB")!!
+        assertTrue("VQRDEMO00102" in expense.mentions)
+        assertFalse("1000000000" in expense.mentions)
+        assertTrue(parse("TK +50.000 VND Ref 123456789")!!.mentions.isEmpty())
+    }
+
     @Test fun mbTransfersAreRead() {
         val income = parse("TK 03xxx115|GD: +2,000VND 26/12/26 10:20 |SD: 4,208VND|TU: NGUYEN VAN A - 1000000000|" +
             "ND: Demo00102 APPMB1 1 MBVCB.10000000001.000001.SW56EF78AB Nghi.VQRDEMO00102 tai MB- Ma GD ACSP/ jv000001")!!

@@ -135,6 +135,28 @@ class NoticeRecorderTest {
     }
 
     @Test
+    fun `the receiver replaces the code when the shop has its own`() = runTest {
+        val shop = waitingSession(code = null).copy(accountNumber = "VQRDEMO00102", registered = false, autoRecord = false)
+        val paid = debit.copy(code = null, mentions = setOf("10000000001", "VQRDEMO00102"))
+        sessions.data.value = PayData(listOf(shop))
+        start()
+        report(debits = listOf(paid.copy(mentions = setOf("VQRDEMO00103"))))
+        report(debits = listOf(paid.copy(amount = 34_000)))
+        report(debits = listOf(paid.copy(source = vcb)))
+        report(debits = listOf(paid.copy(at = START - 1_000)))
+        report(debits = listOf(paid, paid.copy(fingerprint = "second")))
+        report()
+        assertEquals(PayStatus.WAITING, session.status)
+        sessions.data.value = PayData(listOf(shop, shop.copy(id = "s2")))
+        report(debits = listOf(paid))
+        assertTrue(transactions.rows.value.isEmpty())
+        sessions.data.value = PayData(listOf(shop))
+        runCurrent()
+        assertEquals(PayStatus.RECORDED to RecordSource.NOTICE_AUTO, session.status to session.recordedBy)
+        assertEquals(1, transactions.rows.value.size)
+    }
+
+    @Test
     fun `an equal expense made by hand stops the automatic one`() = runTest {
         transactions.addTransaction(expense())
         start()

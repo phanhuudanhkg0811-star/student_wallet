@@ -7,12 +7,22 @@ import java.security.MessageDigest
 import java.text.Normalizer
 
 enum class BankDirection { INCOME, EXPENSE }
-data class BankDraft(val amount: Long, val direction: BankDirection, val note: String, val fingerprint: String)
+data class BankDraft(
+    val amount: Long, val direction: BankDirection, val note: String, val fingerprint: String,
+    /** See [com.example.student_wallet.core.domain.payment.DebitNotice.mentions]. Only kept for money going out. */
+    val mentions: Set<String> = emptySet(),
+)
 
 /** Conservative parser for explicit VND debit/credit messages. Unknown/ambiguous input needs manual entry. */
 object BankNotificationParser {
     private val amountPattern = Regex("(?:([+-])\\s*)?(\\d[\\d.,]*)(?:\\s*)(VND|VNĐ|đ)(?![\\p{L}])", RegexOption.IGNORE_CASE)
     private val contentStart = Regex("\\b(ref|noi dung|nd)\\b")
+
+    /** The user's own account comes before the details, so it is never among these. */
+    private fun mentions(text: String): Set<String> {
+        val details = Regex("(?i)\\b(ref|nội dung|noi dung|nd)\\b").find(text)?.let { text.substring(it.range.last + 1) } ?: return emptySet()
+        return Regex("[A-Z0-9]{6,19}").findAll(details.uppercase()).map { it.value }.filter { word -> word.any(Char::isDigit) }.take(12).toSet()
+    }
 
     private fun isBalance(before: String): Boolean {
         val sentence = plain(before.substringAfterLast(". ").substringAfterLast('|'))
@@ -57,6 +67,7 @@ object BankNotificationParser {
         val expenseReference = if (direction == BankDirection.EXPENSE) PaymentCodes.extractExpense(text) else null
         val expenseNote = if (expenseReference == null || expenseReference in note.uppercase()) safeNote
             else "$expenseReference $safeNote".trim()
-        return BankDraft(amount, direction, reference ?: expenseNote, hash)
+        val mentions = if (direction == BankDirection.EXPENSE) mentions(text) else emptySet()
+        return BankDraft(amount, direction, reference ?: expenseNote, hash, mentions)
     }
 }

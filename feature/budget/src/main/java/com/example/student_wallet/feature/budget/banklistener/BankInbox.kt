@@ -37,7 +37,7 @@ internal class BankInbox(context: Context) : PaymentNoticeInbox {
             PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint, item.source)
         }
         val debits = expenses.map { item ->
-            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint, item.source)
+            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint, item.source, item.draft.mentions)
         }
         PaymentInboxState(
             sources.isNotEmpty(), credits, debits,
@@ -81,7 +81,8 @@ internal class BankInbox(context: Context) : PaymentNoticeInbox {
         val rows = JSONArray(raw ?: "[]")
         return (0 until rows.length()).map { index ->
             val row = rows.getJSONObject(index)
-            val draft = BankDraft(row.getLong("amount"), BankDirection.valueOf(row.getString("type")), row.getString("note"), row.getString("id"))
+            val draft = BankDraft(row.getLong("amount"), BankDirection.valueOf(row.getString("type")), row.getString("note"), row.getString("id"),
+                row.optString("mentions").split(' ').filter { it.isNotEmpty() }.toSet())
             BankInboxItem(draft, row.getString("source"), row.getLong("at"))
         }
     }
@@ -90,6 +91,7 @@ internal class BankInbox(context: Context) : PaymentNoticeInbox {
         rows.forEach { item ->
             put(JSONObject().put("id", item.draft.fingerprint).put("amount", item.draft.amount)
                 .put("type", item.draft.direction.name).put("note", item.draft.note)
+                .put("mentions", item.draft.mentions.joinToString(" "))
                 .put("source", item.source).put("at", item.at))
         }
     }.toString()

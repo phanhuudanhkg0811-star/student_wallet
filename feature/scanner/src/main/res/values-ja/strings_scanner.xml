@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. 使っている銀行を選択</string>
     <string name="scanner_notice_no_banks">この端末に銀行アプリが見つかりません。</string>
     <string name="scanner_notice_auto">自動で記録</string>
-    <string name="scanner_notice_auto_text">SWまたはSXコード、金額、銀行がすべて一致したときだけ記録します。それ以外は確認します。</string>
+    <string name="scanner_notice_auto_text">金額と銀行に加え、SW・SXコードまたは受取人の口座が一致したときだけ記録します。それ以外は確認します。</string>
     <string name="scanner_notice_phone">vivo、iQOO、OPPO、Xiaomiの端末はバックグラウンドのアプリを止めることがあります。アプリ設定で自動起動とバックグラウンドの電池使用を許可してください。</string>
     <string name="scanner_notice_phone_open">アプリ設定を開く</string>
     <string name="scanner_notice_channel">自動記録</string>

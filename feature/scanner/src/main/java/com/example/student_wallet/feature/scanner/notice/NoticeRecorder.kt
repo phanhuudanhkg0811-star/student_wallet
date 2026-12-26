@@ -26,7 +26,7 @@ internal data class AutoRecorded(val income: Boolean, val amount: String, val wh
 
 /**
  * Records a payment the moment the bank's app reports it, also while no screen is open. Only an exact match counts: the code
- * this app made, the same amount, and the app of the bank that was used. Everything else keeps waiting for the user.
+ * this app made (or the receiver's account for money out), the same amount, and the app of the bank that was used. Everything else keeps waiting for the user.
  */
 internal class NoticeRecorder(
     private val inbox: PaymentNoticeInbox,
@@ -40,7 +40,7 @@ internal class NoticeRecorder(
         // A payment can also start waiting after its notification was read.
         val waiting = combine(
             debts.data.map { data -> data.requests.filter { !it.isPaid }.mapNotNull { it.paymentCode }.toSet() },
-            payments.data.map { data -> data.sessions.filter { it.open }.mapNotNull { it.code }.toSet() },
+            payments.data.map { data -> data.sessions.filter { it.open }.map { it.id }.toSet() },
         ) { income, expenses -> income + expenses }
         combine(inbox.state, waiting) { state, codes -> state to codes }
             .distinctUntilChanged()
@@ -50,7 +50,9 @@ internal class NoticeRecorder(
 
     private suspend fun record(state: PaymentInboxState, codes: Set<String>) {
         state.credits.map { it.code }.distinct().filter { it in codes }.forEach { code -> attempt { receive(state, code) } }
-        state.debits.mapNotNull { it.code }.distinct().filter { it in codes }.forEach { code -> attempt { pay(code) } }
+        payments.data.first().sessions.filter { session ->
+            session.open && state.debits.any { it.code != null && it.code == session.code || session.isPaidTo(it.mentions) }
+        }.forEach { session -> attempt { pay(session.id) } }
     }
 
     private suspend fun receive(state: PaymentInboxState, code: String) {
@@ -68,10 +70,9 @@ internal class NoticeRecorder(
         if (recorded) tell(AutoRecorded(true, MoneyFormatter.format(request.amount), request.debtorName))
     }
 
-    private suspend fun pay(code: String) {
-        val session = payments.data.first().sessions.firstOrNull { it.code == code && it.open } ?: return
-        payments.check(session.id)
-        val after = payments.data.first().find(session.id) ?: return
+    private suspend fun pay(id: String) {
+        payments.check(id)
+        val after = payments.data.first().find(id) ?: return
         if (after.status == PayStatus.RECORDED && after.recordedBy == RecordSource.NOTICE_AUTO) {
             tell(AutoRecorded(false, MoneyFormatter.format(after.amount), after.recipientName ?: after.categoryName))
         }
