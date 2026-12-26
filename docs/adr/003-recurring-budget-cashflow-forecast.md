@@ -1,6 +1,6 @@
 # ADR 003: Recurring Commitments & Budget Cashflow Forecast
 
-- **Status**: Proposed (Spike D3)
+- **Status**: Accepted & Implemented (Plan `041`)
 - **Date**: 2026-12-26
 - **Scope**: `:core`, `:feature:transaction`, `:feature:budget`, `:feature:assistant`
 

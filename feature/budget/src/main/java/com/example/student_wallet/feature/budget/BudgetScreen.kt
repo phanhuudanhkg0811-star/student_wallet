@@ -238,6 +238,39 @@ fun BudgetScreen(
                                 )
                             }
                         }
+                        val forecast = state.cashflowForecast
+                        if (forecast != null && forecast.committedUpcoming > 0L && summary.daysLeft > 0L) {
+                            val adjustedRemaining = totalLimit - summary.spent - forecast.committedUpcoming
+                            val adjustedDailySafe = adjustedRemaining.coerceAtLeast(0L) / summary.daysLeft
+                            val overAllocated = adjustedRemaining < 0L
+                            BudgetPanel {
+                                Text(
+                                    stringResource(R.string.budget_forecast_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    stringResource(R.string.budget_forecast_upcoming_total, money(forecast.committedUpcoming)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    if (overAllocated) {
+                                        stringResource(R.string.budget_forecast_over_allocated)
+                                    } else {
+                                        stringResource(R.string.budget_forecast_discretionary_daily, money(adjustedDailySafe))
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (overAllocated) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                )
+                                forecast.upcomingOccurrences.take(3).forEach { occ ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("${occ.name} (${occ.dueDate})", style = MaterialTheme.typography.bodySmall)
+                                        Text(money(occ.amount), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = { tab = 1 }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.budget_tab_savings)) }
                             OutlinedButton(onClick = { tab = 3 }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.budget_allocate_action)) }

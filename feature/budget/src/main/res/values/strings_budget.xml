@@ -136,4 +136,9 @@
     <string name="budget_bank_duplicate_message">Đã có giao dịch cùng số tiền và loại thu/chi trong vòng 5 phút.</string>
     <string name="budget_bank_save_anyway">Vẫn lưu</string>
     <string name="budget_bank_review_again">Kiểm tra lại</string>
+
+    <string name="budget_forecast_title">Dự báo chi định kỳ</string>
+    <string name="budget_forecast_upcoming_total">Sắp tới kỳ này: %1$s</string>
+    <string name="budget_forecast_discretionary_daily">Mức chi tự do an toàn: %1$s/ngày</string>
+    <string name="budget_forecast_over_allocated">Vượt hạn mức khi tính khoản định kỳ</string>
 </resources>
