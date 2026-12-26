@@ -521,6 +521,7 @@ class GroupSyncViewModelTest {
             payerUserId: Long?,
             participantUserIds: List<Long>,
             note: String,
+            clientMutationId: String?,
         ): LinkedGroupDetail = error("Unused")
 
         override suspend fun sendPaymentReminder(
@@ -545,6 +546,7 @@ class GroupSyncViewModelTest {
             transactionRef: String,
             note: String,
             proofImageBase64: String,
+            clientMutationId: String?,
         ): SettlementSubmitResponse {
             submitSettlementCallCount++
             return submitSettlementHandler()
@@ -562,6 +564,7 @@ class GroupSyncViewModelTest {
             note: String,
             proofImageBase64: String,
             notifyEmail: String,
+            clientMutationId: String?,
         ): OfflineConfirmSettlementResponse {
             offlineConfirmCallCount++
             return offlineConfirmHandler(groupId)

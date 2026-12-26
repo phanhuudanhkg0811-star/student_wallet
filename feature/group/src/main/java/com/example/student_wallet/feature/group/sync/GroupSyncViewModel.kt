@@ -108,6 +108,7 @@ internal interface GroupSyncGateway {
         payerUserId: Long?,
         participantUserIds: List<Long>,
         note: String,
+        clientMutationId: String? = null,
     ): LinkedGroupDetail
 
     suspend fun sendPaymentReminder(
@@ -129,6 +130,7 @@ internal interface GroupSyncGateway {
         transactionRef: String,
         note: String,
         proofImageBase64: String,
+        clientMutationId: String? = null,
     ): SettlementSubmitResponse
 
     suspend fun confirmOfflineMemberSettlement(
@@ -143,6 +145,7 @@ internal interface GroupSyncGateway {
         note: String,
         proofImageBase64: String,
         notifyEmail: String,
+        clientMutationId: String? = null,
     ): OfflineConfirmSettlementResponse
 
     suspend fun confirmSettlement(
@@ -233,6 +236,7 @@ private class DefaultGroupSyncGateway(
         payerUserId: Long?,
         participantUserIds: List<Long>,
         note: String,
+        clientMutationId: String?,
     ): LinkedGroupDetail = api.addExpense(
         serverUrl = serverUrl,
         token = token,
@@ -242,6 +246,7 @@ private class DefaultGroupSyncGateway(
         payerUserId = payerUserId,
         participantUserIds = participantUserIds,
         note = note,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun submitSettlement(
@@ -254,6 +259,7 @@ private class DefaultGroupSyncGateway(
         transactionRef: String,
         note: String,
         proofImageBase64: String,
+        clientMutationId: String?,
     ): SettlementSubmitResponse = api.submitSettlement(
         serverUrl = serverUrl,
         token = token,
@@ -264,6 +270,7 @@ private class DefaultGroupSyncGateway(
         transactionRef = transactionRef,
         note = note,
         proofImageBase64 = proofImageBase64,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun confirmOfflineMemberSettlement(
@@ -278,6 +285,7 @@ private class DefaultGroupSyncGateway(
         note: String,
         proofImageBase64: String,
         notifyEmail: String,
+        clientMutationId: String?,
     ): OfflineConfirmSettlementResponse = api.confirmOfflineMemberSettlement(
         serverUrl = serverUrl,
         token = token,
@@ -290,6 +298,7 @@ private class DefaultGroupSyncGateway(
         note = note,
         proofImageBase64 = proofImageBase64,
         notifyEmail = notifyEmail,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun confirmSettlement(
@@ -572,6 +581,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val detail = try {
                 gateway.addExpense(
@@ -583,6 +593,7 @@ class GroupSyncViewModel internal constructor(
                     payerUserId = payerUserId ?: session.user?.id,
                     participantUserIds = participantUserIds,
                     note = note,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
@@ -599,7 +610,7 @@ class GroupSyncViewModel internal constructor(
                     put("note", note)
                 }
                 val entry = OutboxEntry(
-                    mutationId = UUID.randomUUID().toString(),
+                    mutationId = mutationId,
                     groupId = groupId,
                     kind = OutboxMutationKind.ADD_EXPENSE,
                     payloadJson = payload.toString(),
@@ -635,6 +646,7 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         val currency = uiState.value.currency
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
                 gateway.confirmOfflineMemberSettlement(
@@ -649,6 +661,7 @@ class GroupSyncViewModel internal constructor(
                     note = note,
                     proofImageBase64 = proofImageBase64,
                     notifyEmail = notifyEmail,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
@@ -656,7 +669,6 @@ class GroupSyncViewModel internal constructor(
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
                 val ownerUserId = session.user?.id?.takeIf { it > 0L }
                     ?: throw IOException("Không thể kết nối server.")
-                val mutationId = UUID.randomUUID().toString()
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
                     put("fromUserId", fromUserId)
@@ -758,6 +770,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
                 gateway.submitSettlement(
@@ -770,6 +783,7 @@ class GroupSyncViewModel internal constructor(
                     transactionRef = transactionRef,
                     note = note,
                     proofImageBase64 = proofImageBase64,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
@@ -777,7 +791,6 @@ class GroupSyncViewModel internal constructor(
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
                 val ownerUserId = session.user?.id?.takeIf { it > 0L }
                     ?: throw IOException("Không thể kết nối server.")
-                val mutationId = UUID.randomUUID().toString()
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
                     put("toUserId", toUserId)

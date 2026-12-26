@@ -186,4 +186,32 @@ object LinkedMutationQueueReducer {
             )
         }
     }
+
+    fun recoverInFlight(queue: List<OutboxEntry>, nowMillis: Long): List<OutboxEntry> =
+        queue.map { entry ->
+            if (entry.status == OutboxStatus.IN_FLIGHT) {
+                entry.copy(
+                    status = OutboxStatus.QUEUED,
+                    nextAttemptAtMillis = minOf(entry.nextAttemptAtMillis, nowMillis),
+                )
+            } else {
+                entry
+            }
+        }
+
+    fun nextDelayedAttemptMillis(queue: List<OutboxEntry>, nowMillis: Long): Long? =
+        queue
+            .groupBy { it.groupId }
+            .values
+            .mapNotNull { groupEntries ->
+                val head = groupEntries.firstOrNull() ?: return@mapNotNull null
+                if ((head.status == OutboxStatus.QUEUED || head.status == OutboxStatus.FAILED_RETRYABLE) &&
+                    head.nextAttemptAtMillis > nowMillis
+                ) {
+                    head.nextAttemptAtMillis
+                } else {
+                    null
+                }
+            }
+            .minOrNull()
 }
