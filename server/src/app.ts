@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import express from "express";
 import cors from "cors";
 import type { ServerConfig } from "./config.js";
@@ -11,7 +12,10 @@ import { createGroupRouter } from "./routes/groupRoutes.js";
 export interface CreateAppOptions {
   googleVerifier?: GoogleTokenVerifier;
   pushSender?: PushSender;
+  enableRequestLogging?: boolean;
 }
+
+const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 export function createApp(
   db: WalletDb,
@@ -20,6 +24,29 @@ export function createApp(
 ): express.Express {
   const app = express();
   app.set("trust proxy", config.trustProxy);
+  const logRequests = options.enableRequestLogging ?? process.env.NODE_ENV !== "test";
+  app.use((req, res, next) => {
+    const incoming = req.header("X-Request-Id")?.trim();
+    const requestId = incoming && SAFE_REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    res.locals.requestId = requestId;
+    const startedAt = Date.now();
+    if (logRequests) {
+      res.on("finish", () => {
+        console.log(
+          JSON.stringify({
+            level: "info",
+            requestId,
+            method: req.method,
+            path: req.path,
+            status: res.statusCode,
+            durationMs: Date.now() - startedAt,
+          }),
+        );
+      });
+    }
+    next();
+  });
   const emailService = new EmailService(config, db);
   const googleOidc = new GoogleOidcService(config, options.googleVerifier);
   const pushService = new PushService(config, db, options.pushSender);
@@ -116,8 +143,9 @@ export function createApp(
         res.status(413).json({ error: "Dữ liệu gửi lên vượt quá giới hạn cho phép." });
         return;
       }
-      console.error("[server error]", err);
-      res.status(500).json({ error: "Lỗi hệ thống nội bộ trên server." });
+      const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : undefined;
+      console.error("[server error]", { requestId, err });
+      res.status(500).json({ error: "Lỗi hệ thống nội bộ trên server.", requestId });
     },
   );
 

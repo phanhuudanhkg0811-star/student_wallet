@@ -2017,3 +2017,25 @@ test("/remind returns 403 for non-member and 400 for self, non-member target, gu
     await ctx.close();
   }
 });
+
+test("X-Request-Id echoes safe custom IDs and sanitizes missing or invalid headers", async () => {
+  const ctx = await startTestServer({ appOptions: { enableRequestLogging: false } });
+  try {
+    const generated = await fetch(`${ctx.baseUrl}/health`);
+    const genId = generated.headers.get("x-request-id");
+    assert.ok(genId && genId.length >= 16, `Expected generated UUID, got ${genId}`);
+
+    const echoed = await fetch(`${ctx.baseUrl}/health`, {
+      headers: { "X-Request-Id": "req_trace-123.ok" },
+    });
+    assert.equal(echoed.headers.get("x-request-id"), "req_trace-123.ok");
+
+    const invalid = await fetch(`${ctx.baseUrl}/health`, {
+      headers: { "X-Request-Id": "x".repeat(80) },
+    });
+    const sanitizedId = invalid.headers.get("x-request-id");
+    assert.ok(sanitizedId && sanitizedId !== "x".repeat(80) && sanitizedId.length <= 64);
+  } finally {
+    await ctx.close();
+  }
+});
