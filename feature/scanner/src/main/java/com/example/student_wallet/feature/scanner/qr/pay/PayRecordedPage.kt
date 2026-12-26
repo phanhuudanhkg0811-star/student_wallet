@@ -105,6 +105,7 @@ private fun RecordSource?.label() = when (this) {
     RecordSource.SEPAY_AUTO -> R.string.scanner_pay_source_auto
     RecordSource.SEPAY -> R.string.scanner_pay_source_sepay
     RecordSource.NOTICE -> R.string.scanner_pay_source_notice
+    RecordSource.NOTICE_AUTO -> R.string.scanner_pay_source_notice_auto
     RecordSource.MANUAL, null -> R.string.scanner_pay_source_manual
 }
 

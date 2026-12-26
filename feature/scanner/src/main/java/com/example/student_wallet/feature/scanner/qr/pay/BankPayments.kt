@@ -265,8 +265,9 @@ internal class BankPayments(
                         writer.absorb(match.signals.map { it.claim })
                         evidence.finish(match.signals)
                     }
-                mayRecordAlone(session, match) && similar(session, match.signals) == null ->
-                    write(session, match.signals, RecordSource.SEPAY_AUTO)
+                similar(session, match.signals) != null -> Unit
+                mayRecordAlone(session, match) -> write(session, match.signals, RecordSource.SEPAY_AUTO)
+                noticeRecordsAlone(session, match) -> write(session, match.signals, RecordSource.NOTICE_AUTO)
             }
         }
     }
@@ -274,6 +275,11 @@ internal class BankPayments(
     private suspend fun mayRecordAlone(session: PaySession, match: PayMatch.Found) =
         session.open && match.sure && session.registered && session.autoRecord &&
             canReconcile(session.bankId) && store.data.first().autoRecord
+
+    /** The app's own code, the exact amount and the bank the user paid from, reported by that bank's app. */
+    private suspend fun noticeRecordsAlone(session: PaySession, match: PayMatch.Found) =
+        session.open && session.code != null && session.bankId != null && evidence.state.first().noticesRecord &&
+            match.signals.any { it.source == SignalSource.NOTICE && it.code == session.code && it.bankId == session.bankId && !it.changed }
 
     /**
      * Records after the user confirmed. [seen] is the evidence shown on screen, or null for a

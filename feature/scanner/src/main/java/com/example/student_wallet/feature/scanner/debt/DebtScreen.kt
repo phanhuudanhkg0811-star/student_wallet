@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.payment.VietnamBanks
 import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
+import com.example.student_wallet.feature.scanner.notice.NoticeSheet
 import com.example.student_wallet.feature.scanner.common.ui.ScannerScaffold
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -279,7 +280,7 @@ private fun DebtPaymentContent(
             onDismiss = { menu = false },
         )
     }
-    if (notices) NoticeDialog { notices = false }
+    if (notices) NoticeSheet { notices = false }
     if (server) ServerDialog(state.serverHost, state.isSaving, state.serverError, onIntent) { server = false }
 
     state.groups.find { it.key == groupMenu }?.let { group ->

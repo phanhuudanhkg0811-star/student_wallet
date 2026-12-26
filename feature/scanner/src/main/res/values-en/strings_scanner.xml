@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">Not filled in? Use a QR image</string>
     <string name="scanner_pay_reopen">Open %1$s again</string>
     <string name="scanner_pay_notice_link">Let Wallet notice when money leaves</string>
-    <string name="scanner_pay_notice_text">1. In Settings, allow Student Wallet to read notifications.\n2. Open Budget → Detection and turn on only the bank app you pay with.\n\nNext time your bank reports a debit, Wallet can suggest the expense. Notifications are handled on this phone only, and you can turn this off at any time.</string>
     <string name="scanner_pay_notice_open">Open settings</string>
     <string name="scanner_pay_do_not_repeat">Don\'t transfer again while the result is unclear. Check your bank history first.</string>
     <string name="scanner_pay_transfer_details">Transfer details</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">Received, record in Wallet</string>
     <string name="scanner_ask_received_only">Received, don\'t record</string>
     <string name="scanner_ask_menu">Options</string>
-    <string name="scanner_ask_menu_notice">Notice incoming money</string>
+    <string name="scanner_ask_menu_notice">Notice money in and out</string>
     <string name="scanner_ask_on">On</string>
     <string name="scanner_ask_off">Off</string>
     <string name="scanner_ask_menu_sepay">Connect SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">You have not paid in %1$s, right?</string>
     <string name="scanner_pay_switch_text">If you already paid there, changing now makes you pay twice.</string>
     <string name="scanner_pay_switch_confirm">Not paid yet</string>
+    <string name="scanner_notice_intro">The wallet reads notifications of the banks you choose to notice money in and out. Everything stays on this phone.</string>
+    <string name="scanner_notice_step_allow">1. Allow reading notifications</string>
+    <string name="scanner_notice_allowed">Allowed</string>
+    <string name="scanner_notice_not_connected">The phone is not passing notifications on yet. Wait a few seconds. If this stays, turn the permission off and on again.</string>
+    <string name="scanner_notice_step_banks">2. Choose the banks you use</string>
+    <string name="scanner_notice_no_banks">No bank app found on this phone.</string>
+    <string name="scanner_notice_auto">Record automatically</string>
+    <string name="scanner_notice_auto_text">Only when the SW or SX code, the amount and the bank all match. Otherwise the wallet still asks.</string>
+    <string name="scanner_notice_phone">Phones from vivo, iQOO, OPPO and Xiaomi often stop apps in the background. In the app settings, allow autostart and background battery use.</string>
+    <string name="scanner_notice_phone_open">Open app settings</string>
+    <string name="scanner_notice_channel">Automatic records</string>
+    <string name="scanner_notice_got">Recorded income of %1$s</string>
+    <string name="scanner_notice_spent">Recorded expense of %1$s</string>
+    <string name="scanner_pay_source_notice_auto">Bank notification matched, recorded automatically</string>
 </resources>

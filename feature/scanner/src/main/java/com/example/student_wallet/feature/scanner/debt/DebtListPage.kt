@@ -473,7 +473,7 @@ internal fun PersonMenu(request: RepaymentRequest, onEdit: () -> Unit, onDelete:
 internal fun SheetTitle(text: String, modifier: Modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) =
     Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 
-private val PaymentInboxState.isOn get() = enabled && !unavailable
+private val PaymentInboxState.isOn get() = enabled && connected && !unavailable
 
 @Composable
 private fun MenuRow(icon: ImageVector, title: String, text: String? = null, danger: Boolean = false, onClick: () -> Unit) {

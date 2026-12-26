@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">Nicht ausgefüllt? QR-Bild nutzen</string>
     <string name="scanner_pay_reopen">%1$s erneut öffnen</string>
     <string name="scanner_pay_notice_link">Abbuchungen automatisch erkennen</string>
-    <string name="scanner_pay_notice_text">1. Erlaube Student Wallet in den Einstellungen, Benachrichtigungen zu lesen.\n2. Öffne Budget → Erkennung und aktiviere nur deine Bank-App.\n\nMeldet die Bank eine Abbuchung, kann das Wallet die Ausgabe vorschlagen. Benachrichtigungen bleiben auf dem Gerät, und du kannst das jederzeit abschalten.</string>
     <string name="scanner_pay_notice_open">Einstellungen öffnen</string>
     <string name="scanner_pay_do_not_repeat">Überweise nicht noch einmal, solange das Ergebnis unklar ist. Prüfe zuerst den Bankverlauf.</string>
     <string name="scanner_pay_transfer_details">Überweisungsdaten</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">Erhalten, im Wallet erfassen</string>
     <string name="scanner_ask_received_only">Erhalten, nicht erfassen</string>
     <string name="scanner_ask_menu">Optionen</string>
-    <string name="scanner_ask_menu_notice">Zahlungseingänge erkennen</string>
+    <string name="scanner_ask_menu_notice">Ein- und Ausgänge erkennen</string>
     <string name="scanner_ask_on">An</string>
     <string name="scanner_ask_off">Aus</string>
     <string name="scanner_ask_menu_sepay">SePay verbinden</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">Sie haben in %1$s noch nicht bezahlt, richtig?</string>
     <string name="scanner_pay_switch_text">Wenn Sie dort schon bezahlt haben, zahlen Sie sonst doppelt.</string>
     <string name="scanner_pay_switch_confirm">Noch nicht bezahlt</string>
+    <string name="scanner_notice_intro">Das Wallet liest Benachrichtigungen der gewählten Banken, um Ein- und Ausgänge zu erkennen. Alles bleibt auf diesem Gerät.</string>
+    <string name="scanner_notice_step_allow">1. Lesen von Benachrichtigungen erlauben</string>
+    <string name="scanner_notice_allowed">Erlaubt</string>
+    <string name="scanner_notice_not_connected">Das Telefon leitet noch keine Benachrichtigungen weiter. Warten Sie kurz. Bleibt es so, schalten Sie die Berechtigung aus und wieder ein.</string>
+    <string name="scanner_notice_step_banks">2. Ihre Banken auswählen</string>
+    <string name="scanner_notice_no_banks">Keine Bank-App auf diesem Gerät gefunden.</string>
+    <string name="scanner_notice_auto">Automatisch verbuchen</string>
+    <string name="scanner_notice_auto_text">Nur wenn SW- oder SX-Code, Betrag und Bank übereinstimmen. Sonst fragt das Wallet weiterhin.</string>
+    <string name="scanner_notice_phone">Geräte von vivo, iQOO, OPPO und Xiaomi beenden Apps oft im Hintergrund. Erlauben Sie in den App-Einstellungen Autostart und Akkunutzung im Hintergrund.</string>
+    <string name="scanner_notice_phone_open">App-Einstellungen öffnen</string>
+    <string name="scanner_notice_channel">Automatische Buchungen</string>
+    <string name="scanner_notice_got">Einnahme von %1$s verbucht</string>
+    <string name="scanner_notice_spent">Ausgabe von %1$s verbucht</string>
+    <string name="scanner_pay_source_notice_auto">Bankmeldung passte, automatisch verbucht</string>
 </resources>

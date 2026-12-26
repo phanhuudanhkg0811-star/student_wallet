@@ -10,7 +10,7 @@ internal enum class PayStatus { DRAFT, WAITING, RECORDED, NOT_PAID, DUPLICATE }
 internal enum class LaunchKind { PREFILLED, QR_IMAGE, APP_ONLY, MANUAL }
 
 /** Who confirmed the recorded expense. None of them proves that the receiver got the money. */
-internal enum class RecordSource { SEPAY_AUTO, SEPAY, NOTICE, MANUAL }
+internal enum class RecordSource { SEPAY_AUTO, SEPAY, NOTICE, MANUAL, NOTICE_AUTO }
 
 internal data class PaySession(
     val id: String,
@@ -99,7 +99,12 @@ internal interface ExpenseEvidence {
 }
 
 /** [notices] covers every bank. [banks] are the ones whose debits can be tied to the app's code. */
-internal data class EvidenceState(val notices: Boolean = false, val banks: Set<String> = emptySet()) {
+internal data class EvidenceState(
+    val notices: Boolean = false,
+    val banks: Set<String> = emptySet(),
+    /** The user lets an exact notification record the expense. */
+    val noticesRecord: Boolean = false,
+) {
     fun covers(bankId: String?): Boolean = notices || bankId in banks
 }
 

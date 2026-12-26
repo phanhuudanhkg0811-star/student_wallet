@@ -161,4 +161,30 @@ class AskUiTest {
         }
         assertTrue(heights[0] < heights[1] && heights[1] < heights[2])
     }
+
+    @Test fun theSetupShowsWhatIsMissing() {
+        var state by mutableStateOf(PaymentInboxState(connected = false))
+        var allowed by mutableStateOf(false)
+        val banks = listOf(com.example.student_wallet.feature.scanner.qr.pay.PayBanks.find("vcb")!!)
+        val chosen = mutableListOf<Pair<String, Boolean>>()
+        var auto: Boolean? = null
+        rule.setContent {
+            Phone {
+                androidx.compose.foundation.layout.Column {
+                    com.example.student_wallet.feature.scanner.notice.NoticeSteps(
+                        state, allowed, banks, {}, { bank, on -> chosen += bank.app to on }, { auto = it }, {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Mở cài đặt").performScrollTo().assertIsDisplayed()
+        allowed = true
+        rule.onNodeWithText("Máy chưa đưa thông báo cho Ví", substring = true).performScrollTo().assertIsDisplayed()
+        state = state.copy(connected = true)
+        rule.onNodeWithText("Máy chưa đưa thông báo cho Ví", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("VCB Digibank").performScrollTo().performClick()
+        assertEquals(listOf("com.VCB" to true), chosen)
+        rule.onNodeWithText("Tự ghi vào Ví").performScrollTo().performClick()
+        assertEquals(true, auto)
+    }
 }

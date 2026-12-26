@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">没有自动填写？使用二维码图片</string>
     <string name="scanner_pay_reopen">重新打开 %1$s</string>
     <string name="scanner_pay_notice_link">让钱包自动识别扣款</string>
-    <string name="scanner_pay_notice_text">1. 在设置中允许 Student Wallet 读取通知。\n2. 打开预算 → 识别，只启用您用来付款的银行应用。\n\n下次银行通知扣款时，钱包可以直接建议该支出。通知仅在本机处理，您可以随时关闭。</string>
     <string name="scanner_pay_notice_open">打开设置</string>
     <string name="scanner_pay_do_not_repeat">结果不明确时，请勿再次转账。请先查看银行交易记录。</string>
     <string name="scanner_pay_transfer_details">转账信息</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">已收到，记入钱包</string>
     <string name="scanner_ask_received_only">已收到，不记账</string>
     <string name="scanner_ask_menu">选项</string>
-    <string name="scanner_ask_menu_notice">自动识别到账</string>
+    <string name="scanner_ask_menu_notice">自动识别收支</string>
     <string name="scanner_ask_on">已开启</string>
     <string name="scanner_ask_off">已关闭</string>
     <string name="scanner_ask_menu_sepay">连接 SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">你还没有在 %1$s 付款，对吗？</string>
     <string name="scanner_pay_switch_text">如果已付款，更换后会重复付款。</string>
     <string name="scanner_pay_switch_confirm">还没付</string>
+    <string name="scanner_notice_intro">钱包会读取你所选银行的通知来识别收支，全部仅在本机处理。</string>
+    <string name="scanner_notice_step_allow">1. 允许读取通知</string>
+    <string name="scanner_notice_allowed">已允许</string>
+    <string name="scanner_notice_not_connected">手机尚未转发通知。请稍等几秒，若仍如此，请关闭后重新开启权限。</string>
+    <string name="scanner_notice_step_banks">2. 选择你使用的银行</string>
+    <string name="scanner_notice_no_banks">本机未找到银行应用。</string>
+    <string name="scanner_notice_auto">自动记账</string>
+    <string name="scanner_notice_auto_text">仅当 SW 或 SX 码、金额和银行都一致时才记录，其他情况仍会询问。</string>
+    <string name="scanner_notice_phone">vivo、iQOO、OPPO、小米手机常会停止后台应用。请在应用设置中允许自启动和后台用电。</string>
+    <string name="scanner_notice_phone_open">打开应用设置</string>
+    <string name="scanner_notice_channel">自动记账</string>
+    <string name="scanner_notice_got">已记录收入 %1$s</string>
+    <string name="scanner_notice_spent">已记录支出 %1$s</string>
+    <string name="scanner_pay_source_notice_auto">银行通知相符，已自动记录</string>
 </resources>

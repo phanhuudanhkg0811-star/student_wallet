@@ -54,6 +54,7 @@ import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.ui.DetailToggle
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
+import com.example.student_wallet.feature.scanner.notice.NoticeSheet
 
 /** Shared by the waiting, unpaid and duplicate states, because late evidence can still arrive. */
 @Composable
@@ -213,24 +214,9 @@ private fun PayAsk(session: PaySession) {
 /** Reading notifications is optional and needs a permission, so it is only offered. */
 @Composable
 private fun NoticeHint() {
-    val context = LocalContext.current
     var show by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { show = true }) { Text(stringResource(R.string.scanner_pay_notice_link)) }
-    if (!show) return
-    AlertDialog(
-        onDismissRequest = { show = false },
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(stringResource(R.string.scanner_pay_notice_link)) },
-        text = { Text(stringResource(R.string.scanner_pay_notice_text)) },
-        confirmButton = {
-            TextButton(onClick = {
-                show = false
-                // Some phones hide this page. The steps in the text still work.
-                runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-            }) { Text(stringResource(R.string.scanner_pay_notice_open)) }
-        },
-        dismissButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.scanner_action_cancel)) } },
-    )
+    if (show) NoticeSheet { show = false }
 }
 
 private enum class StepLook { DONE, RUNNING, ATTENTION, OPEN }

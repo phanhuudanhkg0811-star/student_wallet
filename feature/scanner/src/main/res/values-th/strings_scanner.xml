@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">ไม่ได้กรอกให้? ใช้รูป QR</string>
     <string name="scanner_pay_reopen">เปิด %1$s อีกครั้ง</string>
     <string name="scanner_pay_notice_link">ให้กระเป๋าเงินรู้เองเมื่อเงินถูกหัก</string>
-    <string name="scanner_pay_notice_text">1. ในการตั้งค่า อนุญาตให้ Student Wallet อ่านการแจ้งเตือน\n2. เปิดงบประมาณ → การตรวจจับ แล้วเปิดเฉพาะแอปธนาคารที่ใช้จ่าย\n\nครั้งต่อไปเมื่อธนาคารแจ้งหักเงิน กระเป๋าเงินจะแนะนำรายจ่ายให้ได้ การแจ้งเตือนประมวลผลในเครื่องนี้เท่านั้น และปิดได้ทุกเมื่อ</string>
     <string name="scanner_pay_notice_open">เปิดการตั้งค่า</string>
     <string name="scanner_pay_do_not_repeat">หากยังไม่ทราบผล อย่าโอนซ้ำ โปรดดูประวัติธนาคารก่อน</string>
     <string name="scanner_pay_transfer_details">ข้อมูลการโอน</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">ได้รับแล้ว บันทึกลงกระเป๋าเงิน</string>
     <string name="scanner_ask_received_only">ได้รับแล้ว ไม่บันทึก</string>
     <string name="scanner_ask_menu">ตัวเลือก</string>
-    <string name="scanner_ask_menu_notice">รู้เองเมื่อเงินเข้า</string>
+    <string name="scanner_ask_menu_notice">รับรู้เงินเข้าและออกอัตโนมัติ</string>
     <string name="scanner_ask_on">เปิดอยู่</string>
     <string name="scanner_ask_off">ปิดอยู่</string>
     <string name="scanner_ask_menu_sepay">เชื่อมต่อ SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">คุณยังไม่ได้จ่ายใน %1$s ใช่ไหม</string>
     <string name="scanner_pay_switch_text">ถ้าจ่ายไปแล้ว การเปลี่ยนจะทำให้จ่ายซ้ำ</string>
     <string name="scanner_pay_switch_confirm">ยังไม่จ่าย</string>
+    <string name="scanner_notice_intro">กระเป๋าจะอ่านการแจ้งเตือนของธนาคารที่คุณเลือกเพื่อรู้เงินเข้าออก ทุกอย่างอยู่ในเครื่องนี้เท่านั้น</string>
+    <string name="scanner_notice_step_allow">1. อนุญาตให้อ่านการแจ้งเตือน</string>
+    <string name="scanner_notice_allowed">อนุญาตแล้ว</string>
+    <string name="scanner_notice_not_connected">เครื่องยังไม่ส่งการแจ้งเตือนมาให้ รอสักครู่ ถ้ายังไม่ได้ให้ปิดแล้วเปิดสิทธิ์ใหม่</string>
+    <string name="scanner_notice_step_banks">2. เลือกธนาคารที่คุณใช้</string>
+    <string name="scanner_notice_no_banks">ไม่พบแอปธนาคารในเครื่องนี้</string>
+    <string name="scanner_notice_auto">บันทึกอัตโนมัติ</string>
+    <string name="scanner_notice_auto_text">เฉพาะเมื่อโค้ด SW หรือ SX ยอดเงิน และธนาคารตรงกัน นอกนั้นจะถามคุณ</string>
+    <string name="scanner_notice_phone">เครื่อง vivo, iQOO, OPPO, Xiaomi มักหยุดแอปเบื้องหลัง ให้เปิดเริ่มอัตโนมัติและการใช้แบตเตอรี่เบื้องหลัง</string>
+    <string name="scanner_notice_phone_open">เปิดการตั้งค่าแอป</string>
+    <string name="scanner_notice_channel">บันทึกอัตโนมัติ</string>
+    <string name="scanner_notice_got">บันทึกรายรับ %1$s แล้ว</string>
+    <string name="scanner_notice_spent">บันทึกรายจ่าย %1$s แล้ว</string>
+    <string name="scanner_pay_source_notice_auto">ตรงกับแจ้งเตือนธนาคาร บันทึกอัตโนมัติ</string>
 </resources>

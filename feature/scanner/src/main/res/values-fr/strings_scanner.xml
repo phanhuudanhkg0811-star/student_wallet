@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">Pas rempli ? Utiliser une image QR</string>
     <string name="scanner_pay_reopen">Rouvrir %1$s</string>
     <string name="scanner_pay_notice_link">Détecter les débits automatiquement</string>
-    <string name="scanner_pay_notice_text">1. Dans les Paramètres, autorise Student Wallet à lire les notifications.\n2. Ouvre Budget → Détection et active seulement ton appli bancaire.\n\nLorsque la banque signale un débit, le Portefeuille peut proposer la dépense. Les notifications restent sur ce téléphone et tu peux désactiver cela à tout moment.</string>
     <string name="scanner_pay_notice_open">Ouvrir les paramètres</string>
     <string name="scanner_pay_do_not_repeat">Ne refais pas le virement tant que le résultat n\'est pas clair. Consulte d\'abord l\'historique bancaire.</string>
     <string name="scanner_pay_transfer_details">Informations du virement</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">Reçu, enregistrer dans le Portefeuille</string>
     <string name="scanner_ask_received_only">Reçu, sans enregistrer</string>
     <string name="scanner_ask_menu">Options</string>
-    <string name="scanner_ask_menu_notice">Détecter les paiements reçus</string>
+    <string name="scanner_ask_menu_notice">Repérer les entrées et sorties</string>
     <string name="scanner_ask_on">Activé</string>
     <string name="scanner_ask_off">Désactivé</string>
     <string name="scanner_ask_menu_sepay">Connecter SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">Vous n’avez pas payé dans %1$s, n’est-ce pas ?</string>
     <string name="scanner_pay_switch_text">Si vous avez déjà payé, changer vous ferait payer deux fois.</string>
     <string name="scanner_pay_switch_confirm">Pas encore payé</string>
+    <string name="scanner_notice_intro">Le portefeuille lit les notifications des banques choisies pour repérer les entrées et sorties. Tout reste sur ce téléphone.</string>
+    <string name="scanner_notice_step_allow">1. Autoriser la lecture des notifications</string>
+    <string name="scanner_notice_allowed">Autorisé</string>
+    <string name="scanner_notice_not_connected">Le téléphone ne transmet pas encore les notifications. Patientez. Si cela dure, désactivez puis réactivez l’autorisation.</string>
+    <string name="scanner_notice_step_banks">2. Choisissez vos banques</string>
+    <string name="scanner_notice_no_banks">Aucune app bancaire sur ce téléphone.</string>
+    <string name="scanner_notice_auto">Enregistrer automatiquement</string>
+    <string name="scanner_notice_auto_text">Seulement si le code SW ou SX, le montant et la banque correspondent. Sinon, le portefeuille demande.</string>
+    <string name="scanner_notice_phone">Les téléphones vivo, iQOO, OPPO et Xiaomi arrêtent souvent les apps en arrière-plan. Autorisez le démarrage automatique et la batterie en arrière-plan.</string>
+    <string name="scanner_notice_phone_open">Ouvrir les réglages de l’app</string>
+    <string name="scanner_notice_channel">Enregistrements automatiques</string>
+    <string name="scanner_notice_got">Revenu de %1$s enregistré</string>
+    <string name="scanner_notice_spent">Dépense de %1$s enregistrée</string>
+    <string name="scanner_pay_source_notice_auto">Notification concordante, enregistrement automatique</string>
 </resources>

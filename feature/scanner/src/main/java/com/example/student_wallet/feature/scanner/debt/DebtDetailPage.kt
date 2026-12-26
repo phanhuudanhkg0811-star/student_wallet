@@ -196,7 +196,7 @@ internal fun RepaymentRequest.confirmedBy(): String {
         "kết quả SePay".takeIf { serverVersion != null },
         "thông báo ngân hàng".takeIf { notificationId != null },
     )
-    return if (sources.isEmpty()) "Xác nhận thủ công" else "Bạn đã đối chiếu ${sources.joinToString(" và ")}"
+    return if (sources.isEmpty()) "Xác nhận thủ công" else "Đã khớp ${sources.joinToString(" và ")}"
 }
 
 @Composable

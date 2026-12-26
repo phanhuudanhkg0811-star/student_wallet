@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">¿No se rellenó? Usa una imagen QR</string>
     <string name="scanner_pay_reopen">Abrir %1$s otra vez</string>
     <string name="scanner_pay_notice_link">Detectar cargos automáticamente</string>
-    <string name="scanner_pay_notice_text">1. En Ajustes, permite que Student Wallet lea las notificaciones.\n2. Abre Presupuesto → Detección y activa solo la app del banco con la que pagas.\n\nCuando el banco avise de un cargo, la Billetera podrá sugerir el gasto. Las notificaciones se procesan solo en este teléfono y puedes desactivarlo cuando quieras.</string>
     <string name="scanner_pay_notice_open">Abrir ajustes</string>
     <string name="scanner_pay_do_not_repeat">No transfieras otra vez mientras el resultado no esté claro. Revisa antes el historial del banco.</string>
     <string name="scanner_pay_transfer_details">Datos de la transferencia</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">Recibido, registrar en la Billetera</string>
     <string name="scanner_ask_received_only">Recibido, sin registrar</string>
     <string name="scanner_ask_menu">Opciones</string>
-    <string name="scanner_ask_menu_notice">Detectar pagos recibidos</string>
+    <string name="scanner_ask_menu_notice">Detectar entradas y salidas</string>
     <string name="scanner_ask_on">Activado</string>
     <string name="scanner_ask_off">Desactivado</string>
     <string name="scanner_ask_menu_sepay">Conectar SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">No has pagado en %1$s, ¿verdad?</string>
     <string name="scanner_pay_switch_text">Si ya pagaste ahí, cambiar ahora te haría pagar dos veces.</string>
     <string name="scanner_pay_switch_confirm">Aún no</string>
+    <string name="scanner_notice_intro">La cartera lee las notificaciones de los bancos que elijas para detectar entradas y salidas. Todo queda en este teléfono.</string>
+    <string name="scanner_notice_step_allow">1. Permitir leer notificaciones</string>
+    <string name="scanner_notice_allowed">Permitido</string>
+    <string name="scanner_notice_not_connected">El teléfono aún no entrega las notificaciones. Espera unos segundos. Si sigue igual, desactiva y activa el permiso.</string>
+    <string name="scanner_notice_step_banks">2. Elige tus bancos</string>
+    <string name="scanner_notice_no_banks">No hay apps de bancos en este teléfono.</string>
+    <string name="scanner_notice_auto">Registrar automáticamente</string>
+    <string name="scanner_notice_auto_text">Solo si coinciden el código SW o SX, el importe y el banco. Si no, la cartera pregunta.</string>
+    <string name="scanner_notice_phone">Los teléfonos vivo, iQOO, OPPO y Xiaomi suelen cerrar apps en segundo plano. Permite el inicio automático y el uso de batería en segundo plano.</string>
+    <string name="scanner_notice_phone_open">Abrir ajustes de la app</string>
+    <string name="scanner_notice_channel">Registros automáticos</string>
+    <string name="scanner_notice_got">Ingreso de %1$s registrado</string>
+    <string name="scanner_notice_spent">Gasto de %1$s registrado</string>
+    <string name="scanner_pay_source_notice_auto">La notificación coincidió, registro automático</string>
 </resources>

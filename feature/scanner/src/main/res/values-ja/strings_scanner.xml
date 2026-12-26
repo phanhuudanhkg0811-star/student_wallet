@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">自動入力されない場合はQR画像を使用</string>
     <string name="scanner_pay_reopen">%1$sをもう一度開く</string>
     <string name="scanner_pay_notice_link">引き落としを自動で検知する</string>
-    <string name="scanner_pay_notice_text">1. 設定でStudent Walletに通知の読み取りを許可します。\n2. 予算 → 検出を開き、支払いに使う銀行アプリだけをオンにします。\n\n次回から銀行が引き落としを通知すると、支出を提案できます。通知はこの端末内だけで処理され、いつでもオフにできます。</string>
     <string name="scanner_pay_notice_open">設定を開く</string>
     <string name="scanner_pay_do_not_repeat">結果が不明な間は、もう一度送金しないでください。先に銀行の履歴を確認してください。</string>
     <string name="scanner_pay_transfer_details">振込情報</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">受取済み、記録する</string>
     <string name="scanner_ask_received_only">受取済み、記録しない</string>
     <string name="scanner_ask_menu">オプション</string>
-    <string name="scanner_ask_menu_notice">入金を自動検知</string>
+    <string name="scanner_ask_menu_notice">入出金に自動で気づく</string>
     <string name="scanner_ask_on">オン</string>
     <string name="scanner_ask_off">オフ</string>
     <string name="scanner_ask_menu_sepay">SePayに接続</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">%1$sではまだ支払っていませんね？</string>
     <string name="scanner_pay_switch_text">すでに支払っている場合、変更すると二重払いになります。</string>
     <string name="scanner_pay_switch_confirm">まだです</string>
+    <string name="scanner_notice_intro">選んだ銀行の通知を読み取り、入出金に気づきます。処理はこの端末内だけで行われます。</string>
+    <string name="scanner_notice_step_allow">1. 通知の読み取りを許可</string>
+    <string name="scanner_notice_allowed">許可済み</string>
+    <string name="scanner_notice_not_connected">まだ通知が届いていません。数秒お待ちください。続く場合は許可を一度オフにしてからオンにしてください。</string>
+    <string name="scanner_notice_step_banks">2. 使っている銀行を選択</string>
+    <string name="scanner_notice_no_banks">この端末に銀行アプリが見つかりません。</string>
+    <string name="scanner_notice_auto">自動で記録</string>
+    <string name="scanner_notice_auto_text">SWまたはSXコード、金額、銀行がすべて一致したときだけ記録します。それ以外は確認します。</string>
+    <string name="scanner_notice_phone">vivo、iQOO、OPPO、Xiaomiの端末はバックグラウンドのアプリを止めることがあります。アプリ設定で自動起動とバックグラウンドの電池使用を許可してください。</string>
+    <string name="scanner_notice_phone_open">アプリ設定を開く</string>
+    <string name="scanner_notice_channel">自動記録</string>
+    <string name="scanner_notice_got">%1$sの収入を記録しました</string>
+    <string name="scanner_notice_spent">%1$sの支出を記録しました</string>
+    <string name="scanner_pay_source_notice_auto">銀行通知と一致し自動記録</string>
 </resources>

@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">Không thấy điền sẵn? Dùng ảnh QR</string>
     <string name="scanner_pay_reopen">Mở lại %1$s</string>
     <string name="scanner_pay_notice_link">Để Ví tự nhận ra khi tiền bị trừ</string>
-    <string name="scanner_pay_notice_text">1. Trong Cài đặt, cho phép Student Wallet đọc thông báo.\n2. Mở Ngân sách → Nhận diện, chỉ bật ứng dụng ngân hàng bạn dùng để trả.\n\nLần sau, khi ngân hàng báo trừ tiền, Ví có thể gợi ý sẵn khoản chi. Thông báo chỉ được xử lý trên máy và bạn tắt được bất cứ lúc nào.</string>
     <string name="scanner_pay_notice_open">Mở cài đặt</string>
     <string name="scanner_pay_do_not_repeat">Khi chưa rõ kết quả, đừng chuyển lần nữa. Hãy xem lịch sử ngân hàng trước.</string>
     <string name="scanner_pay_transfer_details">Thông tin chuyển khoản</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">Đã nhận, ghi vào Ví</string>
     <string name="scanner_ask_received_only">Đã nhận, không ghi vào Ví</string>
     <string name="scanner_ask_menu">Tùy chọn</string>
-    <string name="scanner_ask_menu_notice">Tự nhận ra tiền vào</string>
+    <string name="scanner_ask_menu_notice">Tự nhận ra tiền vào, tiền ra</string>
     <string name="scanner_ask_on">Đang bật</string>
     <string name="scanner_ask_off">Đang tắt</string>
     <string name="scanner_ask_menu_sepay">Kết nối SePay</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">Bạn chưa chuyển ở %1$s đúng không?</string>
     <string name="scanner_pay_switch_text">Nếu đã chuyển rồi mà đổi cách trả thì bạn sẽ trả hai lần.</string>
     <string name="scanner_pay_switch_confirm">Chưa chuyển</string>
+    <string name="scanner_notice_intro">Ví đọc thông báo của ngân hàng bạn chọn để nhận ra tiền vào và tiền ra. Mọi thứ chỉ xử lý trên máy này.</string>
+    <string name="scanner_notice_step_allow">1. Cho phép đọc thông báo</string>
+    <string name="scanner_notice_allowed">Đã cho phép</string>
+    <string name="scanner_notice_not_connected">Máy chưa đưa thông báo cho Ví. Đợi vài giây. Nếu vẫn vậy, tắt rồi bật lại quyền đọc thông báo.</string>
+    <string name="scanner_notice_step_banks">2. Chọn ngân hàng bạn dùng</string>
+    <string name="scanner_notice_no_banks">Chưa thấy ứng dụng ngân hàng nào trên máy.</string>
+    <string name="scanner_notice_auto">Tự ghi vào Ví</string>
+    <string name="scanner_notice_auto_text">Chỉ ghi khi khớp đúng mã SW hoặc SX, đúng số tiền và đúng ngân hàng. Còn lại Ví vẫn hỏi bạn.</string>
+    <string name="scanner_notice_phone">Máy vivo, iQOO, OPPO, Xiaomi hay tắt ứng dụng chạy nền. Trong cài đặt ứng dụng, bật Tự khởi động và cho dùng pin ở chế độ nền.</string>
+    <string name="scanner_notice_phone_open">Mở cài đặt ứng dụng</string>
+    <string name="scanner_notice_channel">Tự ghi vào Ví</string>
+    <string name="scanner_notice_got">Đã ghi thu %1$s</string>
+    <string name="scanner_notice_spent">Đã ghi chi %1$s</string>
+    <string name="scanner_pay_source_notice_auto">Thông báo ngân hàng khớp, Ví tự ghi</string>
 </resources>

@@ -378,7 +378,6 @@
     <string name="scanner_pay_use_image">자동 입력이 안 되나요? QR 이미지 사용</string>
     <string name="scanner_pay_reopen">%1$s 다시 열기</string>
     <string name="scanner_pay_notice_link">출금을 자동으로 알아차리기</string>
-    <string name="scanner_pay_notice_text">1. 설정에서 Student Wallet의 알림 읽기를 허용하세요.\n2. 예산 → 감지를 열고 결제에 쓰는 은행 앱만 켜세요.\n\n다음부터 은행이 출금을 알리면 지출을 제안할 수 있습니다. 알림은 이 휴대폰에서만 처리되며 언제든지 끌 수 있습니다.</string>
     <string name="scanner_pay_notice_open">설정 열기</string>
     <string name="scanner_pay_do_not_repeat">결과가 확실하지 않을 때는 다시 송금하지 마세요. 먼저 은행 내역을 확인하세요.</string>
     <string name="scanner_pay_transfer_details">이체 정보</string>
@@ -438,7 +437,7 @@
     <string name="scanner_ask_received_record">받음, 지갑에 기록</string>
     <string name="scanner_ask_received_only">받음, 기록 안 함</string>
     <string name="scanner_ask_menu">옵션</string>
-    <string name="scanner_ask_menu_notice">입금 자동 확인</string>
+    <string name="scanner_ask_menu_notice">입출금 자동 인식</string>
     <string name="scanner_ask_on">켜짐</string>
     <string name="scanner_ask_off">꺼짐</string>
     <string name="scanner_ask_menu_sepay">SePay 연결</string>
@@ -560,4 +559,18 @@
     <string name="scanner_pay_switch_title">%1$s에서 아직 결제하지 않으셨죠?</string>
     <string name="scanner_pay_switch_text">이미 결제했다면 변경 시 두 번 결제하게 됩니다.</string>
     <string name="scanner_pay_switch_confirm">아직 안 함</string>
+    <string name="scanner_notice_intro">선택한 은행의 알림을 읽어 입출금을 알아냅니다. 모든 처리는 이 휴대폰에서만 이루어집니다.</string>
+    <string name="scanner_notice_step_allow">1. 알림 읽기 허용</string>
+    <string name="scanner_notice_allowed">허용됨</string>
+    <string name="scanner_notice_not_connected">아직 알림이 전달되지 않습니다. 몇 초 기다리세요. 계속되면 권한을 껐다가 다시 켜세요.</string>
+    <string name="scanner_notice_step_banks">2. 사용하는 은행 선택</string>
+    <string name="scanner_notice_no_banks">이 휴대폰에 은행 앱이 없습니다.</string>
+    <string name="scanner_notice_auto">자동으로 기록</string>
+    <string name="scanner_notice_auto_text">SW 또는 SX 코드, 금액, 은행이 모두 일치할 때만 기록합니다. 그 외에는 확인합니다.</string>
+    <string name="scanner_notice_phone">vivo, iQOO, OPPO, Xiaomi 휴대폰은 백그라운드 앱을 자주 종료합니다. 앱 설정에서 자동 시작과 백그라운드 배터리 사용을 허용하세요.</string>
+    <string name="scanner_notice_phone_open">앱 설정 열기</string>
+    <string name="scanner_notice_channel">자동 기록</string>
+    <string name="scanner_notice_got">수입 %1$s 기록됨</string>
+    <string name="scanner_notice_spent">지출 %1$s 기록됨</string>
+    <string name="scanner_pay_source_notice_auto">은행 알림 일치, 자동 기록</string>
 </resources>

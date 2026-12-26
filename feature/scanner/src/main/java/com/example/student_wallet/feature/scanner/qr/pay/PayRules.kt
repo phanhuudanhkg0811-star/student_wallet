@@ -155,6 +155,10 @@ internal object PayBanks {
 
     fun find(id: String?): PayBank? = (all + demo).firstOrNull { it.id == id }
 
+    fun byApp(app: String?): PayBank? = all.firstOrNull { it.app == app }
+
+    fun byBin(bin: String): PayBank? = all.firstOrNull { it.bin == bin }
+
     fun receiverCode(bin: String?): String? = receivers[bin]
 }
 
