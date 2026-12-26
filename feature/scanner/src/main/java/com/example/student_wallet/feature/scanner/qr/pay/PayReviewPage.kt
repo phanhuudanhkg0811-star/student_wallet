@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
@@ -50,6 +47,7 @@ import com.example.student_wallet.feature.scanner.common.ui.PrivateAccount
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
 import com.example.student_wallet.feature.scanner.common.ui.localizedScannerCategoryName
+import com.example.student_wallet.feature.scanner.common.ui.sheetScroll
 
 @Composable
 internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (PayIntent) -> Unit, modifier: Modifier) {
@@ -73,7 +71,11 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
                     onClick = { onIntent(PayIntent.EnterByHand) },
                     enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.scanner_pay_by_hand)) }
+                ) {
+                    // Only the filled-in form goes through a website.
+                    val label = if (kind == LaunchKind.PREFILLED) R.string.scanner_pay_by_hand else R.string.scanner_pay_show_details
+                    Text(stringResource(label))
+                }
             }
         },
     ) {
@@ -93,10 +95,10 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
                     Icon(Icons.Filled.ExpandMore, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                PayDetails(session)
+                PayDetails(session, codeAdded = state.addCode)
             }
         }
-        if (session.codeAllowed && state.hasEvidence) {
+        if (session.codeAllowed) {
             PaySwitch(
                 title = stringResource(R.string.scanner_pay_add_code),
                 text = stringResource(R.string.scanner_pay_add_code_text),
@@ -116,8 +118,11 @@ internal fun PayReviewPage(state: PayUiState, session: PaySession, onIntent: (Pa
             PayNote(
                 when (kind) {
                     LaunchKind.PREFILLED -> stringResource(R.string.scanner_pay_disclosure_prefill)
+                    LaunchKind.QR_IMAGE -> stringResource(R.string.scanner_pay_disclosure_image, bank.name)
                     LaunchKind.APP_ONLY -> stringResource(R.string.scanner_pay_disclosure_app)
-                    LaunchKind.MANUAL -> stringResource(R.string.scanner_pay_disclosure_manual)
+                    LaunchKind.MANUAL ->
+                        if (bank.id in state.installed) stringResource(R.string.scanner_pay_disclosure_manual)
+                        else stringResource(R.string.scanner_pay_disclosure_missing, bank.name)
                 },
             )
         }
@@ -140,43 +145,85 @@ private fun BankSheet(state: PayUiState, onDismiss: () -> Unit, onChoose: (Strin
 
 /** The bank used last comes first. */
 @Composable
-internal fun BankChoices(state: PayUiState, onChoose: (String) -> Unit) {
-    val banks = remember(state.bank) { PayBanks.all.sortedByDescending { it.id == state.bank?.id } }
-    Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp)) {
+internal fun BankChoices(
+    state: PayUiState,
+    title: String = stringResource(R.string.scanner_pay_choose_bank),
+    onCash: (() -> Unit)? = null,
+    onChoose: (String) -> Unit,
+) {
+    // The order stays while the list is open, so a tap never moves the rows.
+    val banks = remember {
+        state.kinds.keys.mapNotNull(PayBanks::find).sortedByDescending { it.id == state.bank?.id }
+    }
+    Column {
         Text(
-            stringResource(R.string.scanner_pay_choose_bank),
-            Modifier.padding(bottom = 8.dp).semantics { heading() },
+            title,
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
         )
-        banks.forEach { bank ->
-            val selected = bank.id == state.bank?.id
-            Row(
-                Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { onChoose(bank.id) }
-                    .heightIn(min = 60.dp).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(bank.name, style = MaterialTheme.typography.titleMedium)
-                    val labels = listOfNotNull(
-                        stringResource(
-                            when (state.kinds[bank.id]) {
-                                LaunchKind.PREFILLED -> R.string.scanner_pay_kind_prefill
-                                LaunchKind.APP_ONLY -> R.string.scanner_pay_kind_app
-                                else -> R.string.scanner_pay_kind_manual
-                            },
-                        ),
-                        if (bank.id in state.reconcilable) stringResource(R.string.scanner_pay_kind_reconcile) else null,
-                    )
-                    Text(
-                        labels.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column(Modifier.weight(1f, fill = false).sheetScroll().padding(horizontal = 16.dp)) {
+            if (onCash != null) {
+                Column(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onCash).heightIn(min = 60.dp).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.scanner_payment_cash), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.scanner_pay_cash_text), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                RadioButton(selected, onClick = null)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            val here = banks.filter { it.id in state.installed }
+            if (here.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.scanner_pay_installed),
+                    Modifier.padding(top = 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                here.forEach { bank -> BankRow(state, bank) { onChoose(bank.id) } }
+            }
+            var all by rememberSaveable { mutableStateOf(here.isEmpty()) }
+            if (all) {
+                (banks - here.toSet()).forEach { bank -> BankRow(state, bank) { onChoose(bank.id) } }
+            } else {
+                TextButton(onClick = { all = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.scanner_pay_show_all))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun BankRow(state: PayUiState, bank: PayBank, onClick: () -> Unit) {
+    val selected = bank.id == state.bank?.id
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 60.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(bank.name, style = MaterialTheme.typography.titleMedium)
+            val labels = listOfNotNull(
+                stringResource(
+                    when (state.kinds[bank.id]) {
+                        LaunchKind.PREFILLED -> R.string.scanner_pay_kind_prefill
+                        LaunchKind.QR_IMAGE -> R.string.scanner_pay_kind_image
+                        LaunchKind.APP_ONLY -> R.string.scanner_pay_kind_app
+                        else -> if (bank.id in state.installed) R.string.scanner_pay_kind_manual else R.string.scanner_pay_kind_missing
+                    },
+                ),
+                if (bank.id in state.reconcilable) stringResource(R.string.scanner_pay_kind_reconcile) else null,
+            )
+            Text(
+                labels.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        RadioButton(selected, onClick = null)
     }
 }
 
@@ -197,20 +244,22 @@ internal fun PayAmountCard(session: PaySession) {
                 Text(it, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.scanner_pay_name_unverified), style = MaterialTheme.typography.bodySmall)
             }
-            Text(
-                VietnamBanks.findByBin(session.bankBin)?.shortName ?: session.bankBin,
-                Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            PrivateAccount(session.accountNumber)
+            if (session.bankBin.isNotEmpty()) {
+                Text(
+                    VietnamBanks.findByBin(session.bankBin)?.shortName ?: session.bankBin,
+                    Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (session.accountNumber.isNotEmpty()) PrivateAccount(session.accountNumber)
         }
     }
 }
 
 @Composable
-internal fun PayDetails(session: PaySession) {
+internal fun PayDetails(session: PaySession, codeAdded: Boolean = false) {
     val none = stringResource(R.string.scanner_pay_no_content)
-    RowText(stringResource(R.string.scanner_pay_content), session.transferContent.ifEmpty { none })
+    RowText(stringResource(R.string.scanner_pay_content), session.transferContent.ifEmpty { if (codeAdded) "SX••••••••" else none })
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     RowText(
         stringResource(R.string.scanner_form_category),

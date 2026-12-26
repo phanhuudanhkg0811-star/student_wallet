@@ -130,6 +130,11 @@ private fun PayQuestionDialog(
             text = stringResource(R.string.scanner_pay_not_paid_text)
             confirm = R.string.scanner_pay_retry
         }
+        is PayQuestion.Switch -> {
+            title = R.string.scanner_pay_switch_title
+            text = stringResource(R.string.scanner_pay_switch_text)
+            confirm = R.string.scanner_pay_switch_confirm
+        }
         is PayQuestion.Similar -> {
             title = R.string.scanner_pay_similar_title
             text = stringResource(
@@ -143,7 +148,7 @@ private fun PayQuestionDialog(
     AlertDialog(
         onDismissRequest = { onIntent(PayIntent.Dismiss) },
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(stringResource(title)) },
+        title = { Text(if (question is PayQuestion.Switch) stringResource(title, PayBanks.find(session?.bankId)?.name.orEmpty()) else stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text)

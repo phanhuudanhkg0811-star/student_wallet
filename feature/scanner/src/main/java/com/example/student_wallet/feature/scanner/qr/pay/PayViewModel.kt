@@ -30,7 +30,10 @@ internal sealed interface PayQuestion {
     data object Manual : PayQuestion
     data object NotPaid : PayQuestion
     data object Retry : PayQuestion
-    data class Similar(val transaction: Transaction, val seen: PayMatch.Found?) : PayQuestion
+    data class Similar(val transaction: Transaction, val seen: PayMatch.Found?, val inCash: Boolean = false) : PayQuestion
+
+    /** Another app, or cash when [bankId] is null. Paying twice is only possible here. */
+    data class Switch(val bankId: String?) : PayQuestion
 }
 
 internal data class PayUiState(
@@ -39,6 +42,8 @@ internal data class PayUiState(
     val bank: PayBank? = null,
     val addCode: Boolean = false,
     val kinds: Map<String, LaunchKind> = emptyMap(),
+    /** Apps found on this phone. They are listed first. */
+    val installed: Set<String> = emptySet(),
     val reconcilable: Set<String> = emptySet(),
     val hasEvidence: Boolean = false,
     val autoRecord: Boolean = false,
@@ -67,6 +72,13 @@ internal sealed interface PayIntent {
     data class Ask(val question: PayQuestion) : PayIntent
     data object Accept : PayIntent
     data object AlreadyInWallet : PayIntent
+
+    /** Answers to "have you paid?". An equal expense is still asked about before recording. */
+    data object Paid : PayIntent
+    data object NotPaid : PayIntent
+
+    /** Goes back to the bank app and scans the saved image there. */
+    data object Reopen : PayIntent
     data object Dismiss : PayIntent
 }
 
@@ -110,13 +122,17 @@ internal class PayViewModel(
         val session = data.find(sessionId)
         _uiState.update { old ->
             val first = old.session == null && session != null
+            // Without any content the bank form cannot be filled in, so the code is offered switched on.
+            val addCode = if (first) session.codeAllowed else old.addCode
             old.copy(
                 loading = false,
                 session = session,
-                bank = PayBanks.find(session?.bankId) ?: if (first) PayBanks.find(data.lastBank) else old.bank,
-                kinds = if (first) kinds(session, codeAdded = false) else old.kinds,
-                reconcilable = if (evidence.available) evidence.banks else emptySet(),
-                hasEvidence = evidence.available,
+                bank = PayBanks.find(session?.bankId) ?: if (first) startBank(session, data.lastBank) else old.bank,
+                addCode = addCode,
+                kinds = if (first) kinds(session, addCode) else old.kinds,
+                installed = if (first) payments.installed() else old.installed,
+                reconcilable = evidence.banks,
+                hasEvidence = evidence.covers(session?.bankId),
                 autoRecord = data.autoRecord,
                 check = check,
                 windowOver = session != null && PayMatcher.windowOver(session, now()),
@@ -125,8 +141,15 @@ internal class PayViewModel(
     }
 
     /** An empty content cannot be filled in, so agreeing to the code can change what a bank supports. */
-    private fun kinds(session: PaySession, codeAdded: Boolean) = PayBanks.all.associate { bank ->
-        bank.id to payments.kind(if (codeAdded) session.copy(code = SAMPLE_CODE) else session, bank)
+    private fun kinds(session: PaySession, codeAdded: Boolean) = banksFor(session, payments.banks).associate { bank ->
+        bank.id to payments.kind(if (codeAdded && session.status == PayStatus.DRAFT) session.copy(code = SAMPLE_CODE) else session, bank)
+    }
+
+    /** The app used last, or the only one on this phone. */
+    private fun startBank(session: PaySession, last: String?): PayBank? {
+        val banks = banksFor(session, payments.banks)
+        val installed = payments.installed()
+        return banks.find { it.id == last } ?: banks.filter { it.id in installed && it != PayBanks.demo }.singleOrNull()
     }
 
     /** Called when the screen is shown again, for example after coming back from the bank app. */
@@ -168,6 +191,9 @@ internal class PayViewModel(
                 _uiState.update { it.copy(question = null) }
                 act { payments.markInWallet(sessionId) }
             }
+            PayIntent.Paid -> record(null)
+            PayIntent.NotPaid -> act { payments.markNotPaid(sessionId) }
+            PayIntent.Reopen -> act { payments.reopen(sessionId) }
             PayIntent.Dismiss -> _uiState.update { it.copy(question = null, failed = false) }
         }
     }
@@ -181,7 +207,10 @@ internal class PayViewModel(
             PayQuestion.Manual -> record(null)
             PayQuestion.NotPaid -> act { payments.markNotPaid(sessionId) }
             PayQuestion.Retry -> act { payments.retry(sessionId)?.let { _openSession.send(it) } }
-            is PayQuestion.Similar -> record(question.seen, acceptSimilar = true)
+            is PayQuestion.Similar -> record(question.seen, acceptSimilar = true, inCash = question.inCash)
+            is PayQuestion.Switch ->
+                if (question.bankId == null) record(null, inCash = true)
+                else act { payments.switchBank(sessionId, question.bankId) }
         }
     }
 
@@ -195,9 +224,9 @@ internal class PayViewModel(
         }
     }
 
-    private fun record(seen: PayMatch.Found?, acceptSimilar: Boolean = false) = act {
-        when (val result = payments.record(sessionId, seen, acceptSimilar)) {
-            is RecordResult.Similar -> ask(PayQuestion.Similar(result.transaction, seen))
+    private fun record(seen: PayMatch.Found?, acceptSimilar: Boolean = false, inCash: Boolean = false) = act {
+        when (val result = payments.record(sessionId, seen, acceptSimilar, inCash)) {
+            is RecordResult.Similar -> ask(PayQuestion.Similar(result.transaction, seen, inCash))
             is RecordResult.Done, RecordResult.Duplicate, RecordResult.Gone -> Unit
         }
     }

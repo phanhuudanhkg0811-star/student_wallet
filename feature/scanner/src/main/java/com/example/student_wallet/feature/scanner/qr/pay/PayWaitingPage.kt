@@ -2,6 +2,8 @@ package com.example.student_wallet.feature.scanner.qr.pay
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,20 +23,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,6 +54,7 @@ import com.example.student_wallet.feature.scanner.R
 import com.example.student_wallet.feature.scanner.common.ui.DetailToggle
 import com.example.student_wallet.feature.scanner.common.ui.ScannerAction
 import com.example.student_wallet.feature.scanner.common.ui.ScannerCard
+import com.example.student_wallet.feature.scanner.notice.NoticeSheet
 
 /** Shared by the waiting, unpaid and duplicate states, because late evidence can still arrive. */
 @Composable
@@ -54,11 +66,41 @@ internal fun PayWaitingPage(
     modifier: Modifier,
 ) {
     val found = state.found
+    // Nothing is known yet, so the page simply asks.
+    val asking = session.open && state.check.match == PayMatch.None
+    val bank = PayBanks.find(session.bankId)?.name.orEmpty()
     PayPage(
         modifier,
         actions = {
             if (state.failed) PayError()
             when {
+                asking -> {
+                    ScannerAction(stringResource(R.string.scanner_pay_yes), !state.busy) { onIntent(PayIntent.Paid) }
+                    OutlinedButton(
+                        onClick = { onIntent(PayIntent.NotPaid) },
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.scanner_pay_no)) }
+                    if (session.launch != LaunchKind.MANUAL) {
+                        TextButton(
+                            onClick = { onIntent(PayIntent.Reopen) },
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (session.launch == LaunchKind.PREFILLED) stringResource(R.string.scanner_pay_use_image)
+                                else stringResource(R.string.scanner_pay_reopen, bank),
+                            )
+                        }
+                    }
+                    if (state.hasEvidence) {
+                        TextButton(
+                            onClick = { onIntent(PayIntent.CheckAgain) },
+                            enabled = !state.check.running,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.scanner_pay_check_again)) }
+                    }
+                }
                 session.status == PayStatus.DUPLICATE ->
                     ScannerAction(stringResource(R.string.scanner_action_done), onClick = onBack)
                 found != null ->
@@ -79,7 +121,7 @@ internal fun PayWaitingPage(
                     }
                 }
             }
-            if (session.open) {
+            if (session.open && !asking) {
                 OutlinedButton(
                     onClick = { onIntent(PayIntent.Ask(PayQuestion.Manual)) },
                     enabled = !state.busy,
@@ -94,6 +136,7 @@ internal fun PayWaitingPage(
         },
     ) {
         PayAmountCard(session)
+        if (asking) PayingWith(state, session, bank) { onIntent(PayIntent.Ask(PayQuestion.Switch(it))) }
         when (session.status) {
             PayStatus.DUPLICATE -> PayNote(stringResource(R.string.scanner_pay_duplicate_text))
             PayStatus.NOT_PAID -> PayNote(
@@ -101,11 +144,14 @@ internal fun PayWaitingPage(
                 warning = found != null,
             )
             else -> {
-                PaySteps(state, session)
-                PayNote(stringResource(R.string.scanner_pay_do_not_repeat), warning = true)
+                if (asking) PayAsk(session)
+                if (asking && session.launch == LaunchKind.QR_IMAGE) PayNote(stringResource(R.string.scanner_pay_image_hint, bank))
+                if (!asking || state.hasEvidence) PaySteps(state, session)
+                if (asking && !state.hasEvidence) NoticeHint()
+                if (!asking) PayNote(stringResource(R.string.scanner_pay_do_not_repeat), warning = true)
             }
         }
-        if (session.launch == LaunchKind.PREFILLED) {
+        if (session.launch == LaunchKind.PREFILLED || session.launch == LaunchKind.QR_IMAGE) {
             DetailToggle(stringResource(R.string.scanner_pay_transfer_details)) { CopyFields(session) }
         } else if (session.open) {
             ScannerCard { Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { CopyFields(session) } }
@@ -118,6 +164,59 @@ internal fun PayWaitingPage(
             ) { onIntent(PayIntent.AutoRecord(it)) }
         }
     }
+}
+
+/** Which app is used now, and the way to another one or to cash without starting over. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PayingWith(state: PayUiState, session: PaySession, bank: String, onSwitch: (bankId: String?) -> Unit) {
+    var choosing by rememberSaveable(session.bankId) { mutableStateOf(false) }
+    ScannerCard {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.scanner_pay_using), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(bank, style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton({ choosing = true }, enabled = !state.busy) { Text(stringResource(R.string.scanner_pay_change)) }
+        }
+    }
+    if (!choosing) return
+    ModalBottomSheet(
+        onDismissRequest = { choosing = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        BankChoices(
+            state.copy(kinds = state.kinds - session.bankId.orEmpty()),
+            title = stringResource(R.string.scanner_pay_change),
+            onCash = { choosing = false; onSwitch(null) },
+        ) { choosing = false; onSwitch(it) }
+    }
+}
+
+@Composable
+private fun PayAsk(session: PaySession) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.scanner_pay_ask_title, MoneyFormatter.format(session.amount)),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+            stringResource(R.string.scanner_pay_ask_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Reading notifications is optional and needs a permission, so it is only offered. */
+@Composable
+private fun NoticeHint() {
+    var show by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { show = true }) { Text(stringResource(R.string.scanner_pay_notice_link)) }
+    if (show) NoticeSheet { show = false }
 }
 
 private enum class StepLook { DONE, RUNNING, ATTENTION, OPEN }
@@ -213,7 +312,9 @@ private fun Dot(color: androidx.compose.ui.graphics.Color, content: @Composable 
 
 @Composable
 private fun CopyFields(session: PaySession) {
-    CopyField(stringResource(R.string.scanner_field_account_number), session.accountNumber)
+    if (session.accountNumber.isNotEmpty()) {
+        CopyField(stringResource(R.string.scanner_field_account_number), session.accountNumber)
+    }
     CopyField(stringResource(R.string.scanner_field_amount), session.amount.toString(), MoneyFormatter.format(session.amount))
     if (session.transferContent.isNotEmpty()) {
         CopyField(stringResource(R.string.scanner_pay_content), session.transferContent)

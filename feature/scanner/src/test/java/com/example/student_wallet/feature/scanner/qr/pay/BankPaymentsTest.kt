@@ -1,7 +1,10 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.payment.PaymentQr
+import com.example.student_wallet.core.domain.payment.PaymentQrSource
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,11 +58,72 @@ class BankPaymentsTest {
     }
 
     @Test
+    fun `a code without an account keeps its text and records from the wallet that paid`() = runTest {
+        val qr = PaymentQr(PaymentQrSource.MOMO, accountNumber = "0900000000")
+        val id = payments.create(qr, expense(), "2|99|0900000000|MAU")
+        assertEquals(listOf("", true), listOf(session(id).accountNumber, session(id).imageOnly))
+        payments.start(id, StartOptions("momo", addCode = true))
+        assertNull(session(id).code)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.MOMO, rows.single().paymentMethod)
+    }
+
+    @Test
+    fun `opening again never records and only works while waiting`() = runTest {
+        val id = started()
+        payments.reopen(id)
+        assertEquals(LaunchKind.QR_IMAGE, session(id).launch)
+        assertEquals(2, launcher.opened.size)
+        payments.markNotPaid(id)
+        payments.reopen(id)
+        assertEquals(2, launcher.opened.size)
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `changing the app keeps one session and one code`() = runTest {
+        val id = started()
+        launcher.result = LaunchKind.QR_IMAGE
+        assertTrue(payments.switchBank(id, "vcb"))
+        val session = session(id)
+        assertEquals(listOf("vcb", "SX12AB34CD", PayStatus.WAITING), listOf(session.bankId, session.code, session.status))
+        assertEquals(LaunchKind.QR_IMAGE, session.launch)
+        // Only MB is checked through the server.
+        assertFalse(session.registered || session.autoRecord)
+        assertEquals("vcb", store.data.value.lastBank)
+        assertEquals(1, store.data.value.sessions.size)
+        assertTrue(rows.isEmpty())
+        payments.record(id, null)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.BANK_TRANSFER, rows.single().paymentMethod)
+        assertFalse(payments.switchBank(id, "mb"))
+    }
+
+    @Test
+    fun `the app cannot be changed once the money has left`() = runTest {
+        val id = started(auto = false)
+        evidence.signals = listOf(sepay())
+        payments.check(id)
+        assertFalse(payments.switchBank(id, "vcb"))
+        assertEquals("mb", session(id).bankId)
+        assertEquals(1, launcher.opened.size)
+    }
+
+    @Test
+    fun `cash is recorded as cash and only once`() = runTest {
+        val id = started()
+        payments.record(id, null, inCash = true)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.CASH, rows.single().paymentMethod)
+        assertEquals(PayStatus.RECORDED, session(id).status)
+    }
+
+    @Test
     fun `the session is saved before the bank app opens`() = runTest {
         var statusWhenOpened: PayStatus? = null
         val spying = object : BankLauncher {
             override fun kind(session: PaySession, bank: PayBank) = LaunchKind.PREFILLED
-            override fun open(session: PaySession, bank: PayBank): LaunchKind {
+            override suspend fun open(session: PaySession, bank: PayBank): LaunchKind {
                 statusWhenOpened = store.data.value.find(session.id)?.status
                 return LaunchKind.PREFILLED
             }
@@ -330,10 +394,32 @@ class BankPaymentsTest {
 
     @Test
     fun `unpairing the server stops new codes from being tracked`() = runTest {
-        evidence.state.value = EvidenceState(available = true)
+        evidence.state.value = EvidenceState(notices = true)
         val id = started()
         assertFalse(session(id).registered)
         assertTrue(evidence.registered.isEmpty())
+    }
+
+    @Test
+    fun `a check started before switching banks cannot record against the new bank`() = runTest {
+        val gate = CompletableDeferred<Evidence>()
+        val delayed = object : ExpenseEvidence by evidence {
+            override suspend fun find(session: PaySession): Evidence = gate.await()
+        }
+        val banks = setOf("mb", "icb")
+        evidence.state.value = EvidenceState(banks = banks)
+        val svc = BankPayments(store, writer, launcher, delayed, PayConfig(verifiedBanks = banks), transactions, { time }, { "SX12AB34CD" })
+        svc.setAutoRecord(true)
+        val id = svc.create(staticQr, expense())
+        svc.start(id, coded)
+        val running = async { svc.check(id) }
+        runCurrent()
+        assertTrue(svc.switchBank(id, "icb"))
+        gate.complete(Evidence(listOf(sepay())))
+        running.await()
+        assertTrue(rows.isEmpty())
+        assertEquals(PayStatus.WAITING, session(id).status)
+        assertEquals(PayMatch.None, svc.checks.value[id]?.match)
     }
 
     @Test
@@ -341,7 +427,7 @@ class BankPaymentsTest {
         val gate = CompletableDeferred<Evidence>()
         val findCalls = AtomicInteger(0)
         val gatedEvidence = object : ExpenseEvidence {
-            override val state = MutableStateFlow(EvidenceState(available = true, banks = setOf("mb")))
+            override val state = MutableStateFlow(EvidenceState(banks = setOf("mb")))
             override suspend fun register(session: PaySession) = Unit
             override suspend fun find(session: PaySession): Evidence {
                 findCalls.incrementAndGet()
@@ -425,7 +511,7 @@ class BankPaymentsTest {
             }
         }
         val slowEvidence = object : ExpenseEvidence {
-            override val state = MutableStateFlow(EvidenceState(available = true, banks = setOf("mb")))
+            override val state = MutableStateFlow(EvidenceState(banks = setOf("mb")))
             override suspend fun register(session: PaySession) {
                 yield()
             }

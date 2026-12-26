@@ -20,21 +20,42 @@ object PaymentCodes {
     private fun Regex.single(text: String) = findAll(text.uppercase()).map { it.value }.distinct().singleOrNull()
 }
 
-data class PaymentNotice(val code: String, val amount: Long, val at: Long, val fingerprint: String)
+/** [source] is the package of the app that reported it. */
+data class PaymentNotice(val code: String, val amount: Long, val at: Long, val fingerprint: String, val source: String? = null)
 
 /** Money going out. Many banks leave out the transfer content, so [code] is often missing. */
-data class DebitNotice(val code: String?, val amount: Long, val at: Long, val fingerprint: String)
+data class DebitNotice(
+    val code: String?,
+    val amount: Long,
+    val at: Long,
+    val fingerprint: String,
+    val source: String? = null,
+    /** Words of the transfer details that can be an account number, in capitals. Often the receiver is among them. */
+    val mentions: Set<String> = emptySet(),
+)
 
 data class PaymentInboxState(
     val enabled: Boolean = false,
     val credits: List<PaymentNotice> = emptyList(),
     val debits: List<DebitNotice> = emptyList(),
     val unavailable: Boolean = false,
+    /** Packages the user chose to read. */
+    val sources: Set<String> = emptySet(),
+    /** False while Android does not deliver notifications, even though the user allowed it. */
+    val connected: Boolean = true,
+    /** The user wants an exact match of code, amount and bank to be recorded without asking. */
+    val autoRecord: Boolean = false,
 )
 
 interface PaymentNoticeInbox {
     val state: Flow<PaymentInboxState>
     suspend fun finish(fingerprint: String)
+
+    suspend fun select(source: String, enabled: Boolean) = Unit
+    suspend fun setAutoRecord(enabled: Boolean) = Unit
+
+    /** Asks Android to deliver notifications again. Some phones stop after an update or to save battery. */
+    fun reconnect() = Unit
 
     object Disabled : PaymentNoticeInbox {
         override val state = flowOf(PaymentInboxState())

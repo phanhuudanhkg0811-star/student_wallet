@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -77,7 +78,9 @@ class PayUiTest {
         rule.onNodeWithText("Thêm mã đối chiếu").performScrollTo().performClick()
         assertEquals(PayIntent.AddCode(true), events.single())
 
+        rule.onNodeWithText("Không có").assertExists()
         ui = ui.copy(bank = mb, addCode = true)
+        rule.onNodeWithText("SX••••••••").assertExists()
         rule.onNodeWithText("Tự ghi chi").performScrollTo().performClick()
         assertEquals(PayIntent.AutoRecord(true), events.last())
         rule.onNodeWithText("Mở MB Bank").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
@@ -102,6 +105,36 @@ class PayUiTest {
         assertEquals("vcb", chosen)
     }
 
+    @Test fun waitingOffersAnotherAppOrCash() {
+        rule.setContent { Phone { PayContent(state(waiting).copy(installed = setOf("mb", "vcb")), { events += it }, {}) } }
+        rule.onNodeWithText("Đổi cách trả").performScrollTo().performClick()
+        // The app in use is not offered again.
+        assertEquals(1, rule.onAllNodesWithText("MB Bank").fetchSemanticsNodes().size)
+        rule.onNodeWithText("VCB Digibank").performClick()
+        assertEquals(PayIntent.Ask(PayQuestion.Switch("vcb")), events.last())
+        rule.onNodeWithText("Đổi cách trả").performScrollTo().performClick()
+        rule.onNodeWithText("Tiền mặt").performClick()
+        assertEquals(PayIntent.Ask(PayQuestion.Switch(null)), events.last())
+    }
+
+    @Test fun changingTheAppNamesTheOneThatMayHavePaid() {
+        rule.setContent { Phone { PayContent(state(waiting).copy(question = PayQuestion.Switch(null)), { events += it }, {}) } }
+        rule.onNodeWithText("Bạn chưa chuyển ở MB Bank đúng không?").assertIsDisplayed()
+        rule.onNodeWithText("Chưa chuyển").performClick()
+        assertEquals(PayIntent.Accept, events.last())
+    }
+
+    @Test fun appsOnThePhoneComeFirstAndTheRestIsOneTapAway() {
+        var chosen: String? = null
+        rule.setContent { Phone { BankChoices(state(draft).copy(installed = setOf("vcb", "momo"))) { chosen = it } } }
+        rule.onNodeWithText("VCB Digibank").assertIsDisplayed()
+        rule.onNodeWithText("MoMo").assertIsDisplayed()
+        rule.onNodeWithText("Techcombank Mobile").assertDoesNotExist()
+        rule.onNodeWithText("Xem tất cả ngân hàng và ví").performClick()
+        rule.onNodeWithText("GPBank").performScrollTo().performClick()
+        assertEquals("gpb", chosen)
+    }
+
     @Test fun waitingNeverLooksPaid() {
         var ui by mutableStateOf(state(waiting))
         rule.setContent { Phone(dark = true) { PayContent(ui, { events += it }, {}) } }
@@ -110,14 +143,28 @@ class PayUiTest {
         rule.onNodeWithText("Đã ghi chi").assertDoesNotExist()
         rule.onNodeWithText("Mở MB Bank").assertDoesNotExist()
         rule.onNodeWithText("đừng chuyển lần nữa", substring = true).assertExists()
+        rule.onNodeWithText("Bạn đã trả 35.000 đ chưa?").assertIsDisplayed()
 
         ui = state(waiting, PayCheck(offline = true))
         rule.onNodeWithText("Mất kết nối").assertExists()
-        rule.onNodeWithText("Đã trả, ghi thủ công").assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithText("Đã trả, ghi vào Ví").assertIsDisplayed().assertIsEnabled()
 
         ui = state(waiting, PayCheck(PayMatch.Review(ReviewReason.AMOUNT, listOf(signal))))
         rule.onNodeWithText("Cần bạn kiểm tra").assertExists()
         rule.onNodeWithText("Ghi khoản chi này").assertDoesNotExist()
+
+        ui = state(waiting).copy(hasEvidence = false)
+        rule.onNodeWithText("Kiểm tra lại").assertDoesNotExist()
+        rule.onNodeWithText("Chưa phát hiện tiền ra").assertDoesNotExist()
+        rule.onNodeWithText("Đã trả, ghi vào Ví").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.Paid, events.last())
+        rule.onNodeWithText("Chưa trả").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.NotPaid, events.last())
+
+        ui = state(waiting.copy(bankId = "vcb", launch = LaunchKind.QR_IMAGE))
+        rule.onNodeWithText("Trong VCB Digibank", substring = true).assertExists()
+        rule.onNodeWithText("Mở lại VCB Digibank").assertIsDisplayed().performClick()
+        assertEquals(PayIntent.Reopen, events.last())
 
         ui = state(waiting, found)
         rule.onNodeWithText("Đã phát hiện tiền ra").assertExists()

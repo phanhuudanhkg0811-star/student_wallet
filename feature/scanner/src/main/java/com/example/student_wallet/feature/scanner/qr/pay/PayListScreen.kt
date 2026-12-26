@@ -69,7 +69,8 @@ private fun PayListRow(session: PaySession, match: PayMatch, onClick: () -> Unit
         ) {
             Text(MoneyFormatter.format(session.amount), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                session.recipientName ?: "${VietnamBanks.findByBin(session.bankBin)?.shortName.orEmpty()} ${maskedAccount(session.accountNumber)}",
+                session.recipientName ?: "${VietnamBanks.findByBin(session.bankBin)?.shortName.orEmpty()} ${maskedAccount(session.accountNumber)}"
+                    .takeIf { session.accountNumber.isNotEmpty() } ?: session.note,
                 style = MaterialTheme.typography.bodyMedium,
             )
             val (label, color) = when {

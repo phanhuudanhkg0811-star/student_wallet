@@ -28,13 +28,20 @@ interface PaymentDrafts {
     val started: Flow<Set<String>>
     val waiting: Flow<Int>
 
-    /** Keeps the checked form until the user reviews it. @throws IOException when it cannot be saved. */
-    suspend fun create(payment: PaymentQr, expense: Transaction): String
+    /** Codes without a usable bank account can still be handed to another app as an image. */
+    val byImage: Boolean
+
+    /**
+     * Keeps the checked form until the user reviews it. [original] is the text of the scanned code.
+     * @throws IOException when it cannot be saved.
+     */
+    suspend fun create(payment: PaymentQr, expense: Transaction, original: String? = null): String
 
     object Disabled : PaymentDrafts {
         override val started = flowOf(emptySet<String>())
         override val waiting = flowOf(0)
-        override suspend fun create(payment: PaymentQr, expense: Transaction) = throw IOException("Unavailable")
+        override val byImage = false
+        override suspend fun create(payment: PaymentQr, expense: Transaction, original: String?) = throw IOException("Unavailable")
     }
 }
 
@@ -101,18 +108,25 @@ internal class BankPayments(
         state.copy(banks = state.banks.filterTo(mutableSetOf(), config::canReconcile))
     }
 
-    private suspend fun canReconcile(bankId: String?) = evidenceState.first().let { it.available && bankId in it.banks }
+    private suspend fun canReconcile(bankId: String?) = bankId in evidenceState.first().banks
+
+    val banks: List<PayBank> get() = launcher.banks
+    override val byImage get() = launcher.savesImages
+
+    fun installed() = launcher.installed()
 
     fun kind(session: PaySession, bank: PayBank) = launcher.kind(session, bank)
 
-    override suspend fun create(payment: PaymentQr, expense: Transaction): String = mutex.withLock {
-        require(transferBlock(payment) == null && expense.type == TransactionType.EXPENSE)
+    override suspend fun create(payment: PaymentQr, expense: Transaction, original: String?): String = mutex.withLock {
+        val imageOnly = transferBlock(payment) != null
+        require(!imageOnly || (original != null && transferBlock(payment, byImage) == null))
+        require(expense.type == TransactionType.EXPENSE)
         require(payment.amount == null || payment.amount == expense.amount)
         val time = now()
         val draft = PaySession(
             id = UUID.randomUUID().toString(),
-            bankBin = requireNotNull(payment.bankBin),
-            accountNumber = requireNotNull(payment.accountNumber),
+            bankBin = payment.bankBin.orEmpty(),
+            accountNumber = if (imageOnly) "" else requireNotNull(payment.accountNumber),
             recipientName = payment.recipientName,
             amount = expense.amount,
             content = payment.content,
@@ -122,6 +136,8 @@ internal class BankPayments(
             categoryEmoji = expense.categoryEmoji,
             note = expense.note,
             createdAt = time,
+            original = original,
+            imageOnly = imageOnly,
         )
         addDraft(draft)
     }
@@ -154,7 +170,8 @@ internal class BankPayments(
         val bank = PayBanks.find(options.bankId) ?: return StartResult.Gone
         if (!options.acceptRepeat) {
             all.sessions.firstOrNull {
-                it.open && it.bankBin == draft.bankBin && it.accountNumber == draft.accountNumber && it.amount == draft.amount
+                it.open && it.bankBin == draft.bankBin && it.accountNumber == draft.accountNumber && it.amount == draft.amount &&
+                    (!draft.imageOnly || it.original == draft.original)
             }?.let { return StartResult.AlreadyWaiting(it.id) }
         }
         val code = if (options.addCode && draft.codeAllowed) newCode() else null
@@ -181,6 +198,40 @@ internal class BankPayments(
         StartResult.Opened(opened)
     }
 
+    /** Opens the app again with an image to scan. It never changes what is known about the payment. */
+    suspend fun reopen(id: String) = mutex.withLock {
+        val session = store.data.first().find(id)?.takeIf { it.open } ?: return
+        val bank = PayBanks.find(session.bankId) ?: return
+        val launch = launcher.openByImage(session, bank)
+        if (launch != session.launch) store.update { data -> data.change(id) { it.copy(launch = launch) } }
+    }
+
+    /**
+     * Pays the same thing from another app. The session and its code stay, so it is still recorded only once. Returns false
+     * when a debit is already known, because then the money has left.
+     */
+    suspend fun switchBank(id: String, bankId: String): Boolean = mutex.withLock {
+        val session = store.data.first().find(id)?.let { sync(it) }?.takeIf { it.open } ?: return false
+        val bank = PayBanks.find(bankId) ?: return false
+        if (moneyLeft(id)) return false
+        val planned = session.copy(bankId = bank.id)
+        val registered = session.code != null && canReconcile(bank.id) && try {
+            evidence.register(planned)
+            true
+        } catch (_: EvidenceException) {
+            // Without the server the user is still asked after coming back.
+            false
+        }
+        val next = planned.copy(registered = registered, autoRecord = registered && session.autoRecord, launch = launcher.kind(planned, bank))
+        store.update { data -> data.change(id) { next }.copy(lastBank = bank.id) }
+        if (next.launch == LaunchKind.MANUAL) return true
+        val opened = launcher.open(next, bank)
+        if (opened != next.launch) store.update { data -> data.change(id) { it.copy(launch = opened) } }
+        true
+    }
+
+    private fun moneyLeft(id: String) = _checks.value[id]?.match.let { it != null && it != PayMatch.None }
+
     suspend fun setAutoRecord(enabled: Boolean) = mutex.withLock {
         store.update { it.copy(autoRecord = enabled) }
     }
@@ -192,12 +243,12 @@ internal class BankPayments(
             .forEach { sync(it) }
     }
 
-    /** Asks once. Records by itself only when every condition of [mayRecordAlone] holds. */
+    /** Asks once. Only a verified server match or a qualifying bank notice may record automatically. */
     suspend fun check(id: String) {
         if (!activeChecks.add(id)) return
         try {
             val asked = mutex.withLock { store.data.first().find(id)?.let { sync(it) } } ?: return
-            if (!evidence.state.first().available || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
+            if (!evidence.state.first().covers(asked.bankId) || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
             setCheck(id) { it.copy(running = true) }
             // Not under the lock, so a slow connection never blocks a manual entry.
             val found = try {
@@ -211,10 +262,12 @@ internal class BankPayments(
                 setCheck(id) { it.copy(offline = true) }
                 return
             }
-            setCheck(id) { PayCheck(match, now(), found.offline) }
-            if (match !is PayMatch.Found) return
             mutex.withLock {
                 val session = store.data.first().find(id) ?: return
+                // The user can change banks while the previous bank is still being checked.
+                if (session.bankId != asked.bankId) return
+                setCheck(id) { PayCheck(match, now(), found.offline) }
+                if (match !is PayMatch.Found) return
                 when {
                     // The debit reached us after a manual entry. Claim it so no other screen adds it again.
                     session.status == PayStatus.RECORDED ->
@@ -222,8 +275,9 @@ internal class BankPayments(
                             writer.absorb(match.signals.map { it.claim })
                             evidence.finish(match.signals)
                         }
-                    mayRecordAlone(session, match) && similar(session, match.signals) == null ->
-                        write(session, match.signals, RecordSource.SEPAY_AUTO)
+                    similar(session, match.signals) != null -> Unit
+                    mayRecordAlone(session, match) -> write(session, match.signals, RecordSource.SEPAY_AUTO)
+                    noticeRecordsAlone(session, match) -> write(session, match.signals, RecordSource.NOTICE_AUTO)
                 }
             }
         } finally {
@@ -235,11 +289,19 @@ internal class BankPayments(
         session.open && match.sure && session.registered && session.autoRecord &&
             canReconcile(session.bankId) && store.data.first().autoRecord
 
+    /** Free text can contain an order reference identical to the account number. Only the session code identifies this debit. */
+    private suspend fun noticeRecordsAlone(session: PaySession, match: PayMatch.Found): Boolean {
+        if (!session.open || session.bankId == null || !evidence.state.first().noticesRecord) return false
+        val notice = match.signals.singleOrNull { it.source == SignalSource.NOTICE } ?: return false
+        return !notice.changed && notice.bankId == session.bankId &&
+            session.code != null && notice.code == session.code
+    }
+
     /**
      * Records after the user confirmed. [seen] is the evidence shown on screen, or null for a
-     * manual entry. Evidence that needs review is never claimed on the user's behalf.
+     * manual entry. [inCash] records that no bank was used after all. Evidence that needs review is never claimed on the user's behalf.
      */
-    suspend fun record(id: String, seen: PayMatch.Found?, acceptSimilar: Boolean = false): RecordResult = mutex.withLock {
+    suspend fun record(id: String, seen: PayMatch.Found?, acceptSimilar: Boolean = false, inCash: Boolean = false): RecordResult = mutex.withLock {
         val session = store.data.first().find(id)?.let { sync(it) } ?: return RecordResult.Gone
         when (session.status) {
             PayStatus.RECORDED -> return RecordResult.Done(requireNotNull(session.transactionId))
@@ -254,7 +316,7 @@ internal class BankPayments(
             signals.isNotEmpty() -> RecordSource.NOTICE
             else -> RecordSource.MANUAL
         }
-        write(session, signals, source)
+        write(session, signals, source, inCash)
     }
 
     suspend fun markNotPaid(id: String) = close(id, PayStatus.NOT_PAID)
@@ -270,7 +332,9 @@ internal class BankPayments(
         }
     }
 
-    private suspend fun write(session: PaySession, signals: List<DebitSignal>, source: RecordSource): RecordResult {
+    private suspend fun write(
+        session: PaySession, signals: List<DebitSignal>, source: RecordSource, inCash: Boolean = false,
+    ): RecordResult {
         val time = signals.minOfOrNull { it.at } ?: session.createdAt
         val expense = Transaction(
             amount = session.amount,
@@ -279,7 +343,11 @@ internal class BankPayments(
             categoryName = session.categoryName,
             categoryEmoji = session.categoryEmoji,
             note = session.note,
-            paymentMethod = PaymentMethod.BANK_TRANSFER,
+            paymentMethod = when {
+                inCash -> PaymentMethod.CASH
+                session.bankId == "momo" -> PaymentMethod.MOMO
+                else -> PaymentMethod.BANK_TRANSFER
+            },
             timestampEpochMillis = minOf(time, now()),
         )
         val result = writer.write(session.id, expense, source, signals.map { it.claim })

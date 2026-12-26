@@ -25,11 +25,12 @@ data class QrScanUiState(
     val isSaving: Boolean = false,
     val savedTransaction: Transaction? = null,
     val waitingPayments: Int = 0,
+    val byImage: Boolean = false,
 ) {
     val isSaved: Boolean get() = savedTransaction != null
 
     /** Null when the form can be handed to a bank app. */
-    val transferBlock: TransferBlock? get() = payment?.let(::transferBlock)
+    val transferBlock: TransferBlock? get() = payment?.let { transferBlock(it, byImage) }
 }
 
 sealed interface QrScanIntent {

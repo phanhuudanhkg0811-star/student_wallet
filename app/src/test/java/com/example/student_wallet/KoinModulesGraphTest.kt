@@ -61,11 +61,12 @@ import java.io.File
 import java.io.OutputStream
 import java.time.YearMonth
 
+/** Resolve the graph on the JVM without starting the Android bank notification collector. */
 class KoinModulesGraphTest {
 
     @Test
     fun `all 7 application Koin modules load together without duplicate definitions`() {
-        val koinApp = koinApplication {
+        val koinApp = koinApplication(createEagerInstances = false) {
             allowOverride(false)
             modules(
                 coreModule,
@@ -95,7 +96,7 @@ class KoinModulesGraphTest {
             single<GroupRepository> { FakeGroupRepository() }
             single<ReportExporter> { FakeReportExporter() }
         }
-        val koinApp = koinApplication {
+        val koinApp = koinApplication(createEagerInstances = false) {
             allowOverride(true)
             modules(
                 coreModule,

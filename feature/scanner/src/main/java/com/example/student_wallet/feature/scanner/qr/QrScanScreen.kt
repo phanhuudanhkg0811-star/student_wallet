@@ -360,7 +360,7 @@ private fun ScanActions(
             )
         }
         Text(
-            text = stringResource(R.string.scanner_qr_no_transfer_notice),
+            text = stringResource(R.string.scanner_qr_scan_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

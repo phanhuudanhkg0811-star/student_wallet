@@ -11,6 +11,16 @@ it("health reveals nothing about the configuration", async () => {
   expect(await response.json()).toEqual({ status: "ok" });
 });
 
+it("the return page only leads back to the app", async () => {
+  const response = await client("GET", "/pay/return?status=success", undefined, env, "");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Security-Policy")!.startsWith("default-src 'none'")).toBe(true);
+  const page = await response.text();
+  expect(page.includes('href="studentwallet://pay-return"')).toBe(true);
+  expect(page.includes("status=success")).toBe(false);
+  expect((await client("POST", "/pay/return", {}, env, "")).status).toBe(405);
+});
+
 describe("registration", () => {
   it("is idempotent and keeps the first server time", async () => {
     const first = await (await register()).json<any>();

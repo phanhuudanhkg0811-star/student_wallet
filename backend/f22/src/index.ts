@@ -1,6 +1,7 @@
 import { authorizeClient } from "./auth.ts";
 import { HttpError, positiveSetting, type Env } from "./env.ts";
 import { json } from "./http.ts";
+import { payReturnPage } from "./pages.ts";
 import { checkReceiver, finishRequest, readRequest, registerRequest } from "./requests.ts";
 import { purgeExpired } from "./storage.ts";
 import { receiveSepay } from "./webhook.ts";
@@ -28,6 +29,10 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
   if (pathname === "/health") {
     allow(request, "GET");
     return json({ status: "ok" });
+  }
+  if (pathname === "/pay/return") {
+    allow(request, "GET");
+    return payReturnPage();
   }
   if (pathname === "/webhooks/sepay") {
     allow(request, "POST");

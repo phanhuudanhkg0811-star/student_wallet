@@ -19,10 +19,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,8 @@ fun ScannerScaffold(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     bottomBar: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    /** Fills the bar with a deep color and white text, for a page that continues it below. */
+    barColor: Color = Color.Unspecified,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -57,6 +62,12 @@ fun ScannerScaffold(
                     }
                 },
                 actions = actions,
+                colors = if (barColor.isSpecified) {
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = barColor, scrolledContainerColor = barColor, titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White, actionIconContentColor = Color.White,
+                    )
+                } else TopAppBarDefaults.topAppBarColors(),
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
         },
@@ -80,7 +91,7 @@ fun ScannerScaffold(
                             Text(data.visuals.message, Modifier.padding(start = 10.dp))
                         }
                     }
-                } else Snackbar(data)
+                } else Snackbar(data, actionColor = MaterialTheme.colorScheme.primaryContainer)
             }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

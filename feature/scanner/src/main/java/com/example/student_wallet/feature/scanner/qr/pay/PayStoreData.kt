@@ -78,7 +78,7 @@ internal object PayCodec {
         .putOpt("bank", s.bankId).putOpt("code", s.code).putOpt("launch", s.launch?.name)
         .put("registered", s.registered).put("auto", s.autoRecord).put("status", s.status.name)
         .putOpt("transactionId", s.transactionId).putOpt("recordedBy", s.recordedBy?.name)
-        .putOpt("closedAt", s.closedAt)
+        .putOpt("closedAt", s.closedAt).putOpt("original", s.original).put("imageOnly", s.imageOnly)
 
     private fun session(row: JSONObject) = PaySession(
         id = row.getString("id"),
@@ -102,6 +102,8 @@ internal object PayCodec {
         transactionId = if (row.has("transactionId")) row.getLong("transactionId") else null,
         recordedBy = row.text("recordedBy")?.let(RecordSource::valueOf),
         closedAt = if (row.has("closedAt")) row.getLong("closedAt") else null,
+        original = row.text("original"),
+        imageOnly = row.optBoolean("imageOnly"),
     )
 
     private fun JSONObject.text(key: String): String? = if (has(key)) getString(key) else null
