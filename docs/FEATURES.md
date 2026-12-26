@@ -57,7 +57,7 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | **12** | Financial Discipline Audit Journal | Tổng kết tháng kèm Financial Score `0–100`, Heatmap Calendar kiểu GitHub Contribution Graph. |
 | **27** | Glance AppWidget | `androidx.glance` hỗ trợ `2x2`, `4x1`, `4x2` hiển thị số dư, chi tiêu hôm nay, cảnh báo ngân sách. |
 | **28** | Biometric & PIN App Lock | `BiometricPrompt` + PIN 6 số băm PBKDF2 trong Android Keystore; tự khóa sau `30 giây` ở chế độ nền. |
-| **29** | AES-256 Encrypted Backup & Restore | Xuất DB & ảnh hóa đơn ra file `.wallet` mã hóa AES-256 CBC; xác thực SHA-256 checksum khi restore. |
+| **29** | AES-256 Encrypted Backup & Restore | Xuất DB & ảnh hóa đơn ra file `.wallet` mã hóa AES-256-GCM (định dạng v2 streaming, hỗ trợ khôi phục chỉ đọc bản v1 CBC cũ); PBKDF2 + xác thực SHA-256 checksum khi restore. |
 | **30** | Currency, Theme, Language & Export | Đổi ngôn ngữ (`10` ngôn ngữ + mặc định hệ thống), tiền tệ (`VND/USD/EUR`), Dark/Light Theme (DataStore); xuất báo cáo tài chính cá nhân ra PDF, `.xlsx`, CSV. |
 
 ---
@@ -75,8 +75,8 @@ Ba ý cũ của mục **02, 06, 08** tuy quá nhỏ để tính thành một tí
 ## Tech Stack hiện tại
 
 - **UI:** Jetpack Compose, Material Design 3, Lottie Compose, Compose Canvas, Coil
-- **Local Storage:** Room (`AppDatabase` v3, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
+- **Local Storage:** Room (`AppDatabase` v4, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
 - **Background & OS:** WorkManager, Glance AppWidget, Android Canvas PDF Generator
 - **Computer Vision:** CameraX + Google ML Kit Text Recognition v2 + ML Kit Barcode Scanning
 - **AI Assistant:** Rule-based trên máy + Gemini qua Firebase AI Logic (tùy chọn, `:feature:assistant`)
-- **Security:** `BiometricPrompt` + PIN 6 chữ số (PBKDF2, khóa Keystore AES-256-GCM), backup AES-256 CBC, xác thực SHA-256
+- **Security:** `BiometricPrompt` + PIN 6 chữ số (PBKDF2, khóa Keystore AES-256-GCM), backup AES-256-GCM (v2 streaming, hỗ trợ khôi phục bản v1 CBC cũ), xác thực SHA-256

@@ -210,7 +210,7 @@
     <string name="assistant_new_chat_confirm">清除</string>
     <string name="assistant_new_message">新消息</string>
     <string name="assistant_quick_title">需要什么？</string>
-    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_quick_example">午餐 35k, 咖啡 25k</string>
     <string name="assistant_suggestion_safe">还能花多少？</string>
     <string name="assistant_place_scanner">打开扫描</string>
     <string name="assistant_place_receipt">扫描小票</string>

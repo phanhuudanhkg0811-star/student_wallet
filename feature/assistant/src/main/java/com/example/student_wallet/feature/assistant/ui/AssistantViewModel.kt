@@ -5,7 +5,6 @@ import com.example.student_wallet.feature.assistant.domain.ConversationContext
 import com.example.student_wallet.feature.assistant.domain.Topic
 import com.example.student_wallet.feature.assistant.domain.Hold
 import com.example.student_wallet.feature.assistant.domain.RowReference
-import com.example.student_wallet.feature.assistant.domain.Slot
 import com.example.student_wallet.feature.assistant.domain.DialogueControl
 import com.example.student_wallet.feature.assistant.domain.Cancelled
 import com.example.student_wallet.feature.assistant.domain.ConversationResolver
@@ -13,7 +12,6 @@ import com.example.student_wallet.feature.assistant.domain.FinancialInsightEngin
 import com.example.student_wallet.feature.assistant.domain.Turn
 import com.example.student_wallet.feature.assistant.domain.ContextHint
 import com.example.student_wallet.feature.assistant.domain.GuidedRequest
-import com.example.student_wallet.feature.assistant.domain.toDateRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.format.MoneyFormatter
@@ -29,6 +27,7 @@ import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
 import com.example.student_wallet.feature.assistant.data.rules.FoldedText
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.data.rules.Words
 import com.example.student_wallet.feature.assistant.AppDestination
@@ -51,7 +50,6 @@ import com.example.student_wallet.feature.assistant.domain.SemanticRequest
 import com.example.student_wallet.feature.assistant.domain.Ask
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Period
-import com.example.student_wallet.feature.assistant.domain.label
 import com.example.student_wallet.feature.assistant.domain.CloudAccess
 import com.example.student_wallet.feature.assistant.domain.CloudInputGuard
 import com.example.student_wallet.feature.assistant.domain.CloudLimits
@@ -71,9 +69,10 @@ import com.example.student_wallet.feature.assistant.domain.answer.AdviceComposer
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
-import com.example.student_wallet.feature.assistant.domain.answer.NextSteps
 import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -85,6 +84,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
 internal const val DRAFT_CATEGORY_REQUIRED = "Vui lòng chọn danh mục."
@@ -104,7 +104,16 @@ class AssistantViewModel(
     /** Whether this copy of the app is set up for Gemini and it is not switched off for everyone. */
     private val cloudConfigured: () -> Boolean = { true },
     private val online: () -> Boolean = { true },
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    private val ledgerRunner = AssistantLedgerAnswerRunner(
+        transactionRepository = transactionRepository,
+        settingsRepository = settingsRepository,
+        answerEngine = answerEngine,
+        ledger = ledger,
+        insights = insights,
+        zoneId = zoneId,
+    )
     private var places: Set<AppPlace> = emptySet()
 
     /** Messages of chats the user threw away. Their drafts cannot be opened any more, not even by a tap that was already on its way. */
@@ -257,7 +266,7 @@ class AssistantViewModel(
                 }
             }
             is AssistantUiIntent.UpdateDraftCategory -> updateDraft { it.copy(categoryId = intent.categoryId, error = null) }
-            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.take(MAX_NOTE_LENGTH)) }
+            is AssistantUiIntent.UpdateDraftNote -> updateDraft { it.copy(note = intent.note.takeSafeChars(MAX_NOTE_LENGTH)) }
             is AssistantUiIntent.UpdateDraftPaymentMethod -> updateDraft { it.copy(paymentMethod = intent.method) }
             AssistantUiIntent.ConfirmDraft -> confirmDraft()
             AssistantUiIntent.DismissDraft -> localState.update {
@@ -437,7 +446,7 @@ class AssistantViewModel(
                 return
             }
             (result.intent as? AdvicePlan)?.let { return showAdvice(it, question, text, now, result) }
-            val undecided = result.intent is AssistantIntent.Unknown && result.cloudFallbackReason != UnavailableReason.UNFAITHFUL && (beyond || contextual || towards || after != null || result.cloudUsed || cloudProblem(result) != null || result.cloudFallbackReason == UnavailableReason.NOT_CONSENTED || result.cloudFallbackReason == UnavailableReason.DISABLED)
+            val undecided = result.intent is AssistantIntent.Unknown && result.cloudFallbackReason != UnavailableReason.UNFAITHFUL && (beyond || contextual || towards || after != null || result.cloudUsed || describeCloudProblem(result) != null || result.cloudFallbackReason == UnavailableReason.NOT_CONSENTED || result.cloudFallbackReason == UnavailableReason.DISABLED)
             // Without Gemini the ledger still has something to say about most open questions.
             if (undecided && insights != null && showOwnView(turn, question, categories, text, now, result)) return
             val financialTurn = when (val intent = result.intent) {
@@ -453,8 +462,8 @@ class AssistantViewModel(
             val drafts = pendingRows()
             val notUnderstood = result.intent is AssistantIntent.Unknown && result.source == IntentSource.ON_DEVICE && conversation.topic != Topic.NONE
             remember(conversation.after(result.intent))
-            val answer = cloudProblem(result) ?: if (notUnderstood) AssistantAnswer("Mình chưa hiểu câu này, mình chỉ hỗ trợ chuyện thu chi. " + DialogueControl.waiting(conversation, drafts), status = ReplyStatus.NOT_UNDERSTOOD)
-                else askForCategory(buildAnswer(result.intent, categories, now), categories)
+            val answer = describeCloudProblem(result) ?: if (notUnderstood) AssistantAnswer("Mình chưa hiểu câu này, mình chỉ hỗ trợ chuyện thu chi. " + DialogueControl.waiting(conversation, drafts), status = ReplyStatus.NOT_UNDERSTOOD)
+                else askForCategory(ledgerRunner.buildAnswer(result.intent, categories, now, uiState.value.currency), categories)
             appendAssistant(answer, result)
         } catch (e: CancellationException) {
             throw e
@@ -519,7 +528,7 @@ class AssistantViewModel(
     private suspend fun advised(plan: AdvicePlan, question: SemanticRequest, text: String, now: Long, again: Boolean = false): Advised {
         val currency = settingsRepository.observeSettings().first().currency
         val stated = GoalSlots(text).let { said -> said.income?.let { Stated(it, said.mandatory) } }
-        val evidence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val evidence = withContext(computeDispatcher) {
             requireNotNull(insights).evidence(plan.tools + listOfNotNull(AdviceTool.PERIOD_COMPARISON.takeIf { Ask.FIND_CAUSE in question.asks && it !in plan.tools && plan.tools.size < AdvicePlan.MAX_TOOLS }), adviceRange(question, plan), now, zoneId, conversation.goal, question.categories, question.untouched)
         }
         val messages = localState.value.messages
@@ -604,52 +613,6 @@ class AssistantViewModel(
         is Turn.Query -> turn.intent::class.simpleName.orEmpty()
         is Turn.Analysis -> turn.kind.name
         else -> turn::class.simpleName.orEmpty()
-    }
-
-    /** Says that Gemini could not be reached instead of pretending the sentence itself was unclear. */
-    private fun cloudProblem(result: RouteResult): AssistantAnswer? {
-        if (result.intent !is AssistantIntent.Unknown) return null
-        val text = when (result.cloudFallbackReason) {
-            UnavailableReason.OFFLINE -> "Hiện chưa có kết nối mạng. Mình vẫn có thể hỗ trợ các thao tác trên máy."
-            UnavailableReason.QUOTA_EXCEEDED, UnavailableReason.TOKEN_BUDGET -> "Bạn đã dùng hết lượt Gemini hôm nay. Mình vẫn có thể giúp bạn ghi chép và xem thống kê."
-            UnavailableReason.DUPLICATE -> "Bạn vừa hỏi câu này. Bạn đợi một chút, hoặc đổi câu hỏi rồi gửi lại nhé."
-            UnavailableReason.RATE_LIMITED -> "Mình cần nghỉ vài giây giữa các câu hỏi Gemini. Bạn đợi một chút rồi gửi lại nhé."
-            UnavailableReason.INJECTION -> "Câu này có phần ra lệnh cho trợ lý nên mình không gửi cho Gemini. Bạn hỏi lại riêng phần chi tiêu nhé."
-            UnavailableReason.UNFAITHFUL -> "Mình chưa chắc hiểu đúng điều kiện trong câu này nên chưa trả lời. Bạn nói rõ phần muốn giữ hoặc muốn tránh thành một câu ngắn nhé."
-            UnavailableReason.NO_SAFE_PAYLOAD -> "Câu này có nhiều chi tiết riêng nên mình không gửi cho Gemini. Bạn thử hỏi chung hơn, ví dụ “Mình nên bớt nhóm chi nào trước?”."
-            UnavailableReason.SERVICE_BUSY, UnavailableReason.TIMEOUT, UnavailableReason.SERVICE_DOWN, UnavailableReason.NOT_VERIFIED, UnavailableReason.NOT_CONFIGURED,
-            UnavailableReason.MODEL_UNAVAILABLE, UnavailableReason.INVALID_REPLY, UnavailableReason.ERROR ->
-                "Gemini đang tạm thời không khả dụng. Bạn có thể thử lại sau hoặc tiếp tục dùng trên máy."
-            UnavailableReason.DISABLED, UnavailableReason.NOT_CONSENTED, UnavailableReason.SENSITIVE, UnavailableReason.INVALID_INPUT, null -> return null
-        }
-        return AssistantAnswer(text, status = if (result.cloudFallbackReason == UnavailableReason.UNFAITHFUL) ReplyStatus.ASKED else ReplyStatus.CLOUD_UNAVAILABLE)
-    }
-
-    /** Shown when the user taps the label under a reply. Says what went wrong without technical wording. */
-    private fun routingDetail(result: RouteResult): String = when {
-        result.source == IntentSource.CLOUD_SAVED -> "Dùng lại gợi ý Gemini đã viết trước đó, không tốn thêm lượt. Số liệu vừa được tính lại trên máy."
-        result.cloudUsed && result.intent is AssistantIntent.Unknown -> "Gemini đã phản hồi nhưng dữ kiện chưa đủ để thực hiện. Hãy ghi rõ kỳ, số tiền hoặc danh mục."
-        result.source == IntentSource.CLOUD_AND_LEDGER -> "Gemini chọn cách phân tích và gợi ý lời khuyên. Số liệu được tính từ dữ liệu trên thiết bị, không gửi cho Gemini."
-        result.cloudUsed -> "Gemini hỗ trợ hiểu câu hỏi. Số liệu được tính từ dữ liệu trên thiết bị."
-        else -> when (result.cloudFallbackReason) {
-            UnavailableReason.OFFLINE -> "Máy đang ngoại tuyến. Chưa gọi Gemini."
-            UnavailableReason.QUOTA_EXCEEDED -> "Đã hết lượt Gemini trong ngày. Lượt mới có lúc 0 giờ, giờ Việt Nam."
-            UnavailableReason.TOKEN_BUDGET -> "Đã hết lượt Gemini trong ngày vì các câu trước khá dài. Lượt mới có lúc 0 giờ, giờ Việt Nam."
-            UnavailableReason.DUPLICATE -> "Câu giống hệt vừa được gửi nên không gọi Gemini lần nữa."
-            UnavailableReason.RATE_LIMITED -> "Bạn hỏi Gemini hơi nhanh. Chưa gọi Gemini cho câu này."
-            UnavailableReason.SERVICE_BUSY -> "Gemini đang quá tải hoặc hết lượt chung của ứng dụng. Đây không phải lượt riêng của bạn."
-            UnavailableReason.INJECTION -> "Chưa gọi Gemini và không tính lượt."
-            UnavailableReason.UNFAITHFUL -> "Chưa gọi Gemini vì một điều kiện trong câu chưa chuyển được đúng nghĩa."
-            UnavailableReason.NO_SAFE_PAYLOAD -> "Chưa gọi Gemini. Phần còn lại sau khi bỏ chi tiết riêng quá ít để hiểu câu hỏi."
-            UnavailableReason.TIMEOUT -> "Gemini trả lời quá lâu nên mình đã dừng. Câu này vẫn được tính một lượt."
-            UnavailableReason.INVALID_REPLY -> "Câu trả lời của Gemini không dùng được nên mình bỏ qua và tự xem trên máy. Câu này vẫn được tính một lượt."
-            UnavailableReason.NOT_VERIFIED -> "Gemini chưa xác nhận được bản cài này của ứng dụng."
-            UnavailableReason.NOT_CONFIGURED, UnavailableReason.MODEL_UNAVAILABLE -> "Bản này chưa được cài đặt đúng để dùng Gemini."
-            UnavailableReason.SERVICE_DOWN, UnavailableReason.ERROR -> "Không nhận được kết quả từ Gemini. Có thể câu này đã được tính một lượt."
-            UnavailableReason.NOT_CONSENTED -> "Bạn đang tắt quyền dùng Gemini."
-            UnavailableReason.DISABLED -> "Bản này đang tắt kết nối Gemini."
-            UnavailableReason.SENSITIVE, UnavailableReason.INVALID_INPUT, null -> "Câu hỏi này được xử lý trực tiếp trên thiết bị và không sử dụng lượt Gemini."
-        }
     }
 
     /** A draft without a category gets one-tap choices; it is never sent to Gemini just to guess one. */
@@ -765,19 +728,7 @@ class AssistantViewModel(
         if (batch.rows.any { it.id > 0 } || index !in batch.rows.indices) return
         val left = batch.rows.filterIndexed { i, _ -> i != index }
         updateRows(id, left)
-        remember(changed(id, batch.rows, null).let { it.copy(holds = settled(it.holds, id, batch.rows, left)) })
-    }
-
-    /** The memory after a draft changed: how to undo it and which row was touched. */
-    private fun changed(id: String?, before: List<Transaction>, row: Int?, edit: String? = null): ConversationContext {
-        val undo = if (id != null && id != conversation.draftMessageId && conversation.draftMessageId != null) emptyList() else conversation.undo
-        return conversation.dropped().copy(draftMessageId = id, draftFocus = id != null, undo = (undo + listOf(before)).takeLast(MAX_UNDO), lastRow = row, lastEdit = edit)
-    }
-
-    /** Doing what was unclear settles it: a removal opens a draft held for a removal, a change one held for a change. */
-    private fun settled(holds: Map<String, Hold>, id: String?, before: List<Transaction>, after: List<Transaction>): Map<String, Hold> {
-        val hold = holds[id] ?: return holds
-        return if (after.size < before.size && hold != Hold.CHANGE || after.size == before.size && after != before && hold == Hold.CHANGE) holds - id!! else holds
+        remember(recordDraftChange(conversation, id, batch.rows, null, null, MAX_UNDO).let { it.copy(holds = settleDraftHolds(it.holds, id, batch.rows, left)) })
     }
 
     /** The Cancel button of a draft card does what "hủy nháp" does, for exactly that card. */
@@ -794,19 +745,10 @@ class AssistantViewModel(
     /** Asks for the confirmation that opens Save again, naming what would be written. Returns whether Save is closed. */
     private fun heldBack(id: String): Boolean {
         val hold = conversation.holds[id] ?: return false
-        val text = holdText(hold, draftRows(id)) + " Mình chưa lưu gì."
+        val text = formatHoldText(hold, draftRows(id), uiState.value.currency) + " Mình chưa lưu gì."
         reasoning = "tap -> held"
         if (localState.value.messages.last().text != text) appendAssistant(AssistantAnswer(text, status = ReplyStatus.ASKED), RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE))
         return true
-    }
-
-    private fun holdText(hold: Hold, rows: List<Transaction>): String {
-        val left = "Nháp đang có ${rows.size} khoản: ${RowReference.list(rows) { MoneyFormatter.format(it, uiState.value.currency) }}."
-        return when (hold) {
-            Hold.CANCEL -> "Bạn muốn hủy cả nháp hay chỉ bỏ vài món? $left Nút Lưu tạm khóa cho tới khi bạn chọn."
-            Hold.REMOVE -> "Mình chưa bỏ dòng nào vì chưa rõ bạn muốn bỏ dòng nào. $left Bạn ghi số thứ tự, ví dụ “bỏ dòng 2”, hoặc chọn “${DialogueControl.KEEP_CHIP}” để lưu được."
-            Hold.CHANGE -> "Mình chưa đổi dòng nào vì chưa rõ dòng cần sửa. $left Bạn ghi số thứ tự và giá mới, ví dụ “Sửa dòng 2 thành 80k”, hoặc chọn “${DialogueControl.KEEP_CHIP}” để lưu được."
-        }
     }
 
     private fun saveBatch(id: String, seen: List<Transaction>?) {
@@ -911,63 +853,22 @@ class AssistantViewModel(
         if (turn.rest == null) return AssistantAnswer(text)
         // The rest of the sentence is a request of its own and is answered in the same reply.
         val next = turn.then?.let { reply(it, categories, now, route, turn.rest, money) }
-            ?: askForCategory(buildAnswer(router.route(turn.rest, ParseContext(categoryNames = categories.map { it.name }, nowEpochMillis = now, zoneId = zoneId)) { CloudAccess.LOCAL_ONLY }.intent
-                .also { remember(conversation.after(it)) }, categories, now), categories)
+            ?: askForCategory(ledgerRunner.buildAnswer(router.route(turn.rest, ParseContext(categoryNames = categories.map { it.name }, nowEpochMillis = now, zoneId = zoneId)) { CloudAccess.LOCAL_ONLY }.intent
+                .also { remember(conversation.after(it)) }, categories, now, uiState.value.currency), categories)
         return next.copy(text = "${text.substringBefore(". ")}. ${next.text}")
     }
 
     /** Text and any cards for a change to the draft; the old card gives way to a new one below it. */
     private fun revise(turn: Turn, rows: List<Transaction>, before: List<Transaction>, said: String): AssistantAnswer {
         val id = conversation.draftMessageId
-        val row = when (turn) {
-            is Turn.Edit -> turn.index
-            is Turn.Append -> rows.lastIndex
-            is Turn.Revised -> rows.indices.filter { rows.size == before.size && rows[it] != before[it] }.singleOrNull()
-            else -> null
-        }
-        val next = when {
-            // Nothing really changed, so there is nothing more to undo.
-            turn != Turn.Undo && rows == before -> conversation.dropped()
-            turn == Turn.Undo -> conversation.dropped().copy(undo = conversation.undo.dropLast(1))
-            turn is Turn.UndoSteps -> conversation.dropped().copy(undo = conversation.undo.dropLast(turn.count))
-            turn is Turn.Revised && turn.replacesLast -> conversation.dropped().copy(lastRow = row, lastEdit = conversation.lastEdit)
-            else -> changed(id, before, row, conversation.unfinished?.takeIf { conversation.awaiting == Slot.ROW } ?: said)
-        }
+        val outcome = computeDraftRevision(conversation, turn, rows, before, said, MAX_UNDO)
         localState.update { state -> state.copy(messages = state.messages.map {
             if (it.id == id) it.copy(cards = emptyList(), text = "Đã cập nhật ở dưới.") else it
         }) }
-        // The hold follows the draft to its new card, unless this change was the one that had been unclear.
-        val holds = if (turn == Turn.Undo || turn is Turn.UndoSteps) next.holds else settled(next.holds, id, before, rows)
-        carriedHold = holds[id]
-        conversation = next.copy(draftMessageId = null, draftFocus = false, holds = if (id == null) holds else holds - id)
+        carriedHold = outcome.carriedHold
+        conversation = outcome.nextConversation
         localState.update { it.copy(canUndo = conversation.canUndo) }
-        val prompt = when {
-            turn == Turn.Undo -> "Đã hoàn tác chỉnh sửa."
-            turn is Turn.UndoSteps -> conversation.undo.size.let { done -> "Đã hoàn tác ${minOf(turn.count, done)} lần chỉnh sửa." + if (done < turn.count) " Nháp chỉ có bấy nhiêu lần sửa." else "" }
-            rows.isEmpty() -> "Đã bỏ các dòng nháp. Sổ vẫn giữ nguyên."
-            rows.size == before.size - 1 -> before.first { it !in rows || before.count(it::equals) > rows.count(it::equals) }.let { gone ->
-                "Đã cập nhật nháp, bỏ ${gone.note.ifBlank { gone.categoryName }} ${MoneyFormatter.format(gone.amount)}, còn ${rows.size} khoản."
-            }
-            row != null -> "Đã cập nhật ${rows.size} khoản nháp, khoản ${row + 1} là ${rows[row].note.ifBlank { rows[row].categoryName }} ${MoneyFormatter.format(rows[row].amount)}. Bạn kiểm tra trước khi lưu nhé."
-            else -> "Đã cập nhật ${rows.size} khoản nháp. Bạn kiểm tra trước khi lưu nhé."
-        }
-        return AssistantAnswer(prompt, listOfNotNull(draftCard(rows)))
-    }
-
-    private fun draftCard(rows: List<Transaction>): AnswerCard? = when (rows.size) {
-        0 -> null
-        1 -> AnswerCard.DraftTransaction(rows.single())
-        else -> AnswerCard.Batch(rows)
-    }
-
-    private fun toDraft(entry: AssistantIntent.AddTransaction, categories: List<Category>, now: Long): Transaction {
-        val category = categories.find { it.type == entry.type && it.name == entry.categoryName }
-        return Transaction(
-            amount = entry.amount, type = entry.type, note = entry.note,
-            categoryId = category?.id ?: 0L, categoryName = category?.name.orEmpty(), categoryEmoji = category?.emoji.orEmpty(),
-            paymentMethod = entry.paymentMethod,
-            timestampEpochMillis = java.time.Instant.ofEpochMilli(now).atZone(zoneId).plusDays(entry.dayOffset.toLong()).toInstant().toEpochMilli(),
-        )
+        return outcome.answer
     }
 
     private suspend fun handleTurn(
@@ -990,7 +891,7 @@ class AssistantViewModel(
             is Turn.Reasoned -> {
                 val goal = conversation.goal
                 remember(conversation.after(turn))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
+                withContext(computeDispatcher) { requireNotNull(insights).reason(turn.question, now, zoneId, goal, money) }
             }
             is Turn.Rethink -> error("Handled before")
             is Turn.Cancel -> cancel(turn, categories, now, route, money)
@@ -1001,12 +902,12 @@ class AssistantViewModel(
             Turn.Redraft -> {
                 val rows = conversation.cancelled
                 remember(conversation.dropped().copy(cancelled = emptyList()))
-                askForCategory(AssistantAnswer("Mình đã soạn lại nháp. Bạn kiểm tra trước khi lưu nhé.", listOfNotNull(draftCard(rows))), categories)
+                askForCategory(AssistantAnswer("Mình đã soạn lại nháp. Bạn kiểm tra trước khi lưu nhé.", listOfNotNull(draftCardFor(rows))), categories)
             }
             is Turn.OpenSaved -> openSaved(turn.ids)
             is Turn.Unclear -> {
                 remember(conversation.held(turn.hold).copy(draftFocus = true, unfinished = null, awaiting = null))
-                AssistantAnswer(holdText(turn.hold, pendingRows()), status = ReplyStatus.ASKED)
+                AssistantAnswer(formatHoldText(turn.hold, pendingRows(), uiState.value.currency), status = ReplyStatus.ASKED)
             }
             Turn.Keep -> {
                 remember(conversation.copy(draftFocus = true, unfinished = null, awaiting = null, stale = false, holds = conversation.holds - conversation.draftMessageId.orEmpty()))
@@ -1014,7 +915,7 @@ class AssistantViewModel(
             }
             is Turn.Query -> {
                 remember(conversation.after(turn))
-                buildAnswer(turn.intent, categories, now)
+                ledgerRunner.buildAnswer(turn.intent, categories, now, uiState.value.currency)
             }
             is Turn.Question -> {
                 remember(conversation.after(turn))
@@ -1037,10 +938,10 @@ class AssistantViewModel(
                 AssistantAnswer(turn.text, status = turn.status)
             }
             is Turn.Drafts -> {
-                val rows = turn.entries.rows.map { toDraft(it, categories, now) }
+                val rows = turn.entries.rows.map { toDraftTransaction(it, categories, now, zoneId) }
                 if (conversation.appending && pendingRows().isNotEmpty()) return revise(Turn.Append(turn.entries.rows), pendingRows() + rows, pendingRows(), said)
                 remember(conversation.left())
-                val result = requireNotNull(draftCard(rows))
+                val result = requireNotNull(draftCardFor(rows))
                 val prompt = if (rows.size == 1) "Bạn kiểm tra khoản này nhé." else "Mình tìm thấy ${rows.size} khoản. Chạm từng dòng để chỉnh."
                 askForCategory(AssistantAnswer(turn.entries.explanation ?: prompt, listOf(result)), categories)
             }
@@ -1049,7 +950,7 @@ class AssistantViewModel(
                 val rows = when (turn) {
                     is Turn.Edit -> before.toMutableList().also { it[turn.index] = turn.row }
                     is Turn.Revised -> turn.rows
-                    is Turn.Append -> before + turn.rows.map { toDraft(it, categories, now) }
+                    is Turn.Append -> before + turn.rows.map { toDraftTransaction(it, categories, now, zoneId) }
                     is Turn.UndoSteps -> conversation.undo.let { it.getOrNull((it.size - turn.count).coerceAtLeast(0)) }
                     else -> conversation.undo.lastOrNull()
                 }
@@ -1061,45 +962,27 @@ class AssistantViewModel(
             }
             is Turn.Goal -> {
                 remember(conversation.after(turn))
-                val reading = if (turn.missing != null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val reading = if (turn.missing != null) null else withContext(computeDispatcher) {
                     insights?.evidence(listOf(AdviceTool.SAVING_GOAL), Period.ThisMonth, now, zoneId, turn)?.reading
                 }
                 ScenarioMath.goal(turn, money).let { it.copy(text = it.text + ScenarioMath.goalRoom(turn, reading?.usualLeft, reading?.monthsSeen ?: 0, money)) }
             }
             is Turn.Analysis, is Turn.Plan, Turn.Recurring, is Turn.Scenario -> {
                 remember(conversation.after(turn))
-                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) allowance(turn, now, money)?.let { return it }
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) ledgerRunner.allowance(turn, now, money, places, dailySafe)?.let { return it }
+                withContext(computeDispatcher) {
                     requireNotNull(insights).answer(turn, categories, now, zoneId, money)
                 }
             }
         }
     }
 
-    /** Safe to spend is the budget feature's own figure. What was spent today and what the budget has left are said apart from it. */
-    private suspend fun allowance(turn: Turn.Analysis, now: Long, money: (Long) -> String): AssistantAnswer? {
-        val safe = if (turn.period != Period.Today) null else try {
-            dailySafe?.invoke()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        val button = listOf(AnswerCard.OpenPlace(AppDestination(AppPlace.BUDGET))).filter { AppPlace.BUDGET in places }
-        if (safe == null) return if (button.isEmpty()) null else requireNotNull(insights).answer(turn, emptyList(), now, zoneId, money).let { it.copy(cards = it.cards + button) }
-        val today = Period.Today.toDateRange(now, zoneId).let { range -> ledger?.between(range.startInclusive, range.endExclusive).orEmpty() }.filter { it.type == TransactionType.EXPENSE && !it.isDeleted }.sumOf { it.amount }
-        val spent = if (today == 0L) "Hôm nay bạn chưa ghi khoản chi nào." else "Hôm nay bạn đã chi ${money(today)}."
-        val text = if (safe.remaining <= 0) "Ngân sách kỳ này đã dùng hết" + (if (safe.remaining < 0) " và vượt ${money(-safe.remaining)}" else "") + ", nên mức chi an toàn là 0 đ. $spent"
-            else "Mức chi an toàn theo Ngân sách là ${money(safe.perDay)} mỗi ngày, tính từ hôm nay. Ngân sách còn ${money(safe.remaining)} cho ${safe.daysLeft} ngày. $spent"
-        return AssistantAnswer(text, button)
-    }
-
     /** Opens the entry the user just saved. Changing it still takes their own tap on Save. */
     private suspend fun openSaved(ids: List<Long>): AssistantAnswer {
         val shown = localState.value.messages.flatMap { it.cards }.flatMap { card -> when (card) { is AnswerCard.DraftTransaction -> listOf(card.draft); is AnswerCard.TransactionList -> card.items; else -> emptyList() } }.associateBy { it.id }
         // After a restore the same id can be someone else's entry. An edited one still shares its price, note or time.
-        val rows = transactionRepository.observeTransactions().first().filter { row ->
-            row.id in ids && !row.isDeleted && shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
+        val rows = (ledger?.findActiveByIds(ids) ?: transactionRepository.observeTransactions().first().filter { it.id in ids && !it.isDeleted }).filter { row ->
+            shown[row.id].let { it != null && (it.amount == row.amount || it.note == row.note || it.timestampEpochMillis == row.timestampEpochMillis) }
         }
         val message = localState.value.messages.lastOrNull { m -> m.cards.any { it is AnswerCard.DraftTransaction && it.draft.id in ids || it is AnswerCard.TransactionList && it.items.any { row -> row.id in ids } } }
         return when {
@@ -1113,74 +996,13 @@ class AssistantViewModel(
         }
     }
 
-    private suspend fun buildAnswer(
-        intent: AssistantIntent,
-        categories: List<Category>,
-        now: Long,
-    ): AssistantAnswer {
-        val needsData = intent !is AssistantIntent.Unknown && intent != AssistantIntent.Help
-        val period = when (intent) {
-            is AssistantIntent.SpendingQuery -> intent.period
-            is AssistantIntent.TopCategories -> intent.period
-            is AssistantIntent.TopTransactions -> intent.period
-            is AssistantIntent.CountTransactions -> intent.period
-            AssistantIntent.ForecastTop -> Period.ThisMonth
-            else -> null
-        }
-        val transactions = when {
-            !needsData || intent is AssistantIntent.AddTransaction -> emptyList()
-            ledger != null && period != null -> period.toDateRange(now, zoneId).let { ledger.between(it.startInclusive, it.endExclusive) }
-            else -> transactionRepository.observeTransactions().first()
-        }
-        val currency = if (needsData) settingsRepository.observeSettings().first().currency else uiState.value.currency
-        return answerEngine.answer(
-            intent = intent,
-            transactions = transactions,
-            categories = categories,
-            nowEpochMillis = now,
-            zoneId = zoneId,
-            formatMoney = { MoneyFormatter.format(it, currency) },
-        )
-    }
-
     private fun appendAssistant(answer: AssistantAnswer, result: RouteResult) {
         val messageId = nextId()
         val draft = answer.cards.firstOrNull()
         val priceHint = if (draft is AnswerCard.DraftTransaction || draft is AnswerCard.Batch) {
-            val raw = localState.value.messages.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
-            val input = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
-            VietnameseAmountParser.findAllAmounts(input).mapNotNull { amount ->
-                val phrase = input.substring(amount.start, amount.endExclusive)
-                if (Regex("""\b(?:lop|lit|xi|xich|cu|chai|canh)\b""").containsMatchIn(FoldedText.fold(phrase))) {
-                    "$phrase = ${MoneyFormatter.format(amount.amount)}"
-                } else null
-            }.distinct().take(3).joinToString(" · ")
+            extractPriceSlangHint(localState.value.messages.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty())
         } else ""
-        val suggestions = when {
-            answer.next.isNotEmpty() -> answer.next
-            draft is AnswerCard.Batch -> listOf("Bỏ món cuối", "Hủy nháp", "Chi tiêu tháng này")
-            draft is AnswerCard.DraftTransaction -> listOf("Hủy nháp", "Chi tiêu tháng này")
-            conversation.holds[conversation.draftMessageId] != null -> listOf(DialogueControl.KEEP_CHIP, "Hủy nháp") + if (conversation.awaiting == Slot.ROW) pendingRows().indices.take(4).map { "Dòng ${it + 1}" } else emptyList()
-            conversation.awaiting == Slot.ROW -> pendingRows().indices.take(4).map { "Dòng ${it + 1}" } + "Hủy nháp"
-            conversation.awaiting == Slot.CATEGORY -> latestCategories().filter { it.type == TransactionType.EXPENSE }.take(4).map { it.name }
-            conversation.topic == Topic.DRAFT -> listOf("Hoàn tác").filter { conversation.canUndo } + listOf("Hủy nháp", "Chi tiêu tháng này")
-            conversation.planning || conversation.topic == Topic.ENTRY -> listOf("Hủy")
-            conversation.cancelled.isNotEmpty() && conversation.topic == Topic.NONE -> listOf(DialogueControl.REDRAFT_CHIP, "Chi tiêu tháng này")
-            conversation.scenario != null -> requireNotNull(conversation.scenario).period.let { period ->
-                listOfNotNull(NextSteps.neighbour(period)?.let { "Còn ${it.label()}?" }, "Chi tiêu ${period.label()}")
-            }
-            conversation.goal != null -> when (conversation.awaiting) {
-                Slot.PRICE -> listOf("Hủy")
-                Slot.SAVED -> listOf("Chưa có gì", "Dừng mục tiêu")
-                Slot.MONTHS -> listOf("3 tháng", "6 tháng", "12 tháng")
-                else -> listOfNotNull(conversation.goal?.months?.let { "Nếu ${it + 2} tháng?" }, "Dừng mục tiêu", "Lập kế hoạch tháng tới")
-            }
-            draft is AnswerCard.Plan -> listOf("Dự báo cuối tháng", "Khoản chi định kỳ")
-            // A question, a refusal or an error did not answer anything, so no figure is there to follow up on.
-            answer.status == ReplyStatus.ANSWERED || answer.status == ReplyStatus.NO_DATA ->
-                NextSteps.after(conversation.lastQuery, answer, conversation.comparing) ?: AssistantDefaults.SUGGESTIONS
-            else -> AssistantDefaults.SUGGESTIONS
-        }
+        val suggestions = computeAssistantSuggestions(answer, draft, conversation, pendingRows(), latestCategories())
         localState.update {
             it.copy(
                 isThinking = false,
@@ -1193,25 +1015,16 @@ class AssistantViewModel(
                     status = answer.status,
                     trace = "$reasoning / ${if (result.cloudUsed) CloudNeed.CLOUD_CANDIDATE else CloudNeed.of(answer.status, wantsOpinion)}",
                     source = result.source,
-                    routingDetail = routingDetail(result),
+                    routingDetail = describeRoutingDetail(result),
                     timestampEpochMillis = clock(),
                     parts = answer.parts,
                 ),
             )
         }
-        named(answer)?.let { conversation = conversation.copy(referent = it) }
+        extractReferentCategory(conversation, answer)?.let { conversation = conversation.copy(referent = it) }
         // Only now does the card exist that the memory points to.
         remember(if (draft is AnswerCard.Batch || draft is AnswerCard.DraftTransaction && draft.draft.id == 0L) conversation.copy(draftMessageId = messageId, draftFocus = true, holds = conversation.holds + listOfNotNull(carriedHold?.let { messageId to it })) else conversation)
         carriedHold = null
-    }
-
-    /** The one category an answer points out, which "nhóm đó" can mean next. A tie points out none. */
-    private fun named(answer: AssistantAnswer): String? = when (conversation.lastQuery) {
-        is AssistantIntent.TopCategories, AssistantIntent.ForecastTop -> answer.cards.filterIsInstance<AnswerCard.CategoryBreakdown>().firstOrNull()?.items
-            ?.takeIf { items -> items.isNotEmpty() && items.count { it.amount == items[0].amount } == 1 }?.first()?.name
-        is AssistantIntent.TopTransactions -> answer.cards.filterIsInstance<AnswerCard.TransactionList>().firstOrNull()?.items?.singleOrNull()?.categoryName
-        is AssistantIntent.SpendingQuery -> answer.cards.filterIsInstance<AnswerCard.Analysis>().firstOrNull()?.takeIf { conversation.comparing && conversation.category == null && answer.facts.any { it.id == "top_change" } }?.rows?.firstOrNull()?.label
-        else -> null
     }
 
     private fun onConsentAnswered(granted: Boolean) {
@@ -1262,8 +1075,13 @@ class AssistantViewModel(
         }
         viewModelScope.launch {
             try {
-                val stored = transactionRepository.observeTransactions().first()
-                    .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                val found = ledger?.findActiveByIds(listOf(transaction.id))
+                val stored = if (found != null) {
+                    found.firstOrNull()
+                } else {
+                    transactionRepository.observeTransactions().first()
+                        .firstOrNull { it.id == transaction.id && !it.isDeleted }
+                }
                 if (stored == null) {
                     _effects.send(AssistantEffect.ShowSnackbar("Giao dịch không còn trong sổ."))
                 } else if (localState.value.draft == null) {
@@ -1289,7 +1107,7 @@ class AssistantViewModel(
             return
         }
         val type = TransactionType.EXPENSE
-        val categoryId = resolveCategoryId(categories, type, null, categoryName)
+        val categoryId = resolveAssistantCategoryId(categories, type, null, categoryName)
         val category = categories.firstOrNull { it.id == categoryId }
         val transaction = Transaction(
             amount = 0,
@@ -1297,7 +1115,7 @@ class AssistantViewModel(
             categoryId = category?.id ?: 0,
             categoryName = category?.name.orEmpty(),
             categoryEmoji = category?.emoji.orEmpty(),
-            note = note.take(MAX_NOTE_LENGTH),
+            note = note.takeSafeChars(MAX_NOTE_LENGTH),
             paymentMethod = PaymentMethod.CASH,
             timestampEpochMillis = clock(),
         )
@@ -1313,18 +1131,8 @@ class AssistantViewModel(
         remember(conversation.left().copy(draftMessageId = message.id, draftFocus = true, undo = emptyList()))
     }
 
-    private fun editorState(messageId: String, transaction: Transaction) = DraftEditorState(
-        messageId = messageId,
-        amountText = transaction.amount.takeIf { it > 0 }?.toString().orEmpty(),
-        type = transaction.type,
-        categoryId = resolveCategoryId(latestCategories(), transaction.type, transaction.categoryId, transaction.categoryName),
-        note = transaction.note,
-        paymentMethod = transaction.paymentMethod,
-        timestampEpochMillis = if (transaction.id > 0 || transaction.timestampEpochMillis > 0) {
-            transaction.timestampEpochMillis
-        } else clock(),
-        transactionId = transaction.id.takeIf { it > 0 },
-    ).also { draftBaseline = it }
+    private fun editorState(messageId: String, transaction: Transaction) =
+        buildDraftEditorState(messageId, transaction, latestCategories(), clock()).also { draftBaseline = it }
 
     private fun confirmDraft() {
         val draft = localState.value.draft ?: return
@@ -1369,7 +1177,7 @@ class AssistantViewModel(
                     val revised = batch.rows.toMutableList()
                     revised[draft.batchIndex] = transaction
                     updateRows(draft.messageId, revised)
-                    remember(changed(draft.messageId, batch.rows, draft.batchIndex).let { it.copy(holds = settled(it.holds, draft.messageId, batch.rows, revised)) })
+                    remember(recordDraftChange(conversation, draft.messageId, batch.rows, draft.batchIndex, null, MAX_UNDO).let { it.copy(holds = settleDraftHolds(it.holds, draft.messageId, batch.rows, revised)) })
                     localState.update { it.copy(draft = null) }
                     return@launch
                 }
@@ -1430,20 +1238,6 @@ class AssistantViewModel(
     }
 
     private fun latestCategories(): List<Category> = categoriesState.value.orEmpty()
-
-    private fun resolveCategoryId(
-        categories: List<Category>,
-        type: TransactionType,
-        preferredId: Long?,
-        preferredName: String?,
-    ): Long? {
-        val ofType = categories.filter { it.type == type && it.id > 0 }
-        if (preferredId != null && preferredId > 0) {
-            return ofType.firstOrNull { it.id == preferredId }?.id
-        }
-        val name = preferredName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return ofType.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
-    }
 
     private fun nextId(): String = "msg-${messageCounter++}"
 

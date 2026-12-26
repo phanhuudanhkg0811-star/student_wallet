@@ -2,6 +2,7 @@ package com.example.student_wallet.feature.security.ui
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,7 +64,9 @@ fun AppLockOverlayRoute(
     appLockManager: AppLockManager = koinInject(),
 ) {
     val state by appLockManager.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.isLocked) { /* Consume back gesture while locked */ }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
 
     val canUseBiometric = remember(context, state.isBiometricEnabled) {
@@ -79,9 +83,9 @@ fun AppLockOverlayRoute(
     var lockoutRemainingSec by remember { mutableLongStateOf(0L) }
     var shakeTrigger by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(state.lockoutUntilEpochMillis) {
+    LaunchedEffect(state.lockoutUntilElapsedMillis, state.lockoutUntilEpochMillis) {
         while (true) {
-            val remainingMs = state.lockoutUntilEpochMillis - System.currentTimeMillis()
+            val remainingMs = appLockManager.remainingLockoutMillis()
             if (remainingMs <= 0L) {
                 lockoutRemainingSec = 0L
                 break
@@ -96,9 +100,9 @@ fun AppLockOverlayRoute(
         if (activity != null) {
             BiometricPromptHelper.authenticate(
                 activity = activity,
-                title = context.getString(R.string.security_biometric_prompt_title),
-                subtitle = context.getString(R.string.security_biometric_prompt_subtitle),
-                negativeButtonText = context.getString(R.string.security_biometric_prompt_negative),
+                title = resources.getString(R.string.security_biometric_prompt_title),
+                subtitle = resources.getString(R.string.security_biometric_prompt_subtitle),
+                negativeButtonText = resources.getString(R.string.security_biometric_prompt_negative),
                 onSuccess = {
                     errorMessage = null
                     pinInput = ""
@@ -145,7 +149,7 @@ fun AppLockOverlayRoute(
                         PinVerifyResult.Success -> Unit
                         is PinVerifyResult.Incorrect -> {
                             shakeTrigger++
-                            errorMessage = context.getString(
+                            errorMessage = resources.getString(
                                 R.string.security_lock_pin_incorrect,
                                 result.remainingAttempts,
                             )
@@ -157,7 +161,7 @@ fun AppLockOverlayRoute(
                         PinVerifyResult.CorruptedKeystore -> {
                             shakeTrigger++
                             showCorruptedReset = true
-                            errorMessage = context.getString(R.string.security_lock_keystore_corrupted)
+                            errorMessage = resources.getString(R.string.security_lock_keystore_corrupted)
                         }
                     }
                 }

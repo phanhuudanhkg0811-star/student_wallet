@@ -39,6 +39,7 @@ export interface PushSender {
 }
 
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
+export const FCM_MULTICAST_MAX_TOKENS = 500;
 
 /**
  * Dual-channel Remote Push Notification service for Linked Groups with guaranteed zero-duplicate banners:
@@ -268,50 +269,63 @@ export class PushService {
       .all(...uniqueUserIds) as Array<{ user_id: number; fcm_token: string }>;
 
     const tokenToUserId = new Map<string, number>();
-    const tokens: string[] = [];
+    const uniqueTokens: string[] = [];
     for (const row of tokenRows) {
-      tokens.push(row.fcm_token);
-      tokenToUserId.set(row.fcm_token, Number(row.user_id));
-    }
-
-    // 1. Dispatch FCM FIRST so we know exactly which users already received a native FCM push
-    const fcmDeliveredUserIds = new Set<number>();
-    let fcmSuccessCount = 0;
-    let fcmErrorSummary = "";
-
-    if (this.sender && tokens.length > 0) {
-      try {
-        const sendResult = await this.sender.sendEachForMulticast({
-          tokens,
-          title: payload.title,
-          body: payload.body,
-          data: dataMap,
-        });
-        fcmSuccessCount = sendResult.successCount;
-        fcmErrorSummary = sendResult.errorSummary;
-
-        const succeededList =
-          sendResult.succeededTokens ??
-          (sendResult.successCount > 0
-            ? tokens.filter((t) => !sendResult.invalidTokens.includes(t))
-            : []);
-        for (const okToken of succeededList) {
-          const uid = tokenToUserId.get(okToken);
-          if (uid !== undefined) {
-            fcmDeliveredUserIds.add(uid);
-          }
-        }
-
-        if (sendResult.invalidTokens.length > 0) {
-          const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
-          for (const bad of sendResult.invalidTokens) {
-            delStmt.run(bad);
-          }
-        }
-      } catch (err) {
-        fcmErrorSummary = err instanceof Error ? err.message : String(err);
+      if (!tokenToUserId.has(row.fcm_token)) {
+        uniqueTokens.push(row.fcm_token);
+        tokenToUserId.set(row.fcm_token, Number(row.user_id));
       }
     }
+
+    // 1. Dispatch FCM FIRST (chunked <=500 tokens/batch) so we know which users already received a native FCM push
+    const fcmDeliveredUserIds = new Set<number>();
+    let fcmSuccessCount = 0;
+    const allInvalidTokens: string[] = [];
+    const errorSummaries: string[] = [];
+
+    if (this.sender && uniqueTokens.length > 0) {
+      for (let offset = 0; offset < uniqueTokens.length; offset += FCM_MULTICAST_MAX_TOKENS) {
+        const chunk = uniqueTokens.slice(offset, offset + FCM_MULTICAST_MAX_TOKENS);
+        try {
+          const chunkResult = await this.sender.sendEachForMulticast({
+            tokens: chunk,
+            title: payload.title,
+            body: payload.body,
+            data: dataMap,
+          });
+          fcmSuccessCount += chunkResult.successCount;
+          allInvalidTokens.push(...chunkResult.invalidTokens);
+          if (chunkResult.errorSummary) {
+            errorSummaries.push(chunkResult.errorSummary);
+          }
+
+          const succeededList =
+            chunkResult.succeededTokens ??
+            (chunkResult.successCount > 0
+              ? chunk.filter((t) => !chunkResult.invalidTokens.includes(t))
+              : []);
+          for (const okToken of succeededList) {
+            const uid = tokenToUserId.get(okToken);
+            if (uid !== undefined) {
+              fcmDeliveredUserIds.add(uid);
+            }
+          }
+        } catch (chunkErr) {
+          const msg = chunkErr instanceof Error ? chunkErr.message : String(chunkErr);
+          errorSummaries.push(msg);
+        }
+      }
+
+      const uniqueInvalidTokens = Array.from(new Set(allInvalidTokens));
+      if (uniqueInvalidTokens.length > 0) {
+        const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
+        for (const bad of uniqueInvalidTokens) {
+          delStmt.run(bad);
+        }
+      }
+    }
+
+    const fcmErrorSummary = errorSummaries.slice(0, 3).join("; ");
 
     // 2. Broadcast over live SSE stream — skip system banner for users who already received FCM!
     const deliveredLiveStreams = this.broadcastToLiveStreams(
@@ -325,7 +339,7 @@ export class PushService {
         ? "SENT"
         : !this.sender
           ? "LOGGED_ONLY"
-          : tokens.length === 0
+          : uniqueTokens.length === 0
             ? "NO_TOKENS"
             : "FAILED";
 
@@ -354,12 +368,12 @@ export class PushService {
           ? `Đã đẩy thông báo trực tiếp tới ${deliveredLiveStreams} thiết bị đang kết nối.`
           : !this.sender
             ? "Đã ghi nhật ký thông báo đẩy (chưa gắn Firebase Admin key trên server)."
-            : tokens.length === 0
+            : uniqueTokens.length === 0
               ? "Người nhận chưa đăng ký thiết bị nhận Remote Push."
               : `Gửi FCM thất bại: ${fcmErrorSummary}`;
 
     console.log(
-      `[PUSH] ${payload.eventType} | group=#${payload.groupId} | toUsers=[${uniqueUserIds.join(",")}] | FCM=${fcmSuccessCount}/${tokens.length} | SSE=${deliveredLiveStreams} | status=${status}${fcmErrorSummary ? ` | err=${fcmErrorSummary}` : ""}`,
+      `[PUSH] ${payload.eventType} | group=#${payload.groupId} | toUsers=[${uniqueUserIds.join(",")}] | FCM=${fcmSuccessCount}/${uniqueTokens.length} | SSE=${deliveredLiveStreams} | status=${status}${fcmErrorSummary ? ` | err=${fcmErrorSummary}` : ""}`,
     );
 
     return {

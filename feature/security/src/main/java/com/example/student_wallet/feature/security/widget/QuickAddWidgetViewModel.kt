@@ -105,6 +105,7 @@ class QuickAddWidgetViewModel(
     }
 
     fun submit(onSaved: suspend (savedAmount: Long, currency: CurrencyOption) -> Unit) {
+        if (localState.value.isSaving) return
         val state = uiState.value
         val validAmount = QuickAddValidator.parseAndValidateAmount(state.amountDigits)
         if (validAmount == null) {
@@ -123,8 +124,8 @@ class QuickAddWidgetViewModel(
             paymentMethod = state.paymentMethod,
         )
 
+        localState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isSaving = true, errorMessage = null) }
             try {
                 transactionRepository.addTransaction(tx)
                 onSaved(validAmount, state.currency)

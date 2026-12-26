@@ -23,6 +23,7 @@ data class SecurityLockPrefs(
     val autoLockSeconds: Int = DEFAULT_AUTO_LOCK_SECONDS,
     val failedAttempts: Int = 0,
     val lockoutUntilEpochMillis: Long = 0L,
+    val lockoutUntilElapsedMillis: Long = 0L,
 ) {
     companion object {
         const val DEFAULT_AUTO_LOCK_SECONDS = 30
@@ -35,7 +36,11 @@ interface SecurityLockStore {
     suspend fun clearPinAndDisableLock()
     suspend fun setBiometricEnabled(enabled: Boolean)
     suspend fun setAutoLockSeconds(seconds: Int)
-    suspend fun recordFailedAttempt(failedAttempts: Int, lockoutUntilEpochMillis: Long)
+    suspend fun recordFailedAttempt(
+        failedAttempts: Int,
+        lockoutUntilEpochMillis: Long,
+        lockoutUntilElapsedMillis: Long = 0L,
+    )
     suspend fun resetFailedAttempts()
 }
 
@@ -53,6 +58,7 @@ class DataStoreSecurityLockStore(
                     ?: SecurityLockPrefs.DEFAULT_AUTO_LOCK_SECONDS,
                 failedAttempts = prefs[KEY_FAILED_ATTEMPTS] ?: 0,
                 lockoutUntilEpochMillis = prefs[KEY_LOCKOUT_UNTIL] ?: 0L,
+                lockoutUntilElapsedMillis = prefs[KEY_LOCKOUT_UNTIL_ELAPSED] ?: 0L,
             )
         }
 
@@ -62,6 +68,7 @@ class DataStoreSecurityLockStore(
             prefs[KEY_PIN_ENABLED] = true
             prefs[KEY_FAILED_ATTEMPTS] = 0
             prefs[KEY_LOCKOUT_UNTIL] = 0L
+            prefs[KEY_LOCKOUT_UNTIL_ELAPSED] = 0L
         }
     }
 
@@ -72,6 +79,7 @@ class DataStoreSecurityLockStore(
             prefs[KEY_BIOMETRIC_ENABLED] = false
             prefs[KEY_FAILED_ATTEMPTS] = 0
             prefs[KEY_LOCKOUT_UNTIL] = 0L
+            prefs[KEY_LOCKOUT_UNTIL_ELAPSED] = 0L
         }
     }
 
@@ -90,10 +98,12 @@ class DataStoreSecurityLockStore(
     override suspend fun recordFailedAttempt(
         failedAttempts: Int,
         lockoutUntilEpochMillis: Long,
+        lockoutUntilElapsedMillis: Long,
     ) {
         context.securityLockDataStore.edit { prefs ->
             prefs[KEY_FAILED_ATTEMPTS] = failedAttempts
             prefs[KEY_LOCKOUT_UNTIL] = lockoutUntilEpochMillis
+            prefs[KEY_LOCKOUT_UNTIL_ELAPSED] = lockoutUntilElapsedMillis
         }
     }
 
@@ -101,6 +111,7 @@ class DataStoreSecurityLockStore(
         context.securityLockDataStore.edit { prefs ->
             prefs[KEY_FAILED_ATTEMPTS] = 0
             prefs[KEY_LOCKOUT_UNTIL] = 0L
+            prefs[KEY_LOCKOUT_UNTIL_ELAPSED] = 0L
         }
     }
 
@@ -111,5 +122,6 @@ class DataStoreSecurityLockStore(
         val KEY_AUTO_LOCK_SECONDS = intPreferencesKey("auto_lock_seconds")
         val KEY_FAILED_ATTEMPTS = intPreferencesKey("failed_attempts")
         val KEY_LOCKOUT_UNTIL = longPreferencesKey("lockout_until_epoch_millis")
+        val KEY_LOCKOUT_UNTIL_ELAPSED = longPreferencesKey("lockout_until_elapsed_millis")
     }
 }

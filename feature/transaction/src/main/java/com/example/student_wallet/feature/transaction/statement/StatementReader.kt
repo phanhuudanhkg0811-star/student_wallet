@@ -46,7 +46,7 @@ private fun InputStream.bounded(limit: Int): ByteArray {
 }
 
 private fun csv(text: String): List<List<String>> {
-    val header = text.lineSequence().first { it.isNotBlank() }
+    val header = text.lineSequence().firstOrNull { it.isNotBlank() } ?: throw IllegalArgumentException("Empty CSV")
     val separator = listOf(',', ';', '\t').maxBy { delimiter -> header.count { it == delimiter } }
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
@@ -84,16 +84,20 @@ private fun csv(text: String): List<List<String>> {
 // Read the first standard worksheet only. Do not extract archive paths or evaluate formulas.
 private fun workbook(bytes: ByteArray): List<List<String>> {
     var remaining = 16 * MB
+    val needed = setOf("xl/sharedStrings.xml", "xl/worksheets/sheet1.xml", "xl/workbook.xml")
     val parts = mutableMapOf<String, ByteArray>()
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         var entries = 0
         while (true) {
             val entry = zip.nextEntry ?: break
             require(++entries <= 512)
-            val content = zip.bounded(remaining)
-            remaining -= content.size
-            if (entry.name in setOf("xl/sharedStrings.xml", "xl/worksheets/sheet1.xml", "xl/workbook.xml")) {
-                parts[entry.name] = content
+            val normalizedName = entry.name.replace('\\', '/').trimStart('/')
+            if (normalizedName in needed) {
+                val content = zip.bounded(remaining)
+                remaining -= content.size
+                parts[normalizedName] = content
+            } else {
+                zip.closeEntry()
             }
         }
     }
@@ -101,8 +105,20 @@ private fun workbook(bytes: ByteArray): List<List<String>> {
     for (name in listOf("xl/workbook.xml", "xl/sharedStrings.xml", "xl/worksheets/sheet1.xml")) {
         val xml = parts[name] ?: continue
         val source = xml.decodeToString(throwOnInvalidSequence = true)
-        require('\u0000' !in source && "<!DOCTYPE" !in source)
-        val parser = SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
+        require(
+            '\u0000' !in source &&
+                !source.contains("<!DOCTYPE", ignoreCase = true) &&
+                !source.contains("<!ENTITY", ignoreCase = true),
+        )
+        val parser = SAXParserFactory.newInstance().apply {
+            isNamespaceAware = true
+            isXIncludeAware = false
+            runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+        }.newSAXParser()
         parser.parse(org.xml.sax.InputSource(source.reader()), handler)
     }
     return handler.rows
@@ -114,6 +130,7 @@ private class SheetHandler : DefaultHandler() {
     private var row = mutableListOf<String>()
     private var type: String? = null
     private var reading = false
+    private var inPhonetic = false
     private val value = StringBuilder()
     private var total = 0
 
@@ -134,7 +151,8 @@ private class SheetHandler : DefaultHandler() {
                 type = attrs.getValue("t")
                 value.clear()
             }
-            "v", "t" -> reading = true
+            "rPh" -> inPhonetic = true
+            "v", "t" -> reading = !inPhonetic
         }
     }
 
@@ -147,14 +165,19 @@ private class SheetHandler : DefaultHandler() {
 
     override fun endElement(uri: String, localName: String, qName: String) {
         when (localName) {
+            "rPh" -> inPhonetic = false
             "v", "t" -> reading = false
             "si" -> { require(strings.size < 100000); strings.add(value.toString().trim()) }
             "c" -> {
                 val raw = value.toString().trim()
                 val cell = when (type) {
-                    "s" -> strings[raw.toInt()]
+                    "s" -> {
+                        val idx = raw.toIntOrNull() ?: throw IllegalArgumentException("Invalid shared string index")
+                        strings.getOrNull(idx) ?: throw IllegalArgumentException("Shared string index out of bounds")
+                    }
                     null, "n" -> if (raw.isEmpty()) "" else {
-                        val number = raw.toBigDecimal().stripTrailingZeros()
+                        val number = (raw.toBigDecimalOrNull() ?: throw IllegalArgumentException("Invalid numeric cell"))
+                            .stripTrailingZeros()
                         require(number.scale() in -32..32)
                         // Keep Excel numeric fractions distinct from grouped text amounts.
                         val plain = number.toPlainString()

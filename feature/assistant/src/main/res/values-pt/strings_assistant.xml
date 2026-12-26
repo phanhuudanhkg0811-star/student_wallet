@@ -210,7 +210,7 @@
     <string name="assistant_new_chat_confirm">Limpar</string>
     <string name="assistant_new_message">Nova mensagem</string>
     <string name="assistant_quick_title">Do que você precisa?</string>
-    <string name="assistant_quick_example">Bún bò 35k, cà phê 25k</string>
+    <string name="assistant_quick_example">Almoço 35k, café 25k</string>
     <string name="assistant_suggestion_safe">Quanto ainda posso gastar?</string>
     <string name="assistant_place_scanner">Abrir scanner</string>
     <string name="assistant_place_receipt">Escanear recibo</string>

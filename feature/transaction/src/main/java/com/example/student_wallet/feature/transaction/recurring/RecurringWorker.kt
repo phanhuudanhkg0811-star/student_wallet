@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -50,6 +51,12 @@ internal class WorkExpenseScheduler(context: Context) : ExpenseScheduler {
     }
 }
 
+internal fun canPostRecurringNotification(
+    sdkInt: Int,
+    notificationsEnabled: Boolean,
+    postPermissionGranted: Boolean,
+): Boolean = notificationsEnabled && (sdkInt < Build.VERSION_CODES.TIRAMISU || postPermissionGranted)
+
 class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params), KoinComponent {
     override suspend fun doWork(): Result {
         val count = try {
@@ -67,10 +74,10 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
     private fun confirm(count: Int) {
         val context = applicationContext
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!manager.areNotificationsEnabled() ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!canPostRecurringNotification(Build.VERSION.SDK_INT, manager.areNotificationsEnabled(), granted)) return
         val channel = "transaction.recurring"
         val localizedContext = AppLocaleManager.wrapContext(context)
         val title = localizedContext.getString(R.string.transaction_recurring_title)

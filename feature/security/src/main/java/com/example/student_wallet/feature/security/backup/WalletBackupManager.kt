@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -42,9 +41,25 @@ interface WalletBackupCoordinator {
     fun discardStagedRestore()
 }
 
+internal fun resolveContainedChild(parentDir: File, childName: String): File? {
+    if (childName.isBlank() || childName.contains('/') || childName.contains('\\') || childName.contains("..")) {
+        return null
+    }
+    val canonicalParent = runCatching { parentDir.canonicalFile }.getOrNull() ?: return null
+    val candidate = runCatching { File(canonicalParent, childName).canonicalFile }.getOrNull() ?: return null
+    return candidate.takeIf { it.parentFile == canonicalParent }
+}
+
+internal fun isFileInsideDirectory(parentDir: File, candidate: File): Boolean {
+    val canonicalParent = runCatching { parentDir.canonicalPath }.getOrNull() ?: return false
+    val canonicalCandidate = runCatching { candidate.canonicalPath }.getOrNull() ?: return false
+    val prefix = if (canonicalParent.endsWith(File.separator)) canonicalParent else "$canonicalParent${File.separator}"
+    return canonicalCandidate.startsWith(prefix)
+}
+
 /**
- * Coordinates checkpointed SQLite snapshots, receipt image bundling, AES-256-CBC + SHA-256
- * `.wallet` creation, two-step decrypt/preview verification, and atomic live Room restoration.
+ * Coordinates checkpointed SQLite snapshots, receipt image bundling, streaming AES-256-GCM v2
+ * (and legacy v1 read) + SHA-256 `.wallet` creation, two-step decrypt/preview verification, and atomic live Room restoration.
  */
 internal class AndroidWalletBackupManager(
     private val context: Context,
@@ -57,6 +72,7 @@ internal class AndroidWalletBackupManager(
 
     @Volatile
     private var stagedSession: StagedRestoreSession? = null
+    private val sessionLock = Any()
     private val restoreMutex = Mutex()
 
     override suspend fun getCurrentBackupStats(): BackupStats = withContext(ioDispatcher) {
@@ -72,30 +88,38 @@ internal class AndroidWalletBackupManager(
     }
 
     override suspend fun createBackupToStream(passphrase: String, outputStream: OutputStream) {
-        val encryptedBytes = buildEncryptedWalletBytes(passphrase)
-        withContext(ioDispatcher) {
-            outputStream.write(encryptedBytes)
-            outputStream.flush()
-        }
+        writeEncryptedWalletToStream(passphrase, outputStream)
     }
 
     override suspend fun createBackupCacheFile(
         passphrase: String,
         suggestedFileName: String,
     ): File {
-        val encryptedBytes = buildEncryptedWalletBytes(passphrase)
-        return withContext(ioDispatcher) {
+        val (targetFile, partFile) = withContext(ioDispatcher) {
             val exportDir = File(context.cacheDir, CACHE_EXPORT_DIR).apply { mkdirs() }
             pruneOldCacheFiles(exportDir)
             val safeName = suggestedFileName
                 .replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 .let { if (it.endsWith(".wallet")) it else "$it.wallet" }
-            val file = File(exportDir, safeName)
-            FileOutputStream(file).use { out ->
-                out.write(encryptedBytes)
-                out.flush()
+            File(exportDir, safeName) to File(exportDir, "$safeName.${UUID.randomUUID()}.part")
+        }
+        try {
+            withContext(ioDispatcher) {
+                FileOutputStream(partFile).buffered().use { out ->
+                    writeEncryptedWalletToStream(passphrase, out)
+                }
+                if (targetFile.exists() && !targetFile.delete()) {
+                    throw IOException("Could not replace existing cache backup file")
+                }
+                if (!partFile.renameTo(targetFile)) {
+                    partFile.copyTo(targetFile, overwrite = true)
+                    partFile.delete()
+                }
             }
-            file
+            return targetFile
+        } catch (error: Throwable) {
+            partFile.delete()
+            throw error
         }
     }
 
@@ -103,26 +127,36 @@ internal class AndroidWalletBackupManager(
         fileName: String,
         passphrase: String,
         openInputStream: () -> InputStream?,
-    ): BackupPreviewInfo {
+    ): BackupPreviewInfo = restoreMutex.withLock {
         if (hasPendingRecovery()) {
             throw recoveryNeededException()
         }
         discardStagedRestore()
-        return withContext(ioDispatcher) {
-            val walletBytes = openInputStream()?.use { input ->
-                readStreamBounded(input)
-            } ?: throw WalletBackupException(
-                WalletBackupErrorReason.IO_FAILURE,
-                "Không thể mở tệp .wallet đã chọn.",
-            )
-
-            val decrypted = walletCrypto.decrypt(walletBytes, passphrase)
-            val stagingDir = File(context.cacheDir, "$STAGING_ROOT_DIR/${System.currentTimeMillis()}").apply {
+        withContext(ioDispatcher) {
+            val stagingDir = File(context.cacheDir, "$STAGING_ROOT_DIR/${UUID.randomUUID()}").apply {
                 mkdirs()
             }
 
             try {
-                val extracted = WalletBackupArchive.unpackToDirectory(decrypted.zipBytes, stagingDir)
+                val tempWalletFile = File(stagingDir, ".incoming.wallet")
+                openInputStream()?.use { input ->
+                    copyStreamBoundedToFile(input, tempWalletFile, MAX_WALLET_FILE_BYTES)
+                } ?: throw WalletBackupException(
+                    WalletBackupErrorReason.IO_FAILURE,
+                    "Không thể mở tệp .wallet đã chọn.",
+                )
+
+                val tempZipFile = File(stagingDir, ".decrypted.zip")
+                val cryptoResult = FileOutputStream(tempZipFile).buffered().use { zipOut ->
+                    walletCrypto.decryptStream(tempWalletFile, zipOut, passphrase)
+                }
+                tempWalletFile.delete()
+
+                val extracted = tempZipFile.inputStream().buffered().use { zipIn ->
+                    WalletBackupArchive.unpackFromStream(zipIn, stagingDir)
+                }
+                tempZipFile.delete()
+
                 val currentDbVersion = appDatabase.openHelper.readableDatabase.version
                 val (stagedDbVersion, txCount, catCount) = verifyStagedDatabase(
                     dbFile = extracted.dbFile,
@@ -141,14 +175,16 @@ internal class AndroidWalletBackupManager(
                     transactionCount = txCount,
                     categoryCount = catCount,
                     receiptCount = receiptCount,
-                    checksumShortHex = decrypted.outerSha256Hex.take(12),
+                    checksumShortHex = cryptoResult.outerSha256Hex.take(12),
                     settings = extracted.settings,
                 )
-                stagedSession = StagedRestoreSession(
-                    stagingDir = stagingDir,
-                    extracted = extracted,
-                    preview = preview,
-                )
+                synchronized(sessionLock) {
+                    stagedSession = StagedRestoreSession(
+                        stagingDir = stagingDir,
+                        extracted = extracted,
+                        preview = preview,
+                    )
+                }
                 preview
             } catch (e: Throwable) {
                 stagingDir.deleteRecursively()
@@ -162,11 +198,21 @@ internal class AndroidWalletBackupManager(
     }
 
     private suspend fun confirmStagedRestoreLocked(): RestoreSummary {
-        val session = stagedSession ?: throw WalletBackupException(
+        val session = synchronized(sessionLock) {
+            stagedSession.also { stagedSession = null }
+        } ?: throw WalletBackupException(
             WalletBackupErrorReason.IO_FAILURE,
             "Phiên khôi phục đã hết hạn. Vui lòng chọn lại tệp .wallet.",
         )
 
+        return try {
+            executeStagedRestore(session)
+        } finally {
+            session.stagingDir.deleteRecursively()
+        }
+    }
+
+    private suspend fun executeStagedRestore(session: StagedRestoreSession): RestoreSummary {
         val previousSettings = settingsRepository.observeSettings().first()
         val recoveryRoot = File(context.filesDir, RECOVERY_ROOT_DIR)
         val pendingRecoveryDir = File(recoveryRoot, PENDING_RECOVERY_DIR)
@@ -197,7 +243,7 @@ internal class AndroidWalletBackupManager(
                             "Không thể tạo bản phục hồi trước khi khôi phục.",
                         )
                     }
-                    liveDbFile.copyTo(rollbackDbFile, overwrite = true)
+                    copyCleanDatabaseSnapshot(liveDbFile, rollbackDbFile)
                     if (targetReceiptsDir.isDirectory) {
                         copyDirectoryContents(targetReceiptsDir, rollbackReceiptsDir)
                     }
@@ -220,7 +266,6 @@ internal class AndroidWalletBackupManager(
             }
         } catch (error: Throwable) {
             snapshotDir.deleteRecursively()
-            discardStagedRestore()
             if (error is CancellationException) throw error
             if (error is WalletBackupException) throw error
             throw WalletBackupException(
@@ -263,7 +308,6 @@ internal class AndroidWalletBackupManager(
             )
         } catch (restoreError: Throwable) {
             if (recoveryCopy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
-                discardStagedRestore()
                 if (restoreError is CancellationException) throw restoreError
                 throw WalletBackupException(
                     WalletBackupErrorReason.IO_FAILURE,
@@ -296,7 +340,6 @@ internal class AndroidWalletBackupManager(
                 }.onFailure(rollbackFailures::add)
             }
             appDatabase.invalidationTracker.refreshAsync()
-            discardStagedRestore()
             if (rollbackFailures.isEmpty()) {
                 try {
                     recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
@@ -326,8 +369,6 @@ internal class AndroidWalletBackupManager(
                 "Khôi phục chưa hoàn tất. Bản phục hồi được giữ trong ứng dụng; thử khôi phục lại.",
                 rollbackFailures.first(),
             )
-        } finally {
-            discardStagedRestore()
         }
     }
 
@@ -436,14 +477,15 @@ internal class AndroidWalletBackupManager(
     }
 
     override fun discardStagedRestore() {
-        val current = stagedSession
-        stagedSession = null
+        val current = synchronized(sessionLock) {
+            stagedSession.also { stagedSession = null }
+        }
         current?.stagingDir?.deleteRecursively()
     }
 
-    private suspend fun buildEncryptedWalletBytes(passphrase: String): ByteArray {
+    private suspend fun writeEncryptedWalletToStream(passphrase: String, outputStream: OutputStream) {
         val settings = settingsRepository.observeSettings().first()
-        return withContext(ioDispatcher) {
+        withContext(ioDispatcher) {
             val writableDb = appDatabase.openHelper.writableDatabase
             writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
 
@@ -458,44 +500,72 @@ internal class AndroidWalletBackupManager(
             val txCount = queryTableRowCount(writableDb, TABLE_TRANSACTIONS)
             val catCount = queryTableRowCount(writableDb, TABLE_CATEGORIES)
             val receiptEntries = collectReceiptBackupEntries(writableDb)
-            val cleanDbBytes = createCleanDatabaseSnapshotBytes(dbFile)
-            val zipBytes = WalletBackupArchive.packToZipBytes(
-                dbBytes = cleanDbBytes,
-                dbVersion = writableDb.version,
-                createdAtEpochMillis = System.currentTimeMillis(),
-                transactionCount = txCount,
-                categoryCount = catCount,
-                settings = settings,
-                receiptEntries = receiptEntries,
-            )
-            walletCrypto.encrypt(zipBytes, passphrase)
+
+            val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
+                mkdirs()
+            }
+            try {
+                val snapshotDbFile = File(tempDir, DATABASE_NAME)
+                copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
+
+                val tempZipFile = File(tempDir, "payload.zip")
+                FileOutputStream(tempZipFile).buffered().use { zipOut ->
+                    WalletBackupArchive.packToStream(
+                        dbFile = snapshotDbFile,
+                        dbVersion = writableDb.version,
+                        createdAtEpochMillis = System.currentTimeMillis(),
+                        transactionCount = txCount,
+                        categoryCount = catCount,
+                        settings = settings,
+                        receiptEntries = receiptEntries,
+                        output = zipOut,
+                    )
+                }
+
+                tempZipFile.inputStream().buffered().use { zipIn ->
+                    walletCrypto.encryptStream(zipIn, outputStream, passphrase)
+                }
+                outputStream.flush()
+            } finally {
+                tempDir.deleteRecursively()
+            }
         }
     }
 
-    private fun createCleanDatabaseSnapshotBytes(liveDbFile: File): ByteArray {
+    private fun copyCleanDatabaseSnapshot(liveDbFile: File, targetFile: File) {
         val walFile = File("${liveDbFile.path}-wal")
         val shmFile = File("${liveDbFile.path}-shm")
         if (!walFile.isFile || walFile.length() == 0L) {
-            return liveDbFile.readBytes()
+            liveDbFile.copyTo(targetFile, overwrite = true)
+            return
         }
 
-        // If a UI Flow reader kept frames in -wal during checkpoint, consolidate an isolated copy.
-        val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${System.currentTimeMillis()}").apply {
+        val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
             mkdirs()
         }
-        return try {
+        try {
             val copyDb = File(tempDir, DATABASE_NAME)
-            liveDbFile.copyTo(copyDb, overwrite = true)
-            walFile.copyTo(File("${copyDb.path}-wal"), overwrite = true)
-            if (shmFile.isFile) {
-                shmFile.copyTo(File("${copyDb.path}-shm"), overwrite = true)
-            }
-            SQLiteDatabase.openDatabase(copyDb.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-                db.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
-            }
-            copyDb.readBytes()
+            consolidateWalIntoCopy(liveDbFile, walFile, shmFile, copyDb)
+            copyDb.copyTo(targetFile, overwrite = true)
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    private fun consolidateWalIntoCopy(
+        liveDbFile: File,
+        walFile: File,
+        shmFile: File,
+        copyDb: File,
+    ) {
+        // If a UI Flow reader kept frames in -wal during checkpoint, consolidate an isolated copy.
+        liveDbFile.copyTo(copyDb, overwrite = true)
+        walFile.copyTo(File("${copyDb.path}-wal"), overwrite = true)
+        if (shmFile.isFile) {
+            shmFile.copyTo(File("${copyDb.path}-shm"), overwrite = true)
+        }
+        SQLiteDatabase.openDatabase(copyDb.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
         }
     }
 
@@ -675,7 +745,7 @@ internal class AndroidWalletBackupManager(
         writableDb.beginTransaction()
         try {
             receiptMap.forEach { (originalPath, archiveName) ->
-                val resolvedFile = File(targetReceiptsDir, archiveName)
+                val resolvedFile = resolveContainedChild(targetReceiptsDir, archiveName) ?: return@forEach
                 if (resolvedFile.isFile) {
                     writableDb.execSQL(
                         "UPDATE $TABLE_TRANSACTIONS SET receiptImagePath = ? WHERE receiptImagePath = ?",
@@ -693,7 +763,7 @@ internal class AndroidWalletBackupManager(
                 while (cursor.moveToNext()) {
                     val existingPath = cursor.getString(0) ?: continue
                     if (!File(existingPath).isFile) {
-                        val candidate = File(targetReceiptsDir, File(existingPath).name)
+                        val candidate = resolveContainedChild(targetReceiptsDir, File(existingPath).name) ?: continue
                         if (candidate.isFile) {
                             pathsToRemap += existingPath to candidate.absolutePath
                         }
@@ -717,8 +787,10 @@ internal class AndroidWalletBackupManager(
         val entries = mutableListOf<ReceiptBackupEntry>()
         val seenCanonicalPaths = HashSet<String>()
         val usedArchiveNames = HashSet<String>()
+        val receiptsDir = File(context.filesDir, RECEIPTS_DIR_NAME)
 
         fun addFile(originalPath: String, file: File) {
+            if (!isFileInsideDirectory(receiptsDir, file)) return
             if (!file.isFile || !file.canRead()) return
             val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
             if (!seenCanonicalPaths.add(canonical)) return
@@ -751,7 +823,6 @@ internal class AndroidWalletBackupManager(
             }
         }
 
-        val receiptsDir = File(context.filesDir, RECEIPTS_DIR_NAME)
         if (receiptsDir.isDirectory) {
             receiptsDir.listFiles()?.forEach { file ->
                 if (file.isFile) {
@@ -843,23 +914,23 @@ internal class AndroidWalletBackupManager(
         }
     }
 
-    private fun readStreamBounded(input: InputStream): ByteArray {
-        val out = ByteArrayOutputStream()
+    private fun copyStreamBoundedToFile(input: InputStream, targetFile: File, maxBytes: Long) {
         val chunk = ByteArray(8192)
         var total = 0L
-        while (true) {
-            val count = input.read(chunk)
-            if (count <= 0) break
-            total += count
-            if (total > MAX_WALLET_FILE_BYTES) {
-                throw WalletBackupException(
-                    WalletBackupErrorReason.INVALID_FORMAT,
-                    "Tệp .wallet vượt quá giới hạn dung lượng cho phép.",
-                )
+        FileOutputStream(targetFile).buffered().use { out ->
+            while (true) {
+                val count = input.read(chunk)
+                if (count <= 0) break
+                total += count
+                if (total > maxBytes) {
+                    throw WalletBackupException(
+                        WalletBackupErrorReason.INVALID_FORMAT,
+                        "Tệp .wallet vượt quá giới hạn dung lượng cho phép.",
+                    )
+                }
+                out.write(chunk, 0, count)
             }
-            out.write(chunk, 0, count)
         }
-        return out.toByteArray()
     }
 
     private fun copyDirectoryContents(sourceDir: File, destDir: File) {

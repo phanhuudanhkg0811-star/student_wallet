@@ -74,13 +74,13 @@ F14 giúp ghi thu chi, hỏi số liệu trong sổ và thử phân bổ ngân s
 
 | Cơ chế | Giá trị và cách kiểm tra |
 | --- | --- |
-| Tin nhắn | Tối đa 300 đơn vị độ dài chuỗi Kotlin sau khi cắt khoảng trắng đầu cuối. Emoji có thể chiếm nhiều đơn vị. Tin giống hệt vừa gửi trong 1,2 giây có thể bị bỏ qua. |
-| Lượt theo ngày | Mặc định 20 lượt, có thể đổi qua Remote Config. Lấy số đang hiển thị trong app làm chuẩn. Đổi ngày theo múi giờ của chính sách quota, mặc định Việt Nam. |
-| Giới hạn ngắn hạn | Tối đa 5 lượt trong cửa sổ 60 giây. Hai lượt cách nhau ít nhất 3 giây. Cùng câu sau chuẩn hóa bị chặn trong 30 giây. Sang ngày mới vẫn có thể bị giới hạn ngắn hạn. |
+| Tin nhắn | Tối đa 500 đơn vị độ dài chuỗi Kotlin sau khi cắt khoảng trắng đầu cuối. Emoji có thể chiếm nhiều đơn vị. Tin giống hệt vừa gửi trong 1,2 giây có thể bị bỏ qua. |
+| Lượt theo ngày | Mặc định 10 lượt và 20.000 token/ngày, có thể siết chặt thêm qua Remote Config. Lấy số đang hiển thị trong app làm chuẩn. Đổi ngày theo múi giờ của chính sách quota, mặc định Việt Nam. |
+| Giới hạn ngắn hạn | Tối đa 3 lượt trong cửa sổ 60 giây. Hai lượt cách nhau ít nhất 5 giây. Cùng câu sau chuẩn hóa bị chặn trong 30 giây. Sang ngày mới vẫn có thể bị giới hạn ngắn hạn. |
 | Chống lặp cloud | Chuẩn hóa Unicode NFKC, chữ thường, ký tự vô hình và khoảng trắng rồi băm SHA-256. Khác dấu câu vẫn có thể tạo khóa khác. |
 | Khi nhà cung cấp giới hạn | App chờ 60 giây sau lỗi giới hạn đã nhận diện. Không tự gửi lại yêu cầu đó. |
-| Thời gian và token | Thời gian chờ gọi model mặc định 12 giây. Giới hạn đầu ra 1.024 token mỗi phản hồi. Thống kê ngày cộng `totalTokenCount` khi dịch vụ trả metadata. Đây không phải số token còn lại, chi phí hay hạn mức toàn dự án Firebase. |
-| Cấu hình | `assistant_cloud_enabled`, `assistant_model_name`, `assistant_daily_cap`. Tên model mặc định trong mã là `gemini-3.5-flash-lite`. Remote Config có thể thay đổi giá trị. Không có cấu hình Firebase thì nhánh cloud tắt. |
+| Thời gian và token | Thời gian chờ gọi model mặc định 12 giây. Giới hạn đầu ra 512 token mỗi phản hồi. Thống kê ngày cộng `totalTokenCount` khi dịch vụ trả metadata. Đây không phải số token còn lại, chi phí hay hạn mức toàn dự án Firebase. |
+| Cấu hình | `ai_enabled`, `ai_emergency_disabled`, `ai_model` (`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`), `ai_daily_request_limit`, `ai_daily_token_budget`, `ai_requests_per_minute`, `ai_cooldown_seconds`, `ai_duplicate_window_seconds`, `ai_max_input_chars`, `ai_max_output_tokens` (cùng các khóa dự phòng cũ `assistant_cloud_enabled`, `assistant_model_name`, `assistant_daily_cap`). Tên model mặc định trong mã là `gemini-3.5-flash-lite`. Remote Config chỉ có thể siết chặt hơn giá trị mặc định. Không có cấu hình Firebase thì nhánh cloud tắt. |
 
 ## 4. Ma trận chọn Trên máy hoặc Gemini
 

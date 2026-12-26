@@ -298,6 +298,49 @@ class TransactionViewModelTest {
         assertFalse(vm.uiState.value.searchFailed)
     }
 
+    @Test fun undo_succeedsEvenWhileAnotherDeleteIsInFlight() = runTest(dispatcher) {
+        val first = transaction(5)
+        val second = transaction(6)
+        val (vm, repo) = model(FakeRepository(listOf(first, second)))
+        vm.delete(first); runCurrent()
+        assertEquals(listOf(first.id), vm.uiState.value.pendingDeletions.map { it.transaction.id })
+
+        repo.softDeleteGate = CompletableDeferred()
+        vm.delete(second); runCurrent()
+        assertTrue(vm.uiState.value.isMutating)
+
+        vm.undo(first.id); runCurrent()
+        assertEquals(1, repo.restores)
+        assertTrue(vm.uiState.value.transactions.any { it.id == first.id })
+        assertTrue(vm.uiState.value.isMutating)
+
+        repo.softDeleteGate!!.complete(Unit); runCurrent()
+        assertFalse(vm.uiState.value.isMutating)
+        assertEquals(listOf(second.id), vm.uiState.value.pendingDeletions.map { it.transaction.id })
+    }
+
+    @Test fun undo_rightAtExpiryBoundary_doesNotRaceWithPermanentDeletion() = runTest(dispatcher) {
+        val first = transaction(5)
+        val second = transaction(6)
+        val (vm, repo) = model(FakeRepository(listOf(first, second)))
+        vm.delete(first); runCurrent()
+        advanceTimeBy(1_000)
+        vm.delete(second); runCurrent()
+
+        repo.restoreGate = CompletableDeferred()
+        advanceTimeBy(3_999)
+        vm.undo(first.id); runCurrent()
+
+        // Both expiry deadlines elapse while restore(first) holds the deletion mutex.
+        advanceTimeBy(1_001); runCurrent()
+        assertEquals(0, repo.permanentDeletes)
+
+        repo.restoreGate!!.complete(Unit); runCurrent()
+        assertEquals(listOf(first), vm.uiState.value.transactions)
+        assertEquals(1, repo.permanentDeletes)
+        assertTrue(repo.rows.value.none { it.id == second.id })
+    }
+
     private fun transaction(id: Long) = Transaction(
         id, 25_000, TransactionType.EXPENSE, 1, "Ăn uống", "🍜", "Cơm", PaymentMethod.CASH, 1000 + id,
     )
@@ -307,6 +350,8 @@ class TransactionViewModelTest {
         var failReads = false
         var failWrites = false
         var saveGate: CompletableDeferred<Unit>? = null
+        var softDeleteGate: CompletableDeferred<Unit>? = null
+        var restoreGate: CompletableDeferred<Unit>? = null
         var inserts = 0
         var restores = 0
         var permanentDeletes = 0
@@ -332,11 +377,13 @@ class TransactionViewModelTest {
             return true
         }
         override suspend fun softDelete(id: Long): Boolean {
+            softDeleteGate?.await()
             if (rows.value.none { it.id == id && !it.isDeleted }) return false
             rows.value = rows.value.map { if (it.id == id) it.copy(isDeleted = true) else it }
             return true
         }
         override suspend fun restore(id: Long): Boolean {
+            restoreGate?.await()
             if (failWrites) throw IOException()
             restores++
             if (rows.value.none { it.id == id && it.isDeleted }) return false

@@ -52,7 +52,7 @@ export class GoogleOidcService {
     if (!payload || !payload.sub || !payload.email) {
       throw new Error("Google ID Token không chứa đầy đủ thông tin định danh.");
     }
-    if (payload.email_verified === false) {
+    if (payload.email_verified !== true) {
       throw new Error("Tài khoản Google này chưa xác minh địa chỉ email.");
     }
 

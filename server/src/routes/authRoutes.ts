@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
-import type { WalletDb } from "../db.js";
+import { isSqliteUniqueConstraintError, runInTransaction, type WalletDb } from "../db.js";
 import type { ServerConfig } from "../config.js";
+import { SlidingWindowRateLimiter } from "../rateLimit.js";
 import {
   createAuthMiddleware,
   hashPassword,
@@ -118,7 +119,10 @@ export function createAuthRouter(
   pushService: PushService,
 ): Router {
   const router = Router();
-  const requireAuth = createAuthMiddleware(config.jwtSecret);
+  const requireAuth = createAuthMiddleware(config.jwtSecret, db);
+  const loginLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
+  const registerLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
+  const googleLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
 
   // Public auth capabilities discovery for Android client (Google OIDC Web Client ID & FCM status)
   router.get("/config", (_req, res) => {
@@ -131,6 +135,13 @@ export function createAuthRouter(
 
   // Google OpenID Connect sign-in (verifies Google ID Token from Android Credential Manager)
   router.post("/google", async (req, res) => {
+    const googleRate = googleLimiter.consume(req.ip || "unknown");
+    if (!googleRate.allowed) {
+      res.setHeader("Retry-After", String(googleRate.retryAfterSeconds));
+      res.status(429).json({ error: "Bạn đã thử đăng nhập Google quá nhiều lần. Vui lòng thử lại sau." });
+      return;
+    }
+
     const parsed = googleOidcSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Thiếu Google ID Token." });
@@ -146,30 +157,60 @@ export function createAuthRouter(
       return;
     }
 
-    const existingBySub = db
+    const preExistingBySub = db
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
       .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
 
-    let userRow = existingBySub;
-    if (!userRow) {
-      const existingByEmail = db
-        .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE email = ?`)
-        .get(identity.email) as unknown as Omit<UserRow, "password_hash"> | undefined;
+    // Generate an unguessable password hash before entering the synchronous SQLite transaction
+    // so local password login cannot authenticate OIDC-only or newly linked accounts.
+    const preparedPasswordHash = preExistingBySub
+      ? null
+      : await hashPassword(crypto.randomBytes(32).toString("hex"));
 
-      if (existingByEmail) {
-        db.prepare(
-          `UPDATE users
-           SET google_sub = ?, auth_provider = 'google', avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
-           WHERE id = ?`,
-        ).run(identity.sub, identity.avatarUrl, identity.avatarUrl, existingByEmail.id);
+    let userRow: Omit<UserRow, "password_hash">;
+    try {
+      userRow = runInTransaction(db, () => {
+        const existingBySub = db
+          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
+          .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
 
-        userRow = db
-          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
-          .get(existingByEmail.id) as unknown as Omit<UserRow, "password_hash">;
-      } else {
-        // Generate an unguessable password hash so local password login cannot authenticate OIDC-only accounts.
-        const randomSecret = crypto.randomBytes(32).toString("hex");
-        const passwordHash = await hashPassword(randomSecret);
+        if (existingBySub) {
+          if (identity.avatarUrl && identity.avatarUrl !== existingBySub.avatar_url) {
+            db.prepare("UPDATE users SET avatar_url = ? WHERE id = ?").run(
+              identity.avatarUrl,
+              existingBySub.id,
+            );
+            return { ...existingBySub, avatar_url: identity.avatarUrl };
+          }
+          return existingBySub;
+        }
+
+        const existingByEmail = db
+          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE email = ? AND is_guest = 0`)
+          .get(identity.email) as unknown as Omit<UserRow, "password_hash"> | undefined;
+
+        const passwordHash =
+          preparedPasswordHash ??
+          crypto.randomBytes(32).toString("hex");
+
+        if (existingByEmail) {
+          db.prepare(
+            `UPDATE users
+             SET google_sub = ?, auth_provider = 'google', password_hash = ?, avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
+             WHERE id = ?`,
+          ).run(
+            identity.sub,
+            passwordHash,
+            identity.avatarUrl,
+            identity.avatarUrl,
+            existingByEmail.id,
+          );
+
+          return db
+            .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
+            .get(existingByEmail.id) as unknown as Omit<UserRow, "password_hash">;
+        }
+
         const now = Date.now();
         const insert = db
           .prepare(
@@ -185,13 +226,23 @@ export function createAuthRouter(
             now,
           );
         const newUserId = Number(insert.lastInsertRowid);
-        userRow = db
+        return db
           .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
           .get(newUserId) as unknown as Omit<UserRow, "password_hash">;
+      });
+    } catch (err) {
+      if (isSqliteUniqueConstraintError(err)) {
+        const raced = db
+          .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
+          .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
+        if (raced) {
+          userRow = raced;
+        } else {
+          throw err;
+        }
+      } else {
+        throw err;
       }
-    } else if (identity.avatarUrl && identity.avatarUrl !== userRow.avatar_url) {
-      db.prepare("UPDATE users SET avatar_url = ? WHERE id = ?").run(identity.avatarUrl, userRow.id);
-      userRow = { ...userRow, avatar_url: identity.avatarUrl };
     }
 
     const token = signToken({ userId: Number(userRow.id), email: userRow.email }, config.jwtSecret);
@@ -199,6 +250,13 @@ export function createAuthRouter(
   });
 
   router.post("/register", async (req, res) => {
+    const registerRate = registerLimiter.consume(req.ip || "unknown");
+    if (!registerRate.allowed) {
+      res.setHeader("Retry-After", String(registerRate.retryAfterSeconds));
+      res.status(429).json({ error: "Bạn đã tạo tài khoản quá nhiều lần. Vui lòng thử lại sau." });
+      return;
+    }
+
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." });
@@ -216,28 +274,37 @@ export function createAuthRouter(
 
     const passwordHash = await hashPassword(parsed.data.password);
     const now = Date.now();
-    const result = db
-      .prepare(
-        `INSERT INTO users
-         (email, password_hash, display_name, auth_provider, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at)
-         VALUES (?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        email,
-        passwordHash,
-        parsed.data.displayName,
-        parsed.data.phoneNumber,
-        parsed.data.schoolName,
-        parsed.data.studentId,
-        parsed.data.bio,
-        parsed.data.bankBin,
-        parsed.data.bankName,
-        parsed.data.accountNumber,
-        parsed.data.accountName,
-        now,
-      );
+    let userId: number;
+    try {
+      const result = db
+        .prepare(
+          `INSERT INTO users
+           (email, password_hash, display_name, auth_provider, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at)
+           VALUES (?, ?, ?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          email,
+          passwordHash,
+          parsed.data.displayName,
+          parsed.data.phoneNumber,
+          parsed.data.schoolName,
+          parsed.data.studentId,
+          parsed.data.bio,
+          parsed.data.bankBin,
+          parsed.data.bankName,
+          parsed.data.accountNumber,
+          parsed.data.accountName,
+          now,
+        );
+      userId = Number(result.lastInsertRowid);
+    } catch (err) {
+      if (isSqliteUniqueConstraintError(err)) {
+        res.status(409).json({ error: "Email này đã được đăng ký." });
+        return;
+      }
+      throw err;
+    }
 
-    const userId = Number(result.lastInsertRowid);
     const row = db
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
       .get(userId) as unknown as Omit<UserRow, "password_hash">;
@@ -247,6 +314,20 @@ export function createAuthRouter(
   });
 
   router.post("/login", async (req, res) => {
+    const rawEmail =
+      req.body &&
+      typeof req.body === "object" &&
+      typeof (req.body as { email?: unknown }).email === "string"
+        ? (req.body as { email: string }).email.trim().toLowerCase()
+        : "";
+    const loginKey = rawEmail ? `${req.ip || "unknown"}:${rawEmail}` : `${req.ip || "unknown"}`;
+    const loginRate = loginLimiter.consume(loginKey);
+    if (!loginRate.allowed) {
+      res.setHeader("Retry-After", String(loginRate.retryAfterSeconds));
+      res.status(429).json({ error: "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau." });
+      return;
+    }
+
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." });
@@ -255,10 +336,14 @@ export function createAuthRouter(
 
     const email = parsed.data.email.toLowerCase();
     const row = db
-      .prepare(`SELECT ${PUBLIC_USER_COLUMNS}, password_hash FROM users WHERE email = ?`)
+      .prepare(`SELECT ${PUBLIC_USER_COLUMNS}, password_hash FROM users WHERE email = ? AND is_guest = 0`)
       .get(email) as unknown as UserRow | undefined;
 
-    if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
+    if (
+      !row ||
+      row.auth_provider !== "local" ||
+      !(await verifyPassword(parsed.data.password, row.password_hash))
+    ) {
       res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
       return;
     }

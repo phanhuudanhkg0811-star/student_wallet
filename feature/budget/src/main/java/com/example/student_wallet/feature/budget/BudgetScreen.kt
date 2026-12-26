@@ -243,9 +243,9 @@ fun BudgetScreen(
                             OutlinedButton(onClick = { tab = 3 }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.budget_allocate_action)) }
                         }
                     } else {
-                        var income by rememberSaveable { mutableStateOf(workspace.income.takeIf { it > 0 }?.toString() ?: "") }
-                        var start by rememberSaveable { mutableStateOf(workspace.period.start.toString()) }
-                        var end by rememberSaveable { mutableStateOf(workspace.period.end.toString()) }
+                        var income by rememberSaveable(currentPeriodKey, workspace.income) { mutableStateOf(workspace.income.takeIf { it > 0 }?.toString() ?: "") }
+                        var start by rememberSaveable(currentPeriodKey) { mutableStateOf(workspace.period.start.toString()) }
+                        var end by rememberSaveable(currentPeriodKey) { mutableStateOf(workspace.period.end.toString()) }
                         BudgetHero(stringResource(R.string.budget_planned_income), money(income.toLongOrNull() ?: workspace.income))
                         AmountField(stringResource(R.string.budget_planned_income), income, currency) { income = it }
                         Field(stringResource(R.string.budget_start_date_label), start) { start = it }
@@ -606,6 +606,12 @@ private fun TransferPanel(
     var value by rememberSaveable { mutableStateOf("") }
     var dragging by remember { mutableStateOf<Long?>(null) }
     val bounds = remember { mutableStateMapOf<Long, Rect>() }
+    LaunchedEffect(workspace.allocations) {
+        val activeIds = workspace.allocations.mapTo(mutableSetOf()) { it.categoryId }
+        bounds.keys.retainAll(activeIds)
+        if (from !in activeIds) from = null
+        if (to !in activeIds) to = null
+    }
     var pointer by remember { mutableStateOf(Offset.Zero) }
     BudgetPanel {
         Text(stringResource(R.string.budget_transfer_title), style = MaterialTheme.typography.titleMedium)
@@ -787,7 +793,8 @@ internal fun SpendingCharts(
             if (distance in radius * .70f..radius * 1.30f) {
                 val degrees = ((Math.toDegrees(atan2((point.y - center.y).toDouble(), (point.x - center.x).toDouble())) + 450) % 360).toFloat()
                 var boundary = 0f
-                totals.firstOrNull { boundary += it.value.toFloat() / total * 360; degrees < boundary }?.let { selected = if (selected == it.key) null else it.key }
+                (totals.firstOrNull { boundary += it.value.toFloat() / total * 360f; degrees < boundary } ?: totals.lastOrNull())
+                    ?.let { selected = if (selected == it.key) null else it.key }
             }
         }
     }) {
@@ -811,33 +818,37 @@ internal fun SpendingCharts(
         3 -> dailyTotals.groupBy { YearMonth.from(it.first) }.values.toList()
         else -> dailyTotals.chunked(7)
     }
-    val maxWeek = bars.maxOf { week -> week.sumOf { it.second } }.coerceAtLeast(1)
-    Canvas(Modifier.fillMaxWidth().height(160.dp)) {
-        val bar = size.width / bars.size
-        bars.forEachIndexed { index, week ->
-            var bottom = size.height
-            totals.forEachIndexed { colorIndex, entry ->
-                val sum = filtered.filter { it.categoryId == entry.key && it.date >= week.first().first && it.date <= week.last().first }.sumOf { it.amount }
-                val height = sum.toFloat() / maxWeek * size.height
-                drawRect(tints[colorIndex], Offset(index * bar + 2, bottom - height), androidx.compose.ui.geometry.Size((bar - 4).coerceAtLeast(1f), height))
-                bottom -= height
+    val maxWeek = bars.maxOfOrNull { week -> week.sumOf { it.second } }?.coerceAtLeast(1L) ?: 1L
+    if (bars.isNotEmpty()) {
+        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+            val bar = size.width / bars.size
+            bars.forEachIndexed { index, week ->
+                var bottom = size.height
+                totals.forEachIndexed { colorIndex, entry ->
+                    val sum = filtered.filter { it.categoryId == entry.key && it.date >= week.first().first && it.date <= week.last().first }.sumOf { it.amount }
+                    val height = sum.toFloat() / maxWeek * size.height
+                    drawRect(tints[colorIndex], Offset(index * bar + 2, bottom - height), androidx.compose.ui.geometry.Size((bar - 4).coerceAtLeast(1f), height))
+                    bottom -= height
+                }
             }
         }
     }
     Text(stringResource(R.string.budget_highest_bar, money(maxWeek)), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.budget_daily_spending_trend))
     val days = dailyTotals
-    val maxDay = days.maxOf { it.second }.coerceAtLeast(1)
+    val maxDay = days.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
     val trendColor = tints.getOrNull(totals.indexOfFirst { it.key == activeCategory }) ?: chartColors.first()
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-        val path = Path()
-        days.forEachIndexed { index, day ->
-            val x = index.toFloat() / (days.size - 1).coerceAtLeast(1) * size.width
-            val y = size.height - day.second.toFloat() / maxDay * (size.height - 4)
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            drawCircle(trendColor, 3f, Offset(x, y))
+    if (days.isNotEmpty()) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+            val path = Path()
+            days.forEachIndexed { index, day ->
+                val x = index.toFloat() / (days.size - 1).coerceAtLeast(1) * size.width
+                val y = size.height - day.second.toFloat() / maxDay * (size.height - 4)
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                drawCircle(trendColor, 3f, Offset(x, y))
+            }
+            drawPath(path, trendColor, style = Stroke(3f))
         }
-        drawPath(path, trendColor, style = Stroke(3f))
     }
     Text(stringResource(R.string.budget_trend_peak, period.start.toString(), period.end.toString(), money(maxDay)), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.budget_detailed_transactions), style = MaterialTheme.typography.titleMedium)

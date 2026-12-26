@@ -12,8 +12,10 @@ import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.common.image.StoredReceipt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -637,6 +639,68 @@ class DebtViewModelTest {
         assertEquals(1, store.state.value.requests.size)
         assertTrue(images.deleted.isEmpty())
         assertEquals(1, messages.size)
+    }
+
+    @Test
+    fun setPaid_roomFailureAfterLink_compensatesDataStoreToUnpaid() = runTest(dispatcher) {
+        store.state.value = DebtData(account, listOf(request))
+        val failingWallet = object : DebtWallet {
+            override fun observe(id: Long) = MutableStateFlow<Transaction?>(null)
+            override suspend fun post(request: RepaymentRequest, at: Long, link: suspend (Long) -> Unit) {
+                link(42L)
+                throw IOException("room commit failed")
+            }
+            override suspend fun reverse(request: RepaymentRequest) = Unit
+        }
+        val payments = DebtPayments(store, failingWallet, server = server)
+
+        val thrown = runCatching {
+            payments.setPaid(DebtIntent.SetPaid("r", paid = true, recordInWallet = true), at = 5_000L)
+        }.exceptionOrNull()
+
+        assertTrue(thrown is IOException)
+        val saved = store.state.value.requests.single()
+        assertFalse(saved.isPaid)
+        assertNull(saved.paidAtEpochMillis)
+        assertNull(saved.walletTransactionId)
+    }
+
+    @Test
+    fun unpay_cancelledAfterWalletReverse_stillClearsDataStoreLink() = runTest(dispatcher) {
+        val paid = request.copy(paidAtEpochMillis = 2_000L, walletTransactionId = 1L)
+        val yieldingStore = object : DebtStore {
+            val state = MutableStateFlow(DebtData(account, listOf(paid)))
+            override val data = state
+            override suspend fun update(transform: (DebtData) -> DebtData) {
+                yield()
+                state.value = transform(state.value)
+            }
+        }
+        var targetJob: Job? = null
+        val cancellingWallet = object : DebtWallet {
+            val row = MutableStateFlow<Transaction?>(paid.income(2_000L, 8, "↩️").copy(id = 1L))
+            override fun observe(id: Long) = row
+            override suspend fun post(request: RepaymentRequest, at: Long, link: suspend (Long) -> Unit) = Unit
+            override suspend fun reverse(request: RepaymentRequest) {
+                row.value = null
+                targetJob?.cancel()
+            }
+        }
+        val payments = DebtPayments(yieldingStore, cancellingWallet, server = server)
+
+        val job = launch {
+            payments.setPaid(
+                DebtIntent.SetPaid("r", paid = false, expectedTransactionId = 1L),
+                at = 5_000L,
+            )
+        }
+        targetJob = job
+        job.join()
+
+        assertNull(cancellingWallet.row.value)
+        val saved = yieldingStore.state.value.requests.single()
+        assertNull(saved.paidAtEpochMillis)
+        assertNull(saved.walletTransactionId)
     }
 }
 

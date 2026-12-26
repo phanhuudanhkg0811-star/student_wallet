@@ -61,16 +61,22 @@ export function parseVietnamTime(text: string): number | null {
 export function reconcile(request: PaymentRequest, events: PaymentEvent[], now: number): Reconciliation {
   const { closedAt, amountVnd } = request;
   const only = events.length === 1 ? events[0]! : null;
-  const expired = events.length === 0 && now > request.expiresAt;
+  const expired = closedAt === null && events.length === 0 && now > request.expiresAt;
+  const late = closedAt !== null &&
+    events.some((e) => e.receivedAt >= closedAt || (e.conflictAt ?? -1) >= closedAt);
+  const conflicts = events.filter((e) => e.conflictAt !== null).length;
   const base = {
     receivedVnd: only?.amountVnd ?? null,
     differenceVnd: only ? only.amountVnd - amountVnd : null,
-    version: 1 + events.length + events.filter((e) => e.conflictAt !== null).length +
-      (closedAt !== null || now > request.expiresAt ? 1 : 0),
+    version:
+      1 +
+      events.length * 2 +
+      conflicts * 2 +
+      (closedAt !== null ? 2 : expired ? 1 : 0) +
+      (late ? 1 : 0),
   };
 
   if (closedAt !== null) {
-    const late = events.some((e) => e.receivedAt >= closedAt || (e.conflictAt ?? -1) >= closedAt);
     return { ...base, status: "CLOSED", needsReview: late };
   }
   if (expired) return { ...base, status: "EXPIRED", needsReview: false };
