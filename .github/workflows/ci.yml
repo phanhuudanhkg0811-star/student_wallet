@@ -7,9 +7,44 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build-and-test:
-    name: Unit Test & Build Debug APK
+  android-test-and-lint:
+    name: Locale Parity, Unit Tests & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check 10-locale string & placeholder parity
+        run: node scripts/check-locale-parity.mjs
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Run Unit Tests & Lint
+        run: ./gradlew testDebugUnitTest lintDebug --no-daemon
+
+  android-build:
+    name: Debug & Unsigned Release R8 Build
     runs-on: ubuntu-latest
 
     steps:
@@ -28,8 +63,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      - name: Run Unit Tests, Lint, Debug & Unsigned Release R8 Build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug :app:assembleRelease --no-daemon
+      - name: Run Debug & Unsigned Release R8 Build
+        run: ./gradlew assembleDebug :app:assembleRelease --no-daemon
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -39,7 +74,7 @@ jobs:
           retention-days: 7
 
   server-ci:
-    name: Linked Group Server (Typecheck & Test)
+    name: Linked Group Server (Typecheck, Build & Test)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -60,6 +95,9 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Build
+        run: npm run build
 
       - name: Run Tests
         run: npm test
