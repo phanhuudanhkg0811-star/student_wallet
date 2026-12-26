@@ -48,6 +48,7 @@ class StudentWalletApplication : Application() {
                     if (startedActivities == 0) {
                         appLockManager.onAppForegrounded()
                         budgetAlertMonitor.checkNow()
+                        livePushClient.setForeground(true)
                     }
                     startedActivities++
                 }
@@ -57,6 +58,7 @@ class StudentWalletApplication : Application() {
                     startedActivities = (startedActivities - 1).coerceAtLeast(0)
                     if (startedActivities == 0 && !activity.isChangingConfigurations) {
                         appLockManager.onAppBackgrounded()
+                        livePushClient.setForeground(false)
                     }
                 }
 

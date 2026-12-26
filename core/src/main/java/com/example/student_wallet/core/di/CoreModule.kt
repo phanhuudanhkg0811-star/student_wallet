@@ -95,6 +95,7 @@ val coreModule = module {
         AccountLivePushClient(
             sessionStore = get(),
             pushManager = get(),
+            allowCleartext = (androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
         )
     }
 }
