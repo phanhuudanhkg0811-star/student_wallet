@@ -1877,3 +1877,143 @@ test("PushService caps per-user SSE streams at 5, evicts oldest, cleans dead soc
     db.close();
   }
 });
+
+test("PushService SSE falls back to skipSystemBanner=false when FCM is unconfigured or fails", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+      firebaseServiceAccountPath: "",
+      firebaseServiceAccountJson: "",
+    });
+    const uid = Number(
+      db
+        .prepare("INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)")
+        .run("sse-fallback@student.edu.vn", "hash", "SSE Fallback", Date.now()).lastInsertRowid,
+    );
+    const makeFakeRes = () => {
+      const chunks: string[] = [];
+      const res = {
+        writableEnded: false,
+        destroyed: false,
+        write(data: string) {
+          chunks.push(data);
+          return true;
+        },
+        end() {
+          res.writableEnded = true;
+        },
+      };
+      return { res: res as unknown as import("express").Response, chunks };
+    };
+
+    // Case 1: FCM unconfigured
+    const unconfigured = new PushService(config, db);
+    const c1 = makeFakeRes();
+    unconfigured.subscribeStream(uid, c1.res);
+    const r1 = await unconfigured.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "EXPENSE_ADDED",
+      title: "T1",
+      body: "B1",
+    });
+    assert.equal(r1.status, "SENT");
+    assert.match(c1.chunks.join(""), /"skipSystemBanner":"false"/);
+    unconfigured.closeAllStreams();
+
+    // Case 2: FCM configured but returns 0 successes
+    const failing = new PushService(config, db, {
+      async sendEachForMulticast() {
+        return { successCount: 0, invalidTokens: [], errorSummary: "fcm down" };
+      },
+    });
+    failing.registerToken(uid, "fcm-failing", "android", "Phone");
+    const c2 = makeFakeRes();
+    failing.subscribeStream(uid, c2.res);
+    const r2 = await failing.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "PAYMENT_REMINDER",
+      title: "T2",
+      body: "B2",
+    });
+    assert.equal(r2.status, "SENT");
+    assert.match(c2.chunks.join(""), /"skipSystemBanner":"false"/);
+    failing.closeAllStreams();
+  } finally {
+    db.close();
+  }
+});
+
+test("/remind returns 403 for non-member and 400 for self, non-member target, guest target, and invalid amount", async () => {
+  const ctx = await startTestServer();
+  try {
+    const owner = await registerUser(ctx.baseUrl, "rem-owner@student.edu.vn", "Owner");
+    const member = await registerUser(ctx.baseUrl, "rem-member@student.edu.vn", "Member");
+    const outsider = await registerUser(ctx.baseUrl, "rem-outsider@student.edu.vn", "Outsider");
+
+    const gRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: owner.token,
+      body: { name: "Remind Edge Cases", groupType: "GENERAL" },
+    });
+    const groupId = gRes.data.group.id as number;
+    const inviteCode = gRes.data.group.inviteCode as string;
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: member.token,
+      body: { inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: owner.token,
+      body: { displayName: "Offline Guest" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: outsider.token,
+        body: { toUserId: member.userId, amount: 10000 },
+      })).status,
+      403,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: owner.userId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: outsider.userId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: guestId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: member.userId, amount: 0 },
+      })).status,
+      400,
+    );
+  } finally {
+    await ctx.close();
+  }
+});

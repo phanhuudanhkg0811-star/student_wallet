@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,11 +75,15 @@ internal object BudgetAlertEvaluator {
 }
 
 class BudgetAlertMonitor(
-    private val context: Context,
+    private val context: Context?,
     private val budgets: BudgetRepository,
     private val transactions: TransactionRepository,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val sendNotification: ((BudgetLimit, Int) -> Boolean)? = null,
+    private val nowProvider: () -> Instant = { Instant.now() },
+    private val zoneProvider: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     @OptIn(ExperimentalCoroutinesApi::class)
     @Synchronized fun start() {
@@ -94,8 +99,8 @@ class BudgetAlertMonitor(
             }.flatMapLatest { (rows, limits) ->
                 flow {
                     while (true) {
-                        val now = Instant.now()
-                        val zone = ZoneId.systemDefault()
+                        val now = nowProvider()
+                        val zone = zoneProvider()
                         emit(BudgetAlertEvaluator.evaluate(limits, rows, now, zone))
                         delay(BudgetAlertEvaluator.nextEvaluationDelayMillis(limits, rows, now, zone))
                     }
@@ -106,7 +111,8 @@ class BudgetAlertMonitor(
             }.collect { events ->
                 for ((budget, tier) in events) {
                     try {
-                        if (send(budget, tier)) budgets.markNotified(budget.periodKey, budget.categoryId, tier)
+                        val delivered = sendNotification?.invoke(budget, tier) ?: send(budget, tier)
+                        if (delivered) budgets.markNotified(budget.periodKey, budget.categoryId, tier)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -119,19 +125,24 @@ class BudgetAlertMonitor(
 
     fun checkNow() { refresh.tryEmit(Unit) }
 
+    internal fun stop() {
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
     private fun send(budget: BudgetLimit, tier: Int): Boolean {
+        val ctx = context ?: return false
         if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        val manager = ctx.getSystemService(NotificationManager::class.java) ?: return false
         val channel = "budget_threshold_alerts"
-        val localizedContext = AppLocaleManager.wrapContext(context)
+        val localizedContext = AppLocaleManager.wrapContext(ctx)
         val title = localizedContext.getString(R.string.budget_alert_notification_title)
         val categoryName = CategoryLocalizer.localize(localizedContext, budget.name)
         val body = localizedContext.getString(R.string.budget_alert_notification_body, categoryName, tier)
         manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
         if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
-        val notification = NotificationCompat.Builder(context, channel)
+        val notification = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(body)

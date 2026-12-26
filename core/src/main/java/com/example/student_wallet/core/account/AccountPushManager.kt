@@ -22,13 +22,33 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  *
  * Deduplicates notifications by `pushId` so devices never receive duplicate alerts.
  */
+internal class PushIdDeduplicator(private val maxSize: Int = 64) {
+    private val seenIds = LinkedHashSet<String>()
+
+    fun markIfNew(pushId: String): Boolean {
+        val trimmed = pushId.trim()
+        if (trimmed.isEmpty()) return true
+        synchronized(seenIds) {
+            if (!seenIds.add(trimmed)) return false
+            while (seenIds.size > maxSize) {
+                val iterator = seenIds.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
+                }
+            }
+            return true
+        }
+    }
+}
+
 class AccountPushManager(
     context: Context,
     private val sessionStore: AccountSessionStore,
     private val authApi: AccountAuthApiClient,
 ) {
     private val appContext = context.applicationContext
-    private val seenPushIds = LinkedHashSet<String>()
+    private val deduplicator = PushIdDeduplicator(MAX_SEEN_PUSH_IDS)
 
     fun isFirebaseConfigured(): Boolean = runCatching {
         FirebaseApp.getApps(appContext).isNotEmpty()
@@ -94,18 +114,7 @@ class AccountPushManager(
     /**
      * Marks [pushId] as seen and returns true if this push has NOT been handled yet.
      */
-    fun markPushIfNew(pushId: String): Boolean {
-        val trimmed = pushId.trim()
-        if (trimmed.isEmpty()) return true
-        synchronized(seenPushIds) {
-            if (!seenPushIds.add(trimmed)) return false
-            while (seenPushIds.size > MAX_SEEN_PUSH_IDS) {
-                val oldest = seenPushIds.iterator().next()
-                seenPushIds.remove(oldest)
-            }
-            return true
-        }
-    }
+    fun markPushIfNew(pushId: String): Boolean = deduplicator.markIfNew(pushId)
 
     fun showSystemNotification(
         title: String,

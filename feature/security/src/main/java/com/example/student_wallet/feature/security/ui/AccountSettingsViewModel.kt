@@ -4,12 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.account.AccountApiException
 import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountAuthResponse
 import com.example.student_wallet.core.account.AccountLivePushClient
 import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.account.AccountPushStatus
 import com.example.student_wallet.core.account.AccountSessionStore
+import com.example.student_wallet.core.account.AccountTestPushResult
 import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.account.LinkedAccountSession
+import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.PersonalProfile
 import com.example.student_wallet.core.account.ServerAuthConfig
 import kotlinx.coroutines.CancellationException
@@ -35,25 +38,96 @@ data class AccountSettingsUiState(
     val errorMessage: String? = null,
 )
 
-class AccountSettingsViewModel(
+internal interface AccountSettingsGateway {
+    val session: StateFlow<LinkedAccountSession>
+    val isLiveStreamConnected: StateFlow<Boolean>
+    fun isFirebaseConfigured(): Boolean
+    fun hasRegisteredFcmToken(): Boolean
+    fun saveServerUrl(serverUrl: String)
+    fun saveAuth(token: String, user: LinkedAccountUser)
+    fun updateUser(user: LinkedAccountUser)
+    fun logout()
+    suspend fun checkHealth(serverUrl: String): Boolean
+    suspend fun getAuthConfig(serverUrl: String): ServerAuthConfig
+    suspend fun loginWithGoogle(serverUrl: String, idToken: String): AccountAuthResponse
+    suspend fun login(serverUrl: String, email: String, password: String): AccountAuthResponse
+    suspend fun register(serverUrl: String, email: String, password: String, displayName: String): AccountAuthResponse
+    suspend fun fetchMe(serverUrl: String, token: String): LinkedAccountUser
+    suspend fun updateProfile(
+        serverUrl: String,
+        token: String,
+        displayName: String,
+        personalProfile: PersonalProfile,
+        bankProfile: BankProfile,
+    ): LinkedAccountUser
+    suspend fun getPushStatus(serverUrl: String, token: String): AccountPushStatus
+    suspend fun sendTestPush(serverUrl: String, token: String): AccountTestPushResult
+    suspend fun syncDevicePushToken(): Boolean
+    suspend fun unregisterDevicePushToken()
+}
+
+private class DefaultAccountSettingsGateway(
     private val sessionStore: AccountSessionStore,
     private val authApi: AccountAuthApiClient,
     private val pushManager: AccountPushManager,
     private val livePushClient: AccountLivePushClient,
+) : AccountSettingsGateway {
+    override val session: StateFlow<LinkedAccountSession> get() = sessionStore.session
+    override val isLiveStreamConnected: StateFlow<Boolean> get() = livePushClient.isConnected
+    override fun isFirebaseConfigured(): Boolean = pushManager.isFirebaseConfigured()
+    override fun hasRegisteredFcmToken(): Boolean = pushManager.hasRegisteredFcmToken()
+    override fun saveServerUrl(serverUrl: String) = sessionStore.saveServerUrl(serverUrl)
+    override fun saveAuth(token: String, user: LinkedAccountUser) = sessionStore.saveAuth(token, user)
+    override fun updateUser(user: LinkedAccountUser) = sessionStore.updateUser(user)
+    override fun logout() = sessionStore.logout()
+    override suspend fun checkHealth(serverUrl: String): Boolean = authApi.checkHealth(serverUrl)
+    override suspend fun getAuthConfig(serverUrl: String): ServerAuthConfig = authApi.getAuthConfig(serverUrl)
+    override suspend fun loginWithGoogle(serverUrl: String, idToken: String): AccountAuthResponse = authApi.loginWithGoogle(serverUrl, idToken)
+    override suspend fun login(serverUrl: String, email: String, password: String): AccountAuthResponse = authApi.login(serverUrl, email, password)
+    override suspend fun register(serverUrl: String, email: String, password: String, displayName: String): AccountAuthResponse =
+        authApi.register(serverUrl, email, password, displayName)
+    override suspend fun fetchMe(serverUrl: String, token: String): LinkedAccountUser = authApi.fetchMe(serverUrl, token)
+    override suspend fun updateProfile(
+        serverUrl: String,
+        token: String,
+        displayName: String,
+        personalProfile: PersonalProfile,
+        bankProfile: BankProfile,
+    ): LinkedAccountUser = authApi.updateProfile(serverUrl, token, displayName, personalProfile, bankProfile)
+    override suspend fun getPushStatus(serverUrl: String, token: String): AccountPushStatus = authApi.getPushStatus(serverUrl, token)
+    override suspend fun sendTestPush(serverUrl: String, token: String): AccountTestPushResult = authApi.sendTestPush(serverUrl, token)
+    override suspend fun syncDevicePushToken(): Boolean = pushManager.syncDevicePushToken()
+    override suspend fun unregisterDevicePushToken() = pushManager.unregisterDevicePushToken()
+}
+
+class AccountSettingsViewModel private constructor(
+    private val gateway: AccountSettingsGateway,
 ) : ViewModel() {
+
+    constructor(
+        sessionStore: AccountSessionStore,
+        authApi: AccountAuthApiClient,
+        pushManager: AccountPushManager,
+        livePushClient: AccountLivePushClient,
+    ) : this(DefaultAccountSettingsGateway(sessionStore, authApi, pushManager, livePushClient))
+
+    internal companion object {
+        fun forTesting(gateway: AccountSettingsGateway): AccountSettingsViewModel =
+            AccountSettingsViewModel(gateway)
+    }
 
     private val localState = MutableStateFlow(
         LocalState(
-            isFirebaseConfigured = pushManager.isFirebaseConfigured(),
-            isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
+            isFirebaseConfigured = gateway.isFirebaseConfigured(),
+            isFcmTokenSynced = gateway.hasRegisteredFcmToken(),
         ),
     )
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     val uiState: StateFlow<AccountSettingsUiState> = combine(
-        sessionStore.session,
-        livePushClient.isConnected,
+        gateway.session,
+        gateway.isLiveStreamConnected,
         localState,
     ) { session, streamConnected, local ->
         AccountSettingsUiState(
@@ -71,16 +145,16 @@ class AccountSettingsViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = AccountSettingsUiState(
-            session = sessionStore.session.value,
-            isFirebaseConfigured = pushManager.isFirebaseConfigured(),
-            isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
-            isLiveStreamConnected = livePushClient.isConnected.value,
+            session = gateway.session.value,
+            isFirebaseConfigured = gateway.isFirebaseConfigured(),
+            isFcmTokenSynced = gateway.hasRegisteredFcmToken(),
+            isLiveStreamConnected = gateway.isLiveStreamConnected.value,
         ),
     )
 
     init {
-        loadServerConfig(sessionStore.session.value.serverUrl)
-        if (sessionStore.session.value.isLoggedIn) {
+        loadServerConfig(gateway.session.value.serverUrl)
+        if (gateway.session.value.isLoggedIn) {
             refreshProfile()
             refreshPushStatus()
         }
@@ -88,9 +162,9 @@ class AccountSettingsViewModel(
 
     fun loadServerConfig(serverUrl: String) {
         val target = serverUrl.trim().trimEnd('/').takeIf { it.isNotBlank() }
-            ?: sessionStore.session.value.serverUrl
+            ?: gateway.session.value.serverUrl
         viewModelScope.launch {
-            suspendRunCatching { authApi.getAuthConfig(target) }
+            suspendRunCatching { gateway.getAuthConfig(target) }
                 .onSuccess { cfg ->
                     localState.update { it.copy(authConfig = cfg, serverOnline = true) }
                 }
@@ -98,10 +172,10 @@ class AccountSettingsViewModel(
     }
 
     suspend fun resolveGoogleWebClientId(serverUrl: String): String? {
-        sessionStore.saveServerUrl(serverUrl)
-        val normalized = sessionStore.session.value.serverUrl
+        gateway.saveServerUrl(serverUrl)
+        val normalized = gateway.session.value.serverUrl
         return suspendRunCatching {
-            val cfg = authApi.getAuthConfig(normalized)
+            val cfg = gateway.getAuthConfig(normalized)
             localState.update { it.copy(authConfig = cfg, serverOnline = true, errorMessage = null) }
             cfg.googleWebClientId.takeIf { it.isNotBlank() }
         }.onFailure { err ->
@@ -115,11 +189,11 @@ class AccountSettingsViewModel(
     }
 
     fun testConnection(serverUrl: String) {
-        sessionStore.saveServerUrl(serverUrl)
+        gateway.saveServerUrl(serverUrl)
         runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val ok = authApi.checkHealth(normalized)
-            val cfg = if (ok) suspendRunCatching { authApi.getAuthConfig(normalized) }.getOrNull() else null
+            val normalized = gateway.session.value.serverUrl
+            val ok = gateway.checkHealth(normalized)
+            val cfg = if (ok) suspendRunCatching { gateway.getAuthConfig(normalized) }.getOrNull() else null
             localState.update {
                 it.copy(serverOnline = ok, authConfig = cfg ?: it.authConfig)
             }
@@ -132,17 +206,17 @@ class AccountSettingsViewModel(
     }
 
     fun loginWithGoogle(serverUrl: String, idToken: String) {
-        sessionStore.saveServerUrl(serverUrl)
+        gateway.saveServerUrl(serverUrl)
         runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = authApi.loginWithGoogle(normalized, idToken)
-            sessionStore.saveAuth(auth.token, auth.user)
-            val synced = pushManager.syncDevicePushToken()
-            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            val normalized = gateway.session.value.serverUrl
+            val auth = gateway.loginWithGoogle(normalized, idToken)
+            gateway.saveAuth(auth.token, auth.user)
+            val synced = gateway.syncDevicePushToken()
+            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
-                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
                     pushStatus = status ?: it.pushStatus,
                     errorMessage = null,
                 )
@@ -152,17 +226,17 @@ class AccountSettingsViewModel(
     }
 
     fun login(serverUrl: String, email: String, password: String) {
-        sessionStore.saveServerUrl(serverUrl)
+        gateway.saveServerUrl(serverUrl)
         runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = authApi.login(normalized, email, password)
-            sessionStore.saveAuth(auth.token, auth.user)
-            val synced = pushManager.syncDevicePushToken()
-            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            val normalized = gateway.session.value.serverUrl
+            val auth = gateway.login(normalized, email, password)
+            gateway.saveAuth(auth.token, auth.user)
+            val synced = gateway.syncDevicePushToken()
+            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
-                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
                     pushStatus = status ?: it.pushStatus,
                     errorMessage = null,
                 )
@@ -172,22 +246,22 @@ class AccountSettingsViewModel(
     }
 
     fun register(serverUrl: String, email: String, password: String, displayName: String) {
-        sessionStore.saveServerUrl(serverUrl)
+        gateway.saveServerUrl(serverUrl)
         runBusy {
-            val normalized = sessionStore.session.value.serverUrl
-            val auth = authApi.register(
+            val normalized = gateway.session.value.serverUrl
+            val auth = gateway.register(
                 serverUrl = normalized,
                 email = email,
                 password = password,
                 displayName = displayName,
             )
-            sessionStore.saveAuth(auth.token, auth.user)
-            val synced = pushManager.syncDevicePushToken()
-            val status = suspendRunCatching { authApi.getPushStatus(normalized, auth.token) }.getOrNull()
+            gateway.saveAuth(auth.token, auth.user)
+            val synced = gateway.syncDevicePushToken()
+            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
             localState.update {
                 it.copy(
                     serverOnline = true,
-                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
                     pushStatus = status ?: it.pushStatus,
                     errorMessage = null,
                 )
@@ -197,27 +271,27 @@ class AccountSettingsViewModel(
     }
 
     fun refreshProfile() {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
         viewModelScope.launch {
-            suspendRunCatching { authApi.fetchMe(session.serverUrl, token) }
+            suspendRunCatching { gateway.fetchMe(session.serverUrl, token) }
                 .onSuccess { user ->
-                    sessionStore.updateUser(user)
+                    gateway.updateUser(user)
                     localState.update { it.copy(serverOnline = true) }
                 }
         }
     }
 
     fun refreshPushStatus() {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
         viewModelScope.launch {
-            val synced = pushManager.syncDevicePushToken()
-            val status = suspendRunCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            val synced = gateway.syncDevicePushToken()
+            val status = suspendRunCatching { gateway.getPushStatus(session.serverUrl, token) }.getOrNull()
             localState.update {
                 it.copy(
-                    isFirebaseConfigured = pushManager.isFirebaseConfigured(),
-                    isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken(),
+                    isFirebaseConfigured = gateway.isFirebaseConfigured(),
+                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
                     pushStatus = status ?: it.pushStatus,
                 )
             }
@@ -225,15 +299,15 @@ class AccountSettingsViewModel(
     }
 
     fun sendTestPush() {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
         runBusy {
-            pushManager.syncDevicePushToken()
-            val res = authApi.sendTestPush(session.serverUrl, token)
-            val status = suspendRunCatching { authApi.getPushStatus(session.serverUrl, token) }.getOrNull()
+            gateway.syncDevicePushToken()
+            val res = gateway.sendTestPush(session.serverUrl, token)
+            val status = suspendRunCatching { gateway.getPushStatus(session.serverUrl, token) }.getOrNull()
             localState.update {
                 it.copy(
-                    isFcmTokenSynced = pushManager.hasRegisteredFcmToken(),
+                    isFcmTokenSynced = gateway.hasRegisteredFcmToken(),
                     pushStatus = status ?: it.pushStatus,
                 )
             }
@@ -246,25 +320,25 @@ class AccountSettingsViewModel(
         personalProfile: PersonalProfile,
         bankProfile: BankProfile,
     ) {
-        val session = sessionStore.session.value
+        val session = gateway.session.value
         val token = session.token ?: return
         runBusy {
-            val updated = authApi.updateProfile(
+            val updated = gateway.updateProfile(
                 serverUrl = session.serverUrl,
                 token = token,
                 displayName = displayName,
                 personalProfile = personalProfile,
                 bankProfile = bankProfile,
             )
-            sessionStore.updateUser(updated)
+            gateway.updateUser(updated)
             _messages.send("Đã lưu thông tin cá nhân & hồ sơ VietQR.")
         }
     }
 
     fun onNotificationPermissionGranted() {
         viewModelScope.launch {
-            val synced = pushManager.syncDevicePushToken()
-            localState.update { it.copy(isFcmTokenSynced = synced || pushManager.hasRegisteredFcmToken()) }
+            val synced = gateway.syncDevicePushToken()
+            localState.update { it.copy(isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken()) }
             refreshPushStatus()
             _messages.send("Đã bật Remote Push Notification cho tài khoản.")
         }
@@ -272,8 +346,8 @@ class AccountSettingsViewModel(
 
     fun logout() {
         viewModelScope.launch {
-            pushManager.unregisterDevicePushToken()
-            sessionStore.logout()
+            gateway.unregisterDevicePushToken()
+            gateway.logout()
             localState.update {
                 it.copy(
                     isFcmTokenSynced = false,
@@ -282,7 +356,7 @@ class AccountSettingsViewModel(
                 )
             }
             _messages.send("Đã đăng xuất khỏi tài khoản liên kết.")
-            loadServerConfig(sessionStore.session.value.serverUrl)
+            loadServerConfig(gateway.session.value.serverUrl)
         }
     }
 
