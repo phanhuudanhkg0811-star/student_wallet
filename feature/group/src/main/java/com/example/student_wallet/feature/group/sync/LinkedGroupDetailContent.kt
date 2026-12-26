@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -113,6 +114,9 @@ internal fun LinkedGroupDetailContent(
             else -> (confirmedTotal.toFloat() / (confirmedTotal + remainingDebt).toFloat()).coerceIn(0f, 0.99f)
         }
     }
+    val isCurrentUserAdmin = remember(detail.members) {
+        detail.members.any { it.isCurrentUser && it.role.equals("ADMIN", ignoreCase = true) }
+    }
     val orderedMembers = remember(detail.members) {
         val creditors = detail.members.filter { it.netBalance > 0L }.sortedByDescending { it.netBalance }
         val debtors = detail.members.filter { it.netBalance < 0L }.sortedBy { it.netBalance }
@@ -131,7 +135,10 @@ internal fun LinkedGroupDetailContent(
                 onClick = onBack,
                 modifier = Modifier.size(48.dp),
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.group_detail_back_cd),
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -627,7 +634,7 @@ internal fun LinkedGroupDetailContent(
                                         }
 
                                         when {
-                                            transfer.involvesOfflineMember -> {
+                                            canCurrentUserConfirmOfflineTransfer(transfer, isCurrentUserAdmin) -> {
                                                 Button(
                                                     onClick = { onSettleOfflineTransfer(transfer) },
                                                     modifier = Modifier
@@ -806,56 +813,65 @@ internal fun LinkedGroupDetailContent(
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
-                            item(key = "audit_list_card") {
+                            itemsIndexed(
+                                items = detail.auditLogs,
+                                key = { _, log -> "audit_${log.id}" },
+                            ) { idx, log ->
+                                val isFirst = idx == 0
+                                val isLast = idx == detail.auditLogs.lastIndex
+                                val rowShape = when {
+                                    isFirst && isLast -> RoundedCornerShape(22.dp)
+                                    isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                                    isLast -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+                                    else -> RoundedCornerShape(0.dp)
+                                }
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(22.dp),
+                                    shape = rowShape,
                                     color = MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(1.dp, finColors.cardBorder),
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
-                                        detail.auditLogs.forEachIndexed { idx, log ->
-                                            if (idx > 0) {
-                                                HorizontalDivider(
-                                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                                )
-                                            }
-                                            Row(
+                                        if (idx > 0) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.Top,
+                                        ) {
+                                            Box(
                                                 modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                verticalAlignment = Alignment.Top,
+                                                    .padding(top = 5.dp)
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .padding(top = 5.dp)
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(MaterialTheme.colorScheme.primary),
+                                                Text(
+                                                    text = log.summary,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                 )
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                                ) {
-                                                    Text(
-                                                        text = log.summary,
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                    )
-                                                    val meta = buildString {
-                                                        append(formatSyncTimestamp(log.createdAt))
-                                                        if (log.verificationHash.isNotBlank()) {
-                                                            append(" · #${log.verificationHash.take(12)}")
-                                                        }
+                                                val meta = buildString {
+                                                    append(formatSyncTimestamp(log.createdAt))
+                                                    if (log.verificationHash.isNotBlank()) {
+                                                        append(" · #${log.verificationHash.take(12)}")
                                                     }
-                                                    Text(
-                                                        text = meta,
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
                                                 }
+                                                Text(
+                                                    text = meta,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
                                             }
                                         }
                                     }
@@ -989,3 +1005,9 @@ private fun LinkedMemberBalanceRow(
         }
     }
 }
+
+internal fun canCurrentUserConfirmOfflineTransfer(
+    transfer: LinkedTransferSuggestion,
+    isCurrentUserAdmin: Boolean,
+): Boolean = transfer.involvesOfflineMember &&
+    (isCurrentUserAdmin || transfer.isCurrentUserDebtor || transfer.isCurrentUserCreditor)
