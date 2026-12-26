@@ -1,7 +1,9 @@
 package com.example.student_wallet.core.data.export
 
 import com.example.student_wallet.core.domain.export.ReportDocument
+import java.io.BufferedWriter
 import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -29,7 +31,11 @@ object XlsxReportWriter {
         zip.writeTextEntry("xl/workbook.xml", WORKBOOK_XML)
         zip.writeTextEntry("xl/_rels/workbook.xml.rels", WORKBOOK_RELS_XML)
         zip.writeTextEntry("xl/styles.xml", STYLES_XML)
-        zip.writeTextEntry("xl/worksheets/sheet1.xml", buildSheetXml(document))
+        zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+        val writer = BufferedWriter(OutputStreamWriter(zip, StandardCharsets.UTF_8))
+        writeSheetXml(document, writer)
+        writer.flush()
+        zip.closeEntry()
         // finish() finalizes the ZIP central directory without closing the caller's SAF stream.
         zip.finish()
         zip.flush()
@@ -145,10 +151,9 @@ object XlsxReportWriter {
         return max(minHeight, maxLines * LINE_HEIGHT_PT + ROW_VERTICAL_PAD_PT)
     }
 
-    private fun buildSheetXml(document: ReportDocument): String {
+    private fun writeSheetXml(document: ReportDocument, sb: Appendable) {
         val colWidths = computeColumnWidths(document)
 
-        val sb = StringBuilder(8192)
         sb.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
         sb.append(
             """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""",
@@ -276,10 +281,9 @@ object XlsxReportWriter {
         }
 
         sb.append("</sheetData></worksheet>")
-        return sb.toString()
     }
 
-    private fun StringBuilder.appendRow(
+    private fun Appendable.appendRow(
         rowNumber: Int,
         cells: List<StyledCell>,
         colWidths: IntArray,
