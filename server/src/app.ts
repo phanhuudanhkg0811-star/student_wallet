@@ -19,6 +19,7 @@ export function createApp(
   options: CreateAppOptions = {},
 ): express.Express {
   const app = express();
+  app.set("trust proxy", config.trustProxy);
   const emailService = new EmailService(config, db);
   const googleOidc = new GoogleOidcService(config, options.googleVerifier);
   const pushService = new PushService(config, db, options.pushSender);

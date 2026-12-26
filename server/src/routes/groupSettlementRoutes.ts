@@ -23,6 +23,8 @@ export interface GroupSettlementRouteDeps {
   db: WalletDb;
   requireAuth: ReturnType<typeof createAuthMiddleware>;
   emailLimiter: SlidingWindowRateLimiter;
+  remindLimiter: SlidingWindowRateLimiter;
+  remindActorLimiter: SlidingWindowRateLimiter;
   emailService: EmailService;
   pushService: PushService;
   queries: GroupQueries;
@@ -32,7 +34,16 @@ export function registerGroupSettlementRoutes(
   router: Router,
   deps: GroupSettlementRouteDeps,
 ): void {
-  const { db, requireAuth, emailLimiter, emailService, pushService, queries } = deps;
+  const {
+    db,
+    requireAuth,
+    emailLimiter,
+    remindLimiter,
+    remindActorLimiter,
+    emailService,
+    pushService,
+    queries,
+  } = deps;
 
   // Creditor sends a 1-tap Remote Push payment reminder to an Online debtor in the group
   router.post("/groups/:groupId/remind", requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -69,6 +80,40 @@ export function registerGroupSettlementRoutes(
     if (Number(targetUser.is_guest) === 1) {
       res.status(400).json({
         error: "Thành viên Offline không dùng app — vui lòng mở VietQR xác nhận tại chỗ.",
+      });
+      return;
+    }
+
+    const detail = queries.buildGroupDetail(groupId, actorUserId);
+    const actorMember = detail?.members.find((m) => m.userId === actorUserId);
+    const targetMember = detail?.members.find((m) => m.userId === toUserId);
+    if (!actorMember || !targetMember || actorMember.netBalance <= 0 || targetMember.netBalance >= 0) {
+      res.status(400).json({
+        error: "Chỉ chủ nợ đang có số dư dương mới được gửi nhắc tới thành viên đang nợ.",
+      });
+      return;
+    }
+    const maxRemindAmount = Math.min(actorMember.netBalance, -targetMember.netBalance);
+    if (amount > maxRemindAmount) {
+      res.status(400).json({
+        error: `Số tiền nhắc vượt quá công nợ hợp lệ tối đa (${formatVnd(maxRemindAmount)}).`,
+      });
+      return;
+    }
+
+    const pairRate = remindLimiter.consume(`remind:${actorUserId}:${groupId}:${toUserId}`);
+    if (!pairRate.allowed) {
+      res.setHeader("Retry-After", String(pairRate.retryAfterSeconds));
+      res.status(429).json({
+        error: "Bạn đã nhắc thành viên này quá nhiều lần. Vui lòng thử lại sau.",
+      });
+      return;
+    }
+    const actorRate = remindActorLimiter.consume(`remind-actor:${actorUserId}`);
+    if (!actorRate.allowed) {
+      res.setHeader("Retry-After", String(actorRate.retryAfterSeconds));
+      res.status(429).json({
+        error: "Bạn đã gửi quá nhiều lời nhắc thanh toán. Vui lòng thử lại sau.",
       });
       return;
     }
@@ -503,6 +548,16 @@ export function registerGroupSettlementRoutes(
         `SW G${groupId} ${sanitizeMemoText(fromUser.display_name).slice(0, 10)}`.trim();
 
       const resolvedEmail = notifyEmail || guestContactEmail;
+      if (resolvedEmail) {
+        const emailRate = emailLimiter.consume(String(actorUserId));
+        if (!emailRate.allowed) {
+          res.setHeader("Retry-After", String(emailRate.retryAfterSeconds));
+          res.status(429).json({
+            error: "Bạn đã gửi quá nhiều email biên nhận. Vui lòng thử lại sau 15 phút.",
+          });
+          return;
+        }
+      }
 
       const sealedHash = computeVerificationHash({
         stage: "OFFLINE_GUEST_CONFIRMED",

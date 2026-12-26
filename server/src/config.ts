@@ -37,6 +37,7 @@ loadDotEnv();
 
 export interface ServerConfig {
   port: number;
+  trustProxy: boolean | number;
   jwtSecret: string;
   dbPath: string;
   /** Primary Google OAuth 2.0 Web Client ID (and optional comma-separated list of accepted audiences). */
@@ -52,6 +53,18 @@ export interface ServerConfig {
   smtpUser: string;
   smtpPass: string;
   smtpFrom: string;
+}
+
+function parseTrustProxy(raw: string | undefined): boolean | number {
+  if (raw === undefined || raw.trim() === "") {
+    return process.env.RENDER === "true" ? 1 : false;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "false" || normalized === "0") return false;
+  if (normalized === "true") return true;
+  const parsed = Number(normalized);
+  if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  return false;
 }
 
 function parseClientIds(raw: string | undefined): string[] {
@@ -78,6 +91,7 @@ export function readConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
 
   return {
     port: overrides.port ?? Number(process.env.PORT || 3000),
+    trustProxy: overrides.trustProxy ?? parseTrustProxy(process.env.TRUST_PROXY),
     jwtSecret,
     dbPath:
       overrides.dbPath ??

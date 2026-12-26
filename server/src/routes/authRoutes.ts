@@ -123,6 +123,7 @@ export function createAuthRouter(
   const loginLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
   const registerLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
   const googleLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
+  const testPushLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
 
   // Public auth capabilities discovery for Android client (Google OIDC Web Client ID & FCM status)
   router.get("/config", (_req, res) => {
@@ -506,6 +507,14 @@ export function createAuthRouter(
   // Trigger a real test push notification back to the authenticated user's device(s)
   router.post("/me/test-push", requireAuth, async (req: AuthenticatedRequest, res) => {
     const userId = req.auth!.userId;
+    const rate = testPushLimiter.consume(`test-push:${userId}`);
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSeconds));
+      res.status(429).json({
+        error: "Bạn đã gửi quá nhiều thông báo thử nghiệm. Vui lòng thử lại sau.",
+      });
+      return;
+    }
     const user = db
       .prepare("SELECT display_name FROM users WHERE id = ?")
       .get(userId) as { display_name: string } | undefined;

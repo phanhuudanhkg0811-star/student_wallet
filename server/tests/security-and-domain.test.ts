@@ -1621,3 +1621,186 @@ test("PushService.sendToUsers chunks >500 tokens into <=500 batches and prunes i
     db.close();
   }
 });
+
+test("offline-confirm enforces emailLimiter and returns 429 on 6th emailed confirmation", async () => {
+  const ctx = await startTestServer();
+  try {
+    const admin = await registerUser(ctx.baseUrl, "offline-limit@student.edu.vn", "Admin Limit");
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: admin.token,
+      body: { name: "Offline Limit Group", groupType: "GENERAL" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: admin.token,
+      body: { displayName: "Khach A", contactEmail: "guest-limit@example.com" },
+    });
+    assert.equal(guestRes.status, 201);
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    for (let i = 0; i < 5; i++) {
+      const res = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+        method: "POST",
+        token: admin.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: admin.userId,
+          amount: 10000,
+          notifyEmail: "other@example.com",
+        },
+      });
+      assert.equal(res.status, 201, `Request ${i + 1} should succeed`);
+    }
+
+    const blocked = await fetch(`${ctx.baseUrl}/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${admin.token}`,
+      },
+      body: JSON.stringify({
+        fromUserId: guestId,
+        toUserId: admin.userId,
+        amount: 10000,
+        notifyEmail: "other@example.com",
+      }),
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
+    const emailLogs = ctx.db
+      .prepare("SELECT COUNT(*) AS cnt FROM email_notifications")
+      .get() as { cnt: number };
+    assert.equal(Number(emailLogs.cnt), 5);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("/remind enforces creditor-debtor balance, bounds amount, and rate-limits after 5 requests", async () => {
+  const ctx = await startTestServer();
+  try {
+    const creditor = await registerUser(ctx.baseUrl, "creditor@student.edu.vn", "Creditor");
+    const debtor = await registerUser(ctx.baseUrl, "debtor@student.edu.vn", "Debtor");
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: creditor.token,
+      body: { name: "Remind Guard Group", groupType: "GENERAL" },
+    });
+    const groupId = groupRes.data.group.id as number;
+    const inviteCode = groupRes.data.group.inviteCode as string;
+
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: debtor.token,
+      body: { inviteCode },
+    });
+
+    // Zero balance -> 400
+    const zeroBalance = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: creditor.token,
+      body: { toUserId: debtor.userId, amount: 50000 },
+    });
+    assert.equal(zeroBalance.status, 400);
+
+    // Add 200k expense paid by creditor -> debtor owes 100k
+    const expRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: creditor.token,
+      body: { title: "An trua", totalAmount: 200000, splitMode: "EQUAL" },
+    });
+    assert.equal(expRes.status, 201);
+
+    // Debtor trying to remind creditor -> 400
+    const reverse = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: debtor.token,
+      body: { toUserId: creditor.userId, amount: 50000 },
+    });
+    assert.equal(reverse.status, 400);
+
+    // Amount exceeding owed balance -> 400
+    const excessive = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: creditor.token,
+      body: { toUserId: debtor.userId, amount: 150000 },
+    });
+    assert.equal(excessive.status, 400);
+
+    // 5 valid reminders succeed, 6th returns 429 with Retry-After
+    for (let i = 0; i < 5; i++) {
+      const ok = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: creditor.token,
+        body: { toUserId: debtor.userId, amount: 100000 },
+      });
+      assert.equal(ok.status, 200);
+    }
+    const limited = await fetch(`${ctx.baseUrl}/api/groups/${groupId}/remind`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${creditor.token}`,
+      },
+      body: JSON.stringify({ toUserId: debtor.userId, amount: 100000 }),
+    });
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get("retry-after")) >= 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /api/auth/me/test-push rate-limits after 5 requests", async () => {
+  const ctx = await startTestServer();
+  try {
+    const user = await registerUser(ctx.baseUrl, "testpush-limit@student.edu.vn", "Push Tester");
+    for (let i = 0; i < 5; i++) {
+      const res = await apiJson(ctx.baseUrl, "/api/auth/me/test-push", {
+        method: "POST",
+        token: user.token,
+      });
+      assert.equal(res.status, 200);
+    }
+    const blocked = await fetch(`${ctx.baseUrl}/api/auth/me/test-push`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${user.token}` },
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("trustProxy: 1 isolates loginLimiter buckets by X-Forwarded-For client IP", async () => {
+  const ctx = await startTestServer({ configOverrides: { trustProxy: 1 } });
+  try {
+    const hitLogin = async (forwardedIp: string) => {
+      const res = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": forwardedIp,
+        },
+        body: JSON.stringify({ email: "nobody@student.edu.vn", password: "wrong-password" }),
+      });
+      return res.status;
+    };
+
+    for (let i = 0; i < 20; i++) {
+      assert.equal(await hitLogin("203.0.113.10"), 401);
+    }
+    assert.equal(await hitLogin("203.0.113.10"), 429);
+    assert.equal(await hitLogin("203.0.113.20"), 401);
+  } finally {
+    await ctx.close();
+  }
+});

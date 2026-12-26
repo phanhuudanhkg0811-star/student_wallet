@@ -32,6 +32,8 @@ export function createGroupRouter(
   const requireAuth = createAuthMiddleware(config.jwtSecret, db);
   const emailLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
   const joinLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
+  const remindLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
+  const remindActorLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
   const queries = createGroupQueries(db);
 
   // List all linked groups for the authenticated user
@@ -421,6 +423,8 @@ export function createGroupRouter(
     db,
     requireAuth,
     emailLimiter,
+    remindLimiter,
+    remindActorLimiter,
     emailService,
     pushService,
     queries,
