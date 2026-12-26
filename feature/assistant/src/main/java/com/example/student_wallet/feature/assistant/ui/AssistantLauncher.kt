@@ -109,6 +109,7 @@ fun AssistantLauncher(
     var openedNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var nudgedNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var quickChat by rememberSaveable { mutableStateOf(false) }
+    var question by remember { mutableStateOf<String?>(null) }
     val motionEnabled = rememberAssistantMotionEnabled(inForeground && visible)
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -169,6 +170,8 @@ fun AssistantLauncher(
     if (quickChat) {
         QuickChatSheet(
             host = host,
+            question = question,
+            onAsked = { question = null },
             onExpand = {
                 quickChat = false
                 onOpenAssistant()
@@ -233,7 +236,10 @@ fun AssistantLauncher(
             activePrompt = null
             when (targetAction) {
                 MascotPromptAction.OPEN_MEAL_SUGGESTIONS -> onOpenMealSuggestions()
-                MascotPromptAction.OPEN_ASSISTANT -> quickChat = true
+                MascotPromptAction.OPEN_ASSISTANT -> {
+                    question = shownPrompt.question
+                    quickChat = true
+                }
             }
         }
     }

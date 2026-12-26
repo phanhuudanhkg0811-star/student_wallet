@@ -25,7 +25,7 @@ class DebtReviewTest {
         assertEquals(request.transferContent, parsed.payment.content)
         assertTrue(request.transferContent.startsWith("$code "))
         assertTrue(request.transferContent.length <= 25)
-        assertEquals(RequestError.EXTRA_CODE, DebtForms.validate(RequestForm("An", "500", code)))
+        assertEquals(RequestError.EXTRA_CODE, DebtForms.validate(RequestForm("500", code, listOf(Payer("An")))))
     }
 
     @Test fun mixedVersionsAndUnreadableRowsSurvive() {

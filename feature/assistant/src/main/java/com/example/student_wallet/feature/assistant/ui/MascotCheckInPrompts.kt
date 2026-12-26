@@ -10,6 +10,8 @@ internal data class MascotPrompt(
     val title: String,
     val actionLabel: String,
     val action: MascotPromptAction,
+    /** Asked right away when the bubble is tapped, for a label that promises an answer. */
+    val question: String? = null,
 )
 
 /** What the robot over the wallet says by itself: a greeting when the user comes back, and a tip on the budget screen. */
@@ -58,6 +60,7 @@ internal object MascotCheckInPrompts {
                 title = "Còn thức hả bạn? 🌙",
                 actionLabel = "Tổng kết ví hôm nay nhé",
                 action = MascotPromptAction.OPEN_ASSISTANT,
+                question = "Tổng kết ví hôm nay",
             )
         }
     }

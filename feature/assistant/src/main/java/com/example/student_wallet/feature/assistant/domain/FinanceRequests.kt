@@ -93,7 +93,7 @@ internal object FinanceRequests {
             is AssistantIntent.TopTransactions -> last.categoryName?.let { AssistantIntent.SpendingQuery(last.period, last.type, it) }
             else -> null
         }
-        val period = VietnameseDateParser.period(raw)
+        val period = NamedDays.period(raw, ctx.now, ctx.zone) ?: VietnameseDateParser.period(raw)
         if (Regex("""\b(?:chi dinh ky|khoan (?:chi )?lap|tra dinh ky|dinh ky hang thang|chi thuong xuyen)\b""").containsMatchIn(s)) return Turn.Recurring
         if (Regex("""\b(?:sao|vi sao|tai sao|do dau)\b.*\b(?:tang|giam|nhieu hon)\b""").containsMatchIn(s) ||
             "phan tich chi tieu cung ky" in s || "moi lan dat hon" in s) {

@@ -10,7 +10,7 @@ The request is routed through a hybrid pipeline:
 1. `ConversationResolver` handles follow-ups, batches and planning. `RuleBasedIntentParser` handles quick entries and common questions on the device.
 2. A cloud `AiProvider` (Gemini via Firebase AI Logic) handles ambiguous sentences after user consent and only
    returns a structured `AssistantIntent`.
-3. `LocalAnswerEngine` and `FinancialInsightEngine` calculate figures on the device. Gemini only says which calculation fits. It never receives an amount, a name, a note, a ledger row or an earlier message. A separate opt-in adds one previous task label for this session.
+3. `LocalAnswerEngine` and `FinancialInsightEngine` calculate figures on the device. Gemini only says which calculation fits. It never receives an amount, a name, a note, a ledger row or an earlier message, except for totals when the user taps "Ask Gemini". A separate opt-in adds one previous task label for this session.
 4. `SpokenMoney` distinguishes prices such as “buffet 1 lốp” from physical quantities such as “thay 1 lốp xe”. `ScenarioMath` computes reductions, possible recurring expenses and savings goals. `GuidedRequestMapper` verifies evidence for each model-selected operation before any local calculation.
 5. Review drafts and budget limits before confirming a write. Batch inserts and new budgets use atomic database operations.
 
@@ -42,11 +42,42 @@ app's own 12 tips from `LocalTips`, labelled as made on the device.
 `AdviceMemory` keeps the last request, the last plan and which kinds of advice were given or turned down, so "cách khác đi" can
 use what Gemini already wrote before asking again. It never holds the chat, and it is gone when the conversation is.
 
+## "Ask Gemini" under a reply
+
+The rules can be wrong without knowing it, so the user can send the question of a device reply to Gemini with the totals of the
+ledger. This is the only case in which figures leave the phone, and only by that tap.
+
+| Step | Where |
+|---|---|
+| Totals for today, yesterday, this week, this month, last month, the same days of last month and the days the question names, plus the budget. Rounded to thousands, own categories as own1, own2, no entries or notes | `LedgerBrief`, `FinancialInsightEngine.brief` |
+| Same guards, consent, limits and single request as every other question | `IntentRouter.askLedger`, `GeminiIntentProvider.askLedger` |
+| Gemini writes `{month.out}` where a figure goes. The device fills in the exact amount and checks days, side, category, more or less, and over the limit. One mismatch and the reply is not shown | `LedgerReply` |
+
+A question takes about 780 to 890 tokens (ten real requests on 2026-12-26, made-up ledger, `gemini-3.5-flash-lite`, 1.5 to 4.9 seconds).
+
+What the check cannot see is a wrong reading of the question itself. The figures used are therefore listed with their days in a
+card, and the chat carries a line that the assistant can be wrong. When Gemini fails, the device reply above still stands.
+
+A day is read by `NamedDays` ("thứ hai", "ngày 25", "cuối tuần rồi") or `VietnameseDateParser`. A named day that cannot be read never
+falls back to the month, and a reply says so when it had to choose the period itself. `EntryDay` puts an entry on the day it names
+("ngày 17 đóng tiền trọ 2tr"); a day still to come stays a plan. A reply that names the Group or Transactions tab gets a button to it.
+
 ## Screens and the app around it
 
 `AssistantLauncher` is the robot over the wallet. It greets once when the user comes back, gives one tip when the budget is opened, and
 then rests. A tap opens `QuickChatSheet`; "Mở rộng" goes to `AssistantScreen`. Both show the same activity-scoped `AssistantViewModel`
 through `ChatPane`, so there is one chat, one set of drafts and one input. `AssistantMood` maps the state of the chat to what the robot shows.
+
+`AssistantViewModel` takes what the user does, reads the sentence and hands it on. The work is done by:
+
+| Class | Does |
+|---|---|
+| `ChatSession` | messages, memory of the conversation, the one place where a reply is added |
+| `TurnReplies` | carries out what a sentence means and words the reply |
+| `DraftActions`, `DraftEditor` | buttons on a draft, the sheet for one entry, and every write to the ledger |
+| `AdviceReplies` | open questions, with or without Gemini |
+| `LedgerQuestion` | "Hỏi Gemini" under a reply |
+| `GeminiUsage`, `CloudTexts` | consent, questions left today, and what is said when Gemini did not answer |
 
 `AssistantHost` is how `:app` connects other features: the places that can be opened, a callback to open one, and the safe-to-spend figure
 of the budget feature. Everything is optional. For a place nobody connected, the assistant describes the way and shows no button. An order

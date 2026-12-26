@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">Ver cómo se procesó</string>
     <string name="assistant_source_on_device_default_detail">Esta pregunta se procesó en tu dispositivo y no usó ninguna consulta de Gemini.</string>
     <string name="assistant_action_understood">Entendido</string>
+    <string name="assistant_ask_gemini">¿No era eso? Pregunta a Gemini · quedan %1$d</string>
+    <string name="assistant_ask_gemini_used_up">Hoy no quedan preguntas para Gemini</string>
+    <string name="assistant_may_be_wrong">El asistente puede equivocarse. Comprueba las cifras importantes.</string>
     <string name="assistant_thinking_cloud">Gemini está analizando…</string>
     <string name="assistant_thinking_local">Revisando…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">¿Permitir que el asistente use Gemini?</string>
-    <string name="assistant_consent_message">En preguntas abiertas, Gemini puede leer tu pregunta y sugerir consejos. La app oculta los importes y no envía la frase cuando detecta un nombre, una dirección o algo privado. Google puede usar este contenido para mejorar sus productos.\n\nEl asistente en el dispositivo sigue funcionando si no lo activas.</string>
+    <string name="assistant_consent_message">En preguntas abiertas, Gemini puede leer tu pregunta y sugerir consejos. La app oculta los importes y no envía la frase cuando detecta un nombre, una dirección o algo privado. Google puede usar este contenido para mejorar sus productos.\n\nSi tocas «Pregunta a Gemini» bajo una respuesta, la pregunta se envía con los totales de tu registro: ingresos, gastos, cada categoría y tu presupuesto.\n\nEl asistente en el dispositivo sigue funcionando si no lo activas.</string>
     <string name="assistant_consent_confirm">Permitir Gemini</string>
     <string name="assistant_consent_decline">Solo en el dispositivo</string>
     <string name="assistant_consent_more">Más información</string>
-    <string name="assistant_consent_details">Se envía: tu pregunta con tus palabras, después de que la app la revise y sustituya importes y plazos por etiquetas como [INCOME]. Si la frase puede contener algo privado, solo se envían códigos del tipo de pregunta y unas pocas palabras comunes. Si sigues preguntando, se añade el tema del último consejo.\n\nNo se envía: importes, saldos, movimientos, notas, tus propias categorías, fotos ni mensajes anteriores. Las cifras se calculan en tu dispositivo.\n\nLa revisión es automática y puede pasar algo por alto; no escribas información sensible. En el nivel gratuito, revisores de Google pueden leer lo enviado. Esta función es para mayores de 18 años. Puedes desactivarlo cuando quieras en Gestionar asistente.</string>
+    <string name="assistant_consent_details">Se envía: tu pregunta con tus palabras, después de que la app la revise y sustituya importes y plazos por etiquetas como [INCOME]. Si la frase puede contener algo privado, solo se envían códigos del tipo de pregunta y unas pocas palabras comunes. Si sigues preguntando, se añade el tema del último consejo.\n\nAl tocar «Pregunta a Gemini»: además, los totales de ingresos, gastos y categorías y el número de movimientos de hoy, ayer, esta semana, este mes, el mes pasado y los días por los que preguntas, más tu límite de presupuesto. Los importes se redondean a miles de đồng y tus categorías pasan a ser own1, own2.\n\nNunca se envía: movimientos sueltos, notas, saldos de cuentas, nombres de tus categorías, fotos ni mensajes anteriores. Sin «Pregunta a Gemini» tampoco se envían importes del registro. Las cifras que ves siempre las pone tu dispositivo.\n\nLa revisión es automática y puede pasar algo por alto; no escribas información sensible. En el nivel gratuito, revisores de Google pueden leer lo enviado. Esta función es para mayores de 18 años. Puedes desactivarlo cuando quieras en Gestionar asistente.</string>
     <string name="assistant_draft_title_confirm">Confirmar movimiento</string>
     <string name="assistant_draft_title_edit">Editar movimiento</string>
     <string name="assistant_type_expense">Gasto</string>
@@ -218,6 +221,8 @@
     <string name="assistant_place_library">Biblioteca de recibos</string>
     <string name="assistant_place_payment">Cobrar con QR</string>
     <string name="assistant_place_budget">Abrir presupuesto</string>
+    <string name="assistant_place_group">Abrir grupos</string>
+    <string name="assistant_place_transactions">Abrir movimientos</string>
     <string name="assistant_show_figures">Ver cifras</string>
     <string name="assistant_manage_title">Gestionar asistente</string>
     <string name="assistant_cloud_ready">Listo para preguntas difíciles</string>

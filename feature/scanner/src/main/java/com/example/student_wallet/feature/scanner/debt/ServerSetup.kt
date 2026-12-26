@@ -28,19 +28,19 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun ServerSetup(host: String?, busy: Boolean, error: String?, onIntent: (DebtIntent) -> Unit) {
-    var show by remember { mutableStateOf(false) }
-    TextButton(onClick = { show = true }) {
-        Text(if (host == null) "Kết nối SePay (bản thử)" else "Đang kiểm tra qua SePay · $host",
-            style = MaterialTheme.typography.labelLarge)
-    }
-    if (!show) return
+internal fun ServerDialog(
+    host: String?,
+    busy: Boolean,
+    error: String?,
+    onIntent: (DebtIntent) -> Unit,
+    onDismiss: () -> Unit,
+) {
     // Not saveable: the token must not end up in the saved instance state.
     var address by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     LaunchedEffect(host) { if (host != null) token = "" }
     AlertDialog(
-        onDismissRequest = { if (!busy) show = false },
+        onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Kiểm tra qua SePay") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,7 +69,7 @@ internal fun ServerSetup(host: String?, busy: Boolean, error: String?, onIntent:
                 TextButton(enabled = !busy, onClick = { onIntent(DebtIntent.DisconnectServer) }) { Text("Ngắt kết nối") }
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { show = false }) { Text("Đóng") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Đóng") } },
     )
 }
 

@@ -29,6 +29,7 @@ Test chạy mã nguồn trong Node với D1 local của Wrangler và đồng h�
 | Endpoint | Quyền | Ghi chú |
 |---|---|---|
 | `GET /health` | Không | `{"status":"ok"}` |
+| `GET /pay/return` | Không | Trang có nút mở lại app sau khi trả tiền ở ngân hàng (F16). Không đọc tham số, không lưu gì, không xác nhận giao dịch |
 | `POST /v1/receiver/check` | Bearer `CLIENT_TOKEN` | Nhận `bankBin`, `accountNumber`. Khác tài khoản của máy chủ: 409 `account_mismatch` |
 | `POST /v1/requests` | Bearer | Nhận `requestId` (UUID), `paymentCode`, `amountVnd`, `bankBin`, `accountNumber`. Gọi lại với cùng dữ liệu trả trạng thái mới nhất. Trùng ID khác dữ liệu hoặc trùng mã: 409 `conflict` |
 | `GET /v1/requests/:id` | Bearer | Không tra được bằng mã SW |

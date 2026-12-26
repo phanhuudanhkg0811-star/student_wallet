@@ -84,9 +84,26 @@ sealed interface ProviderResult {
     ) : ProviderResult
 }
 
-/** Turns free Vietnamese text into an [AssistantIntent]. Implementations never touch transaction data. */
+/** Turns free Vietnamese text into an [AssistantIntent]. Implementations never read the ledger themselves. */
 interface AiProvider {
     val source: IntentSource
 
     suspend fun parse(text: String, context: ParseContext): ProviderResult
+}
+
+/** Answers from [LedgerBrief], the totals of the user's ledger. Only for a question the user asked to have sent with them. */
+internal interface LedgerReader {
+    suspend fun askLedger(text: String, context: ParseContext, brief: LedgerBrief): LedgerOutcome
+}
+
+internal sealed interface LedgerOutcome {
+    /** As Gemini wrote it, with `{month.out}` where a figure goes. Not to be shown before [LedgerReply] has read it. */
+    data class Written(val text: String) : LedgerOutcome
+
+    /** The totals do not hold what was asked. [text] is what Gemini said about it, as unchecked as [Written.text]. */
+    data class NotInLedger(val text: String) : LedgerOutcome
+
+    /** Gemini read the question and found that it is not about the user's money. Nothing went wrong. */
+    data object OffTopic : LedgerOutcome
+    data class Unavailable(val reason: UnavailableReason, val needsConsent: Boolean = false) : LedgerOutcome
 }

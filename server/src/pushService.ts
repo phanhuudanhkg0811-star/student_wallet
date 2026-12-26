@@ -448,6 +448,10 @@ export class PushService {
               ? "Người nhận chưa đăng ký thiết bị nhận Remote Push."
               : `Gửi FCM thất bại: ${fcmErrorSummary}`;
 
+    console.log(
+      `[PUSH] ${payload.eventType} | group=#${payload.groupId} | toUsers=[${uniqueUserIds.join(",")}] | FCM=${fcmSuccessCount}/${uniqueTokens.length} | SSE=${deliveredLiveStreams} | status=${status}${fcmErrorSummary ? ` | err=${fcmErrorSummary}` : ""}`,
+    );
+
     return {
       pushId,
       status,

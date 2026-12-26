@@ -51,6 +51,7 @@ internal class CloudWorld(
     var now: Long = Instant.parse("2026-11-28T03:00:00Z").toEpochMilli(),
     categoryNames: List<String> = STANDARD,
     rows: List<Transaction> = emptyList(),
+    private val monthlyLimit: Long? = null,
 ) {
     var online = true
     var enabled = true
@@ -80,7 +81,7 @@ internal class CloudWorld(
         transactionRepository = ledger, transactionEditor = ledger, settingsRepository = Settings,
         router = IntentRouter(RuleBasedIntentParser(), provider, cloudEnabled = { enabled }),
         answerEngine = LocalAnswerEngine(), preferences = preferences, clock = { now }, zoneId = ZoneId.of("Asia/Ho_Chi_Minh"), limits = { limits }, ledger = ledger,
-        insights = FinancialInsightEngine(ledger, Budgets, Goals) { _, _ -> error("Nothing may be written") },
+        insights = FinancialInsightEngine(ledger, Budgets(monthlyLimit), Goals) { _, _ -> error("Nothing may be written") },
         cloudConfigured = { enabled }, online = { online },
     )
 
@@ -113,11 +114,11 @@ internal class CloudWorld(
         override suspend fun setDynamicColor(enabled: Boolean) = Unit
     }
 
-    private object Budgets : BudgetRepository {
+    private class Budgets(private val limit: Long?) : BudgetRepository {
         override fun observePlans() = flowOf(emptyList<BudgetPlan>())
         override fun observeBudgets() = flowOf(emptyList<BudgetLimit>())
         override fun observeMoves() = flowOf(emptyList<BudgetMove>())
-        override fun observeMonthlyTotalLimit(yearMonth: YearMonth) = flowOf<Long?>(null)
+        override fun observeMonthlyTotalLimit(yearMonth: YearMonth) = flowOf(limit)
         override suspend fun savePlan(plan: BudgetPlan) = error("Not used")
         override suspend fun setLimit(limit: BudgetLimit) = error("Not used")
         override suspend fun removeLimit(periodKey: String, categoryId: Long): BudgetLimit? = error("Not used")

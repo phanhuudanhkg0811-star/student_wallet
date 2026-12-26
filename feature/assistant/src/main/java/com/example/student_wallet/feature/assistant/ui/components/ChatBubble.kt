@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,6 +80,8 @@ internal fun ChatBubble(
     motion: Boolean = true,
     mood: AssistantMood = AssistantMood.IDLE,
     send: (com.example.student_wallet.feature.assistant.ui.AssistantUiIntent) -> Unit = {},
+    /** How many questions Gemini can still take today, on the one reply that offers to ask it. Null offers nothing. */
+    geminiLeft: Int? = null,
 ) {
     val isUser = message.role == ChatRole.USER
     var menuOpen by remember { mutableStateOf(false) }
@@ -165,6 +168,14 @@ internal fun ChatBubble(
         }
 
         message.source?.let { SourceBadge(it, Modifier.padding(start = avatarSpace + 4.dp), message.routingDetail) }
+        if (geminiLeft != null) OutlinedButton(
+            onClick = { send(com.example.student_wallet.feature.assistant.ui.AssistantUiIntent.AskGemini(message.id)) },
+            enabled = !busy && geminiLeft > 0,
+            modifier = Modifier.padding(start = avatarSpace),
+        ) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(if (geminiLeft > 0) stringResource(R.string.assistant_ask_gemini, geminiLeft) else stringResource(R.string.assistant_ask_gemini_used_up), Modifier.padding(start = 8.dp))
+        }
     }
 }
 

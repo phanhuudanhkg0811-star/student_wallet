@@ -52,6 +52,43 @@ class BankNotificationParserTest {
         assertEquals("", parse("+35.000 VND Ref SX12AB34CD")!!.note)
     }
 
+    // Texts as the bank apps show them. Accounts, names and balances are changed.
+    @Test fun vietcombankTransfersAreRead() {
+        val income = parse("Số dư TK VCB 1000000000 +25,000 VND lúc 26-12-2026 10:11:55. Số dư 1,091,194 VND. " +
+            "Ref PARTNER.DIRECT_DEBITS_VCB.MSE.200000000002.20260101.200000000002-0900000000_SW12AB34CD Xien ban")!!
+        assertEquals(Triple(BankDirection.INCOME, 25_000L, "SW12AB34CD"), Triple(income.direction, income.amount, income.note))
+        val expense = parse("Số dư TK VCB 1000000000 -2,000 VND lúc 26-12-2026 10:20:46. Số dư 1,087,194 VND. " +
+            "Ref MBVCB.10000000001.000001.SX56EF78AB Com trua.VQRDEMO00102 tai MB")!!
+        assertEquals(Triple(BankDirection.EXPENSE, 2_000L, "SX56EF78AB"), Triple(expense.direction, expense.amount, expense.note))
+    }
+
+    @Test fun theReceiverIsKeptButNotTheOwnAccount() {
+        val expense = parse("Số dư TK VCB 1000000000 -2,000 VND lúc 26-12-2026 10:20:46. Số dư 1,087,194 VND. " +
+            "Ref MBVCB.10000000001.000001.an trua.VQRDEMO00102 tai MB")!!
+        assertTrue("VQRDEMO00102" in expense.mentions)
+        assertFalse("1000000000" in expense.mentions)
+        assertTrue(parse("TK +50.000 VND Ref 123456789")!!.mentions.isEmpty())
+    }
+
+    @Test fun mbTransfersAreRead() {
+        val income = parse("TK 03xxx115|GD: +2,000VND 26/12/26 10:20 |SD: 4,208VND|TU: NGUYEN VAN A - 1000000000|" +
+            "ND: Demo00102 APPMB1 1 MBVCB.10000000001.000001.SW56EF78AB Nghi.VQRDEMO00102 tai MB- Ma GD ACSP/ jv000001")!!
+        assertEquals(Triple(BankDirection.INCOME, 2_000L, "SW56EF78AB"), Triple(income.direction, income.amount, income.note))
+    }
+
+    @Test fun whatThePayerTypedNeverHidesATransfer() {
+        for (typed in listOf("thanh toan tien dien", "giam gia", "uu dai sinh vien", "OTP")) {
+            val income = parse("Số dư TK VCB 1000000000 +25,000 VND lúc 26-12-2026 10:11:55. Số dư 1,091,194 VND. Ref MBVCB.1.SW12AB34CD $typed")
+            assertEquals(typed, BankDirection.INCOME, income?.direction)
+        }
+    }
+
+    @Test fun aBalanceIsNeverTakenForAnAmount() {
+        for (note in listOf("số tiền 500 JPY", "thanh toán số tiền 20.00 USD")) {
+            assertNull(parse("Thẻ VCB Visa 400000...0000 sử dụng tại SHOP $note lúc 01-01-2026 10:00:00. Số dư TK trích nợ tạm tính 1000000000: 1,500,000VND"))
+        }
+    }
+
     @Test fun `mixed thousand separators rejected while consistent separators accepted`() {
         assertNull(parse("TK giam 1,000.000 VND"))
         assertNull(parse("TK tang 1.000,000 VND"))

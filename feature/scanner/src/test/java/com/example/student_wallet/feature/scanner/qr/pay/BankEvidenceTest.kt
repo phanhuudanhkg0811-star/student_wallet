@@ -45,11 +45,14 @@ class BankEvidenceTest {
 
     @Test
     fun `each source works alone and only the linked bank is tied to the code`() = runTest {
-        assertEquals(EvidenceState(true, setOf("mb")), evidence.state.first())
+        assertEquals(EvidenceState(false, setOf("mb")), evidence.state.first())
         bank.value = null
         assertEquals(EvidenceState(false, emptySet()), evidence.state.first())
         inbox.state.value = PaymentInboxState(enabled = true)
         assertEquals(EvidenceState(true, emptySet()), evidence.state.first())
+        // Allowed, but the phone does not deliver anything.
+        inbox.state.value = PaymentInboxState(enabled = true, connected = false)
+        assertEquals(EvidenceState(false, emptySet()), evidence.state.first())
         bank.value = "999999"
         assertTrue(evidence.state.first().banks.isEmpty())
     }

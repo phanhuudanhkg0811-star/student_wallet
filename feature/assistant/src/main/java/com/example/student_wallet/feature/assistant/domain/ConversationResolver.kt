@@ -12,7 +12,9 @@ internal sealed interface Turn {
     data class Drafts(val entries: EntryResult.Entries) : Turn
     data class Edit(val index: Int, val row: Transaction) : Turn
     data class Plan(val income: Long, val saving: Long, val fixed: Map<Long, Long> = emptyMap()) : Turn
-    data class Analysis(val kind: AnalysisKind, val period: Period = Period.ThisMonth, val category: String? = null, val claimedDrop: String? = null) : Turn
+    /** With [assumedPeriod] the reply says that the period was not named. [summary] also shows where the money went. */
+    data class Analysis(val kind: AnalysisKind, val period: Period = Period.ThisMonth, val category: String? = null, val claimedDrop: String? = null,
+        val assumedPeriod: Boolean = false, val summary: Boolean = false) : Turn
     /** [monthly] is set only when the user named what they can put aside and asked how long it takes. [target] 0, [saved] null and [months] null are still to be asked, in that order. */
     data class Goal(val target: Long, val saved: Long?, val months: Int?, val income: Long? = null, val mandatory: Long? = null, val name: String? = null, val monthly: Long? = null) : Turn {
         val missing: Slot? get() = when {
@@ -212,7 +214,8 @@ internal object ConversationResolver {
             return Turn.Question("Mình mới xếp hạng được khoản chi từ cao xuống. Bạn muốn xem nhóm nào chi nhiều nhất không?", ctx,
                 listOf("Nhóm chi nhiều nhất $label", "Giao dịch lớn nhất $label"))
         }
-        if (frame.onlyPeriod || frame.noOperation && !frame.yesOrNo && frame.period != null || (frame.onlyPeriodAndGroup || frame.onlyNamesGroups && (frame.period != null || frame.periodBefore)) && (subject.lastQuery is TopCategories || subject.lastQuery is TopTransactions)) follow(frame, subject)?.let { return it }
+        // Only a period goes on about the last figure. "Nay lễ gì" names a day as well, but asks something else.
+        if (frame.onlyPeriod || (frame.onlyPeriodAndGroup || frame.onlyNamesGroups && (frame.period != null || frame.periodBefore)) && (subject.lastQuery is TopCategories || subject.lastQuery is TopTransactions)) follow(frame, subject)?.let { return it }
         if (frame.vague && !frame.advice && !frame.why && !frame.comparison && !frame.highest && !frame.lowest && !frame.budget && !frame.net && !frame.future && !frame.recent &&
             !frame.spending && !frame.income && frame.expenseCategory == null && !frame.hypothetical) {
             val label = (frame.period ?: Period.ThisMonth).label()
@@ -242,7 +245,7 @@ internal object ConversationResolver {
         if (amounts.isEmpty() && Regex("""\b(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin)\s+(?:lit (?:nuoc|xang|dau)|lop xe|chai (?:nuoc|sua)|cu khoai)\b""").containsMatchIn(s) &&
             !Regex("""\b(?:bao nhieu|lich su|thang nay|thang truoc)\b""").containsMatchIn(s))
             return Turn.Question("Mình hiểu đây là số lượng. Bạn đã trả tổng cộng bao nhiêu?", ConversationContext(missingAmount = raw))
-        val period = VietnameseDateParser.period(raw)
+        val period = NamedDays.period(raw, ctx.now, ctx.zone) ?: VietnameseDateParser.period(raw)
         val planReply = ctx.planning && (s in listOf("0", "khong") ||
             amounts.isNotEmpty() && !purchase.containsMatchIn(s) &&
             (amounts.singleOrNull()?.let { text.original.removeRange(it.start, it.endExclusive).isBlank() } == true ||
@@ -297,7 +300,7 @@ internal object ConversationResolver {
             }
             if (insights.containsMatchIn(s) && !frame.advice && !frame.highest && Regex("""\b(?:chi|tieu|ton|tien|xai|tang|giam|tai chinh)\b""").containsMatchIn(s)) return Turn.Analysis(AnalysisKind.INSIGHTS)
             if ("dong tien rong" in s || "thu chi rong" in s || "bien dong rong" in s || "thu tru chi" in s || "thu chi chenh lech" in s) {
-                return Turn.Analysis(AnalysisKind.CASH_FLOW, period ?: Period.ThisMonth)
+                return Turn.Analysis(AnalysisKind.CASH_FLOW, period ?: Period.ThisMonth, assumedPeriod = period == null)
             }
             val entered = frame.category != null && !frame.asksAmount && !frame.highest && !frame.comparison && frame.periods.isEmpty() &&
                 enteredWithoutPrice.matches(Words(raw).items)

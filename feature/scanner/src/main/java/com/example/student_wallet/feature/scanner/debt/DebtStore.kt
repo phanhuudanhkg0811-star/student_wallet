@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.scanner.debt
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -35,6 +36,7 @@ class DataStoreDebtStore(
             DebtData(
                 account = prefs[KEY_ACCOUNT]?.let(DebtCodec::decodeAccount),
                 requests = DebtCodec.decodeRequests(prefs[KEY_REQUESTS].orEmpty()).requests,
+                askBeforeReceive = prefs[KEY_ASK] ?: true,
             )
         }
 
@@ -44,6 +46,7 @@ class DataStoreDebtStore(
             val current = DebtData(
                 account = prefs[KEY_ACCOUNT]?.let(DebtCodec::decodeAccount),
                 requests = decoded.requests,
+                askBeforeReceive = prefs[KEY_ASK] ?: true,
             )
             val next = transform(current)
             if (next.account != current.account) {
@@ -54,12 +57,14 @@ class DataStoreDebtStore(
                     prefs[KEY_ACCOUNT] = DebtCodec.encodeAccount(account)
                 }
             }
+            prefs[KEY_ASK] = next.askBeforeReceive
             prefs[KEY_REQUESTS] = DebtCodec.encodeRequests(next.requests, decoded.unreadable)
         }
     }
 
     private companion object {
         val KEY_ACCOUNT = stringPreferencesKey("receiving_account")
+        val KEY_ASK = booleanPreferencesKey("ask_before_receive")
         val KEY_REQUESTS = stringPreferencesKey("repayment_requests")
     }
 }

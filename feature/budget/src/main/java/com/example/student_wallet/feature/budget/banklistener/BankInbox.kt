@@ -6,6 +6,7 @@ import com.example.student_wallet.core.domain.payment.PaymentInboxState
 import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
 import com.example.student_wallet.core.domain.payment.PaymentCodes
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -28,6 +29,7 @@ internal object BankInboxCodec {
                     BankDirection.valueOf(row.getString("type")),
                     row.getString("note"),
                     row.getString("id"),
+                    row.optString("mentions").split(' ').filter { it.isNotEmpty() }.toSet(),
                 )
                 BankInboxItem(draft, row.getString("source"), row.getLong("at"))
             }.getOrNull()
@@ -42,6 +44,7 @@ internal object BankInboxCodec {
                     .put("amount", item.draft.amount)
                     .put("type", item.draft.direction.name)
                     .put("note", item.draft.note)
+                    .put("mentions", item.draft.mentions.joinToString(" "))
                     .put("source", item.source)
                     .put("at", item.at),
             )
@@ -65,29 +68,40 @@ internal object BankInboxCodec {
 }
 
 internal class BankInbox(context: Context) : PaymentNoticeInbox {
-    private val store = context.applicationContext.bankDataStore
+    private val app = context.applicationContext
+    private val store = app.bankDataStore
     private val enabledKey = stringSetPreferencesKey("enabled_packages")
+    private val autoKey = booleanPreferencesKey("auto_record")
     private val pendingKey = stringPreferencesKey("pending")
     private val legacyReviewedKey = stringSetPreferencesKey("reviewed")
     private val reviewedOrderedKey = stringPreferencesKey("reviewed_ordered")
     val enabled = store.data.map { it[enabledKey].orEmpty() }.catch { emit(emptySet()) }
     val pending = store.data.map { BankInboxCodec.decodePending(it[pendingKey]) }.catch { emit(emptyList()) }
 
-    override val state = store.data.map { prefs ->
+    override val state = combine(store.data, BankListenerConnection.connected) { prefs, connected ->
         val sources = prefs[enabledKey].orEmpty()
         val (income, expenses) = BankInboxCodec.decodePending(prefs[pendingKey]).filter { it.source in sources }
             .partition { it.draft.direction == BankDirection.INCOME }
         val credits = income.mapNotNull { item ->
             val code = PaymentCodes.extract(item.draft.note) ?: return@mapNotNull null
-            PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint)
+            PaymentNotice(code, item.draft.amount, item.at, item.draft.fingerprint, item.source)
         }
         val debits = expenses.map { item ->
-            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint)
+            DebitNotice(PaymentCodes.extractExpense(item.draft.note), item.draft.amount, item.at, item.draft.fingerprint, item.source, item.draft.mentions)
         }
-        PaymentInboxState(sources.isNotEmpty(), credits, debits)
+        PaymentInboxState(
+            sources.isNotEmpty(), credits, debits,
+            sources = sources, connected = connected, autoRecord = prefs[autoKey] == true,
+        )
     }.catch { emit(PaymentInboxState(unavailable = true)) }
 
-    suspend fun select(source: String, enabled: Boolean) {
+    override suspend fun setAutoRecord(enabled: Boolean) {
+        store.edit { it[autoKey] = enabled }
+    }
+
+    override fun reconnect() = BankListenerConnection.ensure(app)
+
+    override suspend fun select(source: String, enabled: Boolean) {
         store.edit { prefs ->
             val packages = prefs[enabledKey].orEmpty()
             prefs[enabledKey] = if (enabled) packages + source else packages - source

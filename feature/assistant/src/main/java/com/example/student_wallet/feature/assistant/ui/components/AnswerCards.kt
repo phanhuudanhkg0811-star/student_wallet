@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,6 +136,8 @@ private fun PlaceButton(destination: AppDestination, modifier: Modifier, onClick
         AppPlace.RECEIPT_LIBRARY -> R.string.assistant_place_library to Icons.Outlined.PhotoLibrary
         AppPlace.PAYMENT_REQUEST -> R.string.assistant_place_payment to Icons.Outlined.QrCode2
         AppPlace.BUDGET -> R.string.assistant_place_budget to Icons.Outlined.PieChart
+        AppPlace.GROUP -> R.string.assistant_place_group to Icons.Outlined.Groups
+        AppPlace.TRANSACTIONS -> R.string.assistant_place_transactions to Icons.AutoMirrored.Outlined.ListAlt
     }
     FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))

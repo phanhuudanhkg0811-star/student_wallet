@@ -4,10 +4,10 @@ import androidx.compose.runtime.Composable
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-/** VietQR.io and SePay stay off, so the user copies the details and notifications only give hints. */
+/** SePay stays off, so bank notifications only give hints and the user confirms every expense. */
 internal val payVariantModule = module {
-    single { PayConfig() }
-    single<BankLauncher> { VietQrLauncher(get(), System::currentTimeMillis, browser(androidContext())) }
+    single { PayConfig(vietQrEnabled = true, returnUrl = PayConfig.RETURN_URL) }
+    single<BankLauncher> { vietQrLauncher(androidContext(), get()) }
     single<ExpenseEvidence> { BankEvidence(get(), get()) }
 }
 

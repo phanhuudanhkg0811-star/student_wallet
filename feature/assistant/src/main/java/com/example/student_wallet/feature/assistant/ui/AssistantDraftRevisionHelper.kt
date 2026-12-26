@@ -9,6 +9,8 @@ import com.example.student_wallet.feature.assistant.domain.Slot
 import com.example.student_wallet.feature.assistant.domain.Turn
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
 
+internal const val MAX_UNDO = 20
+
 internal data class DraftRevisionOutcome(
     val nextConversation: ConversationContext,
     val carriedHold: Hold?,

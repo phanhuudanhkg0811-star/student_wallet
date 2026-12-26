@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">質問の処理方法を見る</string>
     <string name="assistant_source_on_device_default_detail">この質問は端末内で処理され、Gemini の回数は使われていません。</string>
     <string name="assistant_action_understood">了解しました</string>
+    <string name="assistant_ask_gemini">違いましたか？Gemini に聞く・残り %1$d 回</string>
+    <string name="assistant_ask_gemini_used_up">今日の Gemini の回数を使い切りました</string>
+    <string name="assistant_may_be_wrong">アシスタントは間違えることがあります。大切な数字はご確認ください。</string>
     <string name="assistant_thinking_cloud">Gemini が分析中…</string>
     <string name="assistant_thinking_local">確認しています…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">アシスタントに Gemini の使用を許可しますか？</string>
-    <string name="assistant_consent_message">自由な質問では、Gemini が質問を読んでアドバイスを提案することがあります。アプリは金額を隠し、名前や住所、私的な内容が見つかった文はそのまま送信しません。Google はこの内容を製品の改善に使用することがあります。\n\nオンにしなくても、端末内のアシスタントは引き続き使えます。</string>
+    <string name="assistant_consent_message">自由な質問では、Gemini が質問を読んでアドバイスを提案することがあります。アプリは金額を隠し、名前や住所、私的な内容が見つかった文はそのまま送信しません。Google はこの内容を製品の改善に使用することがあります。\n\n回答の下の「Gemini に聞く」をタップすると、質問と一緒に帳簿の合計（収入、支出、カテゴリ別、予算）が送信されます。\n\nオンにしなくても、端末内のアシスタントは引き続き使えます。</string>
     <string name="assistant_consent_confirm">Gemini の使用を許可</string>
     <string name="assistant_consent_decline">端末内のみ使用</string>
     <string name="assistant_consent_more">詳細</string>
-    <string name="assistant_consent_details">送信されるもの：アプリが確認し、金額や期間を [INCOME] などのラベルに置き換えた後の、あなたの言葉による質問。私的な内容を含む可能性がある文では、質問の種類を示すコードと一般的な単語をいくつか送信するだけです。続けて質問すると、直前のアドバイスの話題も送信されます。\n\n送信されないもの：金額、残高、取引、メモ、自分で作ったカテゴリ、写真、過去のメッセージ。数値は端末内で計算されます。\n\n確認は自動のため見落とすことがあります。機密情報は入力しないでください。無料枠では Google の審査担当者が送信内容を読む可能性があります。この機能は 18 歳以上の方が対象です。この許可はアシスタントの管理からいつでもオフにできます。</string>
+    <string name="assistant_consent_details">送信されるもの：アプリが確認し、金額や期間を [INCOME] などのラベルに置き換えた後の、あなたの言葉による質問。私的な内容を含む可能性がある文では、質問の種類を示すコードと一般的な単語をいくつか送信するだけです。続けて質問すると、直前のアドバイスの話題も送信されます。\n\n「Gemini に聞く」をタップした場合：今日、昨日、今週、今月、先月、質問した日の収入・支出・カテゴリ別の合計と件数、予算の上限も送信します。金額は千ドン単位に丸め、自分で作ったカテゴリは own1、own2 に置き換えます。\n\n決して送信されないもの：個々の取引、メモ、口座残高、自分で作ったカテゴリの名前、写真、過去のメッセージ。「Gemini に聞く」を使わない限り、帳簿の金額も送信されません。表示される数字は常に端末が帳簿から入れます。\n\n確認は自動のため見落とすことがあります。機密情報は入力しないでください。無料枠では Google の審査担当者が送信内容を読む可能性があります。この機能は 18 歳以上の方が対象です。この許可はアシスタントの管理からいつでもオフにできます。</string>
     <string name="assistant_draft_title_confirm">取引を確認</string>
     <string name="assistant_draft_title_edit">取引を編集</string>
     <string name="assistant_type_expense">支出</string>
@@ -218,6 +221,8 @@
     <string name="assistant_place_library">レシート一覧</string>
     <string name="assistant_place_payment">QR で受け取る</string>
     <string name="assistant_place_budget">予算を開く</string>
+    <string name="assistant_place_group">グループを開く</string>
+    <string name="assistant_place_transactions">取引を開く</string>
     <string name="assistant_show_figures">数値を見る</string>
     <string name="assistant_manage_title">アシスタントの管理</string>
     <string name="assistant_cloud_ready">難しい質問に対応できます</string>

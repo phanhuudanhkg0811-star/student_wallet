@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -89,6 +91,57 @@ class PayViewModelTest {
     }
 
     @Test
+    fun `changing how to pay asks about the first app`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch("vcb")))
+        vm.onIntent(PayIntent.Dismiss)
+        advanceUntilIdle()
+        assertEquals("mb", vm.uiState.value.session?.bankId)
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch("vcb")))
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertEquals("vcb", vm.uiState.value.session?.bankId)
+        assertEquals("vcb", vm.uiState.value.bank?.id)
+        assertTrue(transactions.rows.value.isEmpty())
+
+        // An equal expense is asked about, and the answer still means cash.
+        transactions.addTransaction(expense())
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch(null)))
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.question is PayQuestion.Similar)
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertEquals(PaymentMethod.CASH, transactions.rows.value.last().paymentMethod)
+    }
+
+    @Test
+    fun `one answer after coming back is enough`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repeat(3) { vm.onIntent(PayIntent.Paid) }
+        advanceUntilIdle()
+        assertEquals(1, transactions.rows.value.size)
+        assertEquals(RecordSource.MANUAL, vm.uiState.value.session?.recordedBy)
+    }
+
+    @Test
+    fun `an equal expense is still asked about and not paid records nothing`() = runTest {
+        transactions.addTransaction(expense())
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onIntent(PayIntent.Paid)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.question is PayQuestion.Similar)
+        vm.onIntent(PayIntent.Dismiss)
+        vm.onIntent(PayIntent.NotPaid)
+        advanceUntilIdle()
+        assertEquals(PayStatus.NOT_PAID, vm.uiState.value.session?.status)
+        assertEquals(1, transactions.rows.value.size)
+    }
+
+    @Test
     fun `the last bank is selected and a repeated payment asks before opening`() = runTest {
         val draft = payments.create(staticQr, expense())
         val vm = viewModel(draft)
@@ -102,6 +155,43 @@ class PayViewModelTest {
         advanceUntilIdle()
         assertEquals(PayStatus.WAITING, vm.uiState.value.session?.status)
         assertNull(vm.uiState.value.question)
+    }
+
+    @Test
+    fun `a code without content starts with the wallet code on`() = runTest {
+        store.data.value = PayData()
+        val open = viewModel(payments.create(staticQr, expense()))
+        advanceUntilIdle()
+        assertTrue(open.uiState.value.addCode)
+        val merchant = viewModel(payments.create(staticQr.copy(content = "DH 001", hasReference = true), expense()))
+        advanceUntilIdle()
+        assertFalse(merchant.uiState.value.addCode)
+    }
+
+    @Test
+    fun `the only app on the phone is chosen the first time`() = runTest {
+        store.data.value = PayData()
+        val launcher = object : BankLauncher by FakeLauncher() {
+            override fun installed() = setOf("vcb", PayBanks.demo.id)
+        }
+        val service = BankPayments(store, writer, launcher, evidence, PayConfig(), transactions, { START })
+        val vm = PayViewModel(service.create(staticQr, expense()), service, transactions, NoSavings, { START })
+        advanceUntilIdle()
+        assertEquals("vcb", vm.uiState.value.bank?.id)
+    }
+
+    @Test
+    fun `evidence is judged for the bank that paid`() = runTest {
+        evidence.state.value = EvidenceState(banks = setOf("mb"))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasEvidence)
+        store.data.value = PayData(listOf(waitingSession().copy(bankId = "vcb")))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.hasEvidence)
+        vm.resume()
+        advanceUntilIdle()
+        assertEquals(0, evidence.questions)
     }
 
     @Test

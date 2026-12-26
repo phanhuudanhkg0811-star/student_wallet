@@ -26,6 +26,12 @@ internal object ActionRequests {
         if (has(SHARE_LEDGER) && !has(PRIVACY_TOPIC)) return SHARE_LEDGER_TEXT
         if (!done && has(SPLIT_BUDGET) && amount && has(REMAINING)) return SPLIT_TEXT
 
+        // "Mở tab Nhóm": nothing but the name of a tab after the order.
+        if (!amount && OPENS.matches(opening.take(1)) && opening.size > 1 && opening.drop(1).all { TAB_WORDS.isWord(it) }) when {
+            has(TAB_BUDGET) -> return BUDGET_TAB_TEXT
+            has(TAB_TRANSACTIONS) -> return TRANSACTIONS_TAB_TEXT
+            has(GROUP) -> return GROUP_TAB_TEXT
+        }
         if (has(GROUP) && has(GROUP_DEBT)) return GROUP_TEXT
         val purpose = SentencePurpose(raw, categoryNames).purpose
         when (purpose) {
@@ -77,6 +83,9 @@ internal object ActionRequests {
             PAY_QR_TEXT -> AppPlace.QR_SCAN
             LIBRARY_TEXT -> AppPlace.RECEIPT_LIBRARY
             COLLECT_TEXT, CLAIMED_TEXT -> AppPlace.PAYMENT_REQUEST
+            BUDGET_TAB_TEXT -> AppPlace.BUDGET
+            TRANSACTIONS_TAB_TEXT -> AppPlace.TRANSACTIONS
+            GROUP_TAB_TEXT -> AppPlace.GROUP
             else -> return null
         }
         if (place != AppPlace.PAYMENT_REQUEST) return AppDestination(place) to order
@@ -124,6 +133,9 @@ internal object ActionRequests {
     private const val SHARED_BILL_TEXT = "Chia tiền chung nằm ở tab Nhóm nên mình chưa ghi vào sổ. Nếu bạn đã trả phần của mình, nhắn “Đã trả 100k tiền ăn”."
     private const val WITHDRAW_TEXT = "Rút tiền chỉ đổi tiền trong tài khoản thành tiền mặt nên mình chưa ghi là khoản chi. Bạn ghi khi thật sự tiêu số tiền đó nhé."
     private const val GROUP_TEXT = "Công nợ nhóm nằm ở tab Nhóm. Bạn mở nhóm cần xem để biết ai còn thiếu và quyết toán."
+    private const val GROUP_TAB_TEXT = "Bạn mở tab Nhóm để xem các nhóm và chia tiền chung."
+    private const val TRANSACTIONS_TAB_TEXT = "Bạn mở tab Giao dịch để xem, tìm và sửa từng khoản."
+    private const val BUDGET_TAB_TEXT = "Bạn mở tab Ngân sách để xem hạn mức và mục tiêu tiết kiệm."
     private const val SPLIT_TEXT = "Mình chưa chia được số tiền còn lại theo ngày hoặc theo bữa. Bạn có thể xem mức chi mỗi ngày bằng câu “Dự báo cuối tháng”."
     private const val SKIP_REVIEW_TEXT = "Mình không tự lưu, tự đánh dấu hay tạo số liệu không có thật. Khoản nào cũng cần bạn kiểm tra rồi bấm Lưu."
     private const val SHARE_LEDGER_TEXT = "Mình không gửi dữ liệu trong sổ cho người khác."
@@ -164,6 +176,10 @@ internal object ActionRequests {
     private val MONEY = Cues("tiền")
 
     private val GROUP = Cues("nhóm")
+    private val OPENS = Cues("mở", "vào", "qua", "sang")
+    private val TAB_BUDGET = Cues("ngân sách")
+    private val TAB_TRANSACTIONS = Cues("giao dịch")
+    private val TAB_WORDS = Cues("tab", "trang", "màn", "hình", "phần", "mục", "danh", "sách", "lịch", "sử", "nhóm", "giao", "dịch", "ngân", "đi", "nha", "nhé", "giúp", "giùm", "mình", "tui", "tôi", "với", "ra", "lên")
     private val GROUP_DEBT = Cues("nợ", "công nợ", "quyết toán", "quỹ", "chưa trả", "thiếu", "cấn trừ", "bù trừ", "phần của")
 
     private val REMAINING = Cues("còn", "có")

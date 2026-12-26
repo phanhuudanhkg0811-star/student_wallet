@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.domain.payment.VietnamBanks
 import com.example.student_wallet.core.ui.components.QrCodeImage
+import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.group.R
 import java.time.Instant
 import java.time.ZoneId
@@ -98,6 +101,7 @@ internal fun BankProfileSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -105,7 +109,7 @@ internal fun BankProfileSheet(
         ) {
             Text(
                 text = stringResource(R.string.group_sync_bank_profile_title),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
             Text(
                 text = stringResource(R.string.group_sync_bank_profile_desc),
@@ -118,7 +122,7 @@ internal fun BankProfileSheet(
                 label = { Text(stringResource(R.string.group_sync_display_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
             )
             ExposedDropdownMenuBox(
                 expanded = bankMenuExpanded,
@@ -133,11 +137,12 @@ internal fun BankProfileSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                 )
                 ExposedDropdownMenu(
                     expanded = bankMenuExpanded,
                     onDismissRequest = { bankMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface,
                 ) {
                     VietnamBanks.all.forEach { bank ->
                         DropdownMenuItem(
@@ -157,7 +162,7 @@ internal fun BankProfileSheet(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
             )
             OutlinedTextField(
                 value = accountName,
@@ -165,7 +170,7 @@ internal fun BankProfileSheet(
                 label = { Text(stringResource(R.string.group_sync_account_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
             )
             Button(
                 onClick = {
@@ -182,8 +187,8 @@ internal fun BankProfileSheet(
                 enabled = !isBusy && accountNumber.trim().length >= 4,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(50.dp),
+                shape = RoundedCornerShape(18.dp),
             ) {
                 Text(stringResource(R.string.group_sync_save_bank_profile))
             }
@@ -202,10 +207,13 @@ internal fun InviteQrDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = stringResource(R.string.group_sync_invite_title),
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
         },
         text = {
@@ -221,8 +229,9 @@ internal fun InviteQrDialog(
                     textAlign = TextAlign.Center,
                 )
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, MaterialTheme.financeColors.cardBorder),
                 ) {
                     QrCodeImage(
                         content = inviteQrPayload,
@@ -233,20 +242,26 @@ internal fun InviteQrDialog(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
                         text = inviteCode,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onCopyCode) {
+            Button(
+                onClick = onCopyCode,
+                shape = RoundedCornerShape(16.dp),
+            ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.group_sync_copy_code))
@@ -270,7 +285,15 @@ internal fun CreateLinkedGroupDialog(
     var description by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.group_sync_create_group_title), fontWeight = FontWeight.Bold) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.group_sync_create_group_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -279,6 +302,7 @@ internal fun CreateLinkedGroupDialog(
                     label = { Text(stringResource(R.string.group_form_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 )
                 OutlinedTextField(
                     value = description,
@@ -286,6 +310,7 @@ internal fun CreateLinkedGroupDialog(
                     label = { Text(stringResource(R.string.group_form_description_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 )
             }
         },
@@ -293,6 +318,7 @@ internal fun CreateLinkedGroupDialog(
             Button(
                 onClick = { onCreate(name.trim(), description.trim()) },
                 enabled = !isBusy && name.isNotBlank(),
+                shape = RoundedCornerShape(16.dp),
             ) { Text(stringResource(R.string.group_action_create_short)) }
         },
         dismissButton = {
@@ -310,7 +336,15 @@ internal fun JoinLinkedGroupDialog(
     var code by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.group_sync_join_group_title), fontWeight = FontWeight.Bold) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.group_sync_join_group_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -325,6 +359,7 @@ internal fun JoinLinkedGroupDialog(
                     placeholder = { Text("SW-ABC123") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 )
             }
         },
@@ -332,6 +367,7 @@ internal fun JoinLinkedGroupDialog(
             Button(
                 onClick = { onJoin(code.trim()) },
                 enabled = !isBusy && code.trim().length >= 4,
+                shape = RoundedCornerShape(16.dp),
             ) { Text(stringResource(R.string.group_sync_join_action)) }
         },
         dismissButton = {
@@ -350,7 +386,15 @@ internal fun AddOfflineGuestDialog(
     var contactEmail by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.group_sync_add_guest_title), fontWeight = FontWeight.Bold) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.group_sync_add_guest_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -364,6 +408,7 @@ internal fun AddOfflineGuestDialog(
                     label = { Text(stringResource(R.string.group_form_member_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 )
                 OutlinedTextField(
                     value = contactEmail,
@@ -373,6 +418,7 @@ internal fun AddOfflineGuestDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 )
             }
         },
@@ -380,6 +426,7 @@ internal fun AddOfflineGuestDialog(
             Button(
                 onClick = { onAdd(displayName.trim(), contactEmail.trim()) },
                 enabled = !isBusy && displayName.isNotBlank(),
+                shape = RoundedCornerShape(16.dp),
             ) { Text(stringResource(R.string.group_action_add)) }
         },
         dismissButton = {

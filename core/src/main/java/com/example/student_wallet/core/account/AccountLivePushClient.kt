@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,8 @@ import org.json.JSONObject
  * strictly while the user is signed into a Linked Account and the app is in the foreground.
  *
  * - Strictly Offline-First: opens ZERO network connections when signed out or backgrounded.
+ * - Immediately tears down the underlying HTTP socket on logout, account switch, or backgrounding
+ *   so a previous user's stream can never leak notifications onto the same device.
  * - Instant real-time Remote Push alerts even before Firebase Admin credentials are configured.
  * - Deduplicates against FCM via `pushId` inside [AccountPushManager] so users never see duplicate notifications.
  */
@@ -69,6 +72,7 @@ class AccountLivePushClient internal constructor(
     private val isForeground = MutableStateFlow(true)
     private val generationCounter = AtomicLong(0L)
     private var streamJob: Job? = null
+    private val activeConnection = AtomicReference<HttpURLConnection?>(null)
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
@@ -88,6 +92,7 @@ class AccountLivePushClient internal constructor(
                 .distinctUntilChanged()
                 .collect { (token, serverUrl, foreground) ->
                     val generation = generationCounter.incrementAndGet()
+                    disconnectActiveStream()
                     streamJob?.cancel()
                     streamJob = null
                     _isConnected.value = false
@@ -100,9 +105,24 @@ class AccountLivePushClient internal constructor(
         }
     }
 
+    private fun disconnectActiveStream() {
+        val conn = activeConnection.getAndSet(null) ?: return
+        scope.launch {
+            runCatching { conn.disconnect() }
+        }
+    }
+
+    private fun isSessionStillActive(token: String): Boolean {
+        val current = sessionFlow.value.token
+        return !current.isNullOrBlank() && current == token
+    }
+
     private suspend fun runReconnectLoop(serverUrl: String, token: String, generation: Long) {
         var backoffMs = initialBackoffMs
-        while (currentCoroutineContext().isActive && generationCounter.get() == generation) {
+        while (currentCoroutineContext().isActive &&
+            generationCounter.get() == generation &&
+            isSessionStillActive(token)
+        ) {
             val outcome = try {
                 connectAndRead(serverUrl, token, generation)
             } catch (cancelled: CancellationException) {
@@ -117,7 +137,12 @@ class AccountLivePushClient internal constructor(
                 ConnectOutcome.STREAM_ENDED -> backoffMs = initialBackoffMs
                 ConnectOutcome.RETRYABLE_ERROR -> Unit
             }
-            if (!currentCoroutineContext().isActive || generationCounter.get() != generation) break
+            if (!currentCoroutineContext().isActive ||
+                generationCounter.get() != generation ||
+                !isSessionStillActive(token)
+            ) {
+                break
+            }
             delay(backoffMs)
             backoffMs = (backoffMs * 2).coerceAtMost(maxBackoffMs)
         }
@@ -128,6 +153,7 @@ class AccountLivePushClient internal constructor(
         token: String,
         generation: Long,
     ): ConnectOutcome {
+        if (!isSessionStillActive(token)) return ConnectOutcome.TERMINAL_STOP
         val base = try {
             AccountSessionStore.requireAllowedServerUrl(serverUrl, allowCleartext)
         } catch (_: IllegalArgumentException) {
@@ -144,10 +170,15 @@ class AccountLivePushClient internal constructor(
             setRequestProperty("Cache-Control", "no-cache")
             setRequestProperty("Authorization", "Bearer $token")
         }
+        val previous = activeConnection.getAndSet(connection)
+        if (previous != null && previous !== connection) {
+            runCatching { previous.disconnect() }
+        }
         val cancelHandle = currentCoroutineContext().job.invokeOnCompletion {
             runCatching { connection.disconnect() }
         }
         try {
+            if (!isSessionStillActive(token)) return ConnectOutcome.TERMINAL_STOP
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_UNAUTHORIZED || code == HttpURLConnection.HTTP_FORBIDDEN) {
                 clearConnectedIfCurrent(generation)
@@ -157,7 +188,10 @@ class AccountLivePushClient internal constructor(
                 clearConnectedIfCurrent(generation)
                 return ConnectOutcome.RETRYABLE_ERROR
             }
-            if (!currentCoroutineContext().isActive || generationCounter.get() != generation) {
+            if (!currentCoroutineContext().isActive ||
+                generationCounter.get() != generation ||
+                !isSessionStillActive(token)
+            ) {
                 return ConnectOutcome.TERMINAL_STOP
             }
             _isConnected.value = true
@@ -165,8 +199,12 @@ class AccountLivePushClient internal constructor(
                 var currentEvent = ""
                 val dataBuffer = StringBuilder()
                 var dropCurrentEvent = false
-                while (currentCoroutineContext().isActive && generationCounter.get() == generation) {
+                while (currentCoroutineContext().isActive &&
+                    generationCounter.get() == generation &&
+                    isSessionStillActive(token)
+                ) {
                     val line = reader.readLine() ?: break
+                    if (!isSessionStillActive(token)) break
                     when {
                         line.startsWith("event:") -> {
                             currentEvent = line.removePrefix("event:").trim()
@@ -188,9 +226,10 @@ class AccountLivePushClient internal constructor(
                                 currentEvent == "push" &&
                                 dataBuffer.isNotEmpty() &&
                                 currentCoroutineContext().isActive &&
-                                generationCounter.get() == generation
+                                generationCounter.get() == generation &&
+                                isSessionStillActive(token)
                             ) {
-                                handlePushJson(dataBuffer.toString())
+                                handlePushJson(dataBuffer.toString(), ownerToken = token)
                             }
                             currentEvent = ""
                             dropCurrentEvent = false
@@ -202,6 +241,7 @@ class AccountLivePushClient internal constructor(
             return ConnectOutcome.STREAM_ENDED
         } finally {
             cancelHandle.dispose()
+            activeConnection.compareAndSet(connection, null)
             clearConnectedIfCurrent(generation)
             runCatching { connection.disconnect() }
         }
@@ -213,7 +253,8 @@ class AccountLivePushClient internal constructor(
         }
     }
 
-    internal fun handlePushJson(rawJson: String) {
+    internal fun handlePushJson(rawJson: String, ownerToken: String? = null) {
+        if (ownerToken != null && !isSessionStillActive(ownerToken)) return
         val obj = runCatching { JSONObject(rawJson) }.getOrNull() ?: return
         val title = obj.optString("title").ifBlank { "Student Wallet" }
         val body = obj.optString("body")

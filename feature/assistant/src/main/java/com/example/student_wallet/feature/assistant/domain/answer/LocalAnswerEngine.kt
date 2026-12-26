@@ -93,15 +93,15 @@ class LocalAnswerEngine : AnswerEngine {
                     val expense = category?.replaceFirstChar { it.lowercaseChar() } ?: "chi"
                     val canRecordToday = intent.period.toDateRange(now, zoneId).contains(now)
                     return AssistantAnswer(
-                        "${label.capitalized()} bạn chưa ghi khoản $expense nào.",
+                        assumption(intent.assumedPeriod, label) + "${label.capitalized()} bạn chưa ghi khoản $expense nào.",
                         if (canRecordToday) listOf(AnswerCard.RecordFirstExpense(category)) else emptyList(),
                         ReplyStatus.NO_DATA,
                     )
                 }
-                return AssistantAnswer("${label.capitalized()} bạn chưa có khoản $verb nào$forCategory.", status = ReplyStatus.NO_DATA)
+                return AssistantAnswer(assumption(intent.assumedPeriod, label) + "${label.capitalized()} bạn chưa có khoản $verb nào$forCategory.", status = ReplyStatus.NO_DATA)
             }
             val total = items.sumOf { it.amount }
-            val text = "${label.capitalized()} bạn đã $verb ${money(total)}$forCategory (${items.size} giao dịch)."
+            val text = assumption(intent.assumedPeriod, label) + "${label.capitalized()} bạn đã $verb ${money(total)}$forCategory (${items.size} giao dịch)."
             val cards = mutableListOf<AnswerCard>(
                 AnswerCard.Summary(total, category ?: "Tổng $verb", label.capitalized(), items.size),
             )
@@ -131,8 +131,6 @@ class LocalAnswerEngine : AnswerEngine {
             )
         }
 
-        private fun assumption(assumed: Boolean, label: String) = if (assumed) "Bạn chưa nêu kỳ nên mình tạm xét $label. " else ""
-
         private fun nothing(text: String) = AssistantAnswer(text, status = ReplyStatus.NO_DATA)
 
         fun topTransactions(intent: AssistantIntent.TopTransactions): AssistantAnswer {
@@ -159,10 +157,10 @@ class LocalAnswerEngine : AnswerEngine {
             val verb = verbOf(intent.type)
             val category = intent.categoryName?.let { displayCategory(it, intent.type) }
             val items = inPeriod(intent.period, intent.type, intent.categoryName)
-            if (items.isEmpty()) return nothing("${label.capitalized()} bạn chưa ghi khoản ${category ?: verb} nào.")
+            if (items.isEmpty()) return nothing(assumption(intent.assumedPeriod, label) + "${label.capitalized()} bạn chưa ghi khoản ${category ?: verb} nào.")
             val total = items.sumOf { it.amount }
             return AssistantAnswer(
-                "${label.capitalized()} có ${items.size} giao dịch ${category ?: verb}, tổng ${money(total)}.",
+                assumption(intent.assumedPeriod, label) + "${label.capitalized()} có ${items.size} giao dịch ${category ?: verb}, tổng ${money(total)}.",
                 listOf(AnswerCard.Summary(total, category ?: "Tổng $verb", label.capitalized(), items.size)),
                 facts = listOf(Fact("count", items.size.toLong(), FactUnit.COUNT), Fact("total", total)),
             )
@@ -324,6 +322,9 @@ class LocalAnswerEngine : AnswerEngine {
     }
 
     companion object {
+        /** Said first when the sentence named no period, so a figure is never taken for another one. */
+        internal fun assumption(assumed: Boolean, label: String) = if (assumed) "Bạn chưa nêu kỳ nên mình tạm xét $label. " else ""
+
         const val DRAFT_TEXT = "Mình đã soạn sẵn giao dịch, bạn kiểm tra rồi bấm Lưu nhé."
 
         private val EXAMPLES = listOf(

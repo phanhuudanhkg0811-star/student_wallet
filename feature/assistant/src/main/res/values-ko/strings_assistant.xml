@@ -65,6 +65,9 @@
     <string name="assistant_source_detail_action">질문 처리 방식 보기</string>
     <string name="assistant_source_on_device_default_detail">이 질문은 기기에서 처리되었으며 Gemini 횟수를 사용하지 않았습니다.</string>
     <string name="assistant_action_understood">확인</string>
+    <string name="assistant_ask_gemini">원하는 답이 아닌가요? Gemini에게 묻기 · %1$d회 남음</string>
+    <string name="assistant_ask_gemini_used_up">오늘 Gemini 질문 횟수를 모두 사용했습니다</string>
+    <string name="assistant_may_be_wrong">어시스턴트가 틀릴 수 있습니다. 중요한 수치는 다시 확인하세요.</string>
     <string name="assistant_thinking_cloud">Gemini가 분석 중…</string>
     <string name="assistant_thinking_local">확인하고 있어요…</string>
 
@@ -125,11 +128,11 @@
 
     <!-- Dialogs & Draft Transaction Sheet -->
     <string name="assistant_consent_title">어시스턴트의 Gemini 사용을 허용할까요?</string>
-    <string name="assistant_consent_message">열린 질문에서는 Gemini가 질문을 읽고 조언을 제안할 수 있습니다. 앱은 금액을 가리며, 이름이나 주소, 사적인 내용이 보이면 문장을 그대로 보내지 않습니다. Google은 이 내용을 제품 개선에 사용할 수 있습니다.\n\n이 기능을 켜지 않아도 기기 내 어시스턴트는 계속 사용할 수 있습니다.</string>
+    <string name="assistant_consent_message">열린 질문에서는 Gemini가 질문을 읽고 조언을 제안할 수 있습니다. 앱은 금액을 가리며, 이름이나 주소, 사적인 내용이 보이면 문장을 그대로 보내지 않습니다. Google은 이 내용을 제품 개선에 사용할 수 있습니다.\n\n답변 아래의 ‘Gemini에게 묻기’를 누르면 질문과 함께 가계부 합계(수입, 지출, 카테고리별 합계, 예산)가 전송됩니다.\n\n이 기능을 켜지 않아도 기기 내 어시스턴트는 계속 사용할 수 있습니다.</string>
     <string name="assistant_consent_confirm">Gemini 사용 허용</string>
     <string name="assistant_consent_decline">기기 내 기능만 사용</string>
     <string name="assistant_consent_more">자세히 알아보기</string>
-    <string name="assistant_consent_details">전송됨: 앱이 확인하고 금액과 기간을 [INCOME] 같은 표시로 바꾼 뒤의 질문 문장. 사적인 내용이 있을 수 있는 문장은 질문 유형 코드와 일반적인 단어 몇 개만 보냅니다. 이어서 질문하면 직전 조언의 주제도 함께 보냅니다.\n\n전송되지 않음: 금액, 잔액, 거래, 메모, 직접 만든 카테고리, 사진, 이전 메시지. 수치는 기기에서 계산됩니다.\n\n확인은 자동이라 놓치는 부분이 있을 수 있으니 민감한 정보는 입력하지 마세요. 무료 등급에서는 Google 검토자가 전송된 내용을 읽을 수 있습니다. 이 기능은 만 18세 이상을 위한 것입니다. 어시스턴트 관리에서 언제든지 끌 수 있습니다.</string>
+    <string name="assistant_consent_details">전송됨: 앱이 확인하고 금액과 기간을 [INCOME] 같은 표시로 바꾼 뒤의 질문 문장. 사적인 내용이 있을 수 있는 문장은 질문 유형 코드와 일반적인 단어 몇 개만 보냅니다. 이어서 질문하면 직전 조언의 주제도 함께 보냅니다.\n\n‘Gemini에게 묻기’를 누르면: 오늘, 어제, 이번 주, 이번 달, 지난달, 질문한 날짜의 수입·지출·카테고리별 합계와 기록 수, 예산 한도도 보냅니다. 금액은 천 동 단위로 반올림하고 직접 만든 카테고리는 own1, own2로 바꿉니다.\n\n절대 전송되지 않음: 개별 거래, 메모, 계좌 잔액, 직접 만든 카테고리 이름, 사진, 이전 메시지. ‘Gemini에게 묻기’를 쓰지 않으면 가계부 금액도 전송되지 않습니다. 표시되는 수치는 항상 기기가 가계부에서 채웁니다.\n\n확인은 자동이라 놓치는 부분이 있을 수 있으니 민감한 정보는 입력하지 마세요. 무료 등급에서는 Google 검토자가 전송된 내용을 읽을 수 있습니다. 이 기능은 만 18세 이상을 위한 것입니다. 어시스턴트 관리에서 언제든지 끌 수 있습니다.</string>
     <string name="assistant_draft_title_confirm">거래 확인</string>
     <string name="assistant_draft_title_edit">거래 수정</string>
     <string name="assistant_type_expense">지출</string>
@@ -218,6 +221,8 @@
     <string name="assistant_place_library">영수증 보관함</string>
     <string name="assistant_place_payment">QR로 받기</string>
     <string name="assistant_place_budget">예산 열기</string>
+    <string name="assistant_place_group">그룹 열기</string>
+    <string name="assistant_place_transactions">거래 열기</string>
     <string name="assistant_show_figures">수치 보기</string>
     <string name="assistant_manage_title">어시스턴트 관리</string>
     <string name="assistant_cloud_ready">어려운 질문도 가능</string>

@@ -34,6 +34,8 @@ data class ChatMessage(
     val parts: List<AnswerPart> = emptyList(),
     /** Confirms that something was written, for the tick that plays once. */
     val saved: Boolean = false,
+    /** What was asked, when no totals went to Gemini for this reply and the user may have Gemini read the question again with the totals of the ledger. */
+    val question: String? = null,
 )
 
 /** Editable copy of a [AnswerCard.DraftTransaction] shown in the confirm sheet. */
@@ -108,6 +110,8 @@ sealed interface AssistantUiIntent {
 
     /** The button to a screen of the app, tapped again after coming back. */
     data class OpenPlace(val destination: AppDestination) : AssistantUiIntent
+    /** Sends the question of this reply to Gemini, together with the totals of the ledger. */
+    data class AskGemini(val messageId: String) : AssistantUiIntent
     data class ReportMessage(val messageId: String) : AssistantUiIntent
     data class ConsentAnswered(val granted: Boolean) : AssistantUiIntent
 

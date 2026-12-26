@@ -12,7 +12,7 @@ import org.junit.Test
 
 class BankInboxSerializationTest {
     private val sample = listOf(
-        BankInboxItem(BankDraft(50_000L, BankDirection.EXPENSE, "Ăn trưa", "fp-1"), "demo.bank", 1_000L),
+        BankInboxItem(BankDraft(50_000L, BankDirection.EXPENSE, "Ăn trưa", "fp-1", setOf("DEMO123", "DEMO456")), "demo.bank", 1_000L),
         BankInboxItem(BankDraft(120_000L, BankDirection.INCOME, "SW1234ABCD", "fp-2"), "demo.bank", 2_000L),
     )
 
@@ -68,6 +68,7 @@ class BankInboxSerializationTest {
 
         val decoded = BankInboxCodec.decodePending(mixed)
         assertEquals(listOf("fp-1", "fp-2"), decoded.map { it.draft.fingerprint })
+        assertTrue(decoded.all { it.draft.mentions.isEmpty() })
     }
 
     @Test fun reviewedCodecRoundTripsAndAppendsFifoWithDeduplication() {

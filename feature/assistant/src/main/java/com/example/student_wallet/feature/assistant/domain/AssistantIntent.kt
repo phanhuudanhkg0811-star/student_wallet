@@ -22,6 +22,7 @@ sealed interface AssistantIntent {
         val period: Period,
         val type: TransactionType = TransactionType.EXPENSE,
         val categoryName: String? = null,
+        val assumedPeriod: Boolean = false,
     ) : AssistantIntent
 
     /** "tháng này tiêu nhiều nhất vào gì". */
@@ -48,6 +49,7 @@ sealed interface AssistantIntent {
         val period: Period,
         val type: TransactionType = TransactionType.EXPENSE,
         val categoryName: String? = null,
+        val assumedPeriod: Boolean = false,
     ) : AssistantIntent
 
     /** "nhóm nào tăng nhiều nhất so với cùng kỳ". [current] is compared with the period before it. */
@@ -98,6 +100,8 @@ sealed interface Period {
     data object ThisMonth : Period
     data object LastMonth : Period
     data class LastNDays(val days: Int) : Period
+    /** Whole days counted back from today, both ends included: [from] 6 and [to] 5 is a weekend. [name] is how a reply calls it. */
+    data class Days(val from: Int, val to: Int, val name: String) : Period
 }
 
 /** Half-open epoch-millis interval `[startInclusive, endExclusive)`. */

@@ -48,7 +48,10 @@ object VietnamBanks {
         VietnamBank("971011", "VNPT Money"),
     )
 
-    private val byBin: Map<String, VietnamBank> = all.associateBy { it.bin }
+    /** Wallets that receive bank transfers under their own code. They are named, but not offered as a bank of the user. */
+    private val wallets = listOf(VietnamBank("971025", "MoMo"), VietnamBank("971101", "ZaloPay"))
+
+    private val byBin: Map<String, VietnamBank> = (all + wallets).associateBy { it.bin }
 
     fun findByBin(bin: String): VietnamBank? = byBin[bin]
 }

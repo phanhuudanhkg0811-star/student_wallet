@@ -362,6 +362,7 @@ class QrScanViewModelTest {
         advanceUntilIdle()
         assertEquals(QrScanEffect.OpenPayment("p1"), viewModel.effects.first())
         assertEquals(1, drafts.created.size)
+        assertEquals(listOf<String?>(validCode), drafts.originals)
         assertNotNull(viewModel.uiState.value.payment)
 
         drafts.started.value = setOf("p1")
@@ -369,6 +370,30 @@ class QrScanViewModelTest {
         assertNull(viewModel.uiState.value.payment)
         assertEquals(3, viewModel.uiState.value.waitingPayments)
         assertTrue(repository.saved.isEmpty())
+    }
+
+    @Test
+    fun `the category comes from the last expense with the same note or the shop name`() = runTest {
+        fun code(content: String) = VietQrBuilder.build(VietQrRequest("970436", "0011001234567", 20_000, content))
+        val vm = createViewModel()
+        vm.scan(code("Tra sua"))
+        advanceUntilIdle()
+        assertEquals(food.id, vm.uiState.value.draft.categoryId)
+        assertFalse(vm.uiState.value.hasEdits)
+
+        vm.onIntent(QrScanIntent.ScanAnother)
+        vm.scan(code("Khong ro"))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.draft.categoryId)
+
+        repository.history += Transaction(
+            amount = 9_000, type = TransactionType.EXPENSE, categoryId = food.id, categoryName = food.name, categoryEmoji = food.emoji,
+            note = "khong ro ", paymentMethod = PaymentMethod.CASH, timestampEpochMillis = 1,
+        )
+        vm.onIntent(QrScanIntent.ScanAnother)
+        vm.scan(code("Khong ro"))
+        advanceUntilIdle()
+        assertEquals(food.id, vm.uiState.value.draft.categoryId)
     }
 
     @Test
@@ -396,7 +421,8 @@ private class QrFakeTransactionRepository(
     var gate: CompletableDeferred<Unit>? = null
     var failure: Exception? = null
 
-    override fun observeTransactions(): Flow<List<Transaction>> = flowOf(emptyList())
+    val history = mutableListOf<Transaction>()
+    override fun observeTransactions(): Flow<List<Transaction>> = flowOf(history.toList())
 
     override fun observeCategories(): Flow<List<Category>> = flowOf(categories)
 
@@ -422,8 +448,11 @@ private class FakePaymentDrafts : PaymentDrafts {
     override val started = MutableStateFlow(emptySet<String>())
     override val waiting = MutableStateFlow(3)
     val created = mutableListOf<Transaction>()
-    override suspend fun create(payment: PaymentQr, expense: Transaction): String {
+    override val byImage = true
+    val originals = mutableListOf<String?>()
+    override suspend fun create(payment: PaymentQr, expense: Transaction, original: String?): String {
         created += expense
+        originals += original
         return "p${created.size}"
     }
 }

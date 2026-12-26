@@ -35,6 +35,7 @@ fun Period.toDateRange(nowEpochMillis: Long, zoneId: ZoneId): DateRange {
             val n = days.coerceAtLeast(1).toLong()
             today.minusDays(n - 1) to today.plusDays(1)
         }
+        is Period.Days -> today.minusDays(from.toLong()) to today.minusDays(to.toLong()).plusDays(1)
     }
     return DateRange(start.startOfDayMillis(zoneId), endExclusive.startOfDayMillis(zoneId))
 }
@@ -70,6 +71,7 @@ fun Period.label(): String = when (this) {
     Period.ThisMonth -> "tháng này"
     Period.LastMonth -> "tháng trước"
     is Period.LastNDays -> "${days.coerceAtLeast(1)} ngày qua"
+    is Period.Days -> name
 }
 
 private fun LocalDate.startOfDayMillis(zoneId: ZoneId): Long =

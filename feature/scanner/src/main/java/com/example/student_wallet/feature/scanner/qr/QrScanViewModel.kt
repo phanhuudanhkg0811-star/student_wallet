@@ -3,12 +3,14 @@ package com.example.student_wallet.feature.scanner.qr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.payment.PaymentQrParser
 import com.example.student_wallet.core.domain.payment.PaymentQrResult
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.qr.pay.PaymentDrafts
+import com.example.student_wallet.feature.scanner.receipt.StoreCategoryMatcher
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,7 +31,7 @@ class QrScanViewModel(
     private val payments: PaymentDrafts = PaymentDrafts.Disabled,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(QrScanUiState())
+    private val _uiState = MutableStateFlow(QrScanUiState(byImage = payments.byImage))
     val uiState: StateFlow<QrScanUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<QrScanEffect>(Channel.BUFFERED)
@@ -40,6 +43,9 @@ class QrScanViewModel(
 
     /** Review page opened from the current form. */
     private var paymentId: String? = null
+
+    /** Text of the codes on screen, so an unusual one can be handed over unchanged. */
+    private var originals: Map<PaymentQr, String> = emptyMap()
 
     init {
         viewModelScope.launch {
@@ -125,13 +131,15 @@ class QrScanViewModel(
     }
 
     private fun acceptPayments(rawValues: List<String>): Boolean {
-        val payments = rawValues.distinct().mapNotNull {
-            (PaymentQrParser.parse(it) as? PaymentQrResult.Success)?.payment
-        }.distinct()
+        val read = rawValues.distinct().mapNotNull { text ->
+            (PaymentQrParser.parse(text) as? PaymentQrResult.Success)?.let { it.payment to text }
+        }.toMap()
+        val payments = read.keys.toList()
+        if (payments.isNotEmpty()) originals = read
         when (payments.size) {
             0 -> return false
             1 -> showPayment(payments.single())
-            else -> _uiState.update { QrScanUiState(categories = it.categories, choices = payments) }
+            else -> _uiState.update { QrScanUiState(categories = it.categories, choices = payments, waitingPayments = it.waitingPayments, byImage = it.byImage) }
         }
         return true
     }
@@ -151,19 +159,41 @@ class QrScanViewModel(
         _uiState.update {
             QrScanUiState(
                 choices = it.choices,
-                waitingPayments = it.waitingPayments,
+                waitingPayments = it.waitingPayments, byImage = it.byImage,
                 payment = payment,
                 draft = PaymentQrDraftMapper.toDraft(payment, clock()),
                 categories = it.categories,
                 amountNotice = PaymentQrDraftMapper.amountNotice(payment),
             )
         }
+        viewModelScope.launch { suggestCategory(payment) }
+    }
+
+    /** Uses the category of the last expense with the same note, or the name of the shop. The user can change it. */
+    private suspend fun suggestCategory(payment: PaymentQr) {
+        val note = _uiState.value.draft.note.trim()
+        val before = try {
+            transactionRepository.observeTransactions().first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }.filter { !it.isDeleted && it.type == TransactionType.EXPENSE && note.isNotEmpty() && it.note.trim().equals(note, ignoreCase = true) }
+            .maxByOrNull { it.timestampEpochMillis }
+        val name = StoreCategoryMatcher.matchFirst(listOfNotNull(payment.recipientName, payment.content))
+        _uiState.update { state ->
+            val expenses = state.categories.filter { it.type == TransactionType.EXPENSE }
+            val found = expenses.find { it.id == before?.categoryId } ?: expenses.find { it.name == name }
+            val untouched = state.payment == payment && state.draft.categoryId == null && state.draft.type == TransactionType.EXPENSE
+            if (found == null || !untouched || state.isSaving || state.isSaved) state
+            else state.copy(draft = state.draft.copy(categoryId = found.id))
+        }
     }
 
     private fun returnToChoices() {
         _uiState.update {
             if (it.payment == null || it.choices.isEmpty() || it.isSaving || it.isSaved) it
-            else QrScanUiState(choices = it.choices, categories = it.categories, waitingPayments = it.waitingPayments)
+            else QrScanUiState(choices = it.choices, categories = it.categories, waitingPayments = it.waitingPayments, byImage = it.byImage)
         }
     }
 
@@ -202,7 +232,7 @@ class QrScanViewModel(
         }
         viewModelScope.launch {
             try {
-                val id = payments.create(payment, transaction)
+                val id = payments.create(payment, transaction, originals[payment])
                 paymentId = id
                 _uiState.update { it.copy(isSaving = false) }
                 _effects.send(QrScanEffect.OpenPayment(id))
@@ -235,7 +265,7 @@ class QrScanViewModel(
         imageDecodeJob = null
         lastRejectedCode = null
         paymentId = null
-        _uiState.update { QrScanUiState(categories = it.categories, waitingPayments = it.waitingPayments) }
+        _uiState.update { QrScanUiState(categories = it.categories, waitingPayments = it.waitingPayments, byImage = it.byImage) }
     }
 
     companion object {

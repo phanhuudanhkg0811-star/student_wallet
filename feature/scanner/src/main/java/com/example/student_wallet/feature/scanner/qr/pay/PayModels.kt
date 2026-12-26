@@ -6,10 +6,11 @@ import kotlinx.coroutines.flow.Flow
 /** What the app knows for certain. Evidence from a bank is read again each time, never stored as fact. */
 internal enum class PayStatus { DRAFT, WAITING, RECORDED, NOT_PAID, DUPLICATE }
 
-internal enum class LaunchKind { PREFILLED, APP_ONLY, MANUAL }
+/** With [QR_IMAGE] the bank app scans a picture the wallet saved, because it cannot be filled in. */
+internal enum class LaunchKind { PREFILLED, QR_IMAGE, APP_ONLY, MANUAL }
 
 /** Who confirmed the recorded expense. None of them proves that the receiver got the money. */
-internal enum class RecordSource { SEPAY_AUTO, SEPAY, NOTICE, MANUAL }
+internal enum class RecordSource { SEPAY_AUTO, SEPAY, NOTICE, MANUAL, NOTICE_AUTO }
 
 internal data class PaySession(
     val id: String,
@@ -35,6 +36,10 @@ internal data class PaySession(
     val transactionId: Long? = null,
     val recordedBy: RecordSource? = null,
     val closedAt: Long? = null,
+    /** Text of the scanned code. */
+    val original: String? = null,
+    /** The code has no bank account that can be filled in, so it is only handed over as an image. */
+    val imageOnly: Boolean = false,
 ) {
     val transferContent: String get() = content ?: code.orEmpty()
     val open: Boolean get() = status == PayStatus.WAITING
@@ -93,14 +98,33 @@ internal interface ExpenseEvidence {
     suspend fun finish(signals: List<DebitSignal>) = Unit
 }
 
-/** [banks] are the ones whose debits can be tied to the app's code. */
-internal data class EvidenceState(val available: Boolean = false, val banks: Set<String> = emptySet())
+/** [notices] covers every bank. [banks] are the ones whose debits can be tied to the app's code. */
+internal data class EvidenceState(
+    val notices: Boolean = false,
+    val banks: Set<String> = emptySet(),
+    /** The user lets an exact notification record the expense. */
+    val noticesRecord: Boolean = false,
+) {
+    fun covers(bankId: String?): Boolean = notices || bankId in banks
+}
 
 /** [offline] means one source did not answer. Signals from the others are still valid. */
 internal data class Evidence(val signals: List<DebitSignal> = emptyList(), val offline: Boolean = false)
 
 /** Opens a bank app. The result says how it was opened and nothing about the payment. */
 internal interface BankLauncher {
+    /** Banks the user can pay from. */
+    val banks: List<PayBank> get() = PayBanks.all
+
+    /** Ids of the ones on this phone. */
+    fun installed(): Set<String> = emptySet()
+
+    /** Whether a scanned code can be handed to another app as an image. */
+    val savesImages: Boolean get() = false
+
     fun kind(session: PaySession, bank: PayBank): LaunchKind
-    fun open(session: PaySession, bank: PayBank): LaunchKind
+    suspend fun open(session: PaySession, bank: PayBank): LaunchKind
+
+    /** Opens the app without filling anything in, with an image to scan when possible. */
+    suspend fun openByImage(session: PaySession, bank: PayBank): LaunchKind = open(session, bank)
 }
