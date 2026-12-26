@@ -2189,3 +2189,55 @@ test("Idempotency-Key / clientMutationId replays return 200 without duplicating 
     await ctx.close();
   }
 });
+
+test("security headers, CORS allowlist, and /demo gating + XSS hardening", async () => {
+  const disabledCtx = await startTestServer({
+    configOverrides: {
+      enableDemoPage: false,
+      corsAllowedOrigins: ["https://allowed.example"],
+    },
+  });
+  try {
+    const healthRes = await fetch(`${disabledCtx.baseUrl}/health`);
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(healthRes.headers.get("x-frame-options"), "DENY");
+    assert.equal(healthRes.headers.get("referrer-policy"), "no-referrer");
+    assert.match(healthRes.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+
+    const evilCors = await fetch(`${disabledCtx.baseUrl}/health`, {
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(evilCors.headers.get("access-control-allow-origin"), null);
+
+    const allowedCors = await fetch(`${disabledCtx.baseUrl}/health`, {
+      headers: { Origin: "https://allowed.example" },
+    });
+    assert.equal(allowedCors.headers.get("access-control-allow-origin"), "https://allowed.example");
+
+    const rootRes = await fetch(`${disabledCtx.baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(rootRes.headers.get("x-content-type-options"), "nosniff");
+    assert.match(rootRes.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    const rootHtml = await rootRes.text();
+    assert.doesNotMatch(rootHtml, /href="\/demo"/);
+
+    const demoOffRes = await fetch(`${disabledCtx.baseUrl}/demo`);
+    assert.equal(demoOffRes.status, 404);
+  } finally {
+    await disabledCtx.close();
+  }
+
+  const enabledCtx = await startTestServer({
+    configOverrides: { enableDemoPage: true },
+  });
+  try {
+    const demoOnRes = await fetch(`${enabledCtx.baseUrl}/demo`);
+    assert.equal(demoOnRes.status, 200);
+    const html = await demoOnRes.text();
+    assert.doesNotMatch(html, /localStorage/);
+    assert.doesNotMatch(html, /innerHTML/);
+  } finally {
+    await enabledCtx.close();
+  }
+});

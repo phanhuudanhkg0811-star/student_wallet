@@ -98,7 +98,7 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
   </div>
 
   <script>
-    let token = localStorage.getItem("sw_demo_token") || "";
+    let token = sessionStorage.getItem("sw_demo_token") || "";
     let currentUser = null;
     let currentDetail = null;
 
@@ -134,7 +134,7 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
         }
         token = data.token;
         currentUser = data.user;
-        localStorage.setItem("sw_demo_token", token);
+        sessionStorage.setItem("sw_demo_token", token);
         document.getElementById("authStatus").textContent = "Đang đăng nhập: " + currentUser.displayName + " (ID #" + currentUser.id + ")";
         document.getElementById("workspace").classList.remove("hidden");
         log("Đăng nhập Người B thành công", { userId: currentUser.id, displayName: currentUser.displayName });
@@ -148,7 +148,7 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
       try {
         const data = await api("/api/groups");
         const sel = document.getElementById("groupSelect");
-        sel.innerHTML = "";
+        sel.replaceChildren();
         for (const g of data.groups || []) {
           const opt = document.createElement("option");
           opt.value = g.id;
@@ -193,12 +193,24 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
       currentDetail = detail;
       document.getElementById("groupPanel").classList.remove("hidden");
       const mBox = document.getElementById("membersBox");
-      mBox.innerHTML = "<b>Thành viên trong nhóm:</b>";
+      mBox.replaceChildren();
+      const mHeader = document.createElement("b");
+      mHeader.textContent = "Thành viên trong nhóm:";
+      mBox.appendChild(mHeader);
       for (const m of detail.members || []) {
         const div = document.createElement("div");
         div.className = "member-item";
-        div.innerHTML = "<div><b>" + m.displayName + "</b> " + (m.isCurrentUser ? "(Bạn — PC)" : m.isGuest ? "(Offline)" : "(Online — Điện thoại)") +
-          "<div class='muted'>Số dư ròng: " + Number(m.netBalance).toLocaleString("vi-VN") + " đ</div></div>";
+        const info = document.createElement("div");
+        const nameEl = document.createElement("b");
+        nameEl.textContent = String(m.displayName || "");
+        info.appendChild(nameEl);
+        const roleText = m.isCurrentUser ? " (Bạn — PC)" : m.isGuest ? " (Offline)" : " (Online — Điện thoại)";
+        info.appendChild(document.createTextNode(roleText));
+        const balEl = document.createElement("div");
+        balEl.className = "muted";
+        balEl.textContent = "Số dư ròng: " + Number(m.netBalance).toLocaleString("vi-VN") + " đ";
+        info.appendChild(balEl);
+        div.appendChild(info);
         if (!m.isCurrentUser && !m.isGuest) {
           const btnWrap = document.createElement("div");
           btnWrap.className = "row";
@@ -218,14 +230,32 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
       }
 
       const tBox = document.getElementById("transfersBox");
-      tBox.innerHTML = "<b>Đề xuất tất toán Min-Cash Flow:</b>";
+      tBox.replaceChildren();
+      const tHeader = document.createElement("b");
+      tHeader.textContent = "Đề xuất tất toán Min-Cash Flow:";
+      tBox.appendChild(tHeader);
       if (!detail.suggestedTransfers || detail.suggestedTransfers.length === 0) {
-        tBox.innerHTML += "<div class='muted'>Nhóm đang cân bằng (0 đ nợ).</div>";
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "Nhóm đang cân bằng (0 đ nợ).";
+        tBox.appendChild(empty);
       } else {
         for (const t of detail.suggestedTransfers) {
           const div = document.createElement("div");
           div.className = "transfer-item";
-          div.innerHTML = "<div><b>" + t.fromDisplayName + "</b> → <b>" + t.toDisplayName + "</b>: <b>" + Number(t.amount).toLocaleString("vi-VN") + " đ</b></div>";
+          const row = document.createElement("div");
+          const fromEl = document.createElement("b");
+          fromEl.textContent = String(t.fromDisplayName || "");
+          const toEl = document.createElement("b");
+          toEl.textContent = String(t.toDisplayName || "");
+          const amtEl = document.createElement("b");
+          amtEl.textContent = Number(t.amount).toLocaleString("vi-VN") + " đ";
+          row.appendChild(fromEl);
+          row.appendChild(document.createTextNode(" → "));
+          row.appendChild(toEl);
+          row.appendChild(document.createTextNode(": "));
+          row.appendChild(amtEl);
+          div.appendChild(row);
           if (t.isCurrentUserCreditor && !t.fromIsGuest) {
             const b = document.createElement("button");
             b.className = "warn";
@@ -289,7 +319,7 @@ export function renderDemoPageHtml(opts: { fcmConfigured: boolean; googleOidcCon
         document.getElementById("authStatus").textContent = "Đang đăng nhập: " + currentUser.displayName + " (ID #" + currentUser.id + ")";
         document.getElementById("workspace").classList.remove("hidden");
         loadGroups();
-      }).catch(() => { token = ""; localStorage.removeItem("sw_demo_token"); });
+      }).catch(() => { token = ""; sessionStorage.removeItem("sw_demo_token"); });
     }
   </script>
 </body>
