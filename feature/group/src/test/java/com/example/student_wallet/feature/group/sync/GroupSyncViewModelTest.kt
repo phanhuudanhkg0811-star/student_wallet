@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -237,6 +238,89 @@ class GroupSyncViewModelTest {
         assertNull(viewModel.uiState.value.activeProof)
         assertNull(viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun signOut_cancelsInFlightMutationAndPreventsStaleStateWrite() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val mutationDeferred = CompletableDeferred<SettlementSubmitResponse>()
+        gateway.submitSettlementHandler = { mutationDeferred.await() }
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        gateway.signOut()
+        runCurrent()
+
+        mutationDeferred.complete(
+            SettlementSubmitResponse(
+                settlementId = 99L,
+                verificationHash = "stale",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun concurrentMutation_emitsBusyFeedbackInsteadOfSilentDrop() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<SettlementSubmitResponse>()
+        gateway.submitSettlementHandler = { gate.await() }
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 60_000L,
+            transferMemo = "TRA TIEN 2",
+            transactionRef = "REF2",
+            note = "",
+            proofImageBase64 = "",
+        )
+        val effect = viewModel.effects.first()
+        assertTrue(effect is GroupSyncEffect.ShowMessage)
+        assertEquals(1, gateway.submitSettlementCallCount)
+
+        gate.complete(
+            SettlementSubmitResponse(
+                settlementId = 99L,
+                verificationHash = "ok",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
     }
 
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(

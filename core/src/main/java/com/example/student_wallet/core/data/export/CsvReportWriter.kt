@@ -69,9 +69,12 @@ object CsvReportWriter {
     internal fun sanitizeFormulaCell(raw: String): String {
         if (raw.isEmpty()) return raw
         val first = raw[0]
-        val dangerous = first == '=' || first == '@' || first == '\t' || first == '\r' ||
-            ((first == '+' || first == '-') && !SAFE_SIGNED_NUMBER.matches(raw.trim()))
-        return if (dangerous) "'$raw" else raw
+        val trimmed = raw.trim()
+        val firstNonWs = raw.trimStart().firstOrNull()
+        val leadingControl = first == '\t' || first == '\r' || first == '\n'
+        val formulaTrigger = firstNonWs == '=' || firstNonWs == '@' ||
+            ((firstNonWs == '+' || firstNonWs == '-') && !SAFE_SIGNED_NUMBER.matches(trimmed))
+        return if (leadingControl || formulaTrigger) "'$raw" else raw
     }
 
     internal fun escapeCell(raw: String): String {

@@ -355,6 +355,7 @@ class GroupSyncViewModel internal constructor(
     private var refreshGroupsJob: Job? = null
     private var openDetailJob: Job? = null
     private var loadProofJob: Job? = null
+    private var activeMutationJob: Job? = null
 
     val uiState: StateFlow<GroupSyncUiState> = combine(
         gateway.session,
@@ -431,6 +432,7 @@ class GroupSyncViewModel internal constructor(
         runMutation {
             val detail = gateway.createGroup(session.serverUrl, token, name, "GENERAL", description)
             val groups = gateway.listGroups(session.serverUrl, token)
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã tạo nhóm liên kết · Mã mời ${detail.group.inviteCode}"))
         }
@@ -442,6 +444,7 @@ class GroupSyncViewModel internal constructor(
         runMutation {
             val detail = gateway.joinGroup(session.serverUrl, token, inviteCodeOrQr)
             val groups = gateway.listGroups(session.serverUrl, token)
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã liên kết vào nhóm \"${detail.group.name}\"."))
         }
@@ -487,6 +490,7 @@ class GroupSyncViewModel internal constructor(
                 displayName = displayName,
                 contactEmail = contactEmail,
             )
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã thêm thành viên Offline \"${displayName.trim()}\" vào nhóm."))
         }
@@ -513,6 +517,7 @@ class GroupSyncViewModel internal constructor(
                 participantUserIds = participantUserIds,
                 note = note,
             )
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã đồng bộ khoản chi & gửi thông báo tới nhóm."))
         }
@@ -549,6 +554,7 @@ class GroupSyncViewModel internal constructor(
                 proofImageBase64 = proofImageBase64,
                 notifyEmail = notifyEmail,
             )
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = res.detail) }
             val trimmedEmail = notifyEmail.trim()
             if (trimmedEmail.isNotBlank() && res.emailNotice?.status == "SENT") {
@@ -598,6 +604,7 @@ class GroupSyncViewModel internal constructor(
                 amount = amount,
             )
             val detail = gateway.getGroupDetail(session.serverUrl, token, groupId)
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
             val msg = if (res.status == "SENT") {
                 "Đã gửi thông báo nhắc $toDisplayName thanh toán."
@@ -631,6 +638,7 @@ class GroupSyncViewModel internal constructor(
                 note = note,
                 proofImageBase64 = proofImageBase64,
             )
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = res.detail) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã gửi biên lai kiểm chứng (Mã #${res.verificationHash})."))
         }
@@ -641,6 +649,7 @@ class GroupSyncViewModel internal constructor(
         val token = session.token ?: return
         runMutation {
             val detail = gateway.confirmSettlement(session.serverUrl, token, groupId, settlementId)
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã xác nhận nhận tiền & gửi thông báo hoàn tất."))
         }
@@ -651,6 +660,7 @@ class GroupSyncViewModel internal constructor(
         val token = session.token ?: return
         runMutation {
             val detail = gateway.rejectSettlement(session.serverUrl, token, groupId, settlementId, reason)
+            if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
             _effects.send(GroupSyncEffect.ShowMessage("Đã từ chối lệnh tất toán & gửi thông báo."))
         }
@@ -789,6 +799,8 @@ class GroupSyncViewModel internal constructor(
         openDetailJob = null
         loadProofJob?.cancel()
         loadProofJob = null
+        activeMutationJob?.cancel()
+        activeMutationJob = null
     }
 
     private fun beginRequest() {
@@ -830,10 +842,18 @@ class GroupSyncViewModel internal constructor(
     }
 
     private fun runMutation(block: suspend () -> Unit) {
-        if (!mutationMutex.tryLock()) return
+        if (!mutationMutex.tryLock()) {
+            _effects.trySend(GroupSyncEffect.ShowMessage("Đang xử lý yêu cầu trước đó, vui lòng chờ trong giây lát."))
+            return
+        }
+        val expectedToken = gateway.session.value.token
         val released = AtomicBoolean(false)
+        var launchedJob: Job? = null
         fun release() {
             if (released.compareAndSet(false, true)) {
+                if (activeMutationJob === launchedJob) {
+                    activeMutationJob = null
+                }
                 endRequest()
                 mutationMutex.unlock()
             }
@@ -846,13 +866,17 @@ class GroupSyncViewModel internal constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    localState.update {
-                        it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                    if (gateway.session.value.token == expectedToken) {
+                        localState.update {
+                            it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                        }
                     }
                 } finally {
                     release()
                 }
             }
+            launchedJob = job
+            activeMutationJob = job
             job.invokeOnCompletion { release() }
         } catch (t: Throwable) {
             release()
