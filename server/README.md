@@ -17,9 +17,15 @@ Server đồng bộ nhóm liên kết (tùy chọn, **không phá vỡ chế đ�
 
 ## 2. Chạy nhanh trên máy local
 
+Tạo file `.env` từ mẫu và sinh `JWT_SECRET` (bắt buộc tối thiểu 32 ký tự — server sẽ từ chối khởi động nếu thiếu):
+
 ```bash
 cd server
 npm install
+cp .env.example .env
+# PowerShell: Copy-Item .env.example .env
+node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
+# Dán giá trị JWT_SECRET vừa tạo vào server/.env rồi chạy:
 npm run dev
 ```
 
@@ -30,11 +36,7 @@ Mặc định server lắng nghe trên `0.0.0.0:3000` và tự in ra:
 
 ## 3. Cấu hình Google OpenID Connect & FCM Remote Push (Tùy chọn để chạy thật)
 
-Copy file mẫu `.env.example` thành `.env`:
-
-```bash
-cp .env.example .env
-```
+Ngoài `JWT_SECRET` bắt buộc ở bước 2, các tích hợp Google OIDC, Firebase Admin FCM và Gmail SMTP trong `server/.env` đều tùy chọn:
 
 ### A. Bật đăng nhập **Google OpenID Connect**
 1. Vào **Firebase Console** (hoặc **Google Cloud Console**) → tạo hoặc dùng chung project Firebase với ứng dụng (`applicationId`: `vn.studentwallet.app`).

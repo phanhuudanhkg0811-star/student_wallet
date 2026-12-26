@@ -10,4 +10,11 @@ Chứa giao diện & logic xử lý cho cụm **CameraX, OCR, Quét/Tạo VietQR
 
 **Feature 14 (Trợ lý tài chính AI)** thuộc module [`:feature:assistant`](../assistant/README.md).
 
-Gợi ý chia file bên trong package: `ScannerContract.kt`, `ScannerViewModel.kt`, `ScannerScreen.kt`.
+## Cấu trúc gói (`com.example.student_wallet.feature.scanner`)
+
+- `capture/`: CameraX chụp biên lai tự động & kiểm tra độ nét (Laplacian variance).
+- `receipt/`: OCR hóa đơn trên máy & trợ lý đối chiếu/lưu giao dịch.
+- `qr/`: Quét mã EMVCo/VietQR/MoMo và luồng thanh toán QR (`pay/`).
+- `library/`: Thư viện ảnh hóa đơn cục bộ (zoom, xoay 90°, xóa).
+- `debt/`: Tạo yêu cầu thu tiền VietQR (F22), theo dõi xác nhận & đối chiếu.
+- `common/`, `di/`: Thành phần dùng chung và `scannerModule` (Koin).

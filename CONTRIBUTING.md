@@ -63,7 +63,7 @@ Every commit message **must** follow the [Conventional Commits](https://www.conv
 ### Recommended Scopes
 
 Use the module or area you modified:
-- `app`, `core`, `transaction`, `scanner`, `budget`, `group`, `security`, `docs`, `ci`, `deps`
+- `app`, `core`, `transaction`, `scanner`, `assistant`, `budget`, `group`, `security`, `server`, `f22`, `docs`, `ci`, `deps`
 
 ### Examples
 
@@ -99,9 +99,9 @@ wip
 Before opening a Pull Request on GitHub:
 
 1. Rebase or merge the latest `dev` into your `feat/...` branch and resolve any conflicts locally.
-2. Run tests and build verification locally:
+2. Run tests, lint, and build verification locally (matching `.github/workflows/ci.yml`):
    ```bash
-   ./gradlew testDebugUnitTest assembleDebug
+   ./gradlew testDebugUnitTest lintDebug assembleDebug :app:assembleRelease
    ```
 3. Open a Pull Request targeting **`dev`** and wait for the **Android CI** check (`Unit Test & Build Debug APK`) to turn **green**.
 4. Request review from at least **1 teammate** before merging.
