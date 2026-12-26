@@ -28,6 +28,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -132,6 +135,7 @@ internal fun PayWaitingPage(
         },
     ) {
         PayAmountCard(session)
+        if (asking) PayingWith(state, session, bank) { onIntent(PayIntent.Ask(PayQuestion.Switch(it))) }
         when (session.status) {
             PayStatus.DUPLICATE -> PayNote(stringResource(R.string.scanner_pay_duplicate_text))
             PayStatus.NOT_PAID -> PayNote(
@@ -158,6 +162,35 @@ internal fun PayWaitingPage(
                 checked = state.autoRecord,
             ) { onIntent(PayIntent.AutoRecord(it)) }
         }
+    }
+}
+
+/** Which app is used now, and the way to another one or to cash without starting over. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PayingWith(state: PayUiState, session: PaySession, bank: String, onSwitch: (bankId: String?) -> Unit) {
+    var choosing by rememberSaveable(session.bankId) { mutableStateOf(false) }
+    ScannerCard {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.scanner_pay_using), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(bank, style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton({ choosing = true }, enabled = !state.busy) { Text(stringResource(R.string.scanner_pay_change)) }
+        }
+    }
+    if (!choosing) return
+    ModalBottomSheet(
+        onDismissRequest = { choosing = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        BankChoices(
+            state.copy(kinds = state.kinds - session.bankId.orEmpty()),
+            title = stringResource(R.string.scanner_pay_change),
+            onCash = { choosing = false; onSwitch(null) },
+        ) { choosing = false; onSwitch(it) }
     }
 }
 

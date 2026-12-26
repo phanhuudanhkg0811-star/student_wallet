@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,32 @@ class PayViewModelTest {
         vm.onIntent(PayIntent.Accept)
         advanceUntilIdle()
         assertEquals(PayStatus.NOT_PAID, vm.uiState.value.session?.status)
+    }
+
+    @Test
+    fun `changing how to pay asks about the first app`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch("vcb")))
+        vm.onIntent(PayIntent.Dismiss)
+        advanceUntilIdle()
+        assertEquals("mb", vm.uiState.value.session?.bankId)
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch("vcb")))
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertEquals("vcb", vm.uiState.value.session?.bankId)
+        assertEquals("vcb", vm.uiState.value.bank?.id)
+        assertTrue(transactions.rows.value.isEmpty())
+
+        // An equal expense is asked about, and the answer still means cash.
+        transactions.addTransaction(expense())
+        vm.onIntent(PayIntent.Ask(PayQuestion.Switch(null)))
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.question is PayQuestion.Similar)
+        vm.onIntent(PayIntent.Accept)
+        advanceUntilIdle()
+        assertEquals(PaymentMethod.CASH, transactions.rows.value.last().paymentMethod)
     }
 
     @Test

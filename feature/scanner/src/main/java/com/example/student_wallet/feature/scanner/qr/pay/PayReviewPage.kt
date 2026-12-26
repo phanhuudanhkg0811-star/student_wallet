@@ -145,18 +145,34 @@ private fun BankSheet(state: PayUiState, onDismiss: () -> Unit, onChoose: (Strin
 
 /** The bank used last comes first. */
 @Composable
-internal fun BankChoices(state: PayUiState, onChoose: (String) -> Unit) {
+internal fun BankChoices(
+    state: PayUiState,
+    title: String = stringResource(R.string.scanner_pay_choose_bank),
+    onCash: (() -> Unit)? = null,
+    onChoose: (String) -> Unit,
+) {
     // The order stays while the list is open, so a tap never moves the rows.
     val banks = remember {
         state.kinds.keys.mapNotNull(PayBanks::find).sortedByDescending { it.id == state.bank?.id }
     }
     Column {
         Text(
-            stringResource(R.string.scanner_pay_choose_bank),
+            title,
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
         )
         Column(Modifier.weight(1f, fill = false).sheetScroll().padding(horizontal = 16.dp)) {
+            if (onCash != null) {
+                Column(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onCash).heightIn(min = 60.dp).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.scanner_payment_cash), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.scanner_pay_cash_text), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
             val here = banks.filter { it.id in state.installed }
             if (here.isNotEmpty()) {
                 Text(

@@ -202,6 +202,32 @@ internal class BankPayments(
         if (launch != session.launch) store.update { data -> data.change(id) { it.copy(launch = launch) } }
     }
 
+    /**
+     * Pays the same thing from another app. The session and its code stay, so it is still recorded only once. Returns false
+     * when a debit is already known, because then the money has left.
+     */
+    suspend fun switchBank(id: String, bankId: String): Boolean = mutex.withLock {
+        val session = store.data.first().find(id)?.let { sync(it) }?.takeIf { it.open } ?: return false
+        val bank = PayBanks.find(bankId) ?: return false
+        if (moneyLeft(id)) return false
+        val planned = session.copy(bankId = bank.id)
+        val registered = session.code != null && canReconcile(bank.id) && try {
+            evidence.register(planned)
+            true
+        } catch (_: EvidenceException) {
+            // Without the server the user is still asked after coming back.
+            false
+        }
+        val next = planned.copy(registered = registered, autoRecord = registered && session.autoRecord, launch = launcher.kind(planned, bank))
+        store.update { data -> data.change(id) { next }.copy(lastBank = bank.id) }
+        if (next.launch == LaunchKind.MANUAL) return true
+        val opened = launcher.open(next, bank)
+        if (opened != next.launch) store.update { data -> data.change(id) { it.copy(launch = opened) } }
+        true
+    }
+
+    private fun moneyLeft(id: String) = _checks.value[id]?.match.let { it != null && it != PayMatch.None }
+
     suspend fun setAutoRecord(enabled: Boolean) = store.update { it.copy(autoRecord = enabled) }
 
     /** Repairs sessions whose expense was committed right before the app stopped. */
@@ -251,9 +277,9 @@ internal class BankPayments(
 
     /**
      * Records after the user confirmed. [seen] is the evidence shown on screen, or null for a
-     * manual entry. Evidence that needs review is never claimed on the user's behalf.
+     * manual entry. [inCash] records that no bank was used after all. Evidence that needs review is never claimed on the user's behalf.
      */
-    suspend fun record(id: String, seen: PayMatch.Found?, acceptSimilar: Boolean = false): RecordResult = mutex.withLock {
+    suspend fun record(id: String, seen: PayMatch.Found?, acceptSimilar: Boolean = false, inCash: Boolean = false): RecordResult = mutex.withLock {
         val session = store.data.first().find(id)?.let { sync(it) } ?: return RecordResult.Gone
         when (session.status) {
             PayStatus.RECORDED -> return RecordResult.Done(requireNotNull(session.transactionId))
@@ -268,7 +294,7 @@ internal class BankPayments(
             signals.isNotEmpty() -> RecordSource.NOTICE
             else -> RecordSource.MANUAL
         }
-        write(session, signals, source)
+        write(session, signals, source, inCash)
     }
 
     suspend fun markNotPaid(id: String) = close(id, PayStatus.NOT_PAID)
@@ -284,7 +310,9 @@ internal class BankPayments(
         }
     }
 
-    private suspend fun write(session: PaySession, signals: List<DebitSignal>, source: RecordSource): RecordResult {
+    private suspend fun write(
+        session: PaySession, signals: List<DebitSignal>, source: RecordSource, inCash: Boolean = false,
+    ): RecordResult {
         val time = signals.minOfOrNull { it.at } ?: session.createdAt
         val expense = Transaction(
             amount = session.amount,
@@ -293,7 +321,11 @@ internal class BankPayments(
             categoryName = session.categoryName,
             categoryEmoji = session.categoryEmoji,
             note = session.note,
-            paymentMethod = if (session.bankId == "momo") PaymentMethod.MOMO else PaymentMethod.BANK_TRANSFER,
+            paymentMethod = when {
+                inCash -> PaymentMethod.CASH
+                session.bankId == "momo" -> PaymentMethod.MOMO
+                else -> PaymentMethod.BANK_TRANSFER
+            },
             timestampEpochMillis = minOf(time, now()),
         )
         val result = writer.write(session.id, expense, source, signals.map { it.claim })

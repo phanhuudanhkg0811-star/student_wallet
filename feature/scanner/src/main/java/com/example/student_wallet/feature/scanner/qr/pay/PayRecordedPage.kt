@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.ui.motion.rememberReducedMotionEnabled
 import com.example.student_wallet.feature.scanner.R
@@ -46,6 +47,8 @@ import com.example.student_wallet.feature.scanner.common.ui.localizedScannerCate
 @Composable
 internal fun PayRecordedPage(state: PayUiState, session: PaySession, onDone: () -> Unit, modifier: Modifier) {
     val transaction = state.transaction
+    // Cash never went through a bank, so there is nothing to say about one.
+    val inCash = transaction?.paymentMethod == PaymentMethod.CASH
     var viewing by rememberSaveable { mutableStateOf(false) }
     PayPage(
         modifier,
@@ -84,13 +87,16 @@ internal fun PayRecordedPage(state: PayUiState, session: PaySession, onDone: () 
                     RowText(stringResource(R.string.scanner_pay_balance), MoneyFormatter.format(it))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                RowText(stringResource(R.string.scanner_pay_fact_debit), stringResource(session.recordedBy.label()))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                RowText(stringResource(R.string.scanner_pay_fact_receiver), stringResource(R.string.scanner_pay_fact_receiver_unknown))
+                if (inCash) RowText(stringResource(R.string.scanner_form_payment), stringResource(R.string.scanner_payment_cash))
+                if (!inCash) {
+                    RowText(stringResource(R.string.scanner_pay_fact_debit), stringResource(session.recordedBy.label()))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    RowText(stringResource(R.string.scanner_pay_fact_receiver), stringResource(R.string.scanner_pay_fact_receiver_unknown))
+                }
             }
         }
         if (transaction == null && !state.loading) PayNote(stringResource(R.string.scanner_pay_tx_missing))
-        PayNote(stringResource(R.string.scanner_pay_recorded_text))
+        if (!inCash) PayNote(stringResource(R.string.scanner_pay_recorded_text))
     }
     if (viewing && transaction != null) TransactionDialog(transaction) { viewing = false }
 }

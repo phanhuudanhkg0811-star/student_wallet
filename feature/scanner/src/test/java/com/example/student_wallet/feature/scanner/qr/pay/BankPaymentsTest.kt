@@ -70,6 +70,44 @@ class BankPaymentsTest {
     }
 
     @Test
+    fun `changing the app keeps one session and one code`() = runTest {
+        val id = started()
+        launcher.result = LaunchKind.QR_IMAGE
+        assertTrue(payments.switchBank(id, "vcb"))
+        val session = session(id)
+        assertEquals(listOf("vcb", "SX12AB34CD", PayStatus.WAITING), listOf(session.bankId, session.code, session.status))
+        assertEquals(LaunchKind.QR_IMAGE, session.launch)
+        // Only MB is checked through the server.
+        assertFalse(session.registered || session.autoRecord)
+        assertEquals("vcb", store.data.value.lastBank)
+        assertEquals(1, store.data.value.sessions.size)
+        assertTrue(rows.isEmpty())
+        payments.record(id, null)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.BANK_TRANSFER, rows.single().paymentMethod)
+        assertFalse(payments.switchBank(id, "mb"))
+    }
+
+    @Test
+    fun `the app cannot be changed once the money has left`() = runTest {
+        val id = started(auto = false)
+        evidence.signals = listOf(sepay())
+        payments.check(id)
+        assertFalse(payments.switchBank(id, "vcb"))
+        assertEquals("mb", session(id).bankId)
+        assertEquals(1, launcher.opened.size)
+    }
+
+    @Test
+    fun `cash is recorded as cash and only once`() = runTest {
+        val id = started()
+        payments.record(id, null, inCash = true)
+        payments.record(id, null)
+        assertEquals(PaymentMethod.CASH, rows.single().paymentMethod)
+        assertEquals(PayStatus.RECORDED, session(id).status)
+    }
+
+    @Test
     fun `the session is saved before the bank app opens`() = runTest {
         var statusWhenOpened: PayStatus? = null
         val spying = object : BankLauncher {

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -102,6 +103,25 @@ class PayUiTest {
         rule.onNodeWithText("Điền sẵn · Tự đối chiếu").assertExists()
         rule.onNodeWithText("VCB Digibank").performScrollTo().performClick()
         assertEquals("vcb", chosen)
+    }
+
+    @Test fun waitingOffersAnotherAppOrCash() {
+        rule.setContent { Phone { PayContent(state(waiting).copy(installed = setOf("mb", "vcb")), { events += it }, {}) } }
+        rule.onNodeWithText("Đổi cách trả").performScrollTo().performClick()
+        // The app in use is not offered again.
+        assertEquals(1, rule.onAllNodesWithText("MB Bank").fetchSemanticsNodes().size)
+        rule.onNodeWithText("VCB Digibank").performClick()
+        assertEquals(PayIntent.Ask(PayQuestion.Switch("vcb")), events.last())
+        rule.onNodeWithText("Đổi cách trả").performScrollTo().performClick()
+        rule.onNodeWithText("Tiền mặt").performClick()
+        assertEquals(PayIntent.Ask(PayQuestion.Switch(null)), events.last())
+    }
+
+    @Test fun changingTheAppNamesTheOneThatMayHavePaid() {
+        rule.setContent { Phone { PayContent(state(waiting).copy(question = PayQuestion.Switch(null)), { events += it }, {}) } }
+        rule.onNodeWithText("Bạn chưa chuyển ở MB Bank đúng không?").assertIsDisplayed()
+        rule.onNodeWithText("Chưa chuyển").performClick()
+        assertEquals(PayIntent.Accept, events.last())
     }
 
     @Test fun appsOnThePhoneComeFirstAndTheRestIsOneTapAway() {
