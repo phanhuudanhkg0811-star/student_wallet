@@ -1,6 +1,5 @@
 package com.example.student_wallet.feature.security.ui
 
-import android.database.SQLException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.example.student_wallet.core.data.local.dao.CategoryDao
-import com.example.student_wallet.core.data.local.entity.CategoryEntity
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.repository.CategoryRepository
 import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.security.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,8 +52,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
-internal class CategoryColorsViewModel(private val categoryDao: CategoryDao) : ViewModel() {
-    val categories = categoryDao.observeAll()
+class CategoryColorsViewModel(private val categoryRepository: CategoryRepository) : ViewModel() {
+    val categories = categoryRepository.observeCategories()
     private val _hasSaveError = MutableStateFlow(false)
     val hasSaveError = _hasSaveError.asStateFlow()
     var isCreating by mutableStateOf(false)
@@ -70,17 +68,17 @@ internal class CategoryColorsViewModel(private val categoryDao: CategoryDao) : V
         hasCreateError = false
         viewModelScope.launch {
             try {
-                categoryDao.insert(
-                    CategoryEntity(
-                        name = trimmedName,
-                        emoji = if (type == TransactionType.INCOME) "💸" else "🏷️",
-                        type = type.name,
-                        colorHex = colorHex,
-                    ),
+                val result = categoryRepository.createCategory(
+                    name = trimmedName,
+                    emoji = if (type == TransactionType.INCOME) "💸" else "🏷️",
+                    type = type,
+                    colorHex = colorHex,
                 )
-                onCreated()
-            } catch (_: SQLException) {
-                hasCreateError = true
+                if (result.isSuccess) {
+                    onCreated()
+                } else {
+                    hasCreateError = true
+                }
             } finally {
                 isCreating = false
             }
@@ -93,11 +91,7 @@ internal class CategoryColorsViewModel(private val categoryDao: CategoryDao) : V
 
     fun selectColor(categoryId: Long, colorHex: Long) {
         viewModelScope.launch {
-            _hasSaveError.value = try {
-                categoryDao.updateColor(categoryId, colorHex) != 1
-            } catch (_: SQLException) {
-                true
-            }
+            _hasSaveError.value = !categoryRepository.updateCategoryColor(categoryId, colorHex)
         }
     }
 }

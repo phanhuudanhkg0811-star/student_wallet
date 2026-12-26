@@ -185,3 +185,25 @@ function initSchema(db: WalletDb): void {
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL",
   );
 }
+
+export function runInTransaction<T>(db: WalletDb, fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Ignore rollback errors if SQLite already rolled back the transaction.
+    }
+    throw err;
+  }
+}
+
+export function isSqliteUniqueConstraintError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message || "";
+  return msg.includes("UNIQUE constraint failed");
+}

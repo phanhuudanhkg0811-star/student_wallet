@@ -32,4 +32,39 @@ class BudgetAlertEvaluatorTest {
         assertTrue(BudgetAlertEvaluator.evaluate(listOf(budget), rows, now, ZoneOffset.UTC).isEmpty())
         assertTrue(BudgetAlertEvaluator.evaluate(listOf(budget.copy(alerts = false)), listOf(expense(200)), now, ZoneOffset.UTC).isEmpty())
     }
+
+    @Test fun nextEvaluationDelaySchedulesSoonestActiveExpenseOrCapsAtMax() {
+        val soonExpense = expense(50).copy(timestampEpochMillis = now.toEpochMilli() + 15 * 60_000L)
+        assertEquals(
+            15 * 60_000L,
+            BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget), listOf(soonExpense), now, ZoneOffset.UTC),
+        )
+
+        val ignoredRows = listOf(
+            expense(50).copy(isDeleted = true, timestampEpochMillis = now.toEpochMilli() + 5_000L),
+            expense(50).copy(type = TransactionType.INCOME, timestampEpochMillis = now.toEpochMilli() + 5_000L),
+            expense(50).copy(categoryId = 999L, timestampEpochMillis = now.toEpochMilli() + 5_000L),
+        )
+        assertEquals(
+            60 * 60_000L,
+            BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget), ignoredRows, now, ZoneOffset.UTC),
+        )
+        assertEquals(
+            60 * 60_000L,
+            BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget.copy(alerts = false)), listOf(soonExpense), now, ZoneOffset.UTC),
+        )
+
+        val nearMidnight = Instant.parse("2026-12-09T23:40:00Z")
+        val nextDayExpense = expense(50).copy(timestampEpochMillis = Instant.parse("2026-12-10T01:00:00Z").toEpochMilli())
+        assertEquals(
+            20 * 60_000L,
+            BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget), listOf(nextDayExpense), nearMidnight, ZoneOffset.UTC),
+        )
+
+        val immediateFuture = expense(50).copy(timestampEpochMillis = now.toEpochMilli() + 100L)
+        assertEquals(
+            1_000L,
+            BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget), listOf(immediateFuture), now, ZoneOffset.UTC),
+        )
+    }
 }

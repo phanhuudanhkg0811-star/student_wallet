@@ -19,8 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -150,6 +152,164 @@ class WalletBackupManagerTest {
         assertTrue(repository.observeTransactions().first().isEmpty())
     }
 
+    @Test
+    fun populatedWalletV2BackupAndRestorePreservesTransactionsSettingsAndReceipts() = runBlocking {
+        openDatabase()
+        val categories = repository.observeCategories().first()
+        val expenseCategory = categories.first { it.type == TransactionType.EXPENSE }
+        val incomeCategory = categories.first { it.type == TransactionType.INCOME }
+        val receiptsDir = File(context.filesDir, RECEIPTS_DIR).apply { mkdirs() }
+        val receiptBytes = byteArrayOf(0x52, 0x49, 0x46, 0x46, 10, 20, 30, 40, 50)
+        val receiptFile = File(receiptsDir, "v2_receipt.webp").apply { writeBytes(receiptBytes) }
+
+        repository.addTransaction(
+            Transaction(
+                amount = 1_500_000,
+                type = TransactionType.INCOME,
+                categoryId = incomeCategory.id,
+                categoryName = incomeCategory.name,
+                categoryEmoji = incomeCategory.emoji,
+                note = "Monthly stipend",
+                paymentMethod = PaymentMethod.BANK_TRANSFER,
+                timestampEpochMillis = 1_700_000_000_000L,
+            ),
+        )
+        repository.addTransaction(
+            Transaction(
+                amount = 45_000,
+                type = TransactionType.EXPENSE,
+                categoryId = expenseCategory.id,
+                categoryName = expenseCategory.name,
+                categoryEmoji = expenseCategory.emoji,
+                note = "Lunch receipt",
+                paymentMethod = PaymentMethod.CASH,
+                timestampEpochMillis = 1_700_000_060_000L,
+                receiptImagePath = receiptFile.absolutePath,
+            ),
+        )
+        settings.setThemeMode(ThemeMode.DARK)
+        settings.setCurrency(CurrencyOption.USD)
+        settings.setDynamicColor(true)
+
+        val backupManager = manager()
+        val backup = backupManager.createBackupCacheFile(PASSPHRASE, "populated-v2")
+        val header = backup.inputStream().use { it.readNBytes(WalletCrypto.MAGIC.size + 1) }
+        assertArrayEquals(WalletCrypto.MAGIC, header.copyOfRange(0, WalletCrypto.MAGIC.size))
+        assertEquals(WalletCrypto.FORMAT_VERSION_V2, header[WalletCrypto.MAGIC.size])
+
+        addCurrentTransaction()
+        receiptFile.writeBytes(byteArrayOf(0, 0, 0))
+        settings.setThemeMode(ThemeMode.SYSTEM)
+        settings.setCurrency(CurrencyOption.VND)
+        settings.setDynamicColor(false)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        assertEquals(2, preview.transactionCount)
+        assertEquals(1, preview.receiptCount)
+        assertEquals(ThemeMode.DARK, preview.settings.themeMode)
+        assertEquals(CurrencyOption.USD, preview.settings.currency)
+        assertTrue(preview.settings.dynamicColor)
+
+        backupManager.confirmStagedRestore()
+
+        assertFalse(backupManager.hasPendingRecovery())
+        val restored = repository.observeTransactions().first().sortedBy { it.timestampEpochMillis }
+        assertEquals(2, restored.size)
+        assertEquals(1_500_000L, restored[0].amount)
+        assertEquals(TransactionType.INCOME, restored[0].type)
+        assertEquals("Monthly stipend", restored[0].note)
+        assertEquals(45_000L, restored[1].amount)
+        assertEquals(TransactionType.EXPENSE, restored[1].type)
+        assertEquals("Lunch receipt", restored[1].note)
+        val restoredReceiptPath = restored[1].receiptImagePath
+        assertNotNull(restoredReceiptPath)
+        val restoredReceiptFile = File(restoredReceiptPath!!)
+        assertTrue(restoredReceiptFile.isFile)
+        assertArrayEquals(receiptBytes, restoredReceiptFile.readBytes())
+        val restoredSettings = settings.observeSettings().first()
+        assertEquals(ThemeMode.DARK, restoredSettings.themeMode)
+        assertEquals(CurrencyOption.USD, restoredSettings.currency)
+        assertTrue(restoredSettings.dynamicColor)
+    }
+
+    @Test
+    fun populatedLegacyV1BackupRestoresTransactionsSettingsAndReceipts() = runBlocking {
+        openDatabase()
+        val categories = repository.observeCategories().first()
+        val expenseCategory = categories.first { it.type == TransactionType.EXPENSE }
+        val receiptsDir = File(context.filesDir, RECEIPTS_DIR).apply { mkdirs() }
+        val receiptBytes = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66)
+        val receiptFile = File(receiptsDir, "v1_receipt.jpg").apply { writeBytes(receiptBytes) }
+
+        repository.addTransaction(
+            Transaction(
+                amount = 88_000,
+                type = TransactionType.EXPENSE,
+                categoryId = expenseCategory.id,
+                categoryName = expenseCategory.name,
+                categoryEmoji = expenseCategory.emoji,
+                note = "Legacy v1 dinner",
+                paymentMethod = PaymentMethod.MOMO,
+                timestampEpochMillis = 1_700_000_120_000L,
+                receiptImagePath = receiptFile.absolutePath,
+            ),
+        )
+        settings.setThemeMode(ThemeMode.DARK)
+        settings.setCurrency(CurrencyOption.USD)
+        settings.setDynamicColor(true)
+
+        val db = requireNotNull(database).openHelper.writableDatabase
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        val dbBytes = context.getDatabasePath(DATABASE_NAME).readBytes()
+        val zipBytes = WalletBackupArchive.packToZipBytes(
+            dbBytes = dbBytes,
+            dbVersion = db.version,
+            createdAtEpochMillis = 1_700_000_120_000L,
+            transactionCount = 1,
+            categoryCount = categories.size,
+            settings = settings.observeSettings().first(),
+            receiptEntries = listOf(
+                ReceiptBackupEntry(
+                    archiveEntryName = receiptFile.name,
+                    originalPath = receiptFile.absolutePath,
+                    sourceFile = receiptFile,
+                ),
+            ),
+        )
+        val fastCrypto = WalletCrypto(defaultIterations = 1_000)
+        val legacyBytes = fastCrypto.encryptV1ForTest(zipBytes, PASSPHRASE)
+        assertEquals(WalletCrypto.FORMAT_VERSION_V1, legacyBytes[WalletCrypto.MAGIC.size])
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val legacyFile = File(exportDir, "legacy-v1.wallet").apply { writeBytes(legacyBytes) }
+
+        addCurrentTransaction()
+        receiptFile.delete()
+        settings.setThemeMode(ThemeMode.SYSTEM)
+        settings.setCurrency(CurrencyOption.VND)
+        settings.setDynamicColor(false)
+
+        val backupManager = manager(walletCrypto = fastCrypto)
+        val preview = backupManager.inspectBackupFile(legacyFile.name, PASSPHRASE) { legacyFile.inputStream() }
+        assertEquals(1, preview.transactionCount)
+        assertEquals(1, preview.receiptCount)
+        assertEquals(ThemeMode.DARK, preview.settings.themeMode)
+
+        backupManager.confirmStagedRestore()
+
+        assertFalse(backupManager.hasPendingRecovery())
+        val restored = repository.observeTransactions().first()
+        assertEquals(1, restored.size)
+        assertEquals(88_000L, restored[0].amount)
+        assertEquals("Legacy v1 dinner", restored[0].note)
+        val restoredReceiptPath = restored[0].receiptImagePath
+        assertNotNull(restoredReceiptPath)
+        assertArrayEquals(receiptBytes, File(restoredReceiptPath!!).readBytes())
+        val restoredSettings = settings.observeSettings().first()
+        assertEquals(ThemeMode.DARK, restoredSettings.themeMode)
+        assertEquals(CurrencyOption.USD, restoredSettings.currency)
+        assertTrue(restoredSettings.dynamicColor)
+    }
+
     private fun openDatabase() {
         context.deleteDatabase(DATABASE_NAME)
         database = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
@@ -179,10 +339,12 @@ class WalletBackupManagerTest {
 
     private fun manager(
         failAt: Set<WalletRestoreStep> = emptySet(),
+        walletCrypto: WalletCrypto = WalletCrypto(),
     ) = AndroidWalletBackupManager(
         context = context,
         appDatabase = requireNotNull(database),
         settingsRepository = settings,
+        walletCrypto = walletCrypto,
         restoreOperations = object : WalletRestoreOperations {
             override suspend fun run(step: WalletRestoreStep, operation: suspend () -> Unit) {
                 if (step == WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS && step in failAt) {

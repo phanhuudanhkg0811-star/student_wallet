@@ -73,6 +73,11 @@ describe("matching", () => {
     expect(await status()).toMatchObject({ status: "MATCHED", needsReview: false, receivedVnd: 120_000, differenceVnd: 0 });
   });
 
+  it("accepts null currency as VND", async () => {
+    expect((await deliver({ currency: null })).status).toBe(200);
+    expect(await status()).toMatchObject({ status: "MATCHED", needsReview: false, receivedVnd: 120_000, differenceVnd: 0 });
+  });
+
   it.each([[100_000, "SHORT", -20_000], [130_000, "OVER", 10_000]])("amount", async (amount, expected, difference) => {
     await deliver({ transferAmount: amount });
     expect(await status()).toMatchObject({ status: expected, differenceVnd: difference });

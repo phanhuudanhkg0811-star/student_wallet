@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.MIGRATION_2_3
+import com.example.student_wallet.core.data.local.MIGRATION_3_4
 import com.example.student_wallet.core.domain.model.ExpenseSplitShare
 import com.example.student_wallet.core.domain.model.ExpenseLineItem
 import com.example.student_wallet.core.domain.model.DebtSettlementDraft
@@ -27,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Verifies Room migration (`AutoMigration(1, 2)` + [MIGRATION_2_3]) preserves existing personal ledger tables
+ * Verifies Room migration (`AutoMigration(1, 2)` + [MIGRATION_2_3] + [MIGRATION_3_4]) preserves existing personal ledger tables
  * while adding isolated Room N-N Group Expense Sharing tables and supporting Safe Revert operations.
  */
 @RunWith(AndroidJUnit4::class)
@@ -108,9 +109,9 @@ class GroupDatabaseMigrationTest {
         )
         v1Helper.writableDatabase.close()
 
-        // 2. Open through Room AppDatabase v3 with AutoMigration(1, 2) + MIGRATION_2_3 applied.
+        // 2. Open through Room AppDatabase v4 with AutoMigration(1, 2) + MIGRATION_2_3 + MIGRATION_3_4 applied.
         val db = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         migratedDb = db

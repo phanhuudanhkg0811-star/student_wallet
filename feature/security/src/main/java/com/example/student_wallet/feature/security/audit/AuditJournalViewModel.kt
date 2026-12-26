@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -28,6 +31,7 @@ class AuditJournalViewModel(
     settingsRepository: SettingsRepository,
     private val currentMonthProvider: () -> YearMonth = { YearMonth.now() },
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val selectedMonth = MutableStateFlow(currentMonthProvider())
@@ -62,7 +66,7 @@ class AuditJournalViewModel(
             summary = summary,
             selectedCell = resolvedSelectedCell,
         )
-    }.stateIn(
+    }.flowOn(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = AuditJournalUiState(selectedMonth = currentMonthProvider()),

@@ -100,6 +100,21 @@ export function createApp(
       res: express.Response,
       _next: express.NextFunction,
     ) => {
+      const errObj =
+        typeof err === "object" && err !== null
+          ? (err as { type?: unknown; status?: unknown })
+          : undefined;
+      if (
+        errObj?.type === "entity.parse.failed" ||
+        (err instanceof SyntaxError && errObj?.status === 400 && "body" in err)
+      ) {
+        res.status(400).json({ error: "Dữ liệu JSON gửi lên không hợp lệ." });
+        return;
+      }
+      if (errObj?.type === "entity.too.large" || errObj?.status === 413) {
+        res.status(413).json({ error: "Dữ liệu gửi lên vượt quá giới hạn cho phép." });
+        return;
+      }
       console.error("[server error]", err);
       res.status(500).json({ error: "Lỗi hệ thống nội bộ trên server." });
     },

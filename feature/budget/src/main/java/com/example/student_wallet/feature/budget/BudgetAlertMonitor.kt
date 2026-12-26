@@ -22,13 +22,15 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 internal object BudgetAlertEvaluator {
@@ -51,6 +53,23 @@ internal object BudgetAlertEvaluator {
             tier?.takeIf { it > budget.lastNotifiedTier }?.let { budget to it }
         }
     }
+
+    internal fun nextEvaluationDelayMillis(
+        budgets: List<BudgetLimit>,
+        transactions: List<Transaction>,
+        now: Instant,
+        zone: ZoneId,
+        maxDelayMillis: Long = 60 * 60_000L,
+    ): Long {
+        val nowMs = now.toEpochMilli()
+        val nextMidnightMs = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val activeCategoryIds = budgets.asSequence().filter { it.alerts && it.amount > 0 }.map { it.categoryId }.toSet()
+        val nextFutureExpenseMs = transactions.asSequence()
+            .filter { !it.isDeleted && it.type == TransactionType.EXPENSE && it.categoryId in activeCategoryIds && it.timestampEpochMillis > nowMs }
+            .minOfOrNull { it.timestampEpochMillis }
+        val nextBoundaryMs = listOfNotNull(nextMidnightMs, nextFutureExpenseMs).min()
+        return (nextBoundaryMs - nowMs).coerceIn(1_000L, maxDelayMillis)
+    }
 }
 
 class BudgetAlertMonitor(
@@ -60,18 +79,26 @@ class BudgetAlertMonitor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Synchronized fun start() {
         if (started) return
         started = true
         scope.launch {
-            val timer = flow {
-                while (true) {
-                    emit(Unit)
-                    delay(60_000)
+            combine(
+                transactions.observeTransactions(),
+                budgets.observeBudgets(),
+                refresh.onStart { emit(Unit) },
+            ) { rows, limits, _ ->
+                rows to limits
+            }.flatMapLatest { (rows, limits) ->
+                flow {
+                    while (true) {
+                        val now = Instant.now()
+                        val zone = ZoneId.systemDefault()
+                        emit(BudgetAlertEvaluator.evaluate(limits, rows, now, zone))
+                        delay(BudgetAlertEvaluator.nextEvaluationDelayMillis(limits, rows, now, zone))
+                    }
                 }
-            }
-            combine(transactions.observeTransactions(), budgets.observeBudgets(), merge(timer, refresh)) { rows, limits, _ ->
-                BudgetAlertEvaluator.evaluate(limits, rows, Instant.now(), ZoneId.systemDefault())
             }.collect { events ->
                 for ((budget, tier) in events) {
                     try {

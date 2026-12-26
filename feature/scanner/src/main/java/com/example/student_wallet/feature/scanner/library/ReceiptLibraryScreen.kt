@@ -397,18 +397,33 @@ internal fun ReceiptLibraryContent(
                 ((maxWidth - 44.dp) / 2 - 24.dp).roundToPx()
             }
             val amountStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            val amountLabels = HashMap<String, String>(uiState.receipts.size)
-            for (item in uiState.receipts) {
-                amountLabels[item.path] = item.localizedAmountLabel()
-            }
-            val spanBoth = remember(uiState.receipts, amountLabels, measurer, twoColumnTextWidth, amountStyle, listMode) {
-                if (listMode) emptySet() else uiState.receipts.filter { item ->
-                    measurer.measure(
-                        text = amountLabels.getValue(item.path),
-                        style = amountStyle,
-                        softWrap = false,
-                    ).size.width > twoColumnTextWidth
-                }.mapTo(mutableSetOf()) { it.path }
+            val noAmountLabel = stringResource(R.string.scanner_library_no_amount)
+            val resources = LocalResources.current
+            val spanBoth = remember(
+                uiState.receipts,
+                listMode,
+                twoColumnTextWidth,
+                amountStyle,
+                measurer,
+                noAmountLabel,
+                resources,
+            ) {
+                if (listMode || twoColumnTextWidth <= 0) {
+                    emptySet()
+                } else {
+                    uiState.receipts.mapNotNullTo(mutableSetOf()) { item ->
+                        val amount = item.transactions.firstOrNull()?.amount ?: item.repayments.singleOrNull()?.amount
+                        val label = when {
+                            amount == null && item.repayments.isEmpty() -> noAmountLabel
+                            amount == null -> resources.getString(R.string.scanner_library_request_count, item.debtRequestCount)
+                            item.direction == null -> MoneyFormatter.format(amount)
+                            else -> MoneyFormatter.formatSigned(amount, item.direction == TransactionType.INCOME)
+                        }
+                        item.path.takeIf {
+                            measurer.measure(text = label, style = amountStyle, softWrap = false).size.width > twoColumnTextWidth
+                        }
+                    }
+                }
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(if (listMode) 1 else 2),

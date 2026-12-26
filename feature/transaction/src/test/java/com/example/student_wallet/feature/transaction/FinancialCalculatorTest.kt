@@ -44,6 +44,10 @@ class FinancialCalculatorTest {
         assertEquals("0.", Calculator.append("", "."))
         assertEquals("1.2", Calculator.append("1.2", "."))
         assertEquals("100+0.", Calculator.append("100+", "."))
+        assertEquals("-", Calculator.append("-", "−"))
+        assertEquals("", Calculator.append("-", "+"))
+        assertEquals("", Calculator.append("-", "×"))
+        assertEquals("", Calculator.append("-", "÷"))
     }
 
     @Test fun inputAndResultsRespectExpressionBounds() {

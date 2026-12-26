@@ -18,6 +18,13 @@ interface GroupRepository {
 
     fun observeGroupDetail(groupId: Long): Flow<GroupDetailSnapshot?>
 
+    /**
+     * Observes lightweight snapshots for every group (members, active expenses with splits,
+     * and active settlements; `activityEvents` and `items` may be empty) in O(1) underlying queries
+     * for rendering Hub balance summaries without per-group N+1 subscriptions.
+     */
+    fun observeGroupHubSnapshots(): Flow<List<GroupDetailSnapshot>>
+
     fun observeAllMembers(): Flow<List<GroupMember>>
 
     suspend fun createGroup(

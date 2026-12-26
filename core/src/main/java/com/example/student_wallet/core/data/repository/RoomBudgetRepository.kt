@@ -11,6 +11,16 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
+internal object BudgetAlertTierPolicy {
+    fun reachedTier(spent: Long, limit: Long): Int {
+        if (limit <= 0L || spent <= 0L) return 0
+        return listOf(100, 90, 80).firstOrNull { spent >= (limit * it + 99) / 100 } ?: 0
+    }
+
+    fun reconciledTier(previousTier: Int, spent: Long, newLimit: Long): Int =
+        minOf(previousTier.coerceAtLeast(0), reachedTier(spent, newLimit))
+}
+
 class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, SavingGoalRepository, NewBudgetWriter {
     private val dao = db.budgetDao()
 
@@ -53,7 +63,11 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
             "Tổng hạn mức không được vượt thu nhập dự kiến"
         }
         val before = existing.find { it.categoryId == limit.categoryId }
-        dao.save(BudgetEntity(limit.periodKey, limit.categoryId, limit.name, limit.amount, before?.alerts ?: limit.alerts, before?.lastNotifiedTier ?: limit.lastNotifiedTier))
+        val (start, cutoff) = periodBoundsMillis(plan)
+        val spent = dao.spent(limit.categoryId, start, cutoff)
+        val previousTier = before?.lastNotifiedTier ?: limit.lastNotifiedTier
+        val nextTier = BudgetAlertTierPolicy.reconciledTier(previousTier, spent, limit.amount)
+        dao.save(BudgetEntity(limit.periodKey, limit.categoryId, limit.name, limit.amount, before?.alerts ?: limit.alerts, nextTier))
     }
 
     override suspend fun removeLimit(periodKey: String, categoryId: Long): BudgetLimit? = db.withTransaction {
@@ -74,14 +88,21 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
         val limits = dao.limits(periodKey)
         val source = requireNotNull(limits.find { it.categoryId == from })
         val target = requireNotNull(limits.find { it.categoryId == to })
-        val zone = ZoneId.systemDefault()
-        val start = LocalDate.parse(plan.start).atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = LocalDate.parse(plan.end).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val now = System.currentTimeMillis()
-        val spent = dao.spent(from, start, minOf(end, now + 1))
+        val (start, cutoff) = periodBoundsMillis(plan, now)
+        val spent = dao.spent(from, start, cutoff)
         require(amount <= source.amount - spent) { "Chỉ được chuyển phần ngân sách chưa sử dụng" }
-        dao.save(source.copy(amount = source.amount - amount))
-        dao.save(target.copy(amount = target.amount + amount))
+        val targetSpent = dao.spent(to, start, cutoff)
+        val newSourceAmount = source.amount - amount
+        val newTargetAmount = target.amount + amount
+        dao.save(source.copy(
+            amount = newSourceAmount,
+            lastNotifiedTier = BudgetAlertTierPolicy.reconciledTier(source.lastNotifiedTier, spent, newSourceAmount),
+        ))
+        dao.save(target.copy(
+            amount = newTargetAmount,
+            lastNotifiedTier = BudgetAlertTierPolicy.reconciledTier(target.lastNotifiedTier, targetSpent, newTargetAmount),
+        ))
         dao.insert(BudgetReallocationEntity(periodKey = periodKey, fromCategoryId = from, toCategoryId = to, amount = amount, at = now))
     }
 
@@ -120,6 +141,13 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
         }
         dao.save(goal.copy(saved = goal.saved + amount))
         dao.insert(SavingContributionEntity(goalId = id, amount = amount, at = now, note = note))
+    }
+
+    private fun periodBoundsMillis(plan: BudgetPlanEntity, now: Long = System.currentTimeMillis()): Pair<Long, Long> {
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.parse(plan.start).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = LocalDate.parse(plan.end).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return start to minOf(end, now + 1)
     }
 
     private companion object { const val MAX_AMOUNT = 999_000_000L }
