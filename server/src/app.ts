@@ -7,6 +7,7 @@ import { GoogleOidcService, type GoogleTokenVerifier } from "./googleOidc.js";
 import { PushService, type PushSender } from "./pushService.js";
 import { createAuthRouter } from "./routes/authRoutes.js";
 import { createGroupRouter } from "./routes/groupRoutes.js";
+import { renderDemoPageHtml } from "./demoPage.js";
 
 export interface CreateAppOptions {
   googleVerifier?: GoogleTokenVerifier;
@@ -50,6 +51,7 @@ export function createApp(
     <p>Google OpenID Connect: <code>${googleOidc.isConfigured ? "Active" : "Set GOOGLE_WEB_CLIENT_ID in .env"}</code></p>
     <p>FCM Remote Push: <code>${pushService.isFcmConfigured ? "Active" : "Log-only mode (set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON in .env)"}</code></p>
     <p>Offline Gmail SMTP: <code>${emailService.isSmtpConfigured ? "Active" : "Log-only mode (optional, for unlinked offline settlements)"}</code></p>
+    <p><a href="/demo" style="display:inline-block;margin-top:6px;padding:8px 14px;background:#00654c;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Mở trang Giả lập Người B (/demo) để test FCM 2 chiều →</a></p>
   </div>
   <div class="card">
     <h2>API Endpoints</h2>
@@ -79,6 +81,15 @@ export function createApp(
 </html>`);
   });
 
+  app.get("/demo", (_req, res) => {
+    res.type("html").send(
+      renderDemoPageHtml({
+        fcmConfigured: pushService.isFcmConfigured,
+        googleOidcConfigured: googleOidc.isConfigured,
+      }),
+    );
+  });
+
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",
@@ -100,6 +111,21 @@ export function createApp(
       res: express.Response,
       _next: express.NextFunction,
     ) => {
+      const errObj =
+        typeof err === "object" && err !== null
+          ? (err as { type?: unknown; status?: unknown })
+          : undefined;
+      if (
+        errObj?.type === "entity.parse.failed" ||
+        (err instanceof SyntaxError && errObj?.status === 400 && "body" in err)
+      ) {
+        res.status(400).json({ error: "Dữ liệu JSON gửi lên không hợp lệ." });
+        return;
+      }
+      if (errObj?.type === "entity.too.large" || errObj?.status === 413) {
+        res.status(413).json({ error: "Dữ liệu gửi lên vượt quá giới hạn cho phép." });
+        return;
+      }
       console.error("[server error]", err);
       res.status(500).json({ error: "Lỗi hệ thống nội bộ trên server." });
     },

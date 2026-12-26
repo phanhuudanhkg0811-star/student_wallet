@@ -43,6 +43,27 @@ describe("reconcile", () => {
     expect(reconcile(request, [{ ...event, ...change }], 30_000)).toMatchObject({ status: "REVIEW", needsReview: true }));
   it("keeps a match after expiry", () =>
     expect(reconcile(request, [event], 200_000).status).toBe("MATCHED"));
+  it("keeps version stable when a matched request passes expiresAt", () =>
+    expect(reconcile(request, [event], 30_000).version).toBe(reconcile(request, [event], 200_000).version));
+  it("increments version across PENDING -> EXPIRED -> CLOSED", () => {
+    const vPending = reconcile(request, [], 30_000).version;
+    const vExpired = reconcile(request, [], 200_000).version;
+    const vClosed = reconcile({ ...request, closedAt: 210_000 }, [], 210_000).version;
+    expect(vPending < vExpired).toBe(true);
+    expect(vExpired < vClosed).toBe(true);
+  });
+  it("increments version when a late event arrives after EXPIRED", () => {
+    const vExpired = reconcile(request, [], 200_000).version;
+    const vLate = reconcile(request, [{ ...event, occurredAt: 150_000, receivedAt: 151_000 }], 200_000).version;
+    expect(vExpired < vLate).toBe(true);
+  });
+  it("increments version when an existing conflict is updated after close", () => {
+    const before = reconcile({ ...request, closedAt: 50_000 }, [{ ...event, conflictAt: 40_000 }], 55_000);
+    const after = reconcile({ ...request, closedAt: 50_000 }, [{ ...event, conflictAt: 60_000 }], 65_000);
+    expect(before.needsReview).toBe(false);
+    expect(after.needsReview).toBe(true);
+    expect(before.version < after.version).toBe(true);
+  });
   it("never adds amounts up", () =>
     expect(reconcile(request, [{ ...event, amountVnd: 60_000 }, { ...event, amountVnd: 60_000 }], 30_000))
       .toMatchObject({ status: "REVIEW", receivedVnd: null, differenceVnd: null }));

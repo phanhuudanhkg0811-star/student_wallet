@@ -1,12 +1,29 @@
 package com.example.student_wallet.core.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(
+            value = ["isDeleted", "timestampEpochMillis"],
+            name = "index_transactions_isDeleted_timestampEpochMillis",
+        ),
+        Index(
+            value = ["isDeleted", "type", "categoryId", "timestampEpochMillis"],
+            name = "index_transactions_isDeleted_type_categoryId_timestampEpochMillis",
+        ),
+        Index(
+            value = ["receiptImagePath"],
+            name = "index_transactions_receiptImagePath",
+        ),
+    ],
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,

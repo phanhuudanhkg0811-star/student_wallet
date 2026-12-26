@@ -43,6 +43,7 @@ object FinancialCalculator {
         if (key in listOf("+", "−", "×", "÷")) {
             val operator = if (key == "−") "-" else key
             if (expression.isEmpty()) return if (operator == "-") "-" else expression
+            if (expression == "-") return if (operator == "-") "-" else ""
             return if (expression.last() in "+-×÷") expression.dropLast(1) + operator else expression + operator
         }
         if (key == ".") {

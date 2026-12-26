@@ -112,6 +112,33 @@ class OfflineGroupRepository(
             )
         }
 
+    override fun observeGroupHubSnapshots(): Flow<List<GroupDetailSnapshot>> =
+        combine(
+            observeGroups(),
+            groupDao.observeAllActiveExpenses(),
+            groupDao.observeAllActiveSplits(),
+            groupDao.observeAllActiveSettlements(),
+        ) { groups, activeExpenses, activeSplits, activeSettlements ->
+            val splitsByExpense = activeSplits.groupBy { it.expenseId }
+            val expensesByGroup = activeExpenses.groupBy { it.groupId }
+            val settlementsByGroup = activeSettlements.groupBy { it.groupId }
+            groups.map { group ->
+                val groupExpenses = expensesByGroup[group.id].orEmpty().map { exp ->
+                    exp.toDomain(
+                        shares = splitsByExpense[exp.id].orEmpty().map { it.toDomain() },
+                        items = emptyList(),
+                    )
+                }
+                val groupSettlements = settlementsByGroup[group.id].orEmpty().map { it.toDomain() }
+                GroupDetailSnapshot(
+                    group = group,
+                    expenses = groupExpenses,
+                    settlements = groupSettlements,
+                    activityEvents = emptyList(),
+                )
+            }
+        }
+
     override fun observeAllMembers(): Flow<List<GroupMember>> =
         combine(groupDao.observeAllMembers()) { array ->
             array.first().map { it.toDomain() }

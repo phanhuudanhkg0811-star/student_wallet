@@ -332,6 +332,7 @@ class SecurityViewModel(
     }
 
     private fun backupToStream(openStream: () -> OutputStream?) {
+        if (localState.value.isBackupBusy) return
         val passphrase = pendingBackupPassphrase
         pendingBackupPassphrase = null
         if (passphrase == null) {
@@ -340,8 +341,8 @@ class SecurityViewModel(
             }
             return
         }
+        localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
             try {
                 val stream = openStream()
                 if (stream == null) {
@@ -369,9 +370,10 @@ class SecurityViewModel(
     }
 
     private fun requestShareBackup(passphrase: String) {
+        if (localState.value.isBackupBusy) return
         pendingBackupPassphrase = null
+        localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
             try {
                 val file = backupCoordinator.createBackupCacheFile(
                     passphrase = passphrase,
@@ -412,6 +414,7 @@ class SecurityViewModel(
     }
 
     private fun inspectRestoreBackup(passphrase: String) {
+        if (localState.value.isBackupBusy) return
         val currentRestore = uiState.value.activeBackupDialog as? BackupDialogState.RestoreFlow ?: return
         val openStream = pendingRestoreOpenStream
         if (openStream == null) {
@@ -420,8 +423,8 @@ class SecurityViewModel(
             }
             return
         }
+        localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
             try {
                 val preview = backupCoordinator.inspectBackupFile(
                     fileName = currentRestore.fileName,
@@ -449,8 +452,9 @@ class SecurityViewModel(
     }
 
     private fun confirmRestoreBackup() {
+        if (localState.value.isBackupBusy) return
+        localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
             try {
                 val summary = backupCoordinator.confirmStagedRestore()
                 pendingRestoreOpenStream = null
@@ -475,8 +479,14 @@ class SecurityViewModel(
                 val recoveryPending = backupCoordinator.hasPendingRecovery()
                 localState.update {
                     it.copy(
+                        activeBackupDialog = if (recoveryPending) {
+                            null
+                        } else {
+                            (it.activeBackupDialog as? BackupDialogState.RestoreFlow)?.copy(preview = null)
+                                ?: it.activeBackupDialog
+                        },
                         isBackupBusy = false,
-                        backupDialogError = e.message ?: "Khôi phục dữ liệu thất bại.",
+                        backupDialogError = if (recoveryPending) null else (e.message ?: "Khôi phục dữ liệu thất bại."),
                         recoveryPending = recoveryPending,
                         recoveryError = if (recoveryPending) e.message else null,
                     )
@@ -493,8 +503,9 @@ class SecurityViewModel(
     }
 
     private fun retryWalletRecovery() {
+        if (localState.value.isBackupBusy) return
+        localState.update { it.copy(isBackupBusy = true, recoveryError = null) }
         viewModelScope.launch {
-            localState.update { it.copy(isBackupBusy = true, recoveryError = null) }
             try {
                 backupCoordinator.retryPendingRecovery()
                 localState.update {
@@ -512,6 +523,7 @@ class SecurityViewModel(
     }
 
     private fun dismissBackupDialog() {
+        if (localState.value.isBackupBusy) return
         pendingBackupPassphrase = null
         pendingRestoreOpenStream = null
         backupCoordinator.discardStagedRestore()

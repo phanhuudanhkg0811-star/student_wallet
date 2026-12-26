@@ -12,6 +12,7 @@ import com.example.student_wallet.feature.group.di.groupModule
 import com.example.student_wallet.feature.scanner.di.scannerModule
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.lock.AppLockManager
+import com.example.student_wallet.feature.security.widget.QuickAddWidgetActivity
 import com.example.student_wallet.feature.transaction.di.transactionModule
 import com.google.firebase.FirebaseApp
 import org.koin.android.ext.android.inject
@@ -43,13 +44,16 @@ class StudentWalletApplication : Application() {
         registerActivityLifecycleCallbacks(
             object : ActivityLifecycleCallbacks {
                 override fun onActivityStarted(activity: Activity) {
+                    if (activity is QuickAddWidgetActivity) return
                     if (startedActivities == 0) {
                         appLockManager.onAppForegrounded()
+                        budgetAlertMonitor.checkNow()
                     }
                     startedActivities++
                 }
 
                 override fun onActivityStopped(activity: Activity) {
+                    if (activity is QuickAddWidgetActivity) return
                     startedActivities = (startedActivities - 1).coerceAtLeast(0)
                     if (startedActivities == 0 && !activity.isChangingConfigurations) {
                         appLockManager.onAppBackgrounded()

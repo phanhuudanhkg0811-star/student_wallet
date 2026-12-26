@@ -2,6 +2,7 @@ package com.example.student_wallet.feature.assistant.data.cloud
 
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.Period
 import com.example.student_wallet.feature.assistant.domain.AnalysisKind
@@ -51,7 +52,7 @@ object IntentJsonMapper {
                     amount = amount,
                     type = parseType(obj.optStringOrNull("type")) ?: TransactionType.EXPENSE,
                     categoryName = category,
-                    note = obj.optStringOrNull("note").orEmpty().take(MAX_NOTE_LENGTH),
+                    note = obj.optStringOrNull("note").orEmpty().takeSafeChars(MAX_NOTE_LENGTH),
                     paymentMethod = parsePayment(obj.optStringOrNull("payment_method")) ?: PaymentMethod.CASH,
                     dayOffset = (obj.optLongOrNull("day_offset") ?: 0L).coerceIn(-30L, 0L).toInt(),
                 )

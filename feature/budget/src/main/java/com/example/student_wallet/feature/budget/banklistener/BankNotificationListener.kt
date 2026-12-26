@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import java.io.IOException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
@@ -41,11 +40,18 @@ class BankNotificationListener : NotificationListenerService() {
             val allowed = inbox.enabled.first()
             if (source !in allowed) return
             val extras = notification.notification.extras
-            val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-            val draft = body?.let { BankNotificationParser.parse(source, it.toString(), allowed, notification.key) }
+            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)
+            val body = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras?.getCharSequence(Notification.EXTRA_TEXT)
+            val draft = body?.toString()
+                ?.let { BankNotificationParser.parse(source, it, allowed, notification.key) }
+                ?: BankNotificationParser.combineNotificationText(title, body)
+                    ?.let { BankNotificationParser.parse(source, it, allowed, notification.key) }
             if (draft != null) inbox.add(BankInboxItem(draft, source, notification.postTime))
-        } catch (_: IOException) {
-            Log.w("BankNotificationListener", "Could not open local inbox")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Log.w("BankNotificationListener", "Could not process notification")
         }
     }
 

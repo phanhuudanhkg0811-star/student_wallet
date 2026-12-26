@@ -270,8 +270,17 @@ internal class FoldedText(input: String) {
     }
 
     /** Maps a folded `[start, endExclusive)` range back to an inclusive range in [original]. */
-    fun originalRange(start: Int, endExclusive: Int): IntRange =
-        toOriginal[start]..toOriginal[endExclusive - 1]
+    fun originalRange(start: Int, endExclusive: Int): IntRange {
+        val first = toOriginal[start]
+        var last = toOriginal[endExclusive - 1]
+        if (Character.isHighSurrogate(original[last]) && last + 1 < original.length && Character.isLowSurrogate(original[last + 1])) {
+            last++
+        }
+        while (last + 1 < original.length && Character.getType(original[last + 1]) == Character.NON_SPACING_MARK.toInt()) {
+            last++
+        }
+        return first..last
+    }
 
     /** All occurrences of [phrase] as whole words. Strict phrases keep diacritics; others are folded. */
     fun find(phrase: String, strict: Boolean): List<IntRange> {
@@ -327,4 +336,11 @@ internal class PhraseSet(phrases: Collection<String>) {
         findAll(text).any { hit -> excluded.none { it.first <= hit.last && hit.first <= it.last } }
 
     constructor(vararg phrases: String) : this(phrases.toList())
+}
+
+internal fun String.takeSafeChars(maxChars: Int): String {
+    if (maxChars <= 0) return ""
+    if (length <= maxChars) return this
+    val end = if (Character.isHighSurrogate(this[maxChars - 1])) maxChars - 1 else maxChars
+    return substring(0, end)
 }

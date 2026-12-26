@@ -53,10 +53,12 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.feature.security.R
+import com.example.student_wallet.feature.security.data.SecurityLockStore
 import com.example.student_wallet.feature.security.ui.WalletHeroMint
 import com.example.student_wallet.feature.security.ui.WalletHeroStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import org.koin.core.context.GlobalContext
 
 class WalletGlanceWidget : GlanceAppWidget() {
@@ -82,6 +84,11 @@ class WalletGlanceWidget : GlanceAppWidget() {
 
         val initialSummary = runCatching { summaryFlow.first() }
             .getOrElse { WidgetSummaryCalculator.compute(emptyList(), UserSettings()) }
+        val lockStore = koin?.getOrNull<SecurityLockStore>()
+        val isPinEnabledFlow = lockStore?.lockPrefsFlow
+            ?.map { it.isPinEnabled }
+            ?: flowOf(false)
+        val initialPinEnabled = runCatching { isPinEnabledFlow.first() }.getOrDefault(false)
 
         val quickAddIntent = Intent(context, QuickAddWidgetActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -99,6 +106,9 @@ class WalletGlanceWidget : GlanceAppWidget() {
             val summary by produceState(initialValue = initialSummary, key1 = refreshNonce) {
                 summaryFlow.collect { value = it }
             }
+            val isPinEnabled by produceState(initialValue = initialPinEnabled, key1 = refreshNonce) {
+                isPinEnabledFlow.collect { value = it }
+            }
             val localizedContext = AppLocaleManager.wrapContext(context)
 
             GlanceTheme {
@@ -107,18 +117,21 @@ class WalletGlanceWidget : GlanceAppWidget() {
                     size.height < 90.dp -> WidgetLayout4x1(
                         context = localizedContext,
                         summary = summary,
+                        maskAmounts = isPinEnabled,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
                     )
                     size.width < 220.dp -> WidgetLayout2x2(
                         context = localizedContext,
                         summary = summary,
+                        maskAmounts = isPinEnabled,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
                     )
                     else -> WidgetLayout4x2(
                         context = localizedContext,
                         summary = summary,
+                        maskAmounts = isPinEnabled,
                         onOpenApp = openAppAction,
                         onQuickAdd = quickAddAction,
                     )
@@ -133,6 +146,9 @@ class WalletGlanceWidget : GlanceAppWidget() {
         private val SIZE_4X2 = DpSize(250.dp, 110.dp)
     }
 }
+
+private const val MASKED_AMOUNT = "••••••"
+private const val MASKED_PERCENT = "••%"
 
 private val WidgetSurfaceColor = ColorProvider(WalletHeroStart)
 private val WidgetCardBorderTint = ColorProvider(Color(0xFF255748))
@@ -160,6 +176,7 @@ private fun localizedBudgetStatusLabel(context: Context, level: BudgetLevel): St
 private fun WidgetLayout2x2(
     context: Context,
     summary: WidgetSummary,
+    maskAmounts: Boolean,
     onOpenApp: Action?,
     onQuickAdd: Action,
 ) {
@@ -201,7 +218,7 @@ private fun WidgetLayout2x2(
         Spacer(modifier = GlanceModifier.height(6.dp))
 
         Text(
-            text = MoneyFormatter.format(summary.currentBalance, summary.currency),
+            text = if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.currentBalance, summary.currency),
             style = TextStyle(
                 color = WidgetTitleTextColor,
                 fontSize = 16.sp,
@@ -215,14 +232,18 @@ private fun WidgetLayout2x2(
         Text(
             text = context.getString(
                 R.string.security_widget_today_prefix,
-                MoneyFormatter.format(summary.todayExpense, summary.currency),
+                if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.todayExpense, summary.currency),
             ),
             style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
             maxLines = 1,
         )
         Spacer(modifier = GlanceModifier.height(4.dp))
         Text(
-            text = "${localizedBudgetStatusLabel(context, summary.budgetLevel)} (${summary.budgetPercent}%)",
+            text = if (maskAmounts) {
+                "${localizedBudgetStatusLabel(context, summary.budgetLevel)} ($MASKED_PERCENT)"
+            } else {
+                "${localizedBudgetStatusLabel(context, summary.budgetLevel)} (${summary.budgetPercent}%)"
+            },
             style = TextStyle(
                 color = statusColor,
                 fontSize = 11.sp,
@@ -237,6 +258,7 @@ private fun WidgetLayout2x2(
 private fun WidgetLayout4x1(
     context: Context,
     summary: WidgetSummary,
+    maskAmounts: Boolean,
     onOpenApp: Action?,
     onQuickAdd: Action,
 ) {
@@ -255,7 +277,7 @@ private fun WidgetLayout4x1(
     ) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = MoneyFormatter.format(summary.currentBalance, summary.currency),
+                text = if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.currentBalance, summary.currency),
                 style = TextStyle(
                     color = WidgetTitleTextColor,
                     fontSize = 16.sp,
@@ -268,14 +290,14 @@ private fun WidgetLayout4x1(
                 Text(
                     text = context.getString(
                         R.string.security_widget_today_prefix,
-                        MoneyFormatter.format(summary.todayExpense, summary.currency),
+                        if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.todayExpense, summary.currency),
                     ),
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 11.sp),
                     maxLines = 1,
                 )
                 Spacer(modifier = GlanceModifier.width(6.dp))
                 Text(
-                    text = "• ${summary.budgetPercent}%",
+                    text = "• ${if (maskAmounts) MASKED_PERCENT else "${summary.budgetPercent}%"}",
                     style = TextStyle(
                         color = statusColor,
                         fontSize = 11.sp,
@@ -295,6 +317,7 @@ private fun WidgetLayout4x1(
 private fun WidgetLayout4x2(
     context: Context,
     summary: WidgetSummary,
+    maskAmounts: Boolean,
     onOpenApp: Action?,
     onQuickAdd: Action,
 ) {
@@ -328,7 +351,7 @@ private fun WidgetLayout4x2(
                     ),
                 )
                 Text(
-                    text = MoneyFormatter.format(summary.currentBalance, summary.currency),
+                    text = if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.currentBalance, summary.currency),
                     style = TextStyle(
                         color = WidgetTitleTextColor,
                         fontSize = 17.sp,
@@ -356,7 +379,7 @@ private fun WidgetLayout4x2(
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 10.sp),
                 )
                 Text(
-                    text = MoneyFormatter.format(summary.todayExpense, summary.currency),
+                    text = if (maskAmounts) MASKED_AMOUNT else MoneyFormatter.format(summary.todayExpense, summary.currency),
                     style = TextStyle(
                         color = WidgetTitleTextColor,
                         fontSize = 13.sp,
@@ -373,7 +396,11 @@ private fun WidgetLayout4x2(
                     style = TextStyle(color = WidgetMutedTextColor, fontSize = 10.sp),
                 )
                 Text(
-                    text = "${MoneyFormatter.format(summary.monthExpense, summary.currency)} / ${MoneyFormatter.format(summary.budgetLimit, summary.currency)}",
+                    text = if (maskAmounts) {
+                        "$MASKED_AMOUNT / $MASKED_AMOUNT"
+                    } else {
+                        "${MoneyFormatter.format(summary.monthExpense, summary.currency)} / ${MoneyFormatter.format(summary.budgetLimit, summary.currency)}"
+                    },
                     style = TextStyle(
                         color = statusColor,
                         fontSize = 12.sp,
@@ -400,7 +427,7 @@ private fun WidgetLayout4x2(
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             Text(
-                text = "${summary.budgetPercent}%",
+                text = if (maskAmounts) MASKED_PERCENT else "${summary.budgetPercent}%",
                 style = TextStyle(
                     color = statusColor,
                     fontSize = 11.sp,
@@ -410,7 +437,7 @@ private fun WidgetLayout4x2(
         }
         Spacer(modifier = GlanceModifier.height(2.dp))
         LinearProgressIndicator(
-            progress = summary.budgetProgressFraction,
+            progress = if (maskAmounts) 0f else summary.budgetProgressFraction,
             modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(99.dp),
             color = statusColor,
             backgroundColor = WidgetCardBorderTint,

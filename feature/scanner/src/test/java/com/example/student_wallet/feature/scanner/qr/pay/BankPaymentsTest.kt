@@ -1,19 +1,30 @@
 package com.example.student_wallet.feature.scanner.qr.pay
 
 import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.payment.PaymentQrSource
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BankPaymentsTest {
     private val transactions = FakeTransactions()
     private val writer = FakeWriter(transactions)
@@ -387,5 +398,136 @@ class BankPaymentsTest {
         val id = started()
         assertFalse(session(id).registered)
         assertTrue(evidence.registered.isEmpty())
+    }
+
+    @Test
+    fun `a check started before switching banks cannot record against the new bank`() = runTest {
+        val gate = CompletableDeferred<Evidence>()
+        val delayed = object : ExpenseEvidence by evidence {
+            override suspend fun find(session: PaySession): Evidence = gate.await()
+        }
+        val banks = setOf("mb", "icb")
+        evidence.state.value = EvidenceState(banks = banks)
+        val svc = BankPayments(store, writer, launcher, delayed, PayConfig(verifiedBanks = banks), transactions, { time }, { "SX12AB34CD" })
+        svc.setAutoRecord(true)
+        val id = svc.create(staticQr, expense())
+        svc.start(id, coded)
+        val running = async { svc.check(id) }
+        runCurrent()
+        assertTrue(svc.switchBank(id, "icb"))
+        gate.complete(Evidence(listOf(sepay())))
+        running.await()
+        assertTrue(rows.isEmpty())
+        assertEquals(PayStatus.WAITING, session(id).status)
+        assertEquals(PayMatch.None, svc.checks.value[id]?.match)
+    }
+
+    @Test
+    fun `concurrentChecksForSameSession_coalesceAndPreserveRunningState`() = runTest {
+        val gate = CompletableDeferred<Evidence>()
+        val findCalls = AtomicInteger(0)
+        val gatedEvidence = object : ExpenseEvidence {
+            override val state = MutableStateFlow(EvidenceState(banks = setOf("mb")))
+            override suspend fun register(session: PaySession) = Unit
+            override suspend fun find(session: PaySession): Evidence {
+                findCalls.incrementAndGet()
+                return gate.await()
+            }
+            override suspend fun finish(signals: List<DebitSignal>) = Unit
+        }
+        val svc = BankPayments(store, writer, launcher, gatedEvidence, config, transactions, { time }, { "SX12AB34CD" })
+        val id = svc.create(staticQr, expense())
+        svc.start(id, coded)
+
+        val first = async { svc.check(id) }
+        runCurrent()
+        assertEquals(1, findCalls.get())
+        assertEquals(true, svc.checks.value[id]?.running)
+
+        val second = async { svc.check(id) }
+        runCurrent()
+        assertEquals(1, findCalls.get())
+        assertEquals(true, svc.checks.value[id]?.running)
+
+        gate.complete(Evidence(emptyList(), offline = false))
+        first.await()
+        second.await()
+        assertEquals(1, findCalls.get())
+        assertEquals(false, svc.checks.value[id]?.running)
+    }
+
+    @Test
+    fun `write_cancelledDuringPostCommit_stillMarksSessionRecorded`() = runTest {
+        val yieldingStore = object : PayStore {
+            override val data = MutableStateFlow(PayData())
+            override suspend fun update(transform: (PayData) -> PayData) {
+                yield()
+                data.update(transform)
+            }
+        }
+        var targetJob: Job? = null
+        val cancellingWriter = object : ExpenseWriter {
+            override suspend fun write(
+                sessionId: String,
+                expense: Transaction,
+                source: RecordSource,
+                claims: List<String>,
+            ): WriteResult {
+                val result = writer.write(sessionId, expense, source, claims)
+                targetJob?.cancel()
+                return result
+            }
+            override suspend fun recorded(sessionId: String) = writer.recorded(sessionId)
+            override suspend fun absorb(claims: List<String>) = writer.absorb(claims)
+        }
+        val svc = BankPayments(yieldingStore, cancellingWriter, launcher, evidence, config, transactions, { time }, { "SX12AB34CD" })
+        val id = svc.create(staticQr, expense())
+        svc.start(id, coded)
+
+        val job = launch { svc.record(id, seen = null) }
+        targetJob = job
+        job.join()
+
+        val saved = yieldingStore.data.value.find(id)!!
+        assertEquals(PayStatus.RECORDED, saved.status)
+        assertTrue(saved.transactionId != null)
+    }
+
+    @Test
+    fun `setAutoRecord_serializesWithStart`() = runTest {
+        val inUpdate = AtomicInteger(0)
+        val maxConcurrent = AtomicInteger(0)
+        val serialStore = object : PayStore {
+            override val data = MutableStateFlow(PayData())
+            override suspend fun update(transform: (PayData) -> PayData) {
+                val current = inUpdate.incrementAndGet()
+                maxConcurrent.accumulateAndGet(current, ::maxOf)
+                try {
+                    yield()
+                    data.update(transform)
+                } finally {
+                    inUpdate.decrementAndGet()
+                }
+            }
+        }
+        val slowEvidence = object : ExpenseEvidence {
+            override val state = MutableStateFlow(EvidenceState(banks = setOf("mb")))
+            override suspend fun register(session: PaySession) {
+                yield()
+            }
+            override suspend fun find(session: PaySession) = Evidence(emptyList(), offline = false)
+            override suspend fun finish(signals: List<DebitSignal>) = Unit
+        }
+        val svc = BankPayments(serialStore, writer, launcher, slowEvidence, config, transactions, { time }, { "SX12AB34CD" })
+        val id = svc.create(staticQr, expense())
+
+        val startJob = async { svc.start(id, coded) }
+        val autoJob = async { svc.setAutoRecord(true) }
+        assertTrue(startJob.await() is StartResult.Opened)
+        autoJob.await()
+
+        assertEquals(1, maxConcurrent.get())
+        assertTrue(serialStore.data.value.autoRecord)
+        assertEquals(PayStatus.WAITING, serialStore.data.value.find(id)?.status)
     }
 }

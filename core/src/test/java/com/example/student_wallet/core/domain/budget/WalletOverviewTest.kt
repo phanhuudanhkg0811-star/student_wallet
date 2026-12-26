@@ -5,6 +5,7 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -30,5 +31,17 @@ class WalletOverviewTest {
         assertEquals(200L, totals.todayExpense)
         assertEquals(mapOf(1L to 200L), totals.monthlyExpenseByCategory)
         assertEquals(listOf(2L, 1L), totals.recentTransactions.map { it.id })
+    }
+
+    @Test fun millisUntilNextMidnightHandlesMidDayNearMidnightAndDstSpringForward() {
+        val midDay = Instant.parse("2026-12-09T12:00:00Z")
+        assertEquals(12 * 60 * 60_000L, millisUntilNextMidnight(midDay, ZoneOffset.UTC))
+
+        val halfSecondBeforeMidnight = Instant.parse("2026-12-09T23:59:59.500Z")
+        assertEquals(1_000L, millisUntilNextMidnight(halfSecondBeforeMidnight, ZoneOffset.UTC))
+
+        val newYork = ZoneId.of("America/New_York")
+        val springForwardStart = Instant.parse("2026-03-08T05:00:00Z")
+        assertEquals(23 * 60 * 60_000L, millisUntilNextMidnight(springForwardStart, newYork))
     }
 }

@@ -39,6 +39,12 @@ interface TransactionDao {
     """)
     suspend fun between(start: Long, endExclusive: Long): List<TransactionEntity>
 
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 AND id IN (:ids)")
+    suspend fun findActiveByIds(ids: List<Long>): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY timestampEpochMillis DESC, id DESC LIMIT :limit")
+    suspend fun recentActive(limit: Int): List<TransactionEntity>
+
     @Query("""
         SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0)
         FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis < :endExclusive

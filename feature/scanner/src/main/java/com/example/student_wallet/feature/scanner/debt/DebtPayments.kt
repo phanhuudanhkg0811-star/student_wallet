@@ -3,6 +3,8 @@ package com.example.student_wallet.feature.scanner.debt
 import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
 import com.example.student_wallet.core.data.local.entity.BankImportEntity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.entity.CategoryEntity
@@ -137,19 +139,48 @@ internal class DebtPayments(
 
         if (intent.paid && intent.recordInWallet) {
             require(request.amount in 1..TransactionDrafts.MAX_AMOUNT)
-            wallet.post(request.copy(notificationId = noticeId), at) { save(it) }
+            var linked = false
+            withContext(NonCancellable) {
+                try {
+                    wallet.post(request.copy(notificationId = noticeId), at) { txId ->
+                        save(txId)
+                        linked = true
+                    }
+                } catch (error: Throwable) {
+                    if (linked) {
+                        // Room rolled back after DataStore saved the link; restore the prior request state.
+                        runCatching {
+                            store.update { data ->
+                                data.updateRequest(request.id) { current ->
+                                    current.copy(
+                                        paidAtEpochMillis = request.paidAtEpochMillis,
+                                        walletTransactionId = request.walletTransactionId,
+                                        notificationId = request.notificationId,
+                                        serverVersion = request.serverVersion,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    throw error
+                }
+            }
         } else {
-            // Remove the income first. A retry after interruption can clear a missing link safely.
-            if (request.walletTransactionId != null) wallet.reverse(request)
-            save(null)
+            withContext(NonCancellable) {
+                // Remove the income first. A retry after interruption can clear a missing link safely.
+                if (request.walletTransactionId != null) wallet.reverse(request)
+                save(null)
+            }
         }
         if (noticeId != null) {
-            try {
-                inbox.finish(noticeId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The payment is committed. The directory and Room claim still block a second import.
+            withContext(NonCancellable) {
+                try {
+                    inbox.finish(noticeId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The payment is committed. The directory and Room claim still block a second import.
+                }
             }
         }
         true

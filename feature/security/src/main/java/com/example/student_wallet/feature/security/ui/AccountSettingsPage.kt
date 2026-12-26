@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,6 +82,7 @@ internal fun AccountSettingsPage(
     viewModel: AccountSettingsViewModel,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(WalletSettingsSpacing)) {
@@ -122,7 +124,7 @@ internal fun AccountSettingsPage(
                             viewModel.resolveGoogleWebClientId(url).orEmpty()
                         }
                         if (webClientId.isBlank()) {
-                            viewModel.reportError(context.getString(R.string.security_account_google_not_configured))
+                            viewModel.reportError(resources.getString(R.string.security_account_google_not_configured))
                             return@launch
                         }
                         when (val res = GoogleOidcSignInHelper.requestGoogleIdToken(context, webClientId)) {

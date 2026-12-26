@@ -7,7 +7,9 @@ import com.example.student_wallet.core.domain.payment.PaymentQr
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** What the scan screen needs from the bank flow. */
 interface PaymentDrafts {
@@ -90,6 +93,7 @@ internal class BankPayments(
     private val newCode: () -> String = ExpenseCodes::create,
 ) : PaymentDrafts {
     private val mutex = Mutex()
+    private val activeChecks = ConcurrentHashMap.newKeySet<String>()
 
     val data: Flow<PayData> = store.data
     private val _checks = MutableStateFlow<Map<String, PayCheck>>(emptyMap())
@@ -228,7 +232,9 @@ internal class BankPayments(
 
     private fun moneyLeft(id: String) = _checks.value[id]?.match.let { it != null && it != PayMatch.None }
 
-    suspend fun setAutoRecord(enabled: Boolean) = store.update { it.copy(autoRecord = enabled) }
+    suspend fun setAutoRecord(enabled: Boolean) = mutex.withLock {
+        store.update { it.copy(autoRecord = enabled) }
+    }
 
     /** Repairs sessions whose expense was committed right before the app stopped. */
     suspend fun recover() = mutex.withLock {
@@ -237,38 +243,45 @@ internal class BankPayments(
             .forEach { sync(it) }
     }
 
-    /** Asks once. Records by itself only when every condition of [mayRecordAlone] holds. */
+    /** Asks once. Only a verified server match or a qualifying bank notice may record automatically. */
     suspend fun check(id: String) {
-        val asked = mutex.withLock { store.data.first().find(id)?.let { sync(it) } } ?: return
-        if (!evidence.state.first().covers(asked.bankId) || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
-        setCheck(id) { it.copy(running = true) }
-        // Not under the lock, so a slow connection never blocks a manual entry.
-        val found = try {
-            evidence.find(asked)
-        } finally {
-            setCheck(id) { it.copy(running = false) }
-        }
-        val match = PayMatcher.match(asked, found.signals)
-        if (found.offline && (match == PayMatch.None || _checks.value[id]?.match != PayMatch.None)) {
-            // A weaker answer never replaces what a complete check already showed.
-            setCheck(id) { it.copy(offline = true) }
-            return
-        }
-        setCheck(id) { PayCheck(match, now(), found.offline) }
-        if (match !is PayMatch.Found) return
-        mutex.withLock {
-            val session = store.data.first().find(id) ?: return
-            when {
-                // The debit reached us after a manual entry. Claim it so no other screen adds it again.
-                session.status == PayStatus.RECORDED ->
-                    if (match.signals.all { it.code != null }) {
-                        writer.absorb(match.signals.map { it.claim })
-                        evidence.finish(match.signals)
-                    }
-                similar(session, match.signals) != null -> Unit
-                mayRecordAlone(session, match) -> write(session, match.signals, RecordSource.SEPAY_AUTO)
-                noticeRecordsAlone(session, match) -> write(session, match.signals, RecordSource.NOTICE_AUTO)
+        if (!activeChecks.add(id)) return
+        try {
+            val asked = mutex.withLock { store.data.first().find(id)?.let { sync(it) } } ?: return
+            if (!evidence.state.first().covers(asked.bankId) || asked.status == PayStatus.DRAFT || asked.status == PayStatus.DUPLICATE) return
+            setCheck(id) { it.copy(running = true) }
+            // Not under the lock, so a slow connection never blocks a manual entry.
+            val found = try {
+                evidence.find(asked)
+            } finally {
+                setCheck(id) { it.copy(running = false) }
             }
+            val match = PayMatcher.match(asked, found.signals)
+            if (found.offline && (match == PayMatch.None || _checks.value[id]?.match != PayMatch.None)) {
+                // A weaker answer never replaces what a complete check already showed.
+                setCheck(id) { it.copy(offline = true) }
+                return
+            }
+            mutex.withLock {
+                val session = store.data.first().find(id) ?: return
+                // The user can change banks while the previous bank is still being checked.
+                if (session.bankId != asked.bankId) return
+                setCheck(id) { PayCheck(match, now(), found.offline) }
+                if (match !is PayMatch.Found) return
+                when {
+                    // The debit reached us after a manual entry. Claim it so no other screen adds it again.
+                    session.status == PayStatus.RECORDED ->
+                        if (match.signals.all { it.code != null }) {
+                            writer.absorb(match.signals.map { it.claim })
+                            evidence.finish(match.signals)
+                        }
+                    similar(session, match.signals) != null -> Unit
+                    mayRecordAlone(session, match) -> write(session, match.signals, RecordSource.SEPAY_AUTO)
+                    noticeRecordsAlone(session, match) -> write(session, match.signals, RecordSource.NOTICE_AUTO)
+                }
+            }
+        } finally {
+            activeChecks.remove(id)
         }
     }
 
@@ -345,19 +358,21 @@ internal class BankPayments(
             timestampEpochMillis = minOf(time, now()),
         )
         val result = writer.write(session.id, expense, source, signals.map { it.claim })
-        evidence.finish(signals)
-        return when (result) {
-            is WriteResult.Saved -> {
-                try {
-                    markRecorded(session.id, result.recorded)
-                } catch (_: IOException) {
-                    // The expense is safe in Room. The next sync copies the link again.
+        return withContext(NonCancellable) {
+            evidence.finish(signals)
+            when (result) {
+                is WriteResult.Saved -> {
+                    try {
+                        markRecorded(session.id, result.recorded)
+                    } catch (_: IOException) {
+                        // The expense is safe in Room. The next sync copies the link again.
+                    }
+                    RecordResult.Done(result.recorded.transactionId)
                 }
-                RecordResult.Done(result.recorded.transactionId)
-            }
-            WriteResult.Duplicate -> {
-                store.update { all -> all.change(session.id) { it.copy(status = PayStatus.DUPLICATE, closedAt = now()) } }
-                RecordResult.Duplicate
+                WriteResult.Duplicate -> {
+                    store.update { all -> all.change(session.id) { it.copy(status = PayStatus.DUPLICATE, closedAt = now()) } }
+                    RecordResult.Duplicate
+                }
             }
         }
     }

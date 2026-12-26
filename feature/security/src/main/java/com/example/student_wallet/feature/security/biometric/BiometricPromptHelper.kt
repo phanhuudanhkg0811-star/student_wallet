@@ -16,8 +16,7 @@ enum class BiometricAvailability {
 object BiometricPromptHelper {
 
     private const val ALLOWED_AUTHENTICATORS =
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        BiometricManager.Authenticators.BIOMETRIC_STRONG
 
     fun checkAvailability(context: Context): BiometricAvailability {
         val status = BiometricManager.from(context).canAuthenticate(ALLOWED_AUTHENTICATORS)

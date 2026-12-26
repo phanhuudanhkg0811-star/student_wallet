@@ -179,7 +179,11 @@ class SecuritySettingsWriteTest {
             if (failAutoLock) throw IllegalStateException("private injected failure")
             flow.value = flow.value.copy(autoLockSeconds = seconds)
         }
-        override suspend fun recordFailedAttempt(failedAttempts: Int, lockoutUntilEpochMillis: Long) = Unit
+        override suspend fun recordFailedAttempt(
+            failedAttempts: Int,
+            lockoutUntilEpochMillis: Long,
+            lockoutUntilElapsedMillis: Long,
+        ) = Unit
         override suspend fun resetFailedAttempts() = Unit
     }
 

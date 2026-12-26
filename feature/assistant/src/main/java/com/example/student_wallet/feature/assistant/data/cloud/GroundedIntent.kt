@@ -7,6 +7,7 @@ import com.example.student_wallet.feature.assistant.data.rules.PhraseSet
 import com.example.student_wallet.feature.assistant.data.rules.RuleBasedIntentParser
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseAmountParser
 import com.example.student_wallet.feature.assistant.data.rules.VietnameseDateParser
+import com.example.student_wallet.feature.assistant.data.rules.takeSafeChars
 import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.domain.AssistantIntent
 import com.example.student_wallet.feature.assistant.domain.ConversationContext
@@ -124,8 +125,8 @@ internal object GroundedIntent {
         ) return null
         val note = proposed.note.takeIf { it.isNotBlank() && text.original.contains(it, ignoreCase = true) }
             ?: draft.note.takeIf { it.isNotBlank() && text.original.contains(it, ignoreCase = true) }
-            ?: text.original.trim().take(MAX_NOTE_LENGTH)
-        return draft.copy(note = note.take(MAX_NOTE_LENGTH), categoryName = draft.categoryName ?: proposed.categoryName)
+            ?: text.original.trim().takeSafeChars(MAX_NOTE_LENGTH)
+        return draft.copy(note = note.takeSafeChars(MAX_NOTE_LENGTH), categoryName = draft.categoryName ?: proposed.categoryName)
     }
 
     private fun validSpending(

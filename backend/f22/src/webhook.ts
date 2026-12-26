@@ -27,7 +27,7 @@ export async function receiveSepay(request: Request, env: Env, now: number): Pro
   const transactionId = id as number;
   const paymentCode = extractCode(content, transferType);
   const bank = normalizeBank(gateway);
-  const isVnd = currency === undefined || currency === "VND";
+  const isVnd = currency === undefined || currency === null || currency === "VND";
   const fingerprint = await sha256(JSON.stringify(
     [transferType, bank, accountNumber, transferAmount, occurredAt, paymentCode, isVnd],
   ));
