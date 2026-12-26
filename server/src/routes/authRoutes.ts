@@ -513,6 +513,91 @@ export function createAuthRouter(
     });
   });
 
+  // Notification inbox for missed remote push alerts (strictly scoped to authenticated user)
+  const markReadSchema = z.object({
+    notificationIds: z.array(z.number().int().positive()).max(100).optional(),
+  });
+
+  router.get("/me/notifications", requireAuth, (req: AuthenticatedRequest, res) => {
+    const userId = req.auth!.userId;
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 50) : 30;
+    const rows = db
+      .prepare(
+        `SELECT id, group_id, event_type, title, body, delivery_status, created_at, read_at
+         FROM push_notifications
+         WHERE user_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+      )
+      .all(userId, limit) as Array<{
+      id: number;
+      group_id: number | null;
+      event_type: string;
+      title: string;
+      body: string;
+      delivery_status: string;
+      created_at: number;
+      read_at: number | null;
+    }>;
+    const unreadRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM push_notifications WHERE user_id = ? AND read_at IS NULL")
+      .get(userId) as { cnt: number };
+
+    res.json({
+      notifications: rows.map((r) => ({
+        id: Number(r.id),
+        groupId: r.group_id === null ? null : Number(r.group_id),
+        eventType: r.event_type,
+        title: r.title,
+        body: r.body,
+        deliveryStatus: r.delivery_status,
+        createdAt: Number(r.created_at),
+        readAt: r.read_at === null ? null : Number(r.read_at),
+      })),
+      unreadCount: Number(unreadRow?.cnt || 0),
+    });
+  });
+
+  router.post("/me/notifications/read", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = markReadSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Danh sách thông báo không hợp lệ." });
+      return;
+    }
+    const userId = req.auth!.userId;
+    const now = Date.now();
+    const ids = parsed.data.notificationIds;
+    let updatedCount = 0;
+
+    if (ids && ids.length > 0) {
+      const placeholders = ids.map(() => "?").join(",");
+      const result = db
+        .prepare(
+          `UPDATE push_notifications
+           SET read_at = ?
+           WHERE user_id = ? AND read_at IS NULL AND id IN (${placeholders})`,
+        )
+        .run(now, userId, ...ids);
+      updatedCount = Number(result.changes || 0);
+    } else {
+      const result = db
+        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
+        .run(now, userId);
+      updatedCount = Number(result.changes || 0);
+    }
+
+    const unreadRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM push_notifications WHERE user_id = ? AND read_at IS NULL")
+      .get(userId) as { cnt: number };
+
+    res.json({
+      ok: true,
+      updatedCount,
+      unreadCount: Number(unreadRow?.cnt || 0),
+    });
+  });
+
   // Trigger a real test push notification back to the authenticated user's device(s)
   router.post("/me/test-push", requireAuth, async (req: AuthenticatedRequest, res) => {
     const userId = req.auth!.userId;

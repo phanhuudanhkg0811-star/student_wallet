@@ -2039,3 +2039,72 @@ test("X-Request-Id echoes safe custom IDs and sanitizes missing or invalid heade
     await ctx.close();
   }
 });
+
+test("GET /api/auth/me/notifications and POST /read enforce scoping, limit clamp, no error leak, and IDOR isolation", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "inbox-a@student.edu.vn", "User A");
+    const userB = await registerUser(ctx.baseUrl, "inbox-b@student.edu.vn", "User B");
+
+    const insert = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const base = Date.now() - 100_000;
+    for (let i = 1; i <= 55; i++) {
+      insert.run(userA.userId, 1, "EXPENSE_ADDED", `Title ${i}`, `Body ${i}`, "LOGGED_ONLY", "secret-stack", base + i * 1000);
+    }
+    insert.run(userB.userId, 2, "PAYMENT_REMINDER", "B Title", "B Body", "SENT", "", base + 99_000);
+
+    // Limit clamp (999 -> 50) and descending order + no error_message leak
+    const listA = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=999", { token: userA.token });
+    assert.equal(listA.status, 200);
+    assert.equal(listA.data.notifications.length, 50);
+    assert.equal(listA.data.unreadCount, 55);
+    assert.equal(listA.data.notifications[0].title, "Title 55");
+    assert.equal(listA.data.notifications[0].error_message, undefined);
+    assert.equal(listA.data.notifications[0].errorMessage, undefined);
+
+    // Invalid limit defaults to 30
+    const listDefault = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=abc", { token: userA.token });
+    assert.equal(listDefault.status, 200);
+    assert.equal(listDefault.data.notifications.length, 30);
+
+    // IDOR: User B cannot mark User A's notification read or see User A's rows
+    const userANotifId = listA.data.notifications[0].id as number;
+    const idorRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userB.token,
+      body: { notificationIds: [userANotifId] },
+    });
+    assert.equal(idorRead.status, 200);
+    assert.equal(idorRead.data.updatedCount, 0);
+    assert.equal(idorRead.data.unreadCount, 1);
+
+    const listB = await apiJson(ctx.baseUrl, "/api/auth/me/notifications", { token: userB.token });
+    assert.equal(listB.status, 200);
+    assert.equal(listB.data.notifications.length, 1);
+    assert.equal(listB.data.notifications[0].title, "B Title");
+
+    // User A marks one read, then marks all remaining read
+    const readOne = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userA.token,
+      body: { notificationIds: [userANotifId] },
+    });
+    assert.equal(readOne.status, 200);
+    assert.equal(readOne.data.updatedCount, 1);
+    assert.equal(readOne.data.unreadCount, 54);
+
+    const readAll = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userA.token,
+      body: {},
+    });
+    assert.equal(readAll.status, 200);
+    assert.equal(readAll.data.updatedCount, 54);
+    assert.equal(readAll.data.unreadCount, 0);
+  } finally {
+    await ctx.close();
+  }
+});
