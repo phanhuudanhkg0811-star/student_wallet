@@ -96,6 +96,7 @@ class GroupSyncApiClient(
         payerUserId: Long? = null,
         participantUserIds: List<Long> = emptyList(),
         note: String = "",
+        clientMutationId: String? = null,
     ): LinkedGroupDetail = withContext(ioDispatcher) {
         val body = JSONObject().apply {
             put("title", title.trim())
@@ -106,6 +107,7 @@ class GroupSyncApiClient(
                 put("participantUserIds", JSONArray(participantUserIds))
             }
             put("note", note.trim())
+            if (!clientMutationId.isNullOrBlank()) put("clientMutationId", clientMutationId.trim())
         }
         val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/expenses", token = token, body = body)
         parseGroupDetail(obj)
@@ -144,6 +146,7 @@ class GroupSyncApiClient(
         transactionRef: String,
         note: String,
         proofImageBase64: String,
+        clientMutationId: String? = null,
     ): SettlementSubmitResponse = withContext(ioDispatcher) {
         val body = JSONObject().apply {
             put("toUserId", toUserId)
@@ -152,6 +155,7 @@ class GroupSyncApiClient(
             put("transactionRef", transactionRef.trim())
             put("note", note.trim())
             put("proofImageBase64", proofImageBase64)
+            if (!clientMutationId.isNullOrBlank()) put("clientMutationId", clientMutationId.trim())
         }
         val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/settlements", token = token, body = body)
         SettlementSubmitResponse(
@@ -174,6 +178,7 @@ class GroupSyncApiClient(
         note: String,
         proofImageBase64: String,
         notifyEmail: String,
+        clientMutationId: String? = null,
     ): OfflineConfirmSettlementResponse = withContext(ioDispatcher) {
         val body = JSONObject().apply {
             put("fromUserId", fromUserId)
@@ -184,6 +189,7 @@ class GroupSyncApiClient(
             put("note", note.trim())
             put("proofImageBase64", proofImageBase64)
             put("notifyEmail", notifyEmail.trim())
+            if (!clientMutationId.isNullOrBlank()) put("clientMutationId", clientMutationId.trim())
         }
         val obj = requestJson(
             serverUrl,

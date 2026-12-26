@@ -483,4 +483,9 @@
     <string name="group_settlement_sync_title">Ghi vào sổ cá nhân</string>
     <string name="group_settlement_sync_expense_hint">Tạo khoản chi trong ví cá nhân của bạn</string>
     <string name="group_settlement_sync_income_hint">Tạo khoản thu hoàn tiền trong ví cá nhân</string>
+
+    <string name="group_sync_outbox_pending">Chờ đồng bộ (%1$d)</string>
+    <string name="group_sync_outbox_queued">Mất mạng — đã lưu hàng đợi và sẽ tự đồng bộ khi có Internet.</string>
+    <string name="group_sync_outbox_retry">Thử lại</string>
+    <string name="group_sync_outbox_dismiss">Bỏ qua</string>
 </resources>

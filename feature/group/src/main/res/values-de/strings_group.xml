@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">Im persönlichen Buch erfassen</string>
     <string name="group_settlement_sync_expense_hint">Erstellt eine Ausgabe in deiner Wallet</string>
     <string name="group_settlement_sync_income_hint">Erstellt eine Erstattung in deiner Wallet</string>
+
+    <string name="group_sync_outbox_pending">Ausstehend (%1$d)</string>
+    <string name="group_sync_outbox_queued">Offline — in Warteschlange gespeichert, wird automatisch synchronisiert.</string>
+    <string name="group_sync_outbox_retry">Wiederholen</string>
+    <string name="group_sync_outbox_dismiss">Verwerfen</string>
 </resources>

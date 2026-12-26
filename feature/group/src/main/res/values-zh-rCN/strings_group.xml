@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">同步记入个人账本</string>
     <string name="group_settlement_sync_expense_hint">将在个人钱包中创建一笔支出</string>
     <string name="group_settlement_sync_income_hint">将在个人钱包中创建一笔报销收入</string>
+
+    <string name="group_sync_outbox_pending">待同步 (%1$d)</string>
+    <string name="group_sync_outbox_queued">当前离线 — 已加入队列，联网后将自动同步。</string>
+    <string name="group_sync_outbox_retry">重试</string>
+    <string name="group_sync_outbox_dismiss">忽略</string>
 </resources>

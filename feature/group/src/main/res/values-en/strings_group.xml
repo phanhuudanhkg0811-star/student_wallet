@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">Record in personal ledger</string>
     <string name="group_settlement_sync_expense_hint">Creates an expense in your personal wallet</string>
     <string name="group_settlement_sync_income_hint">Creates a reimbursement income in your wallet</string>
+
+    <string name="group_sync_outbox_pending">Pending sync (%1$d)</string>
+    <string name="group_sync_outbox_queued">Offline — saved to queue and will sync automatically when online.</string>
+    <string name="group_sync_outbox_retry">Retry</string>
+    <string name="group_sync_outbox_dismiss">Dismiss</string>
 </resources>

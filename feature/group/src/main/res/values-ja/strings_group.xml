@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">個人家計簿にも記録する</string>
     <string name="group_settlement_sync_expense_hint">個人ウォレットに支出を作成します</string>
     <string name="group_settlement_sync_income_hint">個人ウォレットに返金収入を作成します</string>
+
+    <string name="group_sync_outbox_pending">同期待ち (%1$d)</string>
+    <string name="group_sync_outbox_queued">オフラインのため待機列に保存しました。接続後に自動同期します。</string>
+    <string name="group_sync_outbox_retry">再試行</string>
+    <string name="group_sync_outbox_dismiss">破棄</string>
 </resources>

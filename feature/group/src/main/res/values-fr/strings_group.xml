@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">Enregistrer dans mon journal personnel</string>
     <string name="group_settlement_sync_expense_hint">Crée une dépense dans votre portefeuille</string>
     <string name="group_settlement_sync_income_hint">Crée un revenu de remboursement</string>
+
+    <string name="group_sync_outbox_pending">En attente (%1$d)</string>
+    <string name="group_sync_outbox_queued">Hors ligne — enregistré en file d\'attente pour synchronisation auto.</string>
+    <string name="group_sync_outbox_retry">Réessayer</string>
+    <string name="group_sync_outbox_dismiss">Ignorer</string>
 </resources>

@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">Registrar en mi libro personal</string>
     <string name="group_settlement_sync_expense_hint">Crea un gasto en tu billetera personal</string>
     <string name="group_settlement_sync_income_hint">Crea un ingreso por reembolso en tu billetera</string>
+
+    <string name="group_sync_outbox_pending">Pendientes (%1$d)</string>
+    <string name="group_sync_outbox_queued">Sin conexión — guardado en cola para sincronizar automáticamente.</string>
+    <string name="group_sync_outbox_retry">Reintentar</string>
+    <string name="group_sync_outbox_dismiss">Descartar</string>
 </resources>

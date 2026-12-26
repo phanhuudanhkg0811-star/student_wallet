@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">บันทึกในสมุดบัญชีส่วนตัว</string>
     <string name="group_settlement_sync_expense_hint">สร้างรายการรายจ่ายในกระเป๋าส่วนตัว</string>
     <string name="group_settlement_sync_income_hint">สร้างรายการรายรับเงินคืนในกระเป๋าส่วนตัว</string>
+
+    <string name="group_sync_outbox_pending">รอซิงค์ (%1$d)</string>
+    <string name="group_sync_outbox_queued">ออฟไลน์ — บันทึกในคิวแล้ว จะซิงค์อัตโนมัติเมื่อมีอินเทอร์เน็ต</string>
+    <string name="group_sync_outbox_retry">ลองใหม่</string>
+    <string name="group_sync_outbox_dismiss">ละทิ้ง</string>
 </resources>

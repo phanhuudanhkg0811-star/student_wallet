@@ -78,6 +78,49 @@ internal fun LinkedGroupWorkspace(
         if (uiState.isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
+        if (uiState.pendingOutboxCount > 0) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = stringResource(R.string.group_sync_outbox_pending, uiState.pendingOutboxCount),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+        uiState.terminalOutboxErrors.forEach { entry ->
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = entry.lastError.orEmpty().ifBlank { stringResource(R.string.group_sync_connect_error) },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    TextButton(onClick = { viewModel.retryOutboxEntry(entry.mutationId) }) {
+                        Text(stringResource(R.string.group_sync_outbox_retry))
+                    }
+                    TextButton(onClick = { viewModel.dismissOutboxEntry(entry.mutationId) }) {
+                        Text(stringResource(R.string.group_sync_outbox_dismiss))
+                    }
+                }
+            }
+        }
         uiState.errorMessage?.let { err ->
             Surface(
                 modifier = Modifier

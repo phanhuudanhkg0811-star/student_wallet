@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">Registrar no livro pessoal</string>
     <string name="group_settlement_sync_expense_hint">Cria uma despesa na sua carteira pessoal</string>
     <string name="group_settlement_sync_income_hint">Cria uma receita de reembolso na carteira</string>
+
+    <string name="group_sync_outbox_pending">Pendentes (%1$d)</string>
+    <string name="group_sync_outbox_queued">Offline — salvo na fila para sincronizar automaticamente.</string>
+    <string name="group_sync_outbox_retry">Tentar novamente</string>
+    <string name="group_sync_outbox_dismiss">Ignorar</string>
 </resources>

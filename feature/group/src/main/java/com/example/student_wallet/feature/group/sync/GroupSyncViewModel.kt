@@ -12,7 +12,11 @@ import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.R
+import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -39,6 +43,8 @@ data class GroupSyncUiState(
     val selectedDetail: LinkedGroupDetail? = null,
     val activeProof: LinkedSettlementProof? = null,
     val errorMessage: GroupSyncMessage? = null,
+    val pendingOutboxCount: Int = 0,
+    val terminalOutboxErrors: List<OutboxEntry> = emptyList(),
 )
 
 sealed interface GroupSyncMessage {
@@ -349,15 +355,24 @@ private class DefaultGroupSyncGateway(
 
 class GroupSyncViewModel internal constructor(
     private val gateway: GroupSyncGateway,
+    private val outboxStore: LinkedOutboxStore? = null,
+    private val scheduleOutboxDrain: () -> Unit = {},
+    private val cancelOutboxDrain: () -> Unit = {},
 ) : ViewModel() {
 
-    constructor(
+    internal constructor(
         sessionStore: AccountSessionStore,
         api: GroupSyncApiClient,
         pushManager: AccountPushManager,
         settingsRepository: SettingsRepository,
+        outboxStore: LinkedOutboxStore? = null,
+        scheduleOutboxDrain: () -> Unit = {},
+        cancelOutboxDrain: () -> Unit = {},
     ) : this(
         gateway = DefaultGroupSyncGateway(sessionStore, api, pushManager, settingsRepository),
+        outboxStore = outboxStore,
+        scheduleOutboxDrain = scheduleOutboxDrain,
+        cancelOutboxDrain = cancelOutboxDrain,
     )
 
     private val localState = MutableStateFlow(LocalSyncState())
@@ -374,7 +389,8 @@ class GroupSyncViewModel internal constructor(
         gateway.session,
         gateway.settings,
         localState,
-    ) { session, settings, local ->
+        outboxStore?.entries ?: MutableStateFlow(emptyList()),
+    ) { session, settings, local, outboxEntries ->
         GroupSyncUiState(
             session = session,
             currency = settings.currency,
@@ -383,6 +399,8 @@ class GroupSyncViewModel internal constructor(
             selectedDetail = local.selectedDetail,
             activeProof = local.activeProof,
             errorMessage = local.errorMessage,
+            pendingOutboxCount = outboxEntries.count { it.status != OutboxStatus.FAILED_TERMINAL },
+            terminalOutboxErrors = outboxEntries.filter { it.status == OutboxStatus.FAILED_TERMINAL },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -398,10 +416,18 @@ class GroupSyncViewModel internal constructor(
                 .distinctUntilChanged()
                 .collect { (token, _) ->
                     if (!token.isNullOrBlank()) {
+                        outboxStore?.let { store ->
+                            val updated = store.update { LinkedMutationQueueReducer.resumeAfterAuth(it, System.currentTimeMillis()) }
+                            if (updated.any { it.status == OutboxStatus.QUEUED || it.status == OutboxStatus.FAILED_RETRYABLE }) {
+                                scheduleOutboxDrain()
+                            }
+                        }
                         refreshGroups()
                         gateway.syncDevicePushToken()
                     } else {
                         cancelAllReadJobs()
+                        cancelOutboxDrain()
+                        outboxStore?.clearAll()
                         localState.update {
                             it.copy(
                                 groups = emptyList(),
@@ -532,16 +558,41 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         runMutation {
-            val detail = gateway.addExpense(
-                serverUrl = session.serverUrl,
-                token = token,
-                groupId = groupId,
-                title = title,
-                totalAmount = amount,
-                payerUserId = payerUserId ?: session.user?.id,
-                participantUserIds = participantUserIds,
-                note = note,
-            )
+            val detail = try {
+                gateway.addExpense(
+                    serverUrl = session.serverUrl,
+                    token = token,
+                    groupId = groupId,
+                    title = title,
+                    totalAmount = amount,
+                    payerUserId = payerUserId ?: session.user?.id,
+                    participantUserIds = participantUserIds,
+                    note = note,
+                )
+            } catch (api: GroupSyncApiException) {
+                throw api
+            } catch (_: IOException) {
+                val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val payload = JSONObject().apply {
+                    put("title", title)
+                    put("totalAmount", amount)
+                    val resolvedPayer = payerUserId ?: session.user?.id
+                    if (resolvedPayer != null) put("payerUserId", resolvedPayer)
+                    put("participantUserIds", JSONArray(participantUserIds))
+                    put("note", note)
+                }
+                val entry = OutboxEntry(
+                    mutationId = UUID.randomUUID().toString(),
+                    groupId = groupId,
+                    kind = OutboxMutationKind.ADD_EXPENSE,
+                    payloadJson = payload.toString(),
+                    createdAtMillis = System.currentTimeMillis(),
+                )
+                store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
+                scheduleOutboxDrain()
+                _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
+                return@runMutation
+            }
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
             _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_expense_synced)))
@@ -566,19 +617,48 @@ class GroupSyncViewModel internal constructor(
         val token = session.token ?: return
         val currency = uiState.value.currency
         runMutation {
-            val res = gateway.confirmOfflineMemberSettlement(
-                serverUrl = session.serverUrl,
-                token = token,
-                groupId = groupId,
-                fromUserId = fromUserId,
-                toUserId = toUserId,
-                amount = amount,
-                transferMemo = transferMemo,
-                transactionRef = transactionRef,
-                note = note,
-                proofImageBase64 = proofImageBase64,
-                notifyEmail = notifyEmail,
-            )
+            val res = try {
+                gateway.confirmOfflineMemberSettlement(
+                    serverUrl = session.serverUrl,
+                    token = token,
+                    groupId = groupId,
+                    fromUserId = fromUserId,
+                    toUserId = toUserId,
+                    amount = amount,
+                    transferMemo = transferMemo,
+                    transactionRef = transactionRef,
+                    note = note,
+                    proofImageBase64 = proofImageBase64,
+                    notifyEmail = notifyEmail,
+                )
+            } catch (api: GroupSyncApiException) {
+                throw api
+            } catch (_: IOException) {
+                val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val mutationId = UUID.randomUUID().toString()
+                val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
+                val payload = JSONObject().apply {
+                    put("fromUserId", fromUserId)
+                    put("toUserId", toUserId)
+                    put("amount", amount)
+                    put("transferMemo", transferMemo)
+                    put("transactionRef", transactionRef)
+                    put("note", note)
+                    put("proofFile", proofFile)
+                    put("notifyEmail", notifyEmail)
+                }
+                val entry = OutboxEntry(
+                    mutationId = mutationId,
+                    groupId = groupId,
+                    kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
+                    payloadJson = payload.toString(),
+                    createdAtMillis = System.currentTimeMillis(),
+                )
+                store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
+                scheduleOutboxDrain()
+                _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
+                return@runMutation
+            }
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = res.detail) }
             val trimmedEmail = notifyEmail.trim()
@@ -656,17 +736,44 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         runMutation {
-            val res = gateway.submitSettlement(
-                serverUrl = session.serverUrl,
-                token = token,
-                groupId = groupId,
-                toUserId = toUserId,
-                amount = amount,
-                transferMemo = transferMemo,
-                transactionRef = transactionRef,
-                note = note,
-                proofImageBase64 = proofImageBase64,
-            )
+            val res = try {
+                gateway.submitSettlement(
+                    serverUrl = session.serverUrl,
+                    token = token,
+                    groupId = groupId,
+                    toUserId = toUserId,
+                    amount = amount,
+                    transferMemo = transferMemo,
+                    transactionRef = transactionRef,
+                    note = note,
+                    proofImageBase64 = proofImageBase64,
+                )
+            } catch (api: GroupSyncApiException) {
+                throw api
+            } catch (_: IOException) {
+                val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val mutationId = UUID.randomUUID().toString()
+                val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
+                val payload = JSONObject().apply {
+                    put("toUserId", toUserId)
+                    put("amount", amount)
+                    put("transferMemo", transferMemo)
+                    put("transactionRef", transactionRef)
+                    put("note", note)
+                    put("proofFile", proofFile)
+                }
+                val entry = OutboxEntry(
+                    mutationId = mutationId,
+                    groupId = groupId,
+                    kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                    payloadJson = payload.toString(),
+                    createdAtMillis = System.currentTimeMillis(),
+                )
+                store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
+                scheduleOutboxDrain()
+                _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
+                return@runMutation
+            }
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = res.detail) }
             _effects.send(
@@ -714,6 +821,39 @@ class GroupSyncViewModel internal constructor(
         loadProofJob?.cancel()
         loadProofJob = null
         localState.update { it.copy(activeProof = null) }
+    }
+
+    fun retryOutboxEntry(mutationId: String) {
+        val store = outboxStore ?: return
+        viewModelScope.launch {
+            store.update { queue ->
+                queue.map { entry ->
+                    if (entry.mutationId == mutationId) {
+                        entry.copy(
+                            status = OutboxStatus.QUEUED,
+                            attemptCount = 0,
+                            nextAttemptAtMillis = System.currentTimeMillis(),
+                            lastError = null,
+                        )
+                    } else {
+                        entry
+                    }
+                }
+            }
+            scheduleOutboxDrain()
+        }
+    }
+
+    fun dismissOutboxEntry(mutationId: String) {
+        val store = outboxStore ?: return
+        viewModelScope.launch {
+            val current = store.snapshot().firstOrNull { it.mutationId == mutationId }
+            current?.let { entry ->
+                val proofFile = runCatching { JSONObject(entry.payloadJson).optString("proofFile") }.getOrDefault("")
+                store.deleteProofFile(proofFile)
+            }
+            store.update { queue -> queue.filterNot { it.mutationId == mutationId } }
+        }
     }
 
     fun clearError() {

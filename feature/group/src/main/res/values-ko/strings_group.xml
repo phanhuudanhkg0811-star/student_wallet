@@ -465,4 +465,9 @@
     <string name="group_settlement_sync_title">개인 가계부에도 기록</string>
     <string name="group_settlement_sync_expense_hint">개인 지갑에 지출 항목을 생성합니다</string>
     <string name="group_settlement_sync_income_hint">개인 지갑에 환급 수입을 생성합니다</string>
+
+    <string name="group_sync_outbox_pending">동기화 대기 (%1$d)</string>
+    <string name="group_sync_outbox_queued">오프라인 — 대기열에 저장되었으며 연결 시 자동 동기화됩니다.</string>
+    <string name="group_sync_outbox_retry">다시 시도</string>
+    <string name="group_sync_outbox_dismiss">닫기</string>
 </resources>
