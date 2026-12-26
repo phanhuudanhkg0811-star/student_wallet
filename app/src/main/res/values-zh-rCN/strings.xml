@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">还差 %1$s</string>
     <string name="home_goal_saved">已存</string>
     <string name="home_goal_target">目标</string>
+
+    <string name="home_category_uncategorized">未分类</string>
+    <string name="home_category_other">其他分类</string>
 </resources>

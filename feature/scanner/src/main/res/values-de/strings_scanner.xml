@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Bereits im Wallet</string>
     <string name="scanner_pay_status_waiting">Wartet auf Abgleich</string>
     <string name="scanner_pay_tx_missing">Diese Buchung ist nicht mehr im Wallet. Sie wird nicht automatisch erneut erfasst.</string>
+
+    <string name="scanner_qr_export_failed">QR-Code konnte nicht exportiert werden. Bitte erneut versuchen.</string>
+    <string name="scanner_qr_saved">QR-Bild gespeichert</string>
+    <string name="scanner_qr_share_chooser">VietQR teilen</string>
+    <string name="scanner_qr_share_btn">QR teilen</string>
+    <string name="scanner_qr_save_btn">QR speichern</string>
 </resources>

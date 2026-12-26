@@ -394,7 +394,7 @@ class GroupSyncViewModelTest {
         gateway.remindHandler = { throw GroupSyncApiException(400, "No debt") }
         viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
         advanceUntilIdle()
-        assertEquals("No debt", viewModel.uiState.value.errorMessage)
+        assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
     }
 
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(

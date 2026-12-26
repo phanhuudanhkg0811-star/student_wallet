@@ -314,4 +314,17 @@
     <string name="security_account_push_fcm_needs_app_config">FCM em segundo plano: falta app/google-services.json (usando canal ao vivo)</string>
     <string name="security_account_push_fcm_needs_server_key">FCM em segundo plano: defina FIREBASE_SERVICE_ACCOUNT_PATH em server/.env</string>
     <string name="security_account_push_test_btn">Enviar notificação push de teste</string>
+
+    <string name="security_share_chooser_title">Compartilhar arquivo</string>
+    <string name="security_share_no_app">Nenhum app encontrado para compartilhar este arquivo.</string>
+    <string name="security_account_config_error">Não foi possível conectar ao servidor para obter a configuração do Google OpenID.</string>
+    <string name="security_account_connection_ok">Conexão ao servidor bem-sucedida.</string>
+    <string name="security_account_connection_unavailable">O servidor não informou status pronto.</string>
+    <string name="security_account_google_login_ok">Conectado com Google: %1$s</string>
+    <string name="security_account_login_ok">Conectado: %1$s</string>
+    <string name="security_account_register_ok">Conta criada! Atualize os dados do seu perfil.</string>
+    <string name="security_account_profile_saved">Perfil pessoal e bancário VietQR salvos.</string>
+    <string name="security_account_push_enabled">Notificações push remotas ativadas para esta conta.</string>
+    <string name="security_account_logout_ok">Desconectado da conta vinculada.</string>
+    <string name="security_account_connect_error">Não foi possível conectar ao servidor.</string>
 </resources>

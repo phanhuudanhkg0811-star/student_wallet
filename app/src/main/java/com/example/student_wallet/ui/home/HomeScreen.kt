@@ -121,6 +121,8 @@ private fun HomeScreenContent(
 ) {
     val colors = homeColors()
     val (today, zone) = monthlyBudget.day
+    val uncategorizedLabel = stringResource(R.string.home_category_uncategorized)
+    val otherCategoriesLabel = stringResource(R.string.home_category_other)
     val totalSaved = remember(goals) { goals.sumOf { it.saved } }
     val computed by produceState(
         initialValue = HomeComputedState(
@@ -142,6 +144,8 @@ private fun HomeScreenContent(
         categoryColors,
         today,
         zone,
+        uncategorizedLabel,
+        otherCategoriesLabel,
     ) {
         value = withContext(Dispatchers.Default) {
             val summary = WidgetSummaryCalculator.compute(
@@ -152,7 +156,7 @@ private fun HomeScreenContent(
                 zoneId = zone,
                 totalSaved = totalSaved,
             )
-            val spending = monthlyHomeSpending(transactions, today, zone)
+            val spending = monthlyHomeSpending(transactions, today, zone, uncategorizedLabel, otherCategoriesLabel)
             val recentItems = recentHomeTransactions(transactions, today, zone)
                 .map { transaction ->
                     val dateTime = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(zone)
@@ -276,6 +280,8 @@ internal fun monthlyHomeSpending(
     transactions: List<Transaction>,
     today: LocalDate,
     zone: ZoneId,
+    uncategorizedLabel: String = "Chưa phân loại",
+    otherCategoriesLabel: String = "Danh mục khác",
 ): List<HomeSpendingCategory> {
     val month = YearMonth.from(today)
     val start = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -284,13 +290,13 @@ internal fun monthlyHomeSpending(
         .filter { !it.isDeleted && it.type == TransactionType.EXPENSE && it.timestampEpochMillis in start..<end }
         .groupBy { it.categoryId }
         .map { (id, entries) ->
-            HomeSpendingCategory(id, entries.first().categoryName.ifBlank { "Chưa phân loại" }, entries.sumOf { it.amount })
+            HomeSpendingCategory(id, entries.first().categoryName.ifBlank { uncategorizedLabel }, entries.sumOf { it.amount })
         }
         .filter { it.amount > 0L }
         .sortedWith(compareByDescending<HomeSpendingCategory> { it.amount }.thenBy { it.id })
 
     return if (ranked.size <= 4) ranked else ranked.take(3) +
-        HomeSpendingCategory(null, "Danh mục khác", ranked.drop(3).sumOf { it.amount })
+        HomeSpendingCategory(null, otherCategoriesLabel, ranked.drop(3).sumOf { it.amount })
 }
 
 @Composable

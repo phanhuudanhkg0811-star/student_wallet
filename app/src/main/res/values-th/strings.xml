@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">เหลืออีก %1$s</string>
     <string name="home_goal_saved">ออมแล้ว</string>
     <string name="home_goal_target">เป้าหมาย</string>
+
+    <string name="home_category_uncategorized">ไม่มีหมวดหมู่</string>
+    <string name="home_category_other">หมวดหมู่อื่นๆ</string>
 </resources>

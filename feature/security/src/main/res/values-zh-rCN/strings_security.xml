@@ -314,4 +314,17 @@
     <string name="security_account_push_fcm_needs_app_config">后台 FCM：尚未添加 app/google-services.json（当前使用服务器实时通道）</string>
     <string name="security_account_push_fcm_needs_server_key">后台 FCM：请在 server/.env 配置 FIREBASE_SERVICE_ACCOUNT_PATH</string>
     <string name="security_account_push_test_btn">发送测试推送通知</string>
+
+    <string name="security_share_chooser_title">分享文件</string>
+    <string name="security_share_no_app">未找到可分享此文件的应用。</string>
+    <string name="security_account_config_error">无法连接服务器获取 Google OpenID 配置。</string>
+    <string name="security_account_connection_ok">服务器连接成功。</string>
+    <string name="security_account_connection_unavailable">服务器未返回就绪状态。</string>
+    <string name="security_account_google_login_ok">Google 登录成功：%1$s</string>
+    <string name="security_account_login_ok">登录成功：%1$s</string>
+    <string name="security_account_register_ok">账号创建成功！请完善您的个人资料。</string>
+    <string name="security_account_profile_saved">已保存个人资料与 VietQR 银行信息。</string>
+    <string name="security_account_push_enabled">已为该账号开启远程推送通知。</string>
+    <string name="security_account_logout_ok">已退出关联账号。</string>
+    <string name="security_account_connect_error">无法连接服务器。</string>
 </resources>

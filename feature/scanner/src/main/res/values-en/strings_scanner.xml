@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Already in Wallet</string>
     <string name="scanner_pay_status_waiting">Waiting for a match</string>
     <string name="scanner_pay_tx_missing">This transaction is no longer in Wallet. It will not be added again automatically.</string>
+
+    <string name="scanner_qr_export_failed">Could not export QR code. Please try again.</string>
+    <string name="scanner_qr_saved">QR image saved</string>
+    <string name="scanner_qr_share_chooser">Share VietQR</string>
+    <string name="scanner_qr_share_btn">Share QR</string>
+    <string name="scanner_qr_save_btn">Save QR</string>
 </resources>

@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">Reste %1$s</string>
     <string name="home_goal_saved">Épargné</string>
     <string name="home_goal_target">Objectif</string>
+
+    <string name="home_category_uncategorized">Non catégorisé</string>
+    <string name="home_category_other">Autres catégories</string>
 </resources>

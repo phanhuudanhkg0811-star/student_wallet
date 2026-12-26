@@ -446,4 +446,19 @@
     <string name="group_report_empty_expenses">ยังไม่มีรายจ่าย</string>
     <string name="group_report_all_settled">เคลียร์ยอดครบแล้ว</string>
     <string name="group_sync_remind_payment_btn">ส่งแจ้งเตือนชำระเงิน</string>
+
+    <string name="group_sync_created">สร้างกลุ่มที่เชื่อมโยงแล้ว · รหัส %1$s</string>
+    <string name="group_sync_joined">เข้าร่วมกลุ่ม "%1$s" แล้ว</string>
+    <string name="group_sync_guest_added">เพิ่มสมาชิกออฟไลน์ "%1$s" แล้ว</string>
+    <string name="group_sync_expense_synced">ซิงค์รายจ่ายและแจ้งเตือนกลุ่มแล้ว</string>
+    <string name="group_sync_offline_confirmed_emailed">ยืนยันแล้ว (รหัส #%1$s) และส่งใบเสร็จไปที่ %2$s</string>
+    <string name="group_sync_offline_confirmed">ยืนยันการชำระแบบออฟไลน์แล้ว (รหัส #%1$s)</string>
+    <string name="group_sync_remind_sent">ส่งการแจ้งเตือนการชำระให้ %1$s แล้ว</string>
+    <string name="group_sync_remind_logged">บันทึกการแจ้งเตือน %1$s แล้ว · %2$s</string>
+    <string name="group_sync_proof_submitted">ส่งหลักฐานการโอนแล้ว (รหัส #%1$s)</string>
+    <string name="group_sync_settlement_confirmed">ยืนยันการรับเงินและแจ้งเตือนแล้ว</string>
+    <string name="group_sync_settlement_rejected">ปฏิเสธการชำระและแจ้งเตือนแล้ว</string>
+    <string name="group_sync_email_sent">%1$s (รหัส %2$s)</string>
+    <string name="group_sync_busy_message">กำลังประมวลผลคำขอก่อนหน้า กรุณารอสักครู่</string>
+    <string name="group_sync_connect_error">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์</string>
 </resources>

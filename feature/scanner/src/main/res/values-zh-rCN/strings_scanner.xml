@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">已在钱包中</string>
     <string name="scanner_pay_status_waiting">待核对</string>
     <string name="scanner_pay_tx_missing">这笔交易已不在钱包中，不会自动重新记录。</string>
+
+    <string name="scanner_qr_export_failed">无法导出二维码，请重试。</string>
+    <string name="scanner_qr_saved">二维码图片已保存</string>
+    <string name="scanner_qr_share_chooser">分享 VietQR</string>
+    <string name="scanner_qr_share_btn">分享二维码</string>
+    <string name="scanner_qr_save_btn">保存二维码</string>
 </resources>

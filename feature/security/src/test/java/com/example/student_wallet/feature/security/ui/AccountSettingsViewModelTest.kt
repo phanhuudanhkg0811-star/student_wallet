@@ -71,7 +71,7 @@ class AccountSettingsViewModelTest {
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        val receivedMessages = mutableListOf<String>()
+        val receivedMessages = mutableListOf<AccountMessage>()
         val msgJob = launch { vm.messages.collect { receivedMessages.add(it) } }
         advanceUntilIdle()
 
@@ -91,7 +91,7 @@ class AccountSettingsViewModelTest {
 
         vm.sendTestPush()
         advanceUntilIdle()
-        assertTrue("Expected Push OK in $receivedMessages", receivedMessages.contains("Push OK"))
+        assertTrue("Expected Push OK in $receivedMessages", receivedMessages.contains(AccountMessage.Raw("Push OK")))
         msgJob.cancel()
 
         vm.logout()
@@ -104,7 +104,7 @@ class AccountSettingsViewModelTest {
         gw.loginError = AccountApiException(401, "Bad credentials")
         vm.login("https://example.test", "an@student.edu.vn", "wrong")
         advanceUntilIdle()
-        assertEquals("Bad credentials", vm.uiState.value.errorMessage)
+        assertEquals(AccountMessage.Raw("Bad credentials"), vm.uiState.value.errorMessage)
         assertNull(vm.uiState.value.session.token)
 
         gw.loginError = null

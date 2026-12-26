@@ -446,4 +446,19 @@
     <string name="group_report_empty_expenses">Aucune dépense pour le moment</string>
     <string name="group_report_all_settled">Tout est réglé</string>
     <string name="group_sync_remind_payment_btn">Envoyer un rappel de paiement</string>
+
+    <string name="group_sync_created">Groupe lié créé · Code %1$s</string>
+    <string name="group_sync_joined">Groupe "%1$s" rejoint.</string>
+    <string name="group_sync_guest_added">Membre hors ligne "%1$s" ajouté.</string>
+    <string name="group_sync_expense_synced">Dépense synchronisée et groupe notifié.</string>
+    <string name="group_sync_offline_confirmed_emailed">Confirmé sur place (Code #%1$s) et envoyé à %2$s.</string>
+    <string name="group_sync_offline_confirmed">Règlement hors ligne confirmé (Code #%1$s).</string>
+    <string name="group_sync_remind_sent">Rappel de paiement envoyé à %1$s.</string>
+    <string name="group_sync_remind_logged">Rappel enregistré pour %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">Justificatif envoyé (Code #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Réception confirmée et notifiée.</string>
+    <string name="group_sync_settlement_rejected">Règlement refusé et notifié.</string>
+    <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
+    <string name="group_sync_busy_message">La demande précédente est toujours en cours. Veuillez patienter.</string>
+    <string name="group_sync_connect_error">Impossible de se connecter au serveur.</string>
 </resources>

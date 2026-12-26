@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">残り %1$s</string>
     <string name="home_goal_saved">貯蓄済み</string>
     <string name="home_goal_target">目標</string>
+
+    <string name="home_category_uncategorized">未分類</string>
+    <string name="home_category_other">その他のカテゴリ</string>
 </resources>

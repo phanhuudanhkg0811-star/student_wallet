@@ -101,7 +101,7 @@ internal fun AccountSettingsPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = err,
+                        text = err.resolve(resources),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,

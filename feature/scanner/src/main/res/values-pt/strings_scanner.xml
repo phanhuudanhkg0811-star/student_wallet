@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Já está na Carteira</string>
     <string name="scanner_pay_status_waiting">Aguardando verificação</string>
     <string name="scanner_pay_tx_missing">Esta transação não está mais na Carteira. Ela não será registrada de novo automaticamente.</string>
+
+    <string name="scanner_qr_export_failed">Não foi possível exportar o código QR. Tente novamente.</string>
+    <string name="scanner_qr_saved">Imagem QR salva</string>
+    <string name="scanner_qr_share_chooser">Compartilhar VietQR</string>
+    <string name="scanner_qr_share_btn">Compartilhar QR</string>
+    <string name="scanner_qr_save_btn">Salvar QR</string>
 </resources>

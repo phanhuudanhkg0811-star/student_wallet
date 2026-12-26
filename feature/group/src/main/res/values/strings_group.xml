@@ -464,4 +464,19 @@
     <string name="group_sync_signin_required_desc">Chủ nhóm cần đăng nhập trong Cài đặt để tạo mã mời, chia sẻ QR, bật Remote Push và thêm thành viên Online / Offline. Nhóm cục bộ (Offline) vẫn hoạt động độc lập không cần đăng nhập.</string>
     <string name="group_sync_go_to_settings_login">Đăng nhập &amp; tạo hồ sơ trong Cài đặt</string>
     <string name="group_sync_remind_payment_btn">Nhắc thanh toán ngay</string>
+
+    <string name="group_sync_created">Đã tạo nhóm liên kết · Mã mời %1$s</string>
+    <string name="group_sync_joined">Đã liên kết vào nhóm "%1$s".</string>
+    <string name="group_sync_guest_added">Đã thêm thành viên Offline "%1$s" vào nhóm.</string>
+    <string name="group_sync_expense_synced">Đã đồng bộ khoản chi &amp; gửi thông báo tới nhóm.</string>
+    <string name="group_sync_offline_confirmed_emailed">Đã xác nhận tại chỗ (Mã #%1$s) &amp; gửi biên nhận tới %2$s.</string>
+    <string name="group_sync_offline_confirmed">Đã xác nhận tất toán tại chỗ (Mã #%1$s).</string>
+    <string name="group_sync_remind_sent">Đã gửi thông báo nhắc %1$s thanh toán.</string>
+    <string name="group_sync_remind_logged">Đã ghi nhận lời nhắc %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">Đã gửi biên lai kiểm chứng (Mã #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Đã xác nhận nhận tiền &amp; gửi thông báo hoàn tất.</string>
+    <string name="group_sync_settlement_rejected">Đã từ chối lệnh tất toán &amp; gửi thông báo.</string>
+    <string name="group_sync_email_sent">%1$s (Mã %2$s)</string>
+    <string name="group_sync_busy_message">Đang xử lý yêu cầu trước đó, vui lòng chờ trong giây lát.</string>
+    <string name="group_sync_connect_error">Không thể kết nối server.</string>
 </resources>

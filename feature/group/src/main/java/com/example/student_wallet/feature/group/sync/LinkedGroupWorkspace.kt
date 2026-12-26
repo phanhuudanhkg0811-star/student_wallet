@@ -91,7 +91,7 @@ internal fun LinkedGroupWorkspace(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = err,
+                        text = err.resolve(androidx.compose.ui.platform.LocalResources.current),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,

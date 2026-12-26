@@ -446,4 +446,19 @@
     <string name="group_report_empty_expenses">No expenses yet</string>
     <string name="group_report_all_settled">All settled up</string>
     <string name="group_sync_remind_payment_btn">Send Payment Reminder</string>
+
+    <string name="group_sync_created">Linked group created · Code %1$s</string>
+    <string name="group_sync_joined">Joined group "%1$s".</string>
+    <string name="group_sync_guest_added">Added offline member "%1$s".</string>
+    <string name="group_sync_expense_synced">Expense synced &amp; group notified.</string>
+    <string name="group_sync_offline_confirmed_emailed">Confirmed locally (Code #%1$s) &amp; emailed %2$s.</string>
+    <string name="group_sync_offline_confirmed">Offline settlement confirmed (Code #%1$s).</string>
+    <string name="group_sync_remind_sent">Payment reminder sent to %1$s.</string>
+    <string name="group_sync_remind_logged">Reminder recorded for %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">Receipt proof submitted (Code #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Payment receipt confirmed &amp; notified.</string>
+    <string name="group_sync_settlement_rejected">Settlement rejected &amp; notified.</string>
+    <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
+    <string name="group_sync_busy_message">Previous request is still processing. Please wait a moment.</string>
+    <string name="group_sync_connect_error">Could not connect to server.</string>
 </resources>

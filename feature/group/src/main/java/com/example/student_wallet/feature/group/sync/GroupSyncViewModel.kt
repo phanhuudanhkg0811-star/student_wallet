@@ -1,5 +1,7 @@
 package com.example.student_wallet.feature.group.sync
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.account.AccountPushEventBus
@@ -9,6 +11,7 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import com.example.student_wallet.feature.group.R
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -35,11 +38,21 @@ data class GroupSyncUiState(
     val groups: List<LinkedGroupSummary> = emptyList(),
     val selectedDetail: LinkedGroupDetail? = null,
     val activeProof: LinkedSettlementProof? = null,
-    val errorMessage: String? = null,
+    val errorMessage: GroupSyncMessage? = null,
 )
 
+sealed interface GroupSyncMessage {
+    data class Raw(val value: String) : GroupSyncMessage
+    data class Res(@StringRes val resId: Int, val args: List<Any> = emptyList()) : GroupSyncMessage
+
+    fun resolve(resources: Resources): String = when (this) {
+        is Raw -> value
+        is Res -> if (args.isEmpty()) resources.getString(resId) else resources.getString(resId, *args.toTypedArray())
+    }
+}
+
 sealed interface GroupSyncEffect {
-    data class ShowMessage(val message: String) : GroupSyncEffect
+    data class ShowMessage(val message: GroupSyncMessage) : GroupSyncEffect
     data class OpenMailFallback(
         val recipientEmail: String,
         val subject: String,
@@ -434,7 +447,11 @@ class GroupSyncViewModel internal constructor(
             val groups = gateway.listGroups(session.serverUrl, token)
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã tạo nhóm liên kết · Mã mời ${detail.group.inviteCode}"))
+            _effects.send(
+                GroupSyncEffect.ShowMessage(
+                    GroupSyncMessage.Res(R.string.group_sync_created, listOf(detail.group.inviteCode)),
+                ),
+            )
         }
     }
 
@@ -446,7 +463,11 @@ class GroupSyncViewModel internal constructor(
             val groups = gateway.listGroups(session.serverUrl, token)
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(groups = groups, selectedDetail = detail) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã liên kết vào nhóm \"${detail.group.name}\"."))
+            _effects.send(
+                GroupSyncEffect.ShowMessage(
+                    GroupSyncMessage.Res(R.string.group_sync_joined, listOf(detail.group.name)),
+                ),
+            )
         }
     }
 
@@ -492,7 +513,11 @@ class GroupSyncViewModel internal constructor(
             )
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã thêm thành viên Offline \"${displayName.trim()}\" vào nhóm."))
+            _effects.send(
+                GroupSyncEffect.ShowMessage(
+                    GroupSyncMessage.Res(R.string.group_sync_guest_added, listOf(displayName.trim())),
+                ),
+            )
         }
     }
 
@@ -519,7 +544,7 @@ class GroupSyncViewModel internal constructor(
             )
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã đồng bộ khoản chi & gửi thông báo tới nhóm."))
+            _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_expense_synced)))
         }
     }
 
@@ -560,27 +585,31 @@ class GroupSyncViewModel internal constructor(
             if (trimmedEmail.isNotBlank() && res.emailNotice?.status == "SENT") {
                 _effects.send(
                     GroupSyncEffect.ShowMessage(
-                        "Đã xác nhận tại chỗ (Mã #${res.verificationHash}) & gửi biên nhận tới $trimmedEmail.",
+                        GroupSyncMessage.Res(
+                            R.string.group_sync_offline_confirmed_emailed,
+                            listOf(res.verificationHash, trimmedEmail),
+                        ),
                     ),
                 )
             } else {
                 _effects.send(
                     GroupSyncEffect.ShowMessage(
-                        "Đã xác nhận tất toán tại chỗ (Mã #${res.verificationHash}).",
+                        GroupSyncMessage.Res(R.string.group_sync_offline_confirmed, listOf(res.verificationHash)),
                     ),
                 )
                 if (trimmedEmail.isNotBlank()) {
                     val subject = "[Student Wallet] Biên nhận tất toán $groupName"
-                    val body = buildString {
-                        appendLine("Biên nhận xác nhận tất toán tại chỗ từ nhóm \"$groupName\":")
-                        appendLine("- Người chuyển: $fromName")
-                        appendLine("- Người nhận: $toName")
-                        appendLine("- Số tiền: $amount ${currency.symbol}")
-                        if (transferMemo.isNotBlank()) appendLine("- Nội dung CK: $transferMemo")
-                        if (transactionRef.isNotBlank()) appendLine("- Mã giao dịch: $transactionRef")
-                        if (note.isNotBlank()) appendLine("- Ghi chú: $note")
-                        appendLine("- Mã kiểm chứng (SHA-256): #${res.verificationHash}")
-                    }
+                    val body = buildOfflineMailFallbackBody(
+                        groupName = groupName,
+                        fromName = fromName,
+                        toName = toName,
+                        amount = amount,
+                        currency = currency,
+                        note = note,
+                        verificationHash = res.verificationHash,
+                        transferMemo = transferMemo,
+                        transactionRef = transactionRef,
+                    )
                     _effects.send(GroupSyncEffect.OpenMailFallback(trimmedEmail, subject, body))
                 }
             }
@@ -607,9 +636,9 @@ class GroupSyncViewModel internal constructor(
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail) }
             val msg = if (res.status == "SENT") {
-                "Đã gửi thông báo nhắc $toDisplayName thanh toán."
+                GroupSyncMessage.Res(R.string.group_sync_remind_sent, listOf(toDisplayName))
             } else {
-                "Đã ghi nhận lời nhắc $toDisplayName · ${res.detail}"
+                GroupSyncMessage.Res(R.string.group_sync_remind_logged, listOf(toDisplayName, res.detail))
             }
             _effects.send(GroupSyncEffect.ShowMessage(msg))
         }
@@ -640,7 +669,11 @@ class GroupSyncViewModel internal constructor(
             )
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = res.detail) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã gửi biên lai kiểm chứng (Mã #${res.verificationHash})."))
+            _effects.send(
+                GroupSyncEffect.ShowMessage(
+                    GroupSyncMessage.Res(R.string.group_sync_proof_submitted, listOf(res.verificationHash)),
+                ),
+            )
         }
     }
 
@@ -651,7 +684,7 @@ class GroupSyncViewModel internal constructor(
             val detail = gateway.confirmSettlement(session.serverUrl, token, groupId, settlementId)
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã xác nhận nhận tiền & gửi thông báo hoàn tất."))
+            _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_settlement_confirmed)))
         }
     }
 
@@ -662,7 +695,7 @@ class GroupSyncViewModel internal constructor(
             val detail = gateway.rejectSettlement(session.serverUrl, token, groupId, settlementId, reason)
             if (gateway.session.value.token != token) return@runMutation
             localState.update { it.copy(selectedDetail = detail, activeProof = null) }
-            _effects.send(GroupSyncEffect.ShowMessage("Đã từ chối lệnh tất toán & gửi thông báo."))
+            _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_settlement_rejected)))
         }
     }
 
@@ -735,7 +768,11 @@ class GroupSyncViewModel internal constructor(
                     note = note,
                 )
                 if (res.status == "SENT") {
-                    _effects.send(GroupSyncEffect.ShowMessage("${res.detail} (Mã ${res.verificationHash})"))
+                    _effects.send(
+                        GroupSyncEffect.ShowMessage(
+                            GroupSyncMessage.Res(R.string.group_sync_email_sent, listOf(res.detail, res.verificationHash)),
+                        ),
+                    )
                 } else {
                     _effects.send(
                         GroupSyncEffect.OpenMailFallback(
@@ -782,12 +819,16 @@ class GroupSyncViewModel internal constructor(
         currency: CurrencyOption,
         note: String,
         verificationHash: String? = null,
+        transferMemo: String = "",
+        transactionRef: String = "",
     ): String = buildString {
         appendLine("Biên nhận tất toán từ Student Wallet:")
         appendLine("- Nhóm: $groupName")
         appendLine("- Người trả: $fromName")
         appendLine("- Người nhận: $toName")
         appendLine("- Số tiền: $amount ${currency.symbol}")
+        if (transferMemo.isNotBlank()) appendLine("- Nội dung CK: $transferMemo")
+        if (transactionRef.isNotBlank()) appendLine("- Mã giao dịch: $transactionRef")
         if (note.isNotBlank()) appendLine("- Ghi chú: $note")
         if (!verificationHash.isNullOrBlank()) appendLine("- Mã đối chiếu: #$verificationHash")
     }
@@ -827,7 +868,10 @@ class GroupSyncViewModel internal constructor(
                     throw cancelled
                 } catch (e: Exception) {
                     localState.update {
-                        it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                        it.copy(
+                            errorMessage = e.message?.takeIf { m -> m.isNotBlank() }?.let(GroupSyncMessage::Raw)
+                                ?: GroupSyncMessage.Res(R.string.group_sync_connect_error),
+                        )
                     }
                 } finally {
                     release()
@@ -843,7 +887,7 @@ class GroupSyncViewModel internal constructor(
 
     private fun runMutation(block: suspend () -> Unit) {
         if (!mutationMutex.tryLock()) {
-            _effects.trySend(GroupSyncEffect.ShowMessage("Đang xử lý yêu cầu trước đó, vui lòng chờ trong giây lát."))
+            _effects.trySend(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_busy_message)))
             return
         }
         val expectedToken = gateway.session.value.token
@@ -868,7 +912,10 @@ class GroupSyncViewModel internal constructor(
                 } catch (e: Exception) {
                     if (gateway.session.value.token == expectedToken) {
                         localState.update {
-                            it.copy(errorMessage = e.message ?: "Không thể kết nối server.")
+                            it.copy(
+                            errorMessage = e.message?.takeIf { m -> m.isNotBlank() }?.let(GroupSyncMessage::Raw)
+                                ?: GroupSyncMessage.Res(R.string.group_sync_connect_error),
+                        )
                         }
                     }
                 } finally {
@@ -889,7 +936,7 @@ class GroupSyncViewModel internal constructor(
         val groups: List<LinkedGroupSummary> = emptyList(),
         val selectedDetail: LinkedGroupDetail? = null,
         val activeProof: LinkedSettlementProof? = null,
-        val errorMessage: String? = null,
+        val errorMessage: GroupSyncMessage? = null,
     ) {
         val isLoading: Boolean get() = activeRequests > 0
     }

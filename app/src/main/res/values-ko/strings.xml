@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">남은 금액 %1$s</string>
     <string name="home_goal_saved">모은 금액</string>
     <string name="home_goal_target">목표</string>
+
+    <string name="home_category_uncategorized">미분류</string>
+    <string name="home_category_other">기타 카테고리</string>
 </resources>

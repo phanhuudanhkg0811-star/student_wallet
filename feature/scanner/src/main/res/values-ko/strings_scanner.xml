@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">이미 지갑에 있음</string>
     <string name="scanner_pay_status_waiting">대조 대기 중</string>
     <string name="scanner_pay_tx_missing">이 거래는 더 이상 지갑에 없습니다. 자동으로 다시 기록되지 않습니다.</string>
+
+    <string name="scanner_qr_export_failed">QR 코드를 내보낼 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="scanner_qr_saved">QR 이미지가 저장되었습니다</string>
+    <string name="scanner_qr_share_chooser">VietQR 공유</string>
+    <string name="scanner_qr_share_btn">QR 공유</string>
+    <string name="scanner_qr_save_btn">QR 저장</string>
 </resources>

@@ -446,4 +446,19 @@
     <string name="group_report_empty_expenses">Aún no hay gastos</string>
     <string name="group_report_all_settled">Todo liquidado</string>
     <string name="group_sync_remind_payment_btn">Enviar recordatorio de pago</string>
+
+    <string name="group_sync_created">Grupo vinculado creado · Código %1$s</string>
+    <string name="group_sync_joined">Te uniste al grupo "%1$s".</string>
+    <string name="group_sync_guest_added">Miembro offline "%1$s" agregado.</string>
+    <string name="group_sync_expense_synced">Gasto sincronizado y grupo notificado.</string>
+    <string name="group_sync_offline_confirmed_emailed">Confirmado en persona (Código #%1$s) y enviado a %2$s.</string>
+    <string name="group_sync_offline_confirmed">Liquidación offline confirmada (Código #%1$s).</string>
+    <string name="group_sync_remind_sent">Recordatorio de pago enviado a %1$s.</string>
+    <string name="group_sync_remind_logged">Recordatorio registrado para %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">Comprobante enviado (Código #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Pago recibido confirmado y notificado.</string>
+    <string name="group_sync_settlement_rejected">Liquidación rechazada y notificada.</string>
+    <string name="group_sync_email_sent">%1$s (Código %2$s)</string>
+    <string name="group_sync_busy_message">La solicitud anterior aún se procesa. Espera un momento.</string>
+    <string name="group_sync_connect_error">No se pudo conectar al servidor.</string>
 </resources>

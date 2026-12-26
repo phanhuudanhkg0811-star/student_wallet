@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Ya está en la Billetera</string>
     <string name="scanner_pay_status_waiting">Pendiente de verificar</string>
     <string name="scanner_pay_tx_missing">Este movimiento ya no está en la Billetera. No se volverá a registrar automáticamente.</string>
+
+    <string name="scanner_qr_export_failed">No se pudo exportar el código QR. Inténtalo de nuevo.</string>
+    <string name="scanner_qr_saved">Imagen QR guardada</string>
+    <string name="scanner_qr_share_chooser">Compartir VietQR</string>
+    <string name="scanner_qr_share_btn">Compartir QR</string>
+    <string name="scanner_qr_save_btn">Guardar QR</string>
 </resources>

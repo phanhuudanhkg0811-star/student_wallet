@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">ウォレットに記録済み</string>
     <string name="scanner_pay_status_waiting">照合待ち</string>
     <string name="scanner_pay_tx_missing">この取引はウォレットにありません。自動で再記録されることはありません。</string>
+
+    <string name="scanner_qr_export_failed">QRコードを書き出せませんでした。もう一度お試しください。</string>
+    <string name="scanner_qr_saved">QR画像を保存しました</string>
+    <string name="scanner_qr_share_chooser">VietQRを共有</string>
+    <string name="scanner_qr_share_btn">QRを共有</string>
+    <string name="scanner_qr_save_btn">QRを保存</string>
 </resources>

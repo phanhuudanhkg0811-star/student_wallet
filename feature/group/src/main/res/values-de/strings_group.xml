@@ -446,4 +446,19 @@
     <string name="group_report_empty_expenses">Noch keine Ausgaben</string>
     <string name="group_report_all_settled">Alles ausgeglichen</string>
     <string name="group_sync_remind_payment_btn">Zahlungserinnerung senden</string>
+
+    <string name="group_sync_created">Verknüpfte Gruppe erstellt · Code %1$s</string>
+    <string name="group_sync_joined">Gruppe "%1$s" beigetreten.</string>
+    <string name="group_sync_guest_added">Offline-Mitglied "%1$s" hinzugefügt.</string>
+    <string name="group_sync_expense_synced">Ausgabe synchronisiert &amp; Gruppe benachrichtigt.</string>
+    <string name="group_sync_offline_confirmed_emailed">Vor Ort bestätigt (Code #%1$s) &amp; E-Mail an %2$s gesendet.</string>
+    <string name="group_sync_offline_confirmed">Offline-Ausgleich bestätigt (Code #%1$s).</string>
+    <string name="group_sync_remind_sent">Zahlungserinnerung an %1$s gesendet.</string>
+    <string name="group_sync_remind_logged">Erinnerung für %1$s vermerkt · %2$s</string>
+    <string name="group_sync_proof_submitted">Belegnachweis gesendet (Code #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Zahlungseingang bestätigt &amp; benachrichtigt.</string>
+    <string name="group_sync_settlement_rejected">Ausgleich abgelehnt &amp; benachrichtigt.</string>
+    <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
+    <string name="group_sync_busy_message">Vorherige Anfrage wird noch verarbeitet. Bitte kurz warten.</string>
+    <string name="group_sync_connect_error">Keine Verbindung zum Server.</string>
 </resources>

@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Déjà dans le Portefeuille</string>
     <string name="scanner_pay_status_waiting">En attente de rapprochement</string>
     <string name="scanner_pay_tx_missing">Cette opération n\'est plus dans le Portefeuille. Elle ne sera pas réenregistrée automatiquement.</string>
+
+    <string name="scanner_qr_export_failed">Impossible d\'exporter le code QR. Veuillez réessayer.</string>
+    <string name="scanner_qr_saved">Image QR enregistrée</string>
+    <string name="scanner_qr_share_chooser">Partager VietQR</string>
+    <string name="scanner_qr_share_btn">Partager QR</string>
+    <string name="scanner_qr_save_btn">Enregistrer QR</string>
 </resources>

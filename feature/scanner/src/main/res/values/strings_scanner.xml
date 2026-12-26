@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">Đã có trong Ví</string>
     <string name="scanner_pay_status_waiting">Chờ đối chiếu</string>
     <string name="scanner_pay_tx_missing">Giao dịch này không còn trong Ví. App sẽ không tự ghi lại.</string>
+
+    <string name="scanner_qr_export_failed">Không thể xuất mã QR. Hãy thử lại.</string>
+    <string name="scanner_qr_saved">Đã lưu ảnh QR</string>
+    <string name="scanner_qr_share_chooser">Chia sẻ VietQR</string>
+    <string name="scanner_qr_share_btn">Chia sẻ QR</string>
+    <string name="scanner_qr_save_btn">Lưu ảnh QR</string>
 </resources>

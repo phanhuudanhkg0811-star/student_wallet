@@ -428,4 +428,10 @@
     <string name="scanner_pay_status_duplicate">อยู่ในกระเป๋าเงินแล้ว</string>
     <string name="scanner_pay_status_waiting">รอตรวจสอบ</string>
     <string name="scanner_pay_tx_missing">ธุรกรรมนี้ไม่อยู่ในกระเป๋าเงินแล้ว และจะไม่ถูกบันทึกซ้ำอัตโนมัติ</string>
+
+    <string name="scanner_qr_export_failed">ไม่สามารถส่งออกคิวอาร์โค้ดได้ กรุณาลองอีกครั้ง</string>
+    <string name="scanner_qr_saved">บันทึกรูปคิวอาร์แล้ว</string>
+    <string name="scanner_qr_share_chooser">แชร์ VietQR</string>
+    <string name="scanner_qr_share_btn">แชร์ QR</string>
+    <string name="scanner_qr_save_btn">บันทึก QR</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.example.student_wallet.feature.security.ui
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.account.AccountApiException
@@ -15,6 +17,7 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.PersonalProfile
 import com.example.student_wallet.core.account.ServerAuthConfig
+import com.example.student_wallet.feature.security.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +29,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+sealed interface AccountMessage {
+    data class Raw(val value: String) : AccountMessage
+    data class Res(@StringRes val resId: Int, val args: List<Any> = emptyList()) : AccountMessage
+
+    fun resolve(resources: Resources): String = when (this) {
+        is Raw -> value
+        is Res -> if (args.isEmpty()) resources.getString(resId) else resources.getString(resId, *args.toTypedArray())
+    }
+}
+
 data class AccountSettingsUiState(
     val session: LinkedAccountSession = LinkedAccountSession(),
     val isLoading: Boolean = false,
@@ -35,7 +48,7 @@ data class AccountSettingsUiState(
     val isFcmTokenSynced: Boolean = false,
     val isLiveStreamConnected: Boolean = false,
     val pushStatus: AccountPushStatus = AccountPushStatus(),
-    val errorMessage: String? = null,
+    val errorMessage: AccountMessage? = null,
 )
 
 internal interface AccountSettingsGateway {
@@ -122,7 +135,7 @@ class AccountSettingsViewModel private constructor(
             isFcmTokenSynced = gateway.hasRegisteredFcmToken(),
         ),
     )
-    private val _messages = Channel<String>(Channel.BUFFERED)
+    private val _messages = Channel<AccountMessage>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     val uiState: StateFlow<AccountSettingsUiState> = combine(
@@ -182,7 +195,8 @@ class AccountSettingsViewModel private constructor(
             localState.update {
                 it.copy(
                     serverOnline = false,
-                    errorMessage = err.message ?: "Không thể kết nối server để lấy cấu hình Google OpenID.",
+                    errorMessage = err.message?.takeIf { m -> m.isNotBlank() }?.let(AccountMessage::Raw)
+                        ?: AccountMessage.Res(R.string.security_account_config_error),
                 )
             }
         }.getOrNull()
@@ -198,9 +212,9 @@ class AccountSettingsViewModel private constructor(
                 it.copy(serverOnline = ok, authConfig = cfg ?: it.authConfig)
             }
             if (ok) {
-                _messages.send("Kết nối server thành công.")
+                _messages.send(AccountMessage.Res(R.string.security_account_connection_ok))
             } else {
-                localState.update { it.copy(errorMessage = "Server không phản hồi trạng thái sẵn sàng.") }
+                localState.update { it.copy(errorMessage = AccountMessage.Res(R.string.security_account_connection_unavailable)) }
             }
         }
     }
@@ -210,18 +224,11 @@ class AccountSettingsViewModel private constructor(
         runBusy {
             val normalized = gateway.session.value.serverUrl
             val auth = gateway.loginWithGoogle(normalized, idToken)
-            gateway.saveAuth(auth.token, auth.user)
-            val synced = gateway.syncDevicePushToken()
-            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
-            localState.update {
-                it.copy(
-                    serverOnline = true,
-                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
-                    pushStatus = status ?: it.pushStatus,
-                    errorMessage = null,
-                )
-            }
-            _messages.send("Đăng nhập Google thành công: ${auth.user.displayName}")
+            completeAuthSession(
+                normalized = normalized,
+                auth = auth,
+                message = AccountMessage.Res(R.string.security_account_google_login_ok, listOf(auth.user.displayName)),
+            )
         }
     }
 
@@ -230,18 +237,11 @@ class AccountSettingsViewModel private constructor(
         runBusy {
             val normalized = gateway.session.value.serverUrl
             val auth = gateway.login(normalized, email, password)
-            gateway.saveAuth(auth.token, auth.user)
-            val synced = gateway.syncDevicePushToken()
-            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
-            localState.update {
-                it.copy(
-                    serverOnline = true,
-                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
-                    pushStatus = status ?: it.pushStatus,
-                    errorMessage = null,
-                )
-            }
-            _messages.send("Đăng nhập thành công: ${auth.user.displayName}")
+            completeAuthSession(
+                normalized = normalized,
+                auth = auth,
+                message = AccountMessage.Res(R.string.security_account_login_ok, listOf(auth.user.displayName)),
+            )
         }
     }
 
@@ -255,19 +255,31 @@ class AccountSettingsViewModel private constructor(
                 password = password,
                 displayName = displayName,
             )
-            gateway.saveAuth(auth.token, auth.user)
-            val synced = gateway.syncDevicePushToken()
-            val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
-            localState.update {
-                it.copy(
-                    serverOnline = true,
-                    isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
-                    pushStatus = status ?: it.pushStatus,
-                    errorMessage = null,
-                )
-            }
-            _messages.send("Tạo tài khoản thành công! Hãy cập nhật thông tin cá nhân của bạn.")
+            completeAuthSession(
+                normalized = normalized,
+                auth = auth,
+                message = AccountMessage.Res(R.string.security_account_register_ok),
+            )
         }
+    }
+
+    private suspend fun completeAuthSession(
+        normalized: String,
+        auth: AccountAuthResponse,
+        message: AccountMessage,
+    ) {
+        gateway.saveAuth(auth.token, auth.user)
+        val synced = gateway.syncDevicePushToken()
+        val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
+        localState.update {
+            it.copy(
+                serverOnline = true,
+                isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken(),
+                pushStatus = status ?: it.pushStatus,
+                errorMessage = null,
+            )
+        }
+        _messages.send(message)
     }
 
     fun refreshProfile() {
@@ -311,7 +323,7 @@ class AccountSettingsViewModel private constructor(
                     pushStatus = status ?: it.pushStatus,
                 )
             }
-            _messages.send(res.detail)
+            _messages.send(AccountMessage.Raw(res.detail))
         }
     }
 
@@ -331,7 +343,7 @@ class AccountSettingsViewModel private constructor(
                 bankProfile = bankProfile,
             )
             gateway.updateUser(updated)
-            _messages.send("Đã lưu thông tin cá nhân & hồ sơ VietQR.")
+            _messages.send(AccountMessage.Res(R.string.security_account_profile_saved))
         }
     }
 
@@ -340,7 +352,7 @@ class AccountSettingsViewModel private constructor(
             val synced = gateway.syncDevicePushToken()
             localState.update { it.copy(isFcmTokenSynced = synced || gateway.hasRegisteredFcmToken()) }
             refreshPushStatus()
-            _messages.send("Đã bật Remote Push Notification cho tài khoản.")
+            _messages.send(AccountMessage.Res(R.string.security_account_push_enabled))
         }
     }
 
@@ -355,13 +367,13 @@ class AccountSettingsViewModel private constructor(
                     errorMessage = null,
                 )
             }
-            _messages.send("Đã đăng xuất khỏi tài khoản liên kết.")
+            _messages.send(AccountMessage.Res(R.string.security_account_logout_ok))
             loadServerConfig(gateway.session.value.serverUrl)
         }
     }
 
     fun reportError(message: String) {
-        localState.update { it.copy(errorMessage = message) }
+        localState.update { it.copy(errorMessage = AccountMessage.Raw(message)) }
     }
 
     fun clearError() {
@@ -379,7 +391,8 @@ class AccountSettingsViewModel private constructor(
                 localState.update {
                     it.copy(
                         serverOnline = if (e is AccountApiException) it.serverOnline else false,
-                        errorMessage = e.message ?: "Không thể kết nối server.",
+                        errorMessage = e.message?.takeIf { m -> m.isNotBlank() }?.let(AccountMessage::Raw)
+                            ?: AccountMessage.Res(R.string.security_account_connect_error),
                     )
                 }
             } finally {
@@ -403,6 +416,6 @@ class AccountSettingsViewModel private constructor(
         val isFirebaseConfigured: Boolean = false,
         val isFcmTokenSynced: Boolean = false,
         val pushStatus: AccountPushStatus = AccountPushStatus(),
-        val errorMessage: String? = null,
+        val errorMessage: AccountMessage? = null,
     )
 }

@@ -1,8 +1,5 @@
 package com.example.student_wallet.feature.scanner.debt
 
-import androidx.core.graphics.createBitmap
-import android.content.ClipData
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -23,9 +20,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import com.example.student_wallet.core.domain.payment.qr.QrEncoder
+import com.example.student_wallet.core.ui.util.ShareFileHelper
+import com.example.student_wallet.feature.scanner.R
 import java.io.File
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
@@ -58,8 +59,13 @@ internal fun writeQrPng(payload: String, stream: OutputStream) {
 @Composable
 internal fun QrExport(payload: String) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    val exportFailedMsg = resources.getString(R.string.scanner_qr_export_failed)
+    val savedMsg = resources.getString(R.string.scanner_qr_saved)
+    val shareChooserTitle = resources.getString(R.string.scanner_qr_share_chooser)
+
     fun export(action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -69,7 +75,7 @@ internal fun QrExport(payload: String) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                Toast.makeText(context, "Không thể xuất mã QR. Hãy thử lại.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, exportFailedMsg, Toast.LENGTH_SHORT).show()
             } finally {
                 busy = false
             }
@@ -80,30 +86,41 @@ internal fun QrExport(payload: String) {
             withContext(Dispatchers.IO) {
                 requireNotNull(context.contentResolver.openOutputStream(uri)).use { writeQrPng(payload, it) }
             }
-            Toast.makeText(context, "Đã lưu ảnh QR", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = {
             export {
-                val uri = withContext(Dispatchers.IO) {
+                val file = withContext(Dispatchers.IO) {
                     val folder = File(context.cacheDir, "payment_qr").apply { mkdirs() }
                     folder.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000L }
                         ?.forEach { it.delete() }
-                    val file = File.createTempFile("qr_", ".png", folder)
-                    file.outputStream().use { writeQrPng(payload, it) }
-                    FileProvider.getUriForFile(context, "${context.packageName}.scanner.receipts", file)
+                    File.createTempFile("qr_", ".png", folder).also { target ->
+                        target.outputStream().use { writeQrPng(payload, it) }
+                    }
                 }
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newUri(context.contentResolver, "VietQR", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val shared = ShareFileHelper.shareFile(
+                    context = context,
+                    file = file,
+                    mimeType = "image/png",
+                    chooserTitle = shareChooserTitle,
+                    subject = null,
+                    authority = "${context.packageName}.scanner.receipts",
+                )
+                if (!shared) {
+                    Toast.makeText(context, exportFailedMsg, Toast.LENGTH_SHORT).show()
                 }
-                context.startActivity(Intent.createChooser(share, "Chia sẻ VietQR"))
             }
-        }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Chia sẻ QR") }
-        OutlinedButton(onClick = { save.launch("VietQR.png") }, enabled = !busy,
-            modifier = Modifier.weight(1f)) { Text("Lưu ảnh QR") }
+        }, enabled = !busy, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.scanner_qr_share_btn))
+        }
+        OutlinedButton(
+            onClick = { save.launch("VietQR.png") },
+            enabled = !busy,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.scanner_qr_save_btn))
+        }
     }
 }
