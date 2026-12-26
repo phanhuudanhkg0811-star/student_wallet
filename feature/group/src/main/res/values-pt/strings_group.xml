@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (Código %2$s)</string>
     <string name="group_sync_busy_message">A solicitação anterior ainda está em andamento. Aguarde um momento.</string>
     <string name="group_sync_connect_error">Não foi possível conectar ao servidor.</string>
+
+    <string name="group_settlement_sync_title">Registrar no livro pessoal</string>
+    <string name="group_settlement_sync_expense_hint">Cria uma despesa na sua carteira pessoal</string>
+    <string name="group_settlement_sync_income_hint">Cria uma receita de reembolso na carteira</string>
 </resources>

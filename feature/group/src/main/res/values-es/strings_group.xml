@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (Código %2$s)</string>
     <string name="group_sync_busy_message">La solicitud anterior aún se procesa. Espera un momento.</string>
     <string name="group_sync_connect_error">No se pudo conectar al servidor.</string>
+
+    <string name="group_settlement_sync_title">Registrar en mi libro personal</string>
+    <string name="group_settlement_sync_expense_hint">Crea un gasto en tu billetera personal</string>
+    <string name="group_settlement_sync_income_hint">Crea un ingreso por reembolso en tu billetera</string>
 </resources>

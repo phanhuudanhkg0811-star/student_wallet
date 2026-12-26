@@ -17,6 +17,7 @@ import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
 import com.example.student_wallet.core.data.local.MIGRATION_2_3
 import com.example.student_wallet.core.data.local.MIGRATION_3_4
+import com.example.student_wallet.core.data.local.MIGRATION_4_5
 import com.example.student_wallet.core.data.repository.OfflineGroupRepository
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.export.ReportExporter
@@ -38,7 +39,7 @@ val coreModule = module {
             AppDatabase::class.java,
             "student_wallet.db",
         )
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .addCallback(DatabaseSeedCallback())
             .build()
     }

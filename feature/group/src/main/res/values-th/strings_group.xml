@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (รหัส %2$s)</string>
     <string name="group_sync_busy_message">กำลังประมวลผลคำขอก่อนหน้า กรุณารอสักครู่</string>
     <string name="group_sync_connect_error">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์</string>
+
+    <string name="group_settlement_sync_title">บันทึกในสมุดบัญชีส่วนตัว</string>
+    <string name="group_settlement_sync_expense_hint">สร้างรายการรายจ่ายในกระเป๋าส่วนตัว</string>
+    <string name="group_settlement_sync_income_hint">สร้างรายการรายรับเงินคืนในกระเป๋าส่วนตัว</string>
 </resources>

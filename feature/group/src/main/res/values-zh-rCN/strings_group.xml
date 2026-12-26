@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s（编号 %2$s）</string>
     <string name="group_sync_busy_message">上一个请求正在处理中，请稍候。</string>
     <string name="group_sync_connect_error">无法连接服务器。</string>
+
+    <string name="group_settlement_sync_title">同步记入个人账本</string>
+    <string name="group_settlement_sync_expense_hint">将在个人钱包中创建一笔支出</string>
+    <string name="group_settlement_sync_income_hint">将在个人钱包中创建一笔报销收入</string>
 </resources>

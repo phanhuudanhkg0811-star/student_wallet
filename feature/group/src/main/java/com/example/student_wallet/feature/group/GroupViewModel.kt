@@ -318,6 +318,14 @@ class GroupViewModel(
                     ),
                 )
             }
+            is GroupIntent.ToggleSettlementSyncToLedger -> _uiState.update {
+                val current = it.settlementConfirm ?: return@update it
+                it.copy(
+                    settlementConfirm = current.copy(
+                        syncToPersonalLedger = intent.enabled && current.canSyncToPersonalLedger,
+                    ),
+                )
+            }
             GroupIntent.SubmitSettlementConfirm -> submitSettlement()
             GroupIntent.TriggerVietQrPayment -> emitEffect(GroupEffect.OpenVietQrPayment)
 
@@ -1115,6 +1123,7 @@ class GroupViewModel(
                     toMemberId = confirm.toMember.id,
                     amount = amount,
                     note = confirm.note,
+                    syncToPersonalLedger = confirm.syncToPersonalLedger && confirm.canSyncToPersonalLedger,
                 ),
             ).onSuccess { settlementId ->
                 val snapshot = latestSnapshot

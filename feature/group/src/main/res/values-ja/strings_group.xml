@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (コード %2$s)</string>
     <string name="group_sync_busy_message">前のリクエストを処理中です。しばらくお待ちください。</string>
     <string name="group_sync_connect_error">サーバーに接続できませんでした。</string>
+
+    <string name="group_settlement_sync_title">個人家計簿にも記録する</string>
+    <string name="group_settlement_sync_expense_hint">個人ウォレットに支出を作成します</string>
+    <string name="group_settlement_sync_income_hint">個人ウォレットに返金収入を作成します</string>
 </resources>

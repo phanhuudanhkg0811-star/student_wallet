@@ -479,4 +479,8 @@
     <string name="group_sync_email_sent">%1$s (Mã %2$s)</string>
     <string name="group_sync_busy_message">Đang xử lý yêu cầu trước đó, vui lòng chờ trong giây lát.</string>
     <string name="group_sync_connect_error">Không thể kết nối server.</string>
+
+    <string name="group_settlement_sync_title">Ghi vào sổ cá nhân</string>
+    <string name="group_settlement_sync_expense_hint">Tạo khoản chi trong ví cá nhân của bạn</string>
+    <string name="group_settlement_sync_income_hint">Tạo khoản thu hoàn tiền trong ví cá nhân</string>
 </resources>

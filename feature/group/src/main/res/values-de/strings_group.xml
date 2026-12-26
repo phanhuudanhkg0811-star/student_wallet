@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
     <string name="group_sync_busy_message">Vorherige Anfrage wird noch verarbeitet. Bitte kurz warten.</string>
     <string name="group_sync_connect_error">Keine Verbindung zum Server.</string>
+
+    <string name="group_settlement_sync_title">Im persönlichen Buch erfassen</string>
+    <string name="group_settlement_sync_expense_hint">Erstellt eine Ausgabe in deiner Wallet</string>
+    <string name="group_settlement_sync_income_hint">Erstellt eine Erstattung in deiner Wallet</string>
 </resources>

@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
     <string name="group_sync_busy_message">La demande précédente est toujours en cours. Veuillez patienter.</string>
     <string name="group_sync_connect_error">Impossible de se connecter au serveur.</string>
+
+    <string name="group_settlement_sync_title">Enregistrer dans mon journal personnel</string>
+    <string name="group_settlement_sync_expense_hint">Crée une dépense dans votre portefeuille</string>
+    <string name="group_settlement_sync_income_hint">Crée un revenu de remboursement</string>
 </resources>

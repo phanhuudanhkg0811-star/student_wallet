@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (코드 %2$s)</string>
     <string name="group_sync_busy_message">이전 요청을 처리 중입니다. 잠시만 기다려 주세요.</string>
     <string name="group_sync_connect_error">서버에 연결할 수 없습니다.</string>
+
+    <string name="group_settlement_sync_title">개인 가계부에도 기록</string>
+    <string name="group_settlement_sync_expense_hint">개인 지갑에 지출 항목을 생성합니다</string>
+    <string name="group_settlement_sync_income_hint">개인 지갑에 환급 수입을 생성합니다</string>
 </resources>

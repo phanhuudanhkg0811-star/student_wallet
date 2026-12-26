@@ -461,4 +461,8 @@
     <string name="group_sync_email_sent">%1$s (Code %2$s)</string>
     <string name="group_sync_busy_message">Previous request is still processing. Please wait a moment.</string>
     <string name="group_sync_connect_error">Could not connect to server.</string>
+
+    <string name="group_settlement_sync_title">Record in personal ledger</string>
+    <string name="group_settlement_sync_expense_hint">Creates an expense in your personal wallet</string>
+    <string name="group_settlement_sync_income_hint">Creates a reimbursement income in your wallet</string>
 </resources>

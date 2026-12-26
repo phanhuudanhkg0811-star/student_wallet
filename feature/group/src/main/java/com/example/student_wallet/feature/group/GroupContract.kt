@@ -121,7 +121,10 @@ data class SettlementConfirmState(
     val errorMessage: String? = null,
     val errorTrigger: Int = 0,
     val isSaving: Boolean = false,
+    val syncToPersonalLedger: Boolean = false,
 ) {
+    val canSyncToPersonalLedger: Boolean
+        get() = fromMember.isCurrentUser != toMember.isCurrentUser
     val hasUnsavedChanges: Boolean
         get() = amountInput != initialAmountInput || note.isNotBlank()
 }
@@ -297,6 +300,7 @@ sealed interface GroupIntent {
     data object DismissSettlementConfirm : GroupIntent
     data class UpdateSettlementAmount(val value: String) : GroupIntent
     data class UpdateSettlementNote(val value: String) : GroupIntent
+    data class ToggleSettlementSyncToLedger(val enabled: Boolean) : GroupIntent
     data object SubmitSettlementConfirm : GroupIntent
     data object TriggerVietQrPayment : GroupIntent
 

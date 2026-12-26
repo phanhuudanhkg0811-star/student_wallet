@@ -611,6 +611,38 @@ fun SettlementConfirmSheet(
                 shape = RoundedCornerShape(16.dp),
             )
 
+            if (state.canSyncToPersonalLedger) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.group_settlement_sync_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (state.fromMember.isCurrentUser) {
+                                    R.string.group_settlement_sync_expense_hint
+                                } else {
+                                    R.string.group_settlement_sync_income_hint
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = state.syncToPersonalLedger,
+                        onCheckedChange = { onIntent(GroupIntent.ToggleSettlementSyncToLedger(it)) },
+                        enabled = !state.isSaving,
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = optionalGmail,
                 onValueChange = { optionalGmail = it.take(120) },

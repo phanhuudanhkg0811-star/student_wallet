@@ -108,10 +108,29 @@ class AppDatabaseSchemaJsonTest {
     }
 
     @Test
-    fun migrationVersions_areContinuousFrom2To4() {
+    fun migrationVersions_areContinuousFrom2To5() {
         assertEquals(2, MIGRATION_2_3.startVersion)
         assertEquals(3, MIGRATION_2_3.endVersion)
         assertEquals(3, MIGRATION_3_4.startVersion)
         assertEquals(4, MIGRATION_3_4.endVersion)
+        assertEquals(4, MIGRATION_4_5.startVersion)
+        assertEquals(5, MIGRATION_4_5.endVersion)
+    }
+
+    @Test
+    fun schema5_addsLinkedTransactionIdColumnAndIndexToGroupSettlements() {
+        val schema4 = readSchemaJson(4)
+        val schema5 = readSchemaJson(5)
+        assertEquals(5, schema5.getJSONObject("database").getInt("version"))
+
+        val settlements5 = entitiesByTableName(schema5).getValue("group_settlements")
+        val cols5 = columnSignatures(settlements5)
+        assertTrue(cols5.any { it.startsWith("linkedTransactionId|INTEGER|false|") })
+
+        val addedIndexes = indexCreateSqls(schema5) - indexCreateSqls(schema4)
+        assertEquals(
+            setOf("CREATE INDEX IF NOT EXISTS `index_group_settlements_linkedTransactionId` ON `group_settlements` (`linkedTransactionId`)"),
+            addedIndexes,
+        )
     }
 }
