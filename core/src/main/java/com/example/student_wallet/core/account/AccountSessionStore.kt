@@ -40,8 +40,21 @@ class AccountSessionStore(
 
     fun saveServerUrl(url: String) {
         val cleaned = normalizeServerUrl(url, allowCleartext)
-        prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
-        _session.value = _session.value.copy(serverUrl = cleaned)
+        val current = _session.value
+        val originChanged = !current.serverUrl.equals(cleaned, ignoreCase = true)
+        if (originChanged && current.token != null) {
+            prefs.edit().apply {
+                putString(KEY_SERVER_URL, cleaned)
+                remove(KEY_ENCRYPTED_SESSION)
+                remove(KEY_ENCRYPTED_FCM_TOKEN)
+                LEGACY_ALL_KEYS.forEach { remove(it) }
+            }.apply()
+            _session.value = current.copy(serverUrl = cleaned, token = null, user = null)
+            notifySessionCleared()
+        } else {
+            prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
+            _session.value = current.copy(serverUrl = cleaned)
+        }
     }
 
     fun saveAuth(token: String, user: LinkedAccountUser) {
