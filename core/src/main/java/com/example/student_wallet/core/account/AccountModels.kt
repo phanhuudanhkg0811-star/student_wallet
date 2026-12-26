@@ -84,10 +84,31 @@ data class AccountTestPushResult(
  * In-process event bus triggered by FCM Remote Push so open linked group screens auto-refresh immediately.
  */
 object AccountPushEventBus {
+    private const val MAX_SEEN_EVENT_IDS = 64
     private val _events = MutableSharedFlow<AccountPushEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<AccountPushEvent> = _events.asSharedFlow()
+    private val seenEventIds = LinkedHashSet<String>()
 
     fun emit(event: AccountPushEvent) {
+        val id = event.pushId.trim()
+        if (id.isNotEmpty()) {
+            synchronized(seenEventIds) {
+                if (!seenEventIds.add(id)) return
+                while (seenEventIds.size > MAX_SEEN_EVENT_IDS) {
+                    val iterator = seenEventIds.iterator()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    }
+                }
+            }
+        }
         _events.tryEmit(event)
+    }
+
+    internal fun clearSeenForTesting() {
+        synchronized(seenEventIds) {
+            seenEventIds.clear()
+        }
     }
 }

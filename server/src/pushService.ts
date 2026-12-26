@@ -5,7 +5,7 @@ import type { Response } from "express";
 import { cert, getApps, initializeApp, type ServiceAccount } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import type { ServerConfig } from "./config.js";
-import type { WalletDb } from "./db.js";
+import { runInTransaction, type WalletDb } from "./db.js";
 
 export interface PushNotificationPayload {
   groupId: number;
@@ -40,6 +40,14 @@ export interface PushSender {
 
 export const LINKED_GROUP_PUSH_CHANNEL_ID = "linked_group_push";
 export const FCM_MULTICAST_MAX_TOKENS = 500;
+export const MAX_STREAMS_PER_USER = 5;
+export const MAX_TOTAL_STREAMS = 500;
+const HEARTBEAT_INTERVAL_MS = 25_000;
+
+export interface SubscribeStreamOptions {
+  /** Explicitly pass false for non-FCM devices so they still receive system banners via SSE. */
+  hasFcm?: boolean;
+}
 
 /**
  * Dual-channel Remote Push Notification service for Linked Groups with guaranteed zero-duplicate banners:
@@ -53,6 +61,9 @@ export class PushService {
   private readonly sender: PushSender | null;
   private readonly configured: boolean;
   private readonly sseClients = new Map<number, Set<Response>>();
+  private readonly sseClientMeta = new WeakMap<Response, { hasFcm?: boolean }>();
+  private heartbeatTimer: NodeJS.Timeout | null = null;
+  private totalStreams = 0;
 
   constructor(config: ServerConfig, db: WalletDb, customSender?: PushSender) {
     this.db = db;
@@ -136,46 +147,101 @@ export class PushService {
     return this.sseClients.get(userId)?.size || 0;
   }
 
-  subscribeStream(userId: number, res: Response): () => void {
+  subscribeStream(
+    userId: number,
+    res: Response,
+    options: SubscribeStreamOptions = {},
+  ): (() => void) | null {
     let set = this.sseClients.get(userId);
+    if (set && set.size >= MAX_STREAMS_PER_USER) {
+      const oldest = set.values().next().value;
+      if (oldest) {
+        this.removeClient(userId, oldest, true);
+      }
+      set = this.sseClients.get(userId);
+    }
+    if (this.totalStreams >= MAX_TOTAL_STREAMS) {
+      return null;
+    }
     if (!set) {
       set = new Set<Response>();
       this.sseClients.set(userId, set);
     }
     set.add(res);
-
-    const heartbeat = setInterval(() => {
-      try {
-        res.write(": ping\n\n");
-      } catch {
-        // Closed socket will be cleaned up on close event
-      }
-    }, 25_000);
-    heartbeat.unref();
+    this.sseClientMeta.set(res, { hasFcm: options.hasFcm });
+    this.totalStreams++;
+    this.ensureHeartbeatStarted();
 
     return () => {
-      clearInterval(heartbeat);
-      const current = this.sseClients.get(userId);
-      if (current) {
-        current.delete(res);
-        if (current.size === 0) {
-          this.sseClients.delete(userId);
-        }
-      }
+      this.removeClient(userId, res, false);
     };
   }
 
+  private ensureHeartbeatStarted(): void {
+    if (this.heartbeatTimer) return;
+    this.heartbeatTimer = setInterval(() => {
+      for (const [uid, clients] of Array.from(this.sseClients.entries())) {
+        for (const client of Array.from(clients)) {
+          if (client.writableEnded || client.destroyed) {
+            this.removeClient(uid, client, true);
+            continue;
+          }
+          try {
+            client.write(": ping\n\n");
+          } catch {
+            this.removeClient(uid, client, true);
+          }
+        }
+      }
+    }, HEARTBEAT_INTERVAL_MS);
+    this.heartbeatTimer.unref();
+  }
+
+  private stopHeartbeatIfIdle(): void {
+    if (this.totalStreams === 0 && this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private removeClient(userId: number, res: Response, endResponse: boolean): void {
+    const current = this.sseClients.get(userId);
+    if (current && current.delete(res)) {
+      this.totalStreams = Math.max(0, this.totalStreams - 1);
+      if (current.size === 0) {
+        this.sseClients.delete(userId);
+      }
+    }
+    if (endResponse) {
+      try {
+        if (!res.writableEnded && !res.destroyed) {
+          res.end();
+        }
+      } catch {
+        // ignore closed socket
+      }
+    }
+    this.stopHeartbeatIfIdle();
+  }
+
   closeAllStreams(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
     for (const clients of this.sseClients.values()) {
       for (const res of clients) {
         try {
-          res.end();
+          if (!res.writableEnded && !res.destroyed) {
+            res.end();
+          }
         } catch {
           // ignore
         }
       }
     }
     this.sseClients.clear();
+    this.totalStreams = 0;
   }
 
   registerToken(
@@ -216,17 +282,23 @@ export class PushService {
     for (const uid of userIds) {
       const clients = this.sseClients.get(uid);
       if (!clients || clients.size === 0) continue;
-      const perUserPayload: Record<string, string> = {
-        ...basePayload,
-        skipSystemBanner: fcmDeliveredUserIds.has(uid) ? "true" : "false",
-      };
-      const serialized = `event: push\ndata: ${JSON.stringify(perUserPayload)}\n\n`;
       for (const res of Array.from(clients)) {
+        if (res.writableEnded || res.destroyed) {
+          this.removeClient(uid, res, true);
+          continue;
+        }
+        const meta = this.sseClientMeta.get(res);
+        const skipBanner = fcmDeliveredUserIds.has(uid) && meta?.hasFcm !== false;
+        const perUserPayload: Record<string, string> = {
+          ...basePayload,
+          skipSystemBanner: skipBanner ? "true" : "false",
+        };
+        const serialized = `event: push\ndata: ${JSON.stringify(perUserPayload)}\n\n`;
         try {
           res.write(serialized);
           delivered++;
         } catch {
-          clients.delete(res);
+          this.removeClient(uid, res, true);
         }
       }
     }
@@ -319,9 +391,11 @@ export class PushService {
       const uniqueInvalidTokens = Array.from(new Set(allInvalidTokens));
       if (uniqueInvalidTokens.length > 0) {
         const delStmt = this.db.prepare("DELETE FROM device_push_tokens WHERE fcm_token = ?");
-        for (const bad of uniqueInvalidTokens) {
-          delStmt.run(bad);
-        }
+        runInTransaction(this.db, () => {
+          for (const bad of uniqueInvalidTokens) {
+            delStmt.run(bad);
+          }
+        });
       }
     }
 
@@ -348,18 +422,20 @@ export class PushService {
       `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const uid of uniqueUserIds) {
-      insertLog.run(
-        uid,
-        payload.groupId,
-        payload.eventType,
-        payload.title,
-        payload.body,
-        status,
-        fcmErrorSummary,
-        now,
-      );
-    }
+    runInTransaction(this.db, () => {
+      for (const uid of uniqueUserIds) {
+        insertLog.run(
+          uid,
+          payload.groupId,
+          payload.eventType,
+          payload.title,
+          payload.body,
+          status,
+          fcmErrorSummary,
+          now,
+        );
+      }
+    });
 
     const detail =
       fcmSuccessCount > 0

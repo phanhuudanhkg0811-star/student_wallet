@@ -476,6 +476,16 @@ export function createAuthRouter(
 
   // Live SSE Remote Push Stream for authenticated Android devices
   router.get("/push/stream", requireAuth, (req: AuthenticatedRequest, res) => {
+    const rawHasFcm = String(req.query.hasFcm ?? "").trim().toLowerCase();
+    const hasFcm = rawHasFcm === "0" || rawHasFcm === "false" ? false : undefined;
+    const unsubscribe = pushService.subscribeStream(req.auth!.userId, res, { hasFcm });
+    if (!unsubscribe) {
+      res.status(503).json({
+        error: "Máy chủ đã đạt giới hạn kết nối thông báo trực tiếp. Vui lòng thử lại sau.",
+      });
+      return;
+    }
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
@@ -488,10 +498,9 @@ export function createAuthRouter(
       })}\n\n`,
     );
 
-    const unsubscribe = pushService.subscribeStream(req.auth!.userId, res);
-    req.on("close", () => {
-      unsubscribe();
-    });
+    req.on("close", unsubscribe);
+    res.on("close", unsubscribe);
+    res.on("error", unsubscribe);
   });
 
   // Inspect push channel readiness for the authenticated user

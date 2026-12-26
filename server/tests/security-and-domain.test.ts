@@ -7,7 +7,12 @@ import { openDatabase, runInTransaction, type WalletDb } from "../src/db.js";
 import { readConfig, type ServerConfig } from "../src/config.js";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { computeMinCashFlow } from "../src/minCashFlow.js";
-import { FCM_MULTICAST_MAX_TOKENS, PushService, type PushSender } from "../src/pushService.js";
+import {
+  FCM_MULTICAST_MAX_TOKENS,
+  MAX_STREAMS_PER_USER,
+  PushService,
+  type PushSender,
+} from "../src/pushService.js";
 import { GoogleOidcService } from "../src/googleOidc.js";
 import { EmailService } from "../src/emailService.js";
 
@@ -1802,5 +1807,73 @@ test("trustProxy: 1 isolates loginLimiter buckets by X-Forwarded-For client IP",
     assert.equal(await hitLogin("203.0.113.20"), 401);
   } finally {
     await ctx.close();
+  }
+});
+
+test("PushService caps per-user SSE streams at 5, evicts oldest, cleans dead sockets, and preserves ?hasFcm=0 banners", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    });
+    const uid = Number(
+      db
+        .prepare("INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)")
+        .run("sse-cap@student.edu.vn", "hash", "SSE Cap", Date.now()).lastInsertRowid,
+    );
+
+    const pushService = new PushService(config, db, {
+      async sendEachForMulticast(params) {
+        return { successCount: params.tokens.length, invalidTokens: [], errorSummary: "" };
+      },
+    });
+    pushService.registerToken(uid, "fcm-primary", "android", "Primary");
+
+    const makeFakeRes = (opts: { throwOnWrite?: boolean } = {}) => {
+      const chunks: string[] = [];
+      let ended = false;
+      const res = {
+        writableEnded: false,
+        destroyed: false,
+        write(data: string) {
+          if (opts.throwOnWrite) throw new Error("socket closed");
+          chunks.push(data);
+          return true;
+        },
+        end() {
+          ended = true;
+          res.writableEnded = true;
+        },
+      };
+      return { res: res as unknown as import("express").Response, chunks, isEnded: () => ended };
+    };
+
+    const opened = Array.from({ length: 6 }, (_, i) => makeFakeRes({ throwOnWrite: i === 2 }));
+    opened.forEach((entry, idx) => {
+      const unsub = pushService.subscribeStream(uid, entry.res, { hasFcm: idx === 5 ? false : undefined });
+      assert.ok(unsub);
+    });
+
+    assert.equal(pushService.getLiveStreamCountForUser(uid), MAX_STREAMS_PER_USER);
+    assert.equal(opened[0].isEnded(), true, "Oldest stream must be evicted on 6th subscribe");
+
+    // Sending push removes dead stream (index 2) and delivers skipSystemBanner="false" to ?hasFcm=0 client (index 5)
+    await pushService.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "TEST_PUSH",
+      title: "Hi",
+      body: "Body",
+    });
+
+    assert.equal(pushService.getLiveStreamCountForUser(uid), 4);
+    assert.equal(opened[2].isEnded(), true);
+    assert.match(opened[1].chunks.join(""), /"skipSystemBanner":"true"/);
+    assert.match(opened[5].chunks.join(""), /"skipSystemBanner":"false"/);
+
+    pushService.closeAllStreams();
+    assert.equal(pushService.getLiveStreamCountForUser(uid), 0);
+  } finally {
+    db.close();
   }
 });
