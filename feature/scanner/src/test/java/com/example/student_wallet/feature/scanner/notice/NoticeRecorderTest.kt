@@ -205,4 +205,18 @@ class NoticeRecorderTest {
         assertEquals(PayStatus.RECORDED, session.status)
         assertEquals(2, told.size)
     }
+
+    @Test
+    fun `switching bankId on an open session re-evaluates notice matching`() = runTest {
+        sessions.data.value = PayData(
+            listOf(waitingSession().copy(bankId = "vcb", registered = false, autoRecord = false)),
+        )
+        start()
+        report(debits = listOf(debit))
+        assertEquals(PayStatus.WAITING, session.status)
+
+        sessions.data.update { d -> d.copy(sessions = d.sessions.map { it.copy(bankId = "mb") }) }
+        runCurrent()
+        assertEquals(PayStatus.RECORDED, session.status)
+    }
 }

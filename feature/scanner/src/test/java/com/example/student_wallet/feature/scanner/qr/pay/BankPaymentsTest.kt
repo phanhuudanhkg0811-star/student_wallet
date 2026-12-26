@@ -530,4 +530,27 @@ class BankPaymentsTest {
         assertTrue(serialStore.data.value.autoRecord)
         assertEquals(PayStatus.WAITING, serialStore.data.value.find(id)?.status)
     }
+
+    @Test
+    fun `PayCodec decode survives corrupt JSON and non-object entries`() {
+        val bad = PayCodec.decode("not valid json")
+        assertTrue(bad.sessions.isEmpty())
+        assertTrue(bad.unreadable.isEmpty())
+
+        val mixed = PayCodec.decode("""[123, "bad"]""")
+        assertTrue(mixed.sessions.isEmpty())
+        assertTrue(mixed.unreadable.isEmpty())
+    }
+
+    @Test
+    fun `switchBank from unregistered to registered bank restores autoRecord from store setting`() = runTest {
+        payments.setAutoRecord(true)
+        val id = payments.create(staticQr, expense())
+        assertTrue(payments.start(id, StartOptions("vcb", addCode = true)) is StartResult.Opened)
+        assertFalse(session(id).autoRecord)
+
+        assertTrue(payments.switchBank(id, "mb"))
+        assertTrue(session(id).registered)
+        assertTrue(session(id).autoRecord)
+    }
 }

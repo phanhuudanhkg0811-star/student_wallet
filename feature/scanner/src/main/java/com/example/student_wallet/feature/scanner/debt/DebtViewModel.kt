@@ -353,7 +353,7 @@ class DebtViewModel internal constructor(
 
     /** Cash is already in the user's hands, so it never waits. When it cannot be recorded nothing of it stays behind. */
     private suspend fun recordCash(request: RepaymentRequest) {
-        val record = request.amount <= TransactionDrafts.MAX_AMOUNT
+        val record = request.recordInWallet && request.amount <= TransactionDrafts.MAX_AMOUNT
         if (!apply(DebtIntent.SetPaid(request.id, paid = true, recordInWallet = record), quiet = true)) {
             store.update { data -> data.copy(requests = data.requests.filterNot { it.id == request.id }) }
         }
@@ -399,31 +399,38 @@ class DebtViewModel internal constructor(
 
     /** A new amount gets a new code, so money sent with the old one is never taken for the new one. */
     private fun edit(intent: DebtIntent.Edit) = change {
-        val old = store.data.first().requests.firstOrNull { it.id == intent.id && !it.isPaid } ?: return@change
         val name = intent.name.trim().take(DebtForms.MAX_NAME_INPUT_LENGTH)
-        val less = old.amount - intent.amount
-        val cash = if (intent.cash) less.coerceAtLeast(0) else 0
-        if (name.isEmpty() || intent.amount !in 0..VietQrBuilder.MAX_AMOUNT || intent.amount == 0L && cash == 0L) return@change
+        if (name.isEmpty() || intent.amount !in 0..VietQrBuilder.MAX_AMOUNT) return@change
+        var appliedOld: RepaymentRequest? = null
         var made = emptyList<RepaymentRequest>()
         store.update { data ->
-            made = if (less == 0L) listOf(old.copy(debtorName = name)) else data.withCodes(
+            val current = data.requests.firstOrNull { it.id == intent.id && !it.isPaid } ?: return@update data
+            val less = current.amount - intent.amount
+            val cash = if (intent.cash) less.coerceAtLeast(0) else 0
+            if (intent.amount == 0L && cash == 0L) return@update data
+            appliedOld = current
+            made = if (less == 0L) listOf(current.copy(debtorName = name)) else data.withCodes(
                 listOfNotNull(
-                    if (intent.amount == 0L) null else old.copy(
+                    if (intent.amount == 0L) null else current.copy(
                         id = newId(), debtorName = name, amount = intent.amount, askedAtEpochMillis = null, askedVia = null,
-                        changed = old.changed || old.wasAsked,
+                        changed = current.changed || current.wasAsked,
                     ),
-                    if (cash == 0L) null else old.copy(
+                    if (cash == 0L) null else current.copy(
                         id = newId(), debtorName = name, amount = cash, askedAtEpochMillis = null, askedVia = null,
                         changed = false, byCash = true, receiptPath = null,
                     ),
                 ),
             )
-            data.replace(old.id, made)
+            data.replace(current.id, made)
         }
+        val old = appliedOld ?: return@change
         made.filter { it.byCash }.forEach { recordCash(it) }
         val next = made.firstOrNull { !it.byCash }?.id
         moveTo(old.id, next)
         offerUndo("Đã sửa khoản của $name.") {
+            if (next != null && store.data.first().requests.firstOrNull { it.id == next }?.isPaid == true) {
+                return@offerUndo
+            }
             val cashIds = made.filter { it.byCash }.map { it.id }
             if (withdraw(cashIds)) {
                 store.update { data ->

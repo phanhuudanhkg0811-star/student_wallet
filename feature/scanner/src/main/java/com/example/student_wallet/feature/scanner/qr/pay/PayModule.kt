@@ -40,6 +40,8 @@ private class PhoneApps(private val context: Context) : InstalledApps {
         intent(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } != null
     } catch (_: ActivityNotFoundException) {
         false
+    } catch (_: SecurityException) {
+        false
     }
 
     private fun intent(app: String) = context.packageManager.getLaunchIntentForPackage(app)
@@ -65,6 +67,8 @@ private fun browser(context: Context): (String) -> Boolean = { url ->
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
         false
     }
 }

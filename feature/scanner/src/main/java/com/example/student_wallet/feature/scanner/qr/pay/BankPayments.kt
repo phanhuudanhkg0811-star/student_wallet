@@ -211,7 +211,8 @@ internal class BankPayments(
      * when a debit is already known, because then the money has left.
      */
     suspend fun switchBank(id: String, bankId: String): Boolean = mutex.withLock {
-        val session = store.data.first().find(id)?.let { sync(it) }?.takeIf { it.open } ?: return false
+        val all = store.data.first()
+        val session = all.find(id)?.let { sync(it) }?.takeIf { it.open } ?: return false
         val bank = PayBanks.find(bankId) ?: return false
         if (moneyLeft(id)) return false
         val planned = session.copy(bankId = bank.id)
@@ -222,7 +223,7 @@ internal class BankPayments(
             // Without the server the user is still asked after coming back.
             false
         }
-        val next = planned.copy(registered = registered, autoRecord = registered && session.autoRecord, launch = launcher.kind(planned, bank))
+        val next = planned.copy(registered = registered, autoRecord = registered && all.autoRecord, launch = launcher.kind(planned, bank))
         store.update { data -> data.change(id) { next }.copy(lastBank = bank.id) }
         if (next.launch == LaunchKind.MANUAL) return true
         val opened = launcher.open(next, bank)
@@ -352,9 +353,9 @@ internal class BankPayments(
         )
         val result = writer.write(session.id, expense, source, signals.map { it.claim })
         return withContext(NonCancellable) {
-            evidence.finish(signals)
             when (result) {
                 is WriteResult.Saved -> {
+                    evidence.finish(signals)
                     try {
                         markRecorded(session.id, result.recorded)
                     } catch (_: IOException) {

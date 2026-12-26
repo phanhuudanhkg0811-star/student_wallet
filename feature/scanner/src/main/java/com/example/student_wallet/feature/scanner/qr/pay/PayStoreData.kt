@@ -47,11 +47,15 @@ internal object PayCodec {
 
     /** Rows written by a newer version are kept as they are instead of being dropped. */
     fun decode(text: String?): Decoded {
-        val rows = JSONArray(text ?: "[]")
+        val rows = try {
+            JSONArray(text ?: "[]")
+        } catch (_: JSONException) {
+            return Decoded(emptyList(), emptyList())
+        }
         val sessions = mutableListOf<PaySession>()
         val unreadable = mutableListOf<JSONObject>()
         for (index in 0 until rows.length()) {
-            val row = rows.getJSONObject(index)
+            val row = rows.optJSONObject(index) ?: continue
             try {
                 sessions += session(row)
             } catch (_: JSONException) {
