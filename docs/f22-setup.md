@@ -18,7 +18,7 @@
 3. Bật đúng ngân hàng bạn dùng. Màn này chỉ liệt kê ngân hàng và ví có trên máy, nguồn khác vẫn chọn được ở **Ngân sách → Nhận diện**. Nếu thấy **Máy chưa đưa thông báo cho Ví**, đợi vài giây vì app đang nối lại. Máy vivo, iQOO, OPPO và Xiaomi hay dừng app chạy nền, nên bật thêm **Tự khởi động** và cho dùng pin ở chế độ nền.
 4. Khi có giao dịch tiền vào, giữ nguyên mã SW ở lời nhắn. Chỉ gợi ý nếu nguồn được chọn, có hướng tiền vào rõ ràng, có một mã hoàn chỉnh và thời điểm đăng thông báo từ lúc tạo yêu cầu. App không xác minh chủ tài khoản bằng thông báo.
 5. Mở lại **Thu tiền bằng QR** và xử lý theo bảng. Không tạo thêm khoản thu riêng trong Ngân sách cho cùng giao dịch.
-6. **Tự ghi vào Ví** mặc định tắt. Khi bật, app chỉ tự ghi nếu số tiền, ứng dụng ngân hàng và mã SW hoặc SX đều khớp. Với F16, QR đã có nội dung hoặc mã tham chiếu riêng thì không gắn được SX, nên app dùng tài khoản người nhận ghi trong tin ngân hàng. Ghi xong app gửi một thông báo cho bạn. Trường hợp khác vẫn chờ bạn xác nhận. Muốn bỏ khoản thu đã tự ghi, bấm lại dấu tích trong F22. Khoản chi thì xóa ở mục Giao dịch.
+6. **Tự ghi vào Ví** mặc định tắt. Khi bật, app chỉ tự ghi nếu số tiền, ứng dụng ngân hàng và mã SW hoặc SX đều khớp. Ghi xong, app gửi thông báo cho bạn. Với F16, nếu thông báo ngân hàng thiếu mã SX, bạn phải xác nhận trước khi ghi chi, kể cả khi nội dung có số tài khoản người nhận. Muốn bỏ khoản thu đã tự ghi, bấm lại dấu tích trong F22. Khoản chi thì xóa ở mục Giao dịch.
 7. Mỗi lần mở, app kiểm tra kết nối và đọc bù các tin còn trên thanh thông báo. Tin đã xóa thì không đọc lại được.
 
 | Trạng thái | Thao tác |

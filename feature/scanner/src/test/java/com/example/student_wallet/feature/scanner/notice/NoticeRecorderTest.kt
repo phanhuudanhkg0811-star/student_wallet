@@ -21,6 +21,7 @@ import com.example.student_wallet.feature.scanner.qr.pay.FakeTransactions
 import com.example.student_wallet.feature.scanner.qr.pay.FakeWriter
 import com.example.student_wallet.feature.scanner.qr.pay.PayConfig
 import com.example.student_wallet.feature.scanner.qr.pay.PayData
+import com.example.student_wallet.feature.scanner.qr.pay.PayMatch
 import com.example.student_wallet.feature.scanner.qr.pay.PayStatus
 import com.example.student_wallet.feature.scanner.qr.pay.RecordSource
 import com.example.student_wallet.feature.scanner.qr.pay.START
@@ -135,7 +136,23 @@ class NoticeRecorderTest {
     }
 
     @Test
-    fun `the receiver replaces the code when the shop has its own`() = runTest {
+    fun `an order reference equal to the account cannot replace a missing SX code`() = runTest {
+        start()
+        val reference = debit.copy(code = null, mentions = setOf(session.accountNumber))
+        report(debits = listOf(reference))
+        assertEquals(PayStatus.WAITING, session.status)
+        payments.check(session.id)
+        assertEquals(PayStatus.WAITING, session.status)
+        assertTrue(transactions.rows.value.isEmpty() && told.isEmpty() && inbox.finished.isEmpty())
+        assertEquals(listOf(reference), inbox.state.value.debits)
+        report(debits = listOf(reference.copy(code = "SX00000000")))
+        payments.check(session.id)
+        assertEquals(PayMatch.None, payments.checks.value.getValue(session.id).match)
+        assertTrue(transactions.rows.value.isEmpty())
+    }
+
+    @Test
+    fun `a shop QR without a code stays a suggestion until the user confirms once`() = runTest {
         val shop = waitingSession(code = null).copy(accountNumber = "VQRDEMO00102", registered = false, autoRecord = false)
         val paid = debit.copy(code = null, mentions = setOf("10000000001", "VQRDEMO00102"))
         sessions.data.value = PayData(listOf(shop))
@@ -145,6 +162,8 @@ class NoticeRecorderTest {
         report(debits = listOf(paid.copy(source = vcb)))
         report(debits = listOf(paid.copy(at = START - 1_000)))
         report(debits = listOf(paid, paid.copy(fingerprint = "second")))
+        payments.check(shop.id)
+        assertTrue(payments.checks.value.getValue(shop.id).match is PayMatch.Review)
         report()
         assertEquals(PayStatus.WAITING, session.status)
         sessions.data.value = PayData(listOf(shop, shop.copy(id = "s2")))
@@ -152,8 +171,17 @@ class NoticeRecorderTest {
         assertTrue(transactions.rows.value.isEmpty())
         sessions.data.value = PayData(listOf(shop))
         runCurrent()
-        assertEquals(PayStatus.RECORDED to RecordSource.NOTICE_AUTO, session.status to session.recordedBy)
+        payments.check(shop.id)
+        assertEquals(PayStatus.WAITING, session.status)
+        assertTrue(transactions.rows.value.isEmpty() && told.isEmpty() && inbox.finished.isEmpty())
+        val suggestion = payments.checks.value.getValue(shop.id).match as PayMatch.Found
+        assertFalse(suggestion.sure)
+        payments.record(shop.id, suggestion)
+        payments.record(shop.id, suggestion)
+        assertEquals(PayStatus.RECORDED to RecordSource.NOTICE, session.status to session.recordedBy)
         assertEquals(1, transactions.rows.value.size)
+        assertEquals(listOf(paid.fingerprint), inbox.finished)
+        assertTrue(told.isEmpty())
     }
 
     @Test

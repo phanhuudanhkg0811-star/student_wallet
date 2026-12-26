@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. Choisissez vos banques</string>
     <string name="scanner_notice_no_banks">Aucune app bancaire sur ce téléphone.</string>
     <string name="scanner_notice_auto">Enregistrer automatiquement</string>
-    <string name="scanner_notice_auto_text">Seulement si le montant et la banque correspondent, ainsi que le code SW ou SX ou le compte du destinataire. Sinon, le portefeuille demande.</string>
+    <string name="scanner_notice_auto_text">Le portefeuille enregistre automatiquement si le montant, la banque et le code SW ou SX correspondent. Sans code, il demande confirmation.</string>
     <string name="scanner_notice_phone">Les téléphones vivo, iQOO, OPPO et Xiaomi arrêtent souvent les apps en arrière-plan. Autorisez le démarrage automatique et la batterie en arrière-plan.</string>
     <string name="scanner_notice_phone_open">Ouvrir les réglages de l’app</string>
     <string name="scanner_notice_channel">Enregistrements automatiques</string>

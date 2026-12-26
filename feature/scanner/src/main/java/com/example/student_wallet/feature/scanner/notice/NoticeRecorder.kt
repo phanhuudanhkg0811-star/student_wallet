@@ -26,7 +26,7 @@ internal data class AutoRecorded(val income: Boolean, val amount: String, val wh
 
 /**
  * Records a payment the moment the bank's app reports it, also while no screen is open. Only an exact match counts: the code
- * this app made (or the receiver's account for money out), the same amount, and the app of the bank that was used. Everything else keeps waiting for the user.
+ * this app made, the same amount, and the app of the bank that was used. Everything else keeps waiting for the user.
  */
 internal class NoticeRecorder(
     private val inbox: PaymentNoticeInbox,
@@ -51,7 +51,7 @@ internal class NoticeRecorder(
     private suspend fun record(state: PaymentInboxState, codes: Set<String>) {
         state.credits.map { it.code }.distinct().filter { it in codes }.forEach { code -> attempt { receive(state, code) } }
         payments.data.first().sessions.filter { session ->
-            session.open && state.debits.any { it.code != null && it.code == session.code || session.isPaidTo(it.mentions) }
+            session.open && session.code != null && state.debits.any { it.code == session.code }
         }.forEach { session -> attempt { pay(session.id) } }
     }
 

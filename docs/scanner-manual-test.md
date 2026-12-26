@@ -78,6 +78,7 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 6. Quay lại Student Wallet. App hỏi **Bạn đã trả … chưa?** và Ví chưa đổi. Nếu đã hủy, bấm **Chưa trả**. Nếu đã trả, bấm **Đã trả, ghi vào Ví**. Nếu Ví đã có khoản bằng số tiền trong khoảng 30 phút, app hỏi lại trước khi ghi. Nếu đã bật đọc thông báo của ngân hàng đó, app có thể nhận ra tiền ra và hiện **Ghi khoản chi này**.
 7. **Đổi cách trả:** trên màn chờ, bấm **Đổi cách trả** rồi chọn ngân hàng, ví khác hoặc **Tiền mặt**. App hỏi bạn chưa chuyển ở ứng dụng trước, để tránh trả hai lần. Mã SX giữ nguyên và Ví chỉ ghi một khoản. Nếu đã phát hiện tiền ra thì không đổi được nữa.
 8. Chọn một ngân hàng chưa cài. App báo **Chưa cài** và chỉ hiện thông tin để tự nhập.
+9. Bật **Tự ghi vào Ví** và thử đối chiếu với thông báo thử nghiệm đúng ngân hàng, đúng số tiền nhưng thiếu mã SX, có mã đơn hàng trùng số tài khoản người nhận. Kiểm tra cả khi app chạy nền và sau khi bấm **Kiểm tra lại**. Ví phải chờ bạn xác nhận. Bấm **Ghi khoản chi này** rồi mở lại Ví, kiểm tra chỉ có một khoản chi.
 
 **Ngân hàng giả lập (chỉ bản debug, không có tiền thật):**
 

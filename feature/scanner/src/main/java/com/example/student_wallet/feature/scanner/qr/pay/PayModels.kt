@@ -44,15 +44,8 @@ internal data class PaySession(
     val transferContent: String get() = content ?: code.orEmpty()
     val open: Boolean get() = status == PayStatus.WAITING
 
-    /** The bank named the receiver of this payment. A short number could be anything. */
-    fun isPaidTo(mentions: Set<String>) = accountNumber.length >= MIN_ACCOUNT && accountNumber.uppercase() in mentions
-
     // The account number stays out of logs.
     override fun toString() = "PaySession($id, $status)"
-
-    private companion object {
-        const val MIN_ACCOUNT = 6
-    }
 }
 
 internal data class PayData(
@@ -85,7 +78,6 @@ internal data class DebitSignal(
     val bankId: String? = null,
     /** The source later reported different data under the same key. */
     val changed: Boolean = false,
-    val mentions: Set<String> = emptySet(),
 ) {
     /** Notifications keep the plain fingerprint, so the Budget import shares the same claim. */
     val claim: String get() = if (source == SignalSource.SEPAY) "sepay:$key" else key

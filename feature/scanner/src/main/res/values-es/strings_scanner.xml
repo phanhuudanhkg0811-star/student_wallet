@@ -566,7 +566,7 @@
     <string name="scanner_notice_step_banks">2. Elige tus bancos</string>
     <string name="scanner_notice_no_banks">No hay apps de bancos en este teléfono.</string>
     <string name="scanner_notice_auto">Registrar automáticamente</string>
-    <string name="scanner_notice_auto_text">Solo si coinciden el importe y el banco, y además el código SW o SX o la cuenta del receptor. Si no, la cartera pregunta.</string>
+    <string name="scanner_notice_auto_text">Solo se registra automáticamente si coinciden el importe, el banco y el código SW o SX. Sin código se pide confirmación.</string>
     <string name="scanner_notice_phone">Los teléfonos vivo, iQOO, OPPO y Xiaomi suelen cerrar apps en segundo plano. Permite el inicio automático y el uso de batería en segundo plano.</string>
     <string name="scanner_notice_phone_open">Abrir ajustes de la app</string>
     <string name="scanner_notice_channel">Registros automáticos</string>

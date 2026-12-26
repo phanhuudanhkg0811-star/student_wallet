@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Debits from the paired SePay server and from bank notifications the user allowed. Either one works
- * alone. Only the server ties a debit to the app's code, so notifications stay suggestions.
+ * alone. A notification without the session code can only suggest a match.
  */
 internal class BankEvidence(
     private val server: PaymentServer,
@@ -37,7 +37,7 @@ internal class BankEvidence(
     }
 
     suspend fun notices(): List<DebitSignal> =
-        inbox.state.first().debits.map { DebitSignal(SignalSource.NOTICE, it.fingerprint, it.amount, it.at, it.code, PayBanks.byApp(it.source)?.id, mentions = it.mentions) }
+        inbox.state.first().debits.map { DebitSignal(SignalSource.NOTICE, it.fingerprint, it.amount, it.at, it.code, PayBanks.byApp(it.source)?.id) }
 
     override suspend fun finish(signals: List<DebitSignal>) {
         try {
