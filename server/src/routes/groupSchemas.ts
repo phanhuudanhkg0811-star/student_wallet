@@ -25,6 +25,7 @@ export const addExpenseSchema = z.object({
     )
     .optional(),
   note: z.string().trim().max(240).optional().default(""),
+  clientMutationId: z.string().trim().min(8).max(128).optional(),
 });
 
 export const submitSettlementSchema = z.object({
@@ -35,6 +36,7 @@ export const submitSettlementSchema = z.object({
   note: z.string().trim().max(240).optional().default(""),
   proofImageBase64: z.string().max(4_000_000).optional().default(""),
   notifyEmail: z.string().trim().max(120).email("Gmail không hợp lệ.").or(z.literal("")).optional().default(""),
+  clientMutationId: z.string().trim().min(8).max(128).optional(),
 });
 
 export const rejectSettlementSchema = z.object({
@@ -78,7 +80,17 @@ export const offlineConfirmSettlementSchema = z.object({
     .or(z.literal(""))
     .optional()
     .default(""),
+  clientMutationId: z.string().trim().min(8).max(128).optional(),
 });
+
+export function extractClientMutationId(
+  headerValue: string | undefined,
+  bodyValue: string | undefined,
+): string | null {
+  const raw = (headerValue?.trim() || bodyValue?.trim() || "");
+  if (raw.length < 8 || raw.length > 128) return null;
+  return raw;
+}
 
 export const offlineSettlementEmailSchema = z.object({
   recipientEmail: z.string().trim().max(120).email("Vui lòng nhập đúng định dạng Gmail."),

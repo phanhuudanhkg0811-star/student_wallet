@@ -1,5 +1,5 @@
 import type { Router } from "express";
-import { runInTransaction, type WalletDb } from "../db.js";
+import { isSqliteUniqueConstraintError, runInTransaction, type WalletDb } from "../db.js";
 import type { SlidingWindowRateLimiter } from "../rateLimit.js";
 import {
   computeVerificationHash,
@@ -10,6 +10,7 @@ import type { EmailService } from "../emailService.js";
 import type { PushService } from "../pushService.js";
 import type { GroupQueries } from "./groupQueries.js";
 import {
+  extractClientMutationId,
   formatVnd,
   offlineConfirmSettlementSchema,
   offlineSettlementEmailSchema,
@@ -210,39 +211,78 @@ export function registerGroupSettlementRoutes(
       transactionRef,
     });
 
-    const settlementId = runInTransaction(db, () => {
-      const stRes = db
-        .prepare(
-          `INSERT INTO linked_settlements
-           (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-            proof_image_base64, status, submitted_at, verification_hash, notify_email)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?)`,
-        )
-        .run(
-          groupId,
-          fromUserId,
-          toUserId,
-          amount,
-          transferMemo,
-          transactionRef,
-          note,
-          proofImageBase64,
-          submittedAt,
-          verificationHash,
-          notifyEmail,
-        );
+    const clientMutationId = extractClientMutationId(
+      req.header("Idempotency-Key"),
+      parsed.data.clientMutationId,
+    );
+    if (clientMutationId) {
+      const existing = db
+        .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
+        .get(groupId, clientMutationId) as { id: number; verification_hash: string } | undefined;
+      if (existing) {
+        res.status(200).json({
+          settlementId: Number(existing.id),
+          verificationHash: existing.verification_hash,
+          pushNotice: null,
+          detail: queries.buildGroupDetail(groupId, fromUserId),
+          deduplicated: true,
+        });
+        return;
+      }
+    }
 
-      const createdSettlementId = Number(stRes.lastInsertRowid);
-      queries.appendAudit(
-        groupId,
-        "SETTLEMENT_SUBMITTED",
-        fromUserId,
-        `${fromUser.display_name} báo đã chuyển ${formatVnd(amount)} cho ${toUser.display_name} (chờ xác nhận).`,
-        createdSettlementId,
-        verificationHash,
-      );
-      return createdSettlementId;
-    });
+    let settlementId: number;
+    try {
+      settlementId = runInTransaction(db, () => {
+        const stRes = db
+          .prepare(
+            `INSERT INTO linked_settlements
+             (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+              proof_image_base64, status, submitted_at, verification_hash, notify_email, client_mutation_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?, ?)`,
+          )
+          .run(
+            groupId,
+            fromUserId,
+            toUserId,
+            amount,
+            transferMemo,
+            transactionRef,
+            note,
+            proofImageBase64,
+            submittedAt,
+            verificationHash,
+            notifyEmail,
+            clientMutationId,
+          );
+
+        const createdSettlementId = Number(stRes.lastInsertRowid);
+        queries.appendAudit(
+          groupId,
+          "SETTLEMENT_SUBMITTED",
+          fromUserId,
+          `${fromUser.display_name} báo đã chuyển ${formatVnd(amount)} cho ${toUser.display_name} (chờ xác nhận).`,
+          createdSettlementId,
+          verificationHash,
+        );
+        return createdSettlementId;
+      });
+    } catch (err) {
+      if (clientMutationId && isSqliteUniqueConstraintError(err)) {
+        const existing = db
+          .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
+          .get(groupId, clientMutationId) as { id: number; verification_hash: string };
+        res.status(200).json({
+          settlementId: Number(existing.id),
+          verificationHash: existing.verification_hash,
+          pushNotice: null,
+          detail: queries.buildGroupDetail(groupId, fromUserId),
+          deduplicated: true,
+        });
+        return;
+      }
+      throw err;
+    }
 
     const pushNotice = await pushService.sendToUsers([toUserId], {
       groupId,
@@ -570,40 +610,81 @@ export function registerGroupSettlementRoutes(
         transactionRef,
       });
 
-      const settlementId = runInTransaction(db, () => {
-        const stRes = db
-          .prepare(
-            `INSERT INTO linked_settlements
-             (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-              proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?)`,
-          )
-          .run(
-            groupId,
-            fromUserId,
-            toUserId,
-            amount,
-            transferMemo,
-            transactionRef,
-            note,
-            proofImageBase64,
-            now,
-            now,
-            sealedHash,
-            resolvedEmail,
-          );
+      const clientMutationId = extractClientMutationId(
+        req.header("Idempotency-Key"),
+        parsed.data.clientMutationId,
+      );
+      if (clientMutationId) {
+        const existing = db
+          .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
+          .get(groupId, clientMutationId) as { id: number; verification_hash: string } | undefined;
+        if (existing) {
+          res.status(200).json({
+            settlementId: Number(existing.id),
+            verificationHash: existing.verification_hash,
+            emailNotice: null,
+            pushNotice: null,
+            detail: queries.buildGroupDetail(groupId, actorUserId),
+            deduplicated: true,
+          });
+          return;
+        }
+      }
 
-        const createdSettlementId = Number(stRes.lastInsertRowid);
-        queries.appendAudit(
-          groupId,
-          "OFFLINE_SETTLEMENT_CONFIRMED",
-          actorUserId,
-          `${actor.display_name} xác nhận tất toán tại chỗ ${formatVnd(amount)} (${fromUser.display_name} → ${toUser.display_name}).`,
-          createdSettlementId,
-          sealedHash,
-        );
-        return createdSettlementId;
-      });
+      let settlementId: number;
+      try {
+        settlementId = runInTransaction(db, () => {
+          const stRes = db
+            .prepare(
+              `INSERT INTO linked_settlements
+               (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+                proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email, client_mutation_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?)`,
+            )
+            .run(
+              groupId,
+              fromUserId,
+              toUserId,
+              amount,
+              transferMemo,
+              transactionRef,
+              note,
+              proofImageBase64,
+              now,
+              now,
+              sealedHash,
+              resolvedEmail,
+              clientMutationId,
+            );
+
+          const createdSettlementId = Number(stRes.lastInsertRowid);
+          queries.appendAudit(
+            groupId,
+            "OFFLINE_SETTLEMENT_CONFIRMED",
+            actorUserId,
+            `${actor.display_name} xác nhận tất toán tại chỗ ${formatVnd(amount)} (${fromUser.display_name} → ${toUser.display_name}).`,
+            createdSettlementId,
+            sealedHash,
+          );
+          return createdSettlementId;
+        });
+      } catch (err) {
+        if (clientMutationId && isSqliteUniqueConstraintError(err)) {
+          const existing = db
+            .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
+            .get(groupId, clientMutationId) as { id: number; verification_hash: string };
+          res.status(200).json({
+            settlementId: Number(existing.id),
+            verificationHash: existing.verification_hash,
+            emailNotice: null,
+            pushNotice: null,
+            detail: queries.buildGroupDetail(groupId, actorUserId),
+            deduplicated: true,
+          });
+          return;
+        }
+        throw err;
+      }
 
       let emailNotice = null;
       if (resolvedEmail) {

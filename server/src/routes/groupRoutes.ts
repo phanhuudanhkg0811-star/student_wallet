@@ -16,6 +16,7 @@ import {
   addExpenseSchema,
   addGuestMemberSchema,
   createGroupSchema,
+  extractClientMutationId,
   formatVnd,
   joinGroupSchema,
   normalizeInviteCode,
@@ -350,41 +351,71 @@ export function createGroupRouter(
       });
     }
 
-    const now = Date.now();
-    const expenseId = runInTransaction(db, () => {
-      const expRes = db
-        .prepare(
-          `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          groupId,
-          parsed.data.title,
-          payerId,
-          parsed.data.totalAmount,
-          parsed.data.splitMode,
-          parsed.data.note,
-          userId,
-          now,
-        );
-
-      const createdExpenseId = Number(expRes.lastInsertRowid);
-      const insertSplit = db.prepare(
-        "INSERT INTO linked_expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)",
-      );
-      for (const s of finalSplits) {
-        insertSplit.run(createdExpenseId, s.userId, s.shareAmount);
+    const clientMutationId = extractClientMutationId(
+      req.header("Idempotency-Key"),
+      parsed.data.clientMutationId,
+    );
+    if (clientMutationId) {
+      const existing = db
+        .prepare("SELECT id FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?")
+        .get(groupId, clientMutationId) as { id: number } | undefined;
+      if (existing) {
+        res.status(200).json({
+          ...queries.buildGroupDetail(groupId, userId),
+          deduplicated: true,
+        });
+        return;
       }
+    }
 
-      queries.appendAudit(
-        groupId,
-        "EXPENSE_ADDED",
-        userId,
-        `Thêm khoản chi "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}) chia cho ${finalSplits.length} người.`,
-        createdExpenseId,
-      );
-      return createdExpenseId;
-    });
+    const now = Date.now();
+    let expenseId: number;
+    try {
+      expenseId = runInTransaction(db, () => {
+        const expRes = db
+          .prepare(
+            `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at, client_mutation_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            groupId,
+            parsed.data.title,
+            payerId,
+            parsed.data.totalAmount,
+            parsed.data.splitMode,
+            parsed.data.note,
+            userId,
+            now,
+            clientMutationId,
+          );
+
+        const createdExpenseId = Number(expRes.lastInsertRowid);
+        const insertSplit = db.prepare(
+          "INSERT INTO linked_expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)",
+        );
+        for (const s of finalSplits) {
+          insertSplit.run(createdExpenseId, s.userId, s.shareAmount);
+        }
+
+        queries.appendAudit(
+          groupId,
+          "EXPENSE_ADDED",
+          userId,
+          `Thêm khoản chi "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}) chia cho ${finalSplits.length} người.`,
+          createdExpenseId,
+        );
+        return createdExpenseId;
+      });
+    } catch (err) {
+      if (clientMutationId && isSqliteUniqueConstraintError(err)) {
+        res.status(200).json({
+          ...queries.buildGroupDetail(groupId, userId),
+          deduplicated: true,
+        });
+        return;
+      }
+      throw err;
+    }
 
     const actor = db
       .prepare("SELECT display_name FROM users WHERE id = ?")

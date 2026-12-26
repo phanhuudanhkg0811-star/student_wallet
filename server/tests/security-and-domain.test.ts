@@ -2108,3 +2108,84 @@ test("GET /api/auth/me/notifications and POST /read enforce scoping, limit clamp
     await ctx.close();
   }
 });
+
+test("Idempotency-Key / clientMutationId replays return 200 without duplicating expenses or settlements", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "idem-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "idem-b@student.edu.vn", "Bob");
+    const g = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Idem Group", groupType: "GENERAL" },
+    });
+    const groupId = g.data.group.id as number;
+    const inviteCode = g.data.group.inviteCode as string;
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: a.token,
+      body: { displayName: "Offline Charlie" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    // Expense replay
+    const exp1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "mut-exp-0001" },
+    });
+    const exp2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "mut-exp-0001" },
+    });
+    assert.equal(exp1.status, 201);
+    assert.equal(exp2.status, 200);
+    assert.equal(exp2.data.deduplicated, true);
+    assert.equal((exp2.data.expenses as unknown[]).length, 1);
+
+    // Online settlement replay
+    const st1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "mut-st-0001" },
+    });
+    const st2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "mut-st-0001" },
+    });
+    assert.equal(st1.status, 201);
+    assert.equal(st2.status, 200);
+    assert.equal(st2.data.deduplicated, true);
+    assert.equal(st2.data.settlementId, st1.data.settlementId);
+
+    // Offline confirm replay
+    const off1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "mut-off-0001" },
+    });
+    const off2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "mut-off-0001" },
+    });
+    assert.equal(off1.status, 201);
+    assert.equal(off2.status, 200);
+    assert.equal(off2.data.deduplicated, true);
+    assert.equal(off2.data.settlementId, off1.data.settlementId);
+
+    const stCount = ctx.db.prepare("SELECT COUNT(*) AS cnt FROM linked_settlements WHERE group_id = ?").get(groupId) as { cnt: number };
+    assert.equal(Number(stCount.cnt), 2);
+  } finally {
+    await ctx.close();
+  }
+});
