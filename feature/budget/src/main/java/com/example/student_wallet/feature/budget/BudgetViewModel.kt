@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.budget.CashflowForecast
 import com.example.student_wallet.core.domain.budget.CashflowForecastCalculator
 import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.budget.R
 import java.time.Instant
 import java.time.LocalDate
@@ -20,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,6 +41,7 @@ class BudgetViewModel(
     private val budgets: BudgetRepository,
     private val savings: SavingGoalRepository,
     private val commitments: RecurringCommitmentObserver = RecurringCommitmentObserver.Empty,
+    private val transactions: TransactionRepository? = null,
 ) : ViewModel() {
     internal var monotonicTime: () -> Long = { SystemClock.elapsedRealtime() }
 
@@ -68,16 +72,31 @@ class BudgetViewModel(
         )
     }
 
-    val state = combine(workspace, action, commitments.observeCommitments()) { data, status, recurringList ->
+    val state = combine(
+        workspace,
+        action,
+        commitments.observeCommitments(),
+        transactions?.observeTransactions() ?: flowOf(emptyList()),
+    ) { data, status, recurringList, txList ->
         val forecast = if (recurringList.isNotEmpty() && data.allocations.isNotEmpty()) {
+            val today = LocalDate.now()
+            val zone = ZoneId.systemDefault()
+            val cutoff = minOf(data.period.end, today)
+            val spentSoFar = txList.asSequence()
+                .filter { !it.isDeleted && it.type == TransactionType.EXPENSE }
+                .filter { tx ->
+                    val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).toLocalDate()
+                    !date.isBefore(data.period.start) && !date.isAfter(cutoff)
+                }
+                .sumOf { it.amount }
             val totalLimit = data.allocations.sumOf { it.limit }
             CashflowForecastCalculator.compute(
                 periodStart = data.period.start,
                 periodEnd = data.period.end,
                 budgetLimit = totalLimit,
-                spentSoFar = 0L,
+                spentSoFar = spentSoFar,
                 commitments = recurringList,
-                today = LocalDate.now(),
+                today = today,
             )
         } else {
             null

@@ -95,7 +95,9 @@ fun BudgetScreen(
     val workspace = state.workspace
     val mutationsBlocked = state.busy || state.pendingRemoval != null
     val today = LocalDate.now()
-    val periodSpending = expenses.filter { workspace.period.contains(it.date) && !it.date.isAfter(today) }
+    val periodSpending = remember(expenses, workspace.period, today) {
+        expenses.filter { workspace.period.contains(it.date) && !it.date.isAfter(today) }
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editingBudget by rememberSaveable { mutableStateOf(false) }
     var editPeriodKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,8 +120,10 @@ fun BudgetScreen(
         }
     }
     var removalTarget by remember { mutableStateOf<Allocation?>(null) }
-    val totalLimit = workspace.allocations.sumOf { it.limit }
-    val summary = BudgetEngine.summary(workspace.period, totalLimit, expenses, today)
+    val totalLimit = remember(workspace.allocations) { workspace.allocations.sumOf { it.limit } }
+    val summary = remember(workspace.period, totalLimit, expenses, today) {
+        BudgetEngine.summary(workspace.period, totalLimit, expenses, today)
+    }
     val resources = LocalResources.current
     val tabs = listOf(
         stringResource(R.string.budget_tab_budget),
@@ -846,19 +850,36 @@ internal fun SpendingCharts(
     } }
     Text("$accessibleCategory • ${money(filtered.sumOf { it.amount })}")
     Text(stringResource(R.string.budget_spending_over_time), style = MaterialTheme.typography.titleMedium)
-    val bars = when (mode) {
-        1 -> dailyTotals.chunked(1)
-        3 -> dailyTotals.groupBy { YearMonth.from(it.first) }.values.toList()
-        else -> dailyTotals.chunked(7)
+    val bars = remember(mode, dailyTotals) {
+        when (mode) {
+            1 -> dailyTotals.chunked(1)
+            3 -> dailyTotals.groupBy { YearMonth.from(it.first) }.values.toList()
+            else -> dailyTotals.chunked(7)
+        }
     }
-    val maxWeek = bars.maxOfOrNull { week -> week.sumOf { it.second } }?.coerceAtLeast(1L) ?: 1L
+    val stackedBars = remember(bars, totals, filtered) {
+        val byDateAndCat = HashMap<LocalDate, HashMap<Long, Long>>()
+        for (item in filtered) {
+            val catMap = byDateAndCat.getOrPut(item.date) { HashMap() }
+            catMap[item.categoryId] = (catMap[item.categoryId] ?: 0L) + item.amount
+        }
+        bars.map { week ->
+            totals.mapIndexedNotNull { colorIndex, entry ->
+                var sum = 0L
+                for ((date, _) in week) {
+                    sum += byDateAndCat[date]?.get(entry.key) ?: 0L
+                }
+                if (sum > 0L) colorIndex to sum else null
+            }
+        }
+    }
+    val maxWeek = remember(bars) { bars.maxOfOrNull { week -> week.sumOf { it.second } }?.coerceAtLeast(1L) ?: 1L }
     if (bars.isNotEmpty()) {
         Canvas(Modifier.fillMaxWidth().height(160.dp)) {
-            val bar = size.width / bars.size
-            bars.forEachIndexed { index, week ->
+            val bar = size.width / stackedBars.size
+            stackedBars.forEachIndexed { index, segments ->
                 var bottom = size.height
-                totals.forEachIndexed { colorIndex, entry ->
-                    val sum = filtered.filter { it.categoryId == entry.key && it.date >= week.first().first && it.date <= week.last().first }.sumOf { it.amount }
+                segments.forEach { (colorIndex, sum) ->
                     val height = sum.toFloat() / maxWeek * size.height
                     drawRect(tints[colorIndex], Offset(index * bar + 2, bottom - height), androidx.compose.ui.geometry.Size((bar - 4).coerceAtLeast(1f), height))
                     bottom -= height

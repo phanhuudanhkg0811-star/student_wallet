@@ -5,7 +5,7 @@ import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
 import com.example.student_wallet.feature.budget.banklistener.BankInbox
 import com.example.student_wallet.feature.budget.banklistener.BankListenerConnection
 import org.koin.android.ext.koin.androidContext
-import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val budgetModule = module {
@@ -13,6 +13,6 @@ val budgetModule = module {
         (androidContext().applicationContext as? Application)?.let(BankListenerConnection::start)
         BankInbox(androidContext())
     }
-    viewModelOf(::BudgetViewModel)
+    viewModel { BudgetViewModel(get(), get(), get(), get()) }
     single { BudgetAlertMonitor(androidContext(), get(), get()) }
 }
