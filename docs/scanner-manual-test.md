@@ -103,7 +103,8 @@ Xem thêm [hướng dẫn thiết lập, kiểm tra thông báo và kiểm soát
 11. Mở chi tiết một khoản, menu **⋮** có **Đã nhận, không ghi vào Ví**, sao chép thông tin, biên lai và xóa. Sau khi nhận, sửa giao dịch trong Ví rồi kiểm tra F22 chặn hoàn tác để tránh xóa nhầm.
 12. Khi SePay hoặc thông báo ngân hàng lệch số tiền, danh sách hiện **Kiểm tra** thay cho dấu tích. App mở chi tiết và bắt xác nhận riêng.
 13. **Mã của tôi:** mở là có mã không kèm số tiền. Chọn **50k**, bấm **Đã nhận, ghi vào Ví**, kiểm tra Ví tăng 50.000 đ. Hoàn tác phải xóa cả khoản này.
-14. Nhập số tiền 13 chữ số, app phải báo lỗi. Bấm quay lại rồi **Tiếp tục sửa**, dữ liệu còn nguyên.
+14. **Tự ghi:** bật theo mục 2 của [f22-setup.md](f22-setup.md), kể cả **Tự ghi vào Ví**. Nhận một khoản nhỏ có mã SW khi app đang chạy nền. Phải có thông báo **Đã ghi thu** và đúng một khoản trong Ví. Với F16, trả một khoản có mã SX và kiểm tra **Đã ghi chi**. Chuyển thiếu tiền thì app phải hiện **Nhận thiếu** và không tự ghi.
+15. Nhập số tiền 13 chữ số, app phải báo lỗi. Bấm quay lại rồi **Tiếp tục sửa**, dữ liệu còn nguyên.
 
 ### F18 · Ảnh và biên lai
 
