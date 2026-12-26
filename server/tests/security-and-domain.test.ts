@@ -933,11 +933,10 @@ test("Settlement authorization blocks 2-way guest settlements and enforces offli
   }
 });
 
-test("POST /notifications/settlement-email requires auth and rate-limits after 5 requests", async () => {
+test("POST /notifications/settlement-email requires auth, blocks external relay, allows self/member, and rate-limits after 5 requests", async () => {
   const ctx = await startTestServer();
   try {
-    const payload = {
-      recipientEmail: "friend@gmail.com",
+    const basePayload = {
       groupName: "Nhom An Trua",
       fromName: "An",
       toName: "Binh",
@@ -947,24 +946,52 @@ test("POST /notifications/settlement-email requires auth and rate-limits after 5
 
     const unauth = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
-      body: payload,
+      body: { ...basePayload, recipientEmail: "victim@external.example" },
     });
     assert.equal(unauth.status, 401);
 
     const user = await registerUser(ctx.baseUrl, "ratelimit@student.edu.vn", "Rate User");
-    for (let i = 0; i < 5; i++) {
+    const external = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: user.token,
+      body: { ...basePayload, recipientEmail: "victim@external.example" },
+    });
+    assert.equal(external.status, 403);
+    const mailCount = ctx.db.prepare("SELECT COUNT(*) AS cnt FROM email_notifications").get() as { cnt: number };
+    assert.equal(Number(mailCount.cnt), 0);
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: user.token,
+      body: { name: "Relay Test Group" },
+    });
+    const groupId = Number(groupRes.data.group.id);
+    await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: user.token,
+      body: { displayName: "Offline Guest", contactEmail: "guest.member@student.edu.vn" },
+    });
+    const guestOk = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: user.token,
+      body: { ...basePayload, recipientEmail: "guest.member@student.edu.vn" },
+    });
+    assert.equal(guestOk.status, 200);
+
+    const selfPayload = { ...basePayload, recipientEmail: "ratelimit@student.edu.vn" };
+    for (let i = 0; i < 4; i++) {
       const ok = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
         method: "POST",
         token: user.token,
-        body: payload,
+        body: selfPayload,
       });
-      assert.equal(ok.status, 200, `Request ${i + 1} should succeed`);
+      assert.equal(ok.status, 200, `Request ${i + 2} should succeed`);
     }
 
     const throttled = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
       token: user.token,
-      body: payload,
+      body: selfPayload,
     });
     assert.equal(throttled.status, 429);
   } finally {

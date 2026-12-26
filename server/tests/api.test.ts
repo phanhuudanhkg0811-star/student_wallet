@@ -292,11 +292,25 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     });
     assert.equal(unauthOfflineMail.status, 401);
 
+    const strangerMail = await apiJson(baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: anToken,
+      body: {
+        recipientEmail: "stranger@gmail.com",
+        groupName: "Nhom An Trua Offline",
+        fromName: "Toi",
+        toName: "Minh",
+        amount: 55000,
+        note: "Tra tien com trua",
+      },
+    });
+    assert.equal(strangerMail.status, 403);
+
     const offlineMail = await apiJson(baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
       token: anToken,
       body: {
-        recipientEmail: "friend@gmail.com",
+        recipientEmail: "binh@student.edu.vn",
         groupName: "Nhom An Trua Offline",
         fromName: "Toi",
         toName: "Minh",

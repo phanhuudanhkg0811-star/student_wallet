@@ -813,6 +813,31 @@ export function registerGroupSettlementRoutes(
       }
 
       const userId = req.auth!.userId;
+      const callerEmail = req.auth!.email.trim().toLowerCase();
+      const normalizedRecipient = parsed.data.recipientEmail.trim().toLowerCase();
+      const allowedRecipient =
+        normalizedRecipient === callerEmail ||
+        Boolean(
+          db
+            .prepare(
+              `SELECT 1
+               FROM linked_group_members m1
+               JOIN linked_group_members m2 ON m1.group_id = m2.group_id
+               JOIN users u ON u.id = m2.user_id
+               WHERE m1.user_id = ?
+                 AND (LOWER(u.email) = ? OR (u.contact_email <> '' AND LOWER(u.contact_email) = ?))
+               LIMIT 1`,
+            )
+            .get(userId, normalizedRecipient, normalizedRecipient),
+        );
+      if (!allowedRecipient) {
+        res.status(403).json({
+          error:
+            "Chỉ hỗ trợ gửi biên nhận qua server tới email của bạn hoặc thành viên trong cùng nhóm liên kết. Hãy dùng ứng dụng Gmail trên máy cho người nhận ngoài nhóm.",
+        });
+        return;
+      }
+
       const emailRate = emailLimiter.consume(String(userId));
       if (!emailRate.allowed) {
         res.setHeader("Retry-After", String(emailRate.retryAfterSeconds));
@@ -822,25 +847,28 @@ export function registerGroupSettlementRoutes(
         return;
       }
 
-      const { recipientEmail, groupName, fromName, toName, amount, currency, note } = parsed.data;
+      const { groupName, fromName, toName, amount, currency, note } = parsed.data;
+      const safeGroupName = groupName.replace(/[\r\n]+/g, " ").trim();
+      const safeFromName = fromName.replace(/[\r\n]+/g, " ").trim();
+      const safeToName = toName.replace(/[\r\n]+/g, " ").trim();
       const timestamp = new Date().toISOString();
       const proofCode = computeVerificationHash({
         stage: "OFFLINE_EMAIL_NOTICE",
-        groupName,
-        fromName,
-        toName,
+        groupName: safeGroupName,
+        fromName: safeFromName,
+        toName: safeToName,
         amount,
         timestamp,
       });
 
       const result = await emailService.sendSettlementNotice({
-        to: recipientEmail,
-        subject: `[Student Wallet] Biên nhận tất toán ${formatVnd(amount)} — ${groupName}`,
+        to: normalizedRecipient,
+        subject: `[Student Wallet] Biên nhận tất toán ${formatVnd(amount)} — ${safeGroupName}`,
         bodyText: [
           `Biên nhận tất toán tại chỗ từ ứng dụng Student Wallet:`,
-          `- Nhóm: ${groupName}`,
-          `- Người trả: ${fromName}`,
-          `- Người nhận: ${toName}`,
+          `- Nhóm: ${safeGroupName}`,
+          `- Người trả: ${safeFromName}`,
+          `- Người nhận: ${safeToName}`,
           `- Số tiền: ${formatVnd(amount)} (${currency})`,
           note ? `- Ghi chú: ${note}` : null,
           `- Thời gian: ${timestamp}`,
