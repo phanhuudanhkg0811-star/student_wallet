@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.group.sync
 import com.example.student_wallet.core.account.AccountPushEvent
 import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.AccountPushManager
+import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.feature.group.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -29,6 +30,8 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        val sessionStore = resolveSessionStore()
+        if (sessionStore == null || !sessionStore.session.value.isLoggedIn) return
         val data = message.data
         val title = message.notification?.title
             ?: data["title"]
@@ -61,6 +64,10 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
 
     private fun resolvePushManager(): AccountPushManager? = runCatching {
         GlobalContext.getOrNull()?.get<AccountPushManager>()
+    }.getOrNull()
+
+    private fun resolveSessionStore(): AccountSessionStore? = runCatching {
+        GlobalContext.getOrNull()?.get<AccountSessionStore>()
     }.getOrNull()
 
     private companion object {

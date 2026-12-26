@@ -42,6 +42,8 @@ class AccountLivePushClient internal constructor(
     private val allowCleartext: Boolean = false,
     private val initialBackoffMs: Long = INITIAL_BACKOFF_MS,
     private val maxBackoffMs: Long = MAX_BACKOFF_MS,
+    private val hasFcmProvider: () -> Boolean = { true },
+    initialForeground: Boolean = false,
 ) {
     constructor(
         sessionStore: AccountSessionStore,
@@ -60,6 +62,8 @@ class AccountLivePushClient internal constructor(
         },
         scope = scope,
         allowCleartext = allowCleartext,
+        hasFcmProvider = { pushManager.isFirebaseConfigured() && pushManager.hasRegisteredFcmToken() },
+        initialForeground = false,
     )
 
     private enum class ConnectOutcome {
@@ -69,7 +73,7 @@ class AccountLivePushClient internal constructor(
     }
 
     private val started = AtomicBoolean(false)
-    private val isForeground = MutableStateFlow(true)
+    private val isForeground = MutableStateFlow(initialForeground)
     private val generationCounter = AtomicLong(0L)
     private var streamJob: Job? = null
     private val activeConnection = AtomicReference<HttpURLConnection?>(null)
@@ -160,7 +164,8 @@ class AccountLivePushClient internal constructor(
             clearConnectedIfCurrent(generation)
             return ConnectOutcome.TERMINAL_STOP
         }
-        val connection = (URL("$base/api/auth/push/stream").openConnection() as HttpURLConnection).apply {
+        val hasFcm = hasFcmProvider()
+        val connection = (URL("$base/api/auth/push/stream?hasFcm=$hasFcm").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = false
             useCaches = false

@@ -65,6 +65,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 50L,
                 maxBackoffMs = 200L,
+                initialForeground = true,
             )
             client.start()
             assertTrue("Expected SSE client to connect", awaitCondition { client.isConnected.value })
@@ -102,6 +103,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 30L,
                 maxBackoffMs = 60L,
+                initialForeground = true,
             )
             client.start()
             assertTrue(awaitCondition { hits.get() >= 1 })
@@ -137,6 +139,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 60L,
                 maxBackoffMs = 480L,
+                initialForeground = true,
             )
             client.start()
             assertTrue(awaitCondition(3_000L) { timestamps.size >= 4 })
@@ -179,6 +182,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 1_000L,
                 maxBackoffMs = 2_000L,
+                initialForeground = true,
             )
             client.start()
             Thread.sleep(250)
@@ -252,6 +256,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 500L,
                 maxBackoffMs = 1_000L,
+                initialForeground = true,
             )
             client.start()
             assertTrue(awaitCondition { received.contains("Small event") })
@@ -297,6 +302,7 @@ class AccountLivePushClientTest {
                 allowCleartext = true,
                 initialBackoffMs = 1_000L,
                 maxBackoffMs = 2_000L,
+                initialForeground = true,
             )
             client.start()
             assertTrue(awaitCondition { received.contains("Conn 1") })
@@ -306,6 +312,43 @@ class AccountLivePushClientTest {
 
             client.setForeground(true)
             assertTrue(awaitCondition { received.contains("Conn 2") })
+        } finally {
+            scope.cancel()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `defaults to backgrounded and sends hasFcm query parameter`() {
+        val queries = CopyOnWriteArrayList<String?>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = Executors.newCachedThreadPool()
+        val port = server.address.port
+        server.createContext("/api/auth/push/stream") { exchange ->
+            queries.add(exchange.requestURI.rawQuery)
+            exchange.sendResponseHeaders(401, -1)
+            exchange.close()
+        }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val session = MutableStateFlow(
+                LinkedAccountSession(serverUrl = "http://127.0.0.1:$port", token = "tok-bg"),
+            )
+            val client = AccountLivePushClient(
+                sessionFlow = session,
+                onPushNotification = { _, _, _, _ -> },
+                scope = scope,
+                allowCleartext = true,
+                hasFcmProvider = { false },
+            )
+            client.start()
+            Thread.sleep(150)
+            assertTrue("Must not connect while backgrounded", queries.isEmpty())
+
+            client.setForeground(true)
+            assertTrue(awaitCondition { queries.isNotEmpty() })
+            assertEquals("hasFcm=false", queries.first())
         } finally {
             scope.cancel()
             server.stop(0)

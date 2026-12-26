@@ -124,6 +124,7 @@ class AccountPushManager(
         channelName: String = DEFAULT_CHANNEL_NAME,
         channelDescription: String = DEFAULT_CHANNEL_DESC,
     ): Boolean {
+        if (!sessionStore.session.value.isLoggedIn) return false
         if (!markPushIfNew(pushId)) return false
         if (!hasNotificationPermission()) return false
         val manager = appContext.getSystemService(NotificationManager::class.java) ?: return false
@@ -153,6 +154,8 @@ class AccountPushManager(
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
