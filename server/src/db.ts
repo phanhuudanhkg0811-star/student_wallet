@@ -186,6 +186,8 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "push_notifications", "read_at", "INTEGER");
   ensureColumn(db, "linked_expenses", "client_mutation_id", "TEXT");
   ensureColumn(db, "linked_settlements", "client_mutation_id", "TEXT");
+  ensureColumn(db, "linked_expenses", "client_mutation_fingerprint", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "linked_settlements", "client_mutation_fingerprint", "TEXT NOT NULL DEFAULT ''");
   db.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_linked_expenses_group_mutation
        ON linked_expenses (group_id, client_mutation_id)

@@ -2330,3 +2330,92 @@ test("Google OIDC takeover revokes pre-seeded local JWT, push tokens, and bank/p
     await ctx.close();
   }
 });
+
+test("clientMutationId fingerprint enforces 409 on actor/payload/route mismatch and replays bypass emailLimiter", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "idem-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "idem-b@student.edu.vn", "Bob");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Idem Test" },
+    });
+    const groupId = Number(grp.data.group.id);
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: a.token,
+      body: { displayName: "Offline Guest", contactEmail: "guest-idem@student.edu.vn" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    const expOk = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expOk.status, 201);
+
+    const expReplay = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expReplay.status, 200);
+    assert.equal(expReplay.data.deduplicated, true);
+
+    const expDifferentAmount = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 99000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expDifferentAmount.status, 409);
+
+    const expDifferentActor = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: b.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expDifferentActor.status, 409);
+
+    const stSubmit = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "fp-st-shared" },
+    });
+    assert.equal(stSubmit.status, 201);
+
+    const crossRoute = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "fp-st-shared" },
+    });
+    assert.equal(crossRoute.status, 409);
+
+    // 6 identical offline-confirm calls with email must NOT trigger 429 on retries
+    for (let i = 0; i < 6; i++) {
+      const res = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+        method: "POST",
+        token: a.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: a.userId,
+          amount: 20000,
+          notifyEmail: "guest-idem@student.edu.vn",
+          clientMutationId: "fp-off-email-01",
+        },
+      });
+      assert.equal(res.status, i === 0 ? 201 : 200, `Attempt ${i + 1} failed`);
+      if (i > 0) assert.equal(res.data.deduplicated, true);
+    }
+  } finally {
+    await ctx.close();
+  }
+});

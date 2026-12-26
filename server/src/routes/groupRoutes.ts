@@ -15,6 +15,7 @@ import { createGroupQueries, type GroupSummaryRow } from "./groupQueries.js";
 import {
   addExpenseSchema,
   addGuestMemberSchema,
+  computeMutationFingerprint,
   createGroupSchema,
   extractClientMutationId,
   formatVnd,
@@ -355,11 +356,34 @@ export function createGroupRouter(
       req.header("Idempotency-Key"),
       parsed.data.clientMutationId,
     );
+    const mutationFingerprint = clientMutationId
+      ? computeMutationFingerprint({
+          route: "ADD_EXPENSE",
+          actorUserId: userId,
+          title: parsed.data.title,
+          totalAmount: parsed.data.totalAmount,
+          payerId,
+          splitMode: parsed.data.splitMode,
+          finalSplits,
+          note: parsed.data.note,
+        })
+      : "";
     if (clientMutationId) {
       const existing = db
-        .prepare("SELECT id FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?")
-        .get(groupId, clientMutationId) as { id: number } | undefined;
+        .prepare(
+          "SELECT id, client_mutation_fingerprint FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?",
+        )
+        .get(groupId, clientMutationId) as
+        | { id: number; client_mutation_fingerprint: string }
+        | undefined;
       if (existing) {
+        if (
+          existing.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           ...queries.buildGroupDetail(groupId, userId),
           deduplicated: true,
@@ -374,8 +398,8 @@ export function createGroupRouter(
       expenseId = runInTransaction(db, () => {
         const expRes = db
           .prepare(
-            `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at, client_mutation_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at, client_mutation_id, client_mutation_fingerprint)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             groupId,
@@ -387,6 +411,7 @@ export function createGroupRouter(
             userId,
             now,
             clientMutationId,
+            mutationFingerprint,
           );
 
         const createdExpenseId = Number(expRes.lastInsertRowid);
@@ -408,6 +433,20 @@ export function createGroupRouter(
       });
     } catch (err) {
       if (clientMutationId && isSqliteUniqueConstraintError(err)) {
+        const existing = db
+          .prepare(
+            "SELECT id, client_mutation_fingerprint FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?",
+          )
+          .get(groupId, clientMutationId) as
+          | { id: number; client_mutation_fingerprint: string }
+          | undefined;
+        if (
+          existing?.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           ...queries.buildGroupDetail(groupId, userId),
           deduplicated: true,

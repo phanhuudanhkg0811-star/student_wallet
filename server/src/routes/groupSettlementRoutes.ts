@@ -10,6 +10,7 @@ import type { EmailService } from "../emailService.js";
 import type { PushService } from "../pushService.js";
 import type { GroupQueries } from "./groupQueries.js";
 import {
+  computeMutationFingerprint,
   extractClientMutationId,
   formatVnd,
   offlineConfirmSettlementSchema,
@@ -215,11 +216,35 @@ export function registerGroupSettlementRoutes(
       req.header("Idempotency-Key"),
       parsed.data.clientMutationId,
     );
+    const mutationFingerprint = clientMutationId
+      ? computeMutationFingerprint({
+          route: "SUBMIT_SETTLEMENT",
+          actorUserId: fromUserId,
+          toUserId,
+          amount,
+          transferMemo: parsed.data.transferMemo?.trim() ?? "",
+          transactionRef,
+          note,
+          notifyEmail,
+          proofLength: proofImageBase64.length,
+        })
+      : "";
     if (clientMutationId) {
       const existing = db
-        .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
-        .get(groupId, clientMutationId) as { id: number; verification_hash: string } | undefined;
+        .prepare(
+          "SELECT id, verification_hash, client_mutation_fingerprint FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?",
+        )
+        .get(groupId, clientMutationId) as
+        | { id: number; verification_hash: string; client_mutation_fingerprint: string }
+        | undefined;
       if (existing) {
+        if (
+          existing.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           settlementId: Number(existing.id),
           verificationHash: existing.verification_hash,
@@ -238,8 +263,8 @@ export function registerGroupSettlementRoutes(
           .prepare(
             `INSERT INTO linked_settlements
              (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-              proof_image_base64, status, submitted_at, verification_hash, notify_email, client_mutation_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?, ?)`,
+              proof_image_base64, status, submitted_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION', ?, ?, ?, ?, ?)`,
           )
           .run(
             groupId,
@@ -254,6 +279,7 @@ export function registerGroupSettlementRoutes(
             verificationHash,
             notifyEmail,
             clientMutationId,
+            mutationFingerprint,
           );
 
         const createdSettlementId = Number(stRes.lastInsertRowid);
@@ -270,8 +296,21 @@ export function registerGroupSettlementRoutes(
     } catch (err) {
       if (clientMutationId && isSqliteUniqueConstraintError(err)) {
         const existing = db
-          .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
-          .get(groupId, clientMutationId) as { id: number; verification_hash: string };
+          .prepare(
+            "SELECT id, verification_hash, client_mutation_fingerprint FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?",
+          )
+          .get(groupId, clientMutationId) as {
+          id: number;
+          verification_hash: string;
+          client_mutation_fingerprint: string;
+        };
+        if (
+          existing.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           settlementId: Number(existing.id),
           verificationHash: existing.verification_hash,
@@ -588,6 +627,52 @@ export function registerGroupSettlementRoutes(
         `SW G${groupId} ${sanitizeMemoText(fromUser.display_name).slice(0, 10)}`.trim();
 
       const resolvedEmail = notifyEmail || guestContactEmail;
+      const clientMutationId = extractClientMutationId(
+        req.header("Idempotency-Key"),
+        parsed.data.clientMutationId,
+      );
+      const mutationFingerprint = clientMutationId
+        ? computeMutationFingerprint({
+            route: "OFFLINE_CONFIRM_SETTLEMENT",
+            actorUserId,
+            fromUserId,
+            toUserId,
+            amount,
+            transferMemo: parsed.data.transferMemo?.trim() ?? "",
+            transactionRef,
+            note,
+            notifyEmail: resolvedEmail,
+            proofLength: proofImageBase64.length,
+          })
+        : "";
+      if (clientMutationId) {
+        const existing = db
+          .prepare(
+            "SELECT id, verification_hash, client_mutation_fingerprint FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?",
+          )
+          .get(groupId, clientMutationId) as
+          | { id: number; verification_hash: string; client_mutation_fingerprint: string }
+          | undefined;
+        if (existing) {
+          if (
+            existing.client_mutation_fingerprint &&
+            existing.client_mutation_fingerprint !== mutationFingerprint
+          ) {
+            res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+            return;
+          }
+          res.status(200).json({
+            settlementId: Number(existing.id),
+            verificationHash: existing.verification_hash,
+            emailNotice: null,
+            pushNotice: null,
+            detail: queries.buildGroupDetail(groupId, actorUserId),
+            deduplicated: true,
+          });
+          return;
+        }
+      }
+
       if (resolvedEmail) {
         const emailRate = emailLimiter.consume(String(actorUserId));
         if (!emailRate.allowed) {
@@ -610,27 +695,6 @@ export function registerGroupSettlementRoutes(
         transactionRef,
       });
 
-      const clientMutationId = extractClientMutationId(
-        req.header("Idempotency-Key"),
-        parsed.data.clientMutationId,
-      );
-      if (clientMutationId) {
-        const existing = db
-          .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
-          .get(groupId, clientMutationId) as { id: number; verification_hash: string } | undefined;
-        if (existing) {
-          res.status(200).json({
-            settlementId: Number(existing.id),
-            verificationHash: existing.verification_hash,
-            emailNotice: null,
-            pushNotice: null,
-            detail: queries.buildGroupDetail(groupId, actorUserId),
-            deduplicated: true,
-          });
-          return;
-        }
-      }
-
       let settlementId: number;
       try {
         settlementId = runInTransaction(db, () => {
@@ -638,8 +702,8 @@ export function registerGroupSettlementRoutes(
             .prepare(
               `INSERT INTO linked_settlements
                (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
-                proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email, client_mutation_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?)`,
+                proof_image_base64, status, submitted_at, confirmed_at, verification_hash, notify_email, client_mutation_id, client_mutation_fingerprint)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               groupId,
@@ -655,6 +719,7 @@ export function registerGroupSettlementRoutes(
               sealedHash,
               resolvedEmail,
               clientMutationId,
+              mutationFingerprint,
             );
 
           const createdSettlementId = Number(stRes.lastInsertRowid);
@@ -671,8 +736,21 @@ export function registerGroupSettlementRoutes(
       } catch (err) {
         if (clientMutationId && isSqliteUniqueConstraintError(err)) {
           const existing = db
-            .prepare("SELECT id, verification_hash FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?")
-            .get(groupId, clientMutationId) as { id: number; verification_hash: string };
+            .prepare(
+              "SELECT id, verification_hash, client_mutation_fingerprint FROM linked_settlements WHERE group_id = ? AND client_mutation_id = ?",
+            )
+            .get(groupId, clientMutationId) as {
+            id: number;
+            verification_hash: string;
+            client_mutation_fingerprint: string;
+          };
+          if (
+            existing.client_mutation_fingerprint &&
+            existing.client_mutation_fingerprint !== mutationFingerprint
+          ) {
+            res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+            return;
+          }
           res.status(200).json({
             settlementId: Number(existing.id),
             verificationHash: existing.verification_hash,
