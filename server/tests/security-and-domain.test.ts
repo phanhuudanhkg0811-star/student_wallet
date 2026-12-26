@@ -2241,3 +2241,65 @@ test("security headers, CORS allowlist, and /demo gating + XSS hardening", async
     await enabledCtx.close();
   }
 });
+
+test("Google OIDC takeover revokes pre-seeded local JWT, push tokens, and bank/profile fields", async () => {
+  const ctx = await startTestServer({
+    appOptions: {
+      googleVerifier: async () => ({
+        sub: "google-sub-victim",
+        email: "victim@gmail.com",
+        displayName: "Real Victim",
+        avatarUrl: "https://example.com/avatar.png",
+      }),
+    },
+  });
+  try {
+    const reg = await apiJson(ctx.baseUrl, "/api/auth/register", {
+      method: "POST",
+      body: {
+        email: "victim@gmail.com",
+        password: "attacker-password-1",
+        displayName: "Attacker Seeded Name",
+        bankBin: "970422",
+        bankName: "MB Bank",
+        accountNumber: "9999999999",
+        accountName: "ATTACKER ACCOUNT",
+      },
+    });
+    assert.equal(reg.status, 201);
+    const attackerToken = String(reg.data.token);
+
+    const pushReg = await apiJson(ctx.baseUrl, "/api/auth/me/push-token", {
+      method: "POST",
+      token: attackerToken,
+      body: { fcmToken: "attacker-fcm-token-123456", platform: "android", deviceLabel: "Attacker Phone" },
+    });
+    assert.equal(pushReg.status, 200);
+
+    const googleRes = await apiJson(ctx.baseUrl, "/api/auth/google", {
+      method: "POST",
+      body: { idToken: "valid-google-id-token-for-victim" },
+    });
+    assert.equal(googleRes.status, 200);
+    const victimToken = String(googleRes.data.token);
+
+    const attackerMe = await apiJson(ctx.baseUrl, "/api/auth/me", { token: attackerToken });
+    assert.equal(attackerMe.status, 401);
+
+    const victimMe = await apiJson(ctx.baseUrl, "/api/auth/me", { token: victimToken });
+    assert.equal(victimMe.status, 200);
+    const victimUser = victimMe.data.user as {
+      displayName: string;
+      bankProfile: { accountNumber: string; bankBin: string };
+    };
+    assert.equal(victimUser.displayName, "Real Victim");
+    assert.equal(victimUser.bankProfile.accountNumber, "");
+    assert.equal(victimUser.bankProfile.bankBin, "");
+
+    const pushStatus = await apiJson(ctx.baseUrl, "/api/auth/me/push-status", { token: victimToken });
+    assert.equal(pushStatus.status, 200);
+    assert.equal(pushStatus.data.registeredFcmDevices, 0);
+  } finally {
+    await ctx.close();
+  }
+});

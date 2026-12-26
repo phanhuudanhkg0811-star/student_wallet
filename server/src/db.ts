@@ -47,6 +47,7 @@ function initSchema(db: WalletDb): void {
       bank_name TEXT NOT NULL DEFAULT '',
       account_number TEXT NOT NULL DEFAULT '',
       account_name TEXT NOT NULL DEFAULT '',
+      token_version INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
 
@@ -181,6 +182,7 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "users", "school_name", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "student_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "bio", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "token_version", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "push_notifications", "read_at", "INTEGER");
   ensureColumn(db, "linked_expenses", "client_mutation_id", "TEXT");
   ensureColumn(db, "linked_settlements", "client_mutation_id", "TEXT");

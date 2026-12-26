@@ -7,6 +7,7 @@ import type { WalletDb } from "./db.js";
 export interface AuthPayload {
   userId: number;
   email: string;
+  tokenVersion?: number;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -36,7 +37,11 @@ export function verifyToken(token: string, secret: string): AuthPayload | null {
     if (typeof decoded.userId !== "number" || typeof decoded.email !== "string") {
       return null;
     }
-    return { userId: decoded.userId, email: decoded.email };
+    const tokenVersion =
+      typeof decoded.tokenVersion === "number" && Number.isInteger(decoded.tokenVersion)
+        ? decoded.tokenVersion
+        : 0;
+    return { userId: decoded.userId, email: decoded.email, tokenVersion };
   } catch {
     return null;
   }
@@ -56,13 +61,23 @@ export function createAuthMiddleware(jwtSecret: string, db: WalletDb) {
       return;
     }
     const user = db
-      .prepare("SELECT id, email, is_guest FROM users WHERE id = ?")
-      .get(payload.userId) as { id: number; email: string; is_guest: number } | undefined;
-    if (!user || Number(user.is_guest) !== 0) {
+      .prepare("SELECT id, email, is_guest, token_version FROM users WHERE id = ?")
+      .get(payload.userId) as
+      | { id: number; email: string; is_guest: number; token_version: number }
+      | undefined;
+    if (
+      !user ||
+      Number(user.is_guest) !== 0 ||
+      Number(user.token_version ?? 0) !== (payload.tokenVersion ?? 0)
+    ) {
       res.status(401).json({ error: "Phiên đăng nhập không còn hợp lệ." });
       return;
     }
-    req.auth = { userId: Number(user.id), email: String(user.email) };
+    req.auth = {
+      userId: Number(user.id),
+      email: String(user.email),
+      tokenVersion: Number(user.token_version ?? 0),
+    };
     next();
   };
 }

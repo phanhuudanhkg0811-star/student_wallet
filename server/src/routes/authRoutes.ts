@@ -83,11 +83,12 @@ export interface UserRow {
   bank_name: string;
   account_number: string;
   account_name: string;
+  token_version: number;
   created_at: number;
 }
 
 const PUBLIC_USER_COLUMNS =
-  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at";
+  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, token_version, created_at";
 
 export function toPublicUser(row: Omit<UserRow, "password_hash">) {
   return {
@@ -168,9 +169,9 @@ export function createAuthRouter(
       ? null
       : await hashPassword(crypto.randomBytes(32).toString("hex"));
 
-    let userRow: Omit<UserRow, "password_hash">;
+    let userRow: Omit<UserRow, "password_hash"> | null;
     try {
-      userRow = runInTransaction(db, () => {
+      userRow = runInTransaction(db, (): Omit<UserRow, "password_hash"> | null => {
         const existingBySub = db
           .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
           .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
@@ -195,17 +196,35 @@ export function createAuthRouter(
           crypto.randomBytes(32).toString("hex");
 
         if (existingByEmail) {
+          if (existingByEmail.google_sub && existingByEmail.google_sub !== identity.sub) {
+            return null;
+          }
           db.prepare(
             `UPDATE users
-             SET google_sub = ?, auth_provider = 'google', password_hash = ?, avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
+             SET google_sub = ?,
+                 auth_provider = 'google',
+                 password_hash = ?,
+                 display_name = ?,
+                 avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END,
+                 phone_number = '',
+                 school_name = '',
+                 student_id = '',
+                 bio = '',
+                 bank_bin = '',
+                 bank_name = '',
+                 account_number = '',
+                 account_name = '',
+                 token_version = token_version + 1
              WHERE id = ?`,
           ).run(
             identity.sub,
             passwordHash,
+            identity.displayName,
             identity.avatarUrl,
             identity.avatarUrl,
             existingByEmail.id,
           );
+          db.prepare("DELETE FROM device_push_tokens WHERE user_id = ?").run(existingByEmail.id);
 
           return db
             .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
@@ -246,7 +265,15 @@ export function createAuthRouter(
       }
     }
 
-    const token = signToken({ userId: Number(userRow.id), email: userRow.email }, config.jwtSecret);
+    if (!userRow) {
+      res.status(409).json({ error: "Email này đã liên kết với một tài khoản Google khác." });
+      return;
+    }
+
+    const token = signToken(
+      { userId: Number(userRow.id), email: userRow.email, tokenVersion: Number(userRow.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.json({ token, user: toPublicUser(userRow) });
   });
 
@@ -310,7 +337,10 @@ export function createAuthRouter(
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
       .get(userId) as unknown as Omit<UserRow, "password_hash">;
 
-    const token = signToken({ userId, email }, config.jwtSecret);
+    const token = signToken(
+      { userId, email, tokenVersion: Number(row.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.status(201).json({ token, user: toPublicUser(row) });
   });
 
@@ -349,7 +379,10 @@ export function createAuthRouter(
       return;
     }
 
-    const token = signToken({ userId: Number(row.id), email: row.email }, config.jwtSecret);
+    const token = signToken(
+      { userId: Number(row.id), email: row.email, tokenVersion: Number(row.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.json({ token, user: toPublicUser(row) });
   });
 
