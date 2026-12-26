@@ -96,7 +96,7 @@ internal class AssistantLedgerAnswerRunner(
             null
         }
         val button = listOf(AnswerCard.OpenPlace(AppDestination(AppPlace.BUDGET))).filter { AppPlace.BUDGET in places }
-        if (safe == null) return if (button.isEmpty()) null else requireNotNull(insights).answer(turn, emptyList(), now, zoneId, money).let { it.copy(cards = it.cards + button) }
+        if (safe == null) return if (button.isEmpty()) null else insights?.answer(turn, emptyList(), now, zoneId, money)?.let { it.copy(cards = it.cards + button) }
         val today = Period.Today.toDateRange(now, zoneId).let { range -> ledger?.between(range.startInclusive, range.endExclusive).orEmpty() }.filter { it.type == TransactionType.EXPENSE && !it.isDeleted }.sumOf { it.amount }
         val spent = if (today == 0L) "Hôm nay bạn chưa ghi khoản chi nào." else "Hôm nay bạn đã chi ${money(today)}."
         val text = if (safe.remaining <= 0) "Ngân sách kỳ này đã dùng hết" + (if (safe.remaining < 0) " và vượt ${money(-safe.remaining)}" else "") + ", nên mức chi an toàn là 0 đ. $spent"

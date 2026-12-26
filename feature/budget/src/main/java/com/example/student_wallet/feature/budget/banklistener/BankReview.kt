@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.budget.banklistener
 import com.example.student_wallet.core.domain.payment.PaymentCodes
 import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
 import kotlinx.coroutines.flow.catch
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -89,7 +90,15 @@ internal fun BankReview(message: (String) -> Unit) {
         )
     }
     FilledTonalButton(
-        onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+        onClick = {
+            try {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                message("Tìm Quyền đọc thông báo trong Cài đặt Android.")
+            } catch (_: SecurityException) {
+                message("Thiết bị giới hạn quyền này. Bạn có thể tự xác nhận.")
+            }
+        },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(R.string.budget_bank_manage_permission))

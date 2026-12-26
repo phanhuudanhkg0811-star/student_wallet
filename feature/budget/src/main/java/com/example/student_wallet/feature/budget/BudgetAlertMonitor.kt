@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -43,9 +44,9 @@ internal object BudgetAlertEvaluator {
         }.groupBy { it.categoryId }
         return budgets.mapNotNull { budget ->
             if (!budget.alerts || budget.amount <= 0) return@mapNotNull null
-            val start = LocalDate.parse(budget.periodKey.substringBefore('/'))
-            val end = LocalDate.parse(budget.periodKey.substringAfter('/'))
-            if (today !in start..end) return@mapNotNull null
+            val start = runCatching { LocalDate.parse(budget.periodKey.substringBefore('/')) }.getOrNull() ?: return@mapNotNull null
+            val end = runCatching { LocalDate.parse(budget.periodKey.substringAfter('/')) }.getOrNull() ?: return@mapNotNull null
+            if (end.isBefore(start) || today !in start..end) return@mapNotNull null
             val spent = expenses[budget.categoryId].orEmpty().filter {
                 Instant.ofEpochMilli(it.timestampEpochMillis).atZone(zone).toLocalDate() in start..end
             }.sumOf { it.amount }
@@ -99,6 +100,9 @@ class BudgetAlertMonitor(
                         delay(BudgetAlertEvaluator.nextEvaluationDelayMillis(limits, rows, now, zone))
                     }
                 }
+            }.catch { err ->
+                if (err is CancellationException) throw err
+                Log.w("BudgetAlertMonitor", "Budget alert stream error", err)
             }.collect { events ->
                 for ((budget, tier) in events) {
                     try {
@@ -119,7 +123,7 @@ class BudgetAlertMonitor(
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         val channel = "budget_threshold_alerts"
         val localizedContext = AppLocaleManager.wrapContext(context)
         val title = localizedContext.getString(R.string.budget_alert_notification_title)

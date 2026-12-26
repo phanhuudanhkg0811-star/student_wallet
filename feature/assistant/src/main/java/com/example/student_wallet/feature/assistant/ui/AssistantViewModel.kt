@@ -343,7 +343,20 @@ class AssistantViewModel(
         shownHelp?.second?.let { _effects.trySend(AssistantEffect.Open(it)) }
         if (safeToSpend) {
             reasoning += " -> daily safe"
-            viewModelScope.launch { handleTurn(Turn.Analysis(AnalysisKind.ALLOWANCE, Period.Today), categoriesState.value.orEmpty(), clock(), said = asked) }
+            viewModelScope.launch {
+                try {
+                    handleTurn(Turn.Analysis(AnalysisKind.ALLOWANCE, Period.Today), categoriesState.value.orEmpty(), clock(), said = asked)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    appendAssistant(
+                        AssistantAnswer("Mình chưa kiểm tra được mức chi an toàn lúc này. Bạn thử lại nhé.", status = ReplyStatus.FAILED),
+                        RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE),
+                    )
+                } finally {
+                    localState.update { it.copy(isThinking = false) }
+                }
+            }
         } else if (helpReply == null) {
             viewModelScope.launch { process(asked, if (localOnly) CloudAccess.LOCAL_ONLY else null) }
         }
@@ -735,10 +748,16 @@ class AssistantViewModel(
     private fun cancelDraft(id: String) {
         if (id !in openDrafts() || localState.value.isThinking || localState.value.draft?.isSaving == true) return
         viewModelScope.launch {
-            val currency = settingsRepository.observeSettings().first().currency
-            if (id !in openDrafts() || localState.value.busyMessage != null) return@launch
-            reasoning = "tap -> Cancel"
-            appendAssistant(dropDrafts(listOf(id)) { MoneyFormatter.format(it, currency) }, RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE))
+            try {
+                val currency = settingsRepository.observeSettings().first().currency
+                if (id !in openDrafts() || localState.value.busyMessage != null) return@launch
+                reasoning = "tap -> Cancel"
+                appendAssistant(dropDrafts(listOf(id)) { MoneyFormatter.format(it, currency) }, RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _effects.trySend(AssistantEffect.ShowSnackbar("Không thể hủy nháp lúc này. Bạn thử lại nhé."))
+            }
         }
     }
 
@@ -1058,8 +1077,14 @@ class AssistantViewModel(
         val answer = CloudInputGuard.mask(message.text)
         val text = if (question != null) "Hỏi: $question\nĐáp: $answer" else answer
         viewModelScope.launch {
-            preferences.addReport(ReportedMessage(id = message.id, text = text, timestampEpochMillis = clock()))
-            _effects.send(AssistantEffect.ShowSnackbar("Cảm ơn bạn đã báo cáo"))
+            try {
+                preferences.addReport(ReportedMessage(id = message.id, text = text, timestampEpochMillis = clock()))
+                _effects.send(AssistantEffect.ShowSnackbar("Cảm ơn bạn đã báo cáo"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _effects.trySend(AssistantEffect.ShowSnackbar("Chưa gửi được báo cáo. Bạn thử lại nhé."))
+            }
         }
     }
 

@@ -187,7 +187,8 @@ internal fun evaluateComposerSplit(
             val memberIds = activeComposerMemberIds(selectedGroup, composer)
             val bpsEntries = memberIds.map { id ->
                 val raw = composer.percentageInputs[id].orEmpty().replace(',', '.').toDoubleOrNull() ?: 0.0
-                id to (raw * 100.0).roundToInt()
+                val safeRaw = if (raw.isFinite()) raw.coerceIn(0.0, 1000.0) else 0.0
+                id to (safeRaw * 100.0).roundToInt()
             }
             ExpenseSplitCalculator.calculatePercentage(
                 totalAmount = total,

@@ -240,10 +240,17 @@ class GroupViewModel(
             is GroupIntent.ToggleExpenseParticipant -> toggleExpenseParticipant(intent.memberId)
             is GroupIntent.UpdatePercentageInput -> updateComposerAndValidate {
                 var hasSeparator = false
+                var decimalDigits = 0
                 val filtered = buildString {
                     intent.value.forEach { ch ->
+                        if (length >= 6) return@forEach
                         when {
-                            ch.isDigit() -> append(ch)
+                            ch.isDigit() -> {
+                                if (!hasSeparator || decimalDigits < 2) {
+                                    if (hasSeparator) decimalDigits++
+                                    append(ch)
+                                }
+                            }
                             (ch == '.' || ch == ',') && !hasSeparator -> {
                                 hasSeparator = true
                                 append(ch)
