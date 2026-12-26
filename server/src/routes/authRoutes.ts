@@ -612,7 +612,12 @@ export function createAuthRouter(
     const ids = parsed.data.notificationIds;
     let updatedCount = 0;
 
-    if (ids && ids.length > 0) {
+    if (ids === undefined) {
+      const result = db
+        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
+        .run(now, userId);
+      updatedCount = Number(result.changes || 0);
+    } else if (ids.length > 0) {
       const placeholders = ids.map(() => "?").join(",");
       const result = db
         .prepare(
@@ -621,11 +626,6 @@ export function createAuthRouter(
            WHERE user_id = ? AND read_at IS NULL AND id IN (${placeholders})`,
         )
         .run(now, userId, ...ids);
-      updatedCount = Number(result.changes || 0);
-    } else {
-      const result = db
-        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
-        .run(now, userId);
       updatedCount = Number(result.changes || 0);
     }
 

@@ -2512,3 +2512,89 @@ test("IP login spray cap, unread push partial index, 50-guest cap, and bounded p
     await ctx.close();
   }
 });
+
+test("POST /me/notifications/read treats empty array as no-op, enforces IDOR & schema bounds, and /demo sets CSP", async () => {
+  const ctx = await startTestServer({ configOverrides: { enableDemoPage: true } });
+  try {
+    const a = await registerUser(ctx.baseUrl, "inbox-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "inbox-b@student.edu.vn", "Bob");
+
+    const now = Date.now();
+    const insertNotif = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, created_at)
+       VALUES (?, 1, 'EXPENSE_ADDED', ?, 'Body', 'SENT', ?)`,
+    );
+    const aIds: number[] = [];
+    for (let i = 1; i <= 55; i++) {
+      aIds.push(Number(insertNotif.run(a.userId, `Notif A ${i}`, now + i).lastInsertRowid));
+    }
+    const bNotifId = Number(insertNotif.run(b.userId, "Notif B 1", now + 100).lastInsertRowid);
+
+    // limit=999 clamps to 50; invalid limits fall back to 30
+    const clamped = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=999", { token: a.token });
+    assert.equal(clamped.status, 200);
+    assert.equal((clamped.data.notifications as unknown[]).length, 50);
+    assert.equal(clamped.data.unreadCount, 55);
+
+    for (const badLimit of ["-5", "abc"]) {
+      const fallback = await apiJson(ctx.baseUrl, `/api/auth/me/notifications?limit=${badLimit}`, {
+        token: a.token,
+      });
+      assert.equal(fallback.status, 200);
+      assert.equal((fallback.data.notifications as unknown[]).length, 30);
+    }
+
+    // Empty array MUST be a no-op
+    const emptyRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [] },
+    });
+    assert.equal(emptyRead.status, 200);
+    assert.equal(emptyRead.data.updatedCount, 0);
+    assert.equal(emptyRead.data.unreadCount, 55);
+
+    // IDOR: A cannot mark B's notification read
+    const idorRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [bNotifId] },
+    });
+    assert.equal(idorRead.status, 200);
+    assert.equal(idorRead.data.updatedCount, 0);
+    const bInbox = await apiJson(ctx.baseUrl, "/api/auth/me/notifications", { token: b.token });
+    assert.equal(bInbox.data.unreadCount, 1);
+
+    // Invalid schema returns 400
+    const negId = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [-1] },
+    });
+    assert.equal(negId.status, 400);
+    const tooMany = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: Array.from({ length: 101 }, (_, i) => i + 1) },
+    });
+    assert.equal(tooMany.status, 400);
+
+    // Omitted notificationIds marks all of A's unread as read
+    const markAll = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: {},
+    });
+    assert.equal(markAll.status, 200);
+    assert.equal(markAll.data.updatedCount, 55);
+    assert.equal(markAll.data.unreadCount, 0);
+
+    // /demo enabled returns 200 HTML with CSP header
+    const demoRes = await fetch(`${ctx.baseUrl}/demo`);
+    assert.equal(demoRes.status, 200);
+    assert.match(demoRes.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(demoRes.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  } finally {
+    await ctx.close();
+  }
+});
