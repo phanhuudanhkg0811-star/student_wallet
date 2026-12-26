@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Đã bật Remote Push Notification cho tài khoản.</string>
     <string name="security_account_logout_ok">Đã đăng xuất khỏi tài khoản liên kết.</string>
     <string name="security_account_connect_error">Không thể kết nối server.</string>
+
+    <string name="security_export_source_label">Nguồn báo cáo</string>
+    <string name="security_export_source_personal">Sổ cá nhân</string>
+    <string name="security_export_source_budget">Ngân sách &amp; tiết kiệm</string>
+    <string name="security_export_budget_title">Báo cáo Ngân sách &amp; Tiết kiệm</string>
+    <string name="security_export_budget_no_plan">Chưa có kỳ ngân sách nào. Báo cáo sẽ hiển thị hũ tiết kiệm và toàn bộ chi tiêu.</string>
 </resources>

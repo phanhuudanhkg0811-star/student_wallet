@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">已为该账号开启远程推送通知。</string>
     <string name="security_account_logout_ok">已退出关联账号。</string>
     <string name="security_account_connect_error">无法连接服务器。</string>
+
+    <string name="security_export_source_label">报表来源</string>
+    <string name="security_export_source_personal">个人账本</string>
+    <string name="security_export_source_budget">预算与储蓄</string>
+    <string name="security_export_budget_title">预算与储蓄报告</string>
+    <string name="security_export_budget_no_plan">暂无预算周期，将导出储蓄目标和全部支出。</string>
 </resources>

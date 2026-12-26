@@ -1,6 +1,6 @@
 # ADR 004: Unified Export & Backup Center
 
-- **Status**: Proposed (Direction Spike D4 — `2026-12-26`)
+- **Status**: Accepted & Implemented (Plan `043`)
 - **Related**: Plan `018` (export writer hardening), Plan `028` (`BudgetReportBuilder` spike)
 
 ## 1. Context & Problem

@@ -55,7 +55,17 @@ val securityModule = module {
         )
     }
 
-    viewModelOf(::SecurityViewModel)
+    viewModel {
+        SecurityViewModel(
+            settingsRepository = get(),
+            transactionRepository = get(),
+            reportExporter = get(),
+            appLockManager = get(),
+            backupCoordinator = get(),
+            budgetRepository = get(),
+            savingGoalRepository = get(),
+        )
+    }
     viewModelOf(::AccountSettingsViewModel)
     viewModelOf(::CategoryColorsViewModel)
     viewModelOf(::QuickAddWidgetViewModel)

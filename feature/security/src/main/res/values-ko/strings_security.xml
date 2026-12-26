@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">이 계정의 원격 푸시 알림이 활성화되었습니다.</string>
     <string name="security_account_logout_ok">연결된 계정에서 로그아웃했습니다.</string>
     <string name="security_account_connect_error">서버에 연결할 수 없습니다.</string>
+
+    <string name="security_export_source_label">보고서 대상</string>
+    <string name="security_export_source_personal">개인 가계부</string>
+    <string name="security_export_source_budget">예산 및 저축</string>
+    <string name="security_export_budget_title">예산 및 저축 보고서</string>
+    <string name="security_export_budget_no_plan">예산 기간이 없습니다. 저축 목표와 전체 지출이 포함됩니다.</string>
 </resources>

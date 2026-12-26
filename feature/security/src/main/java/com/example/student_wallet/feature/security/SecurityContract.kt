@@ -1,10 +1,12 @@
 package com.example.student_wallet.feature.security
 
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.feature.security.backup.BackupPreviewInfo
 import com.example.student_wallet.feature.security.lock.AppLockState
 import java.io.File
@@ -32,6 +34,9 @@ data class SecurityUiState(
     val activePinDialog: PinDialogMode? = null,
     val pinDialogError: String? = null,
     val isProcessingPin: Boolean = false,
+    val selectedExportSource: ExportSource = ExportSource.PersonalLedger,
+    val budgetPlans: List<BudgetPlan> = emptyList(),
+    val selectedBudgetPeriodKey: String? = null,
     val selectedPeriod: ReportPeriod = ReportPeriod.THIS_MONTH,
     val selectedFormat: ExportFormat = ExportFormat.PDF,
     val periodStats: PeriodStats = PeriodStats(0, 0L, 0L, 0L),
@@ -60,6 +65,8 @@ sealed interface SecurityIntent {
     data class SelectAutoLockSeconds(val seconds: Int) : SecurityIntent
     data object LockNowClick : SecurityIntent
 
+    data class SelectExportSource(val source: ExportSource) : SecurityIntent
+    data class SelectBudgetExportPeriod(val periodKey: String?) : SecurityIntent
     data class SelectPeriod(val period: ReportPeriod) : SecurityIntent
     data class SelectFormat(val format: ExportFormat) : SecurityIntent
     data object RequestSaveExport : SecurityIntent

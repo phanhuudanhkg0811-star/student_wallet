@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Remote push notifications enabled for this account.</string>
     <string name="security_account_logout_ok">Signed out of linked account.</string>
     <string name="security_account_connect_error">Could not connect to server.</string>
+
+    <string name="security_export_source_label">Report source</string>
+    <string name="security_export_source_personal">Personal ledger</string>
+    <string name="security_export_source_budget">Budget &amp; savings</string>
+    <string name="security_export_budget_title">Budget &amp; Savings Report</string>
+    <string name="security_export_budget_no_plan">No budget period yet. Export will include saving goals and all expenses.</string>
 </resources>

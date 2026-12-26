@@ -83,6 +83,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -558,6 +559,53 @@ private fun ExportReportCard(
             WalletHeroIcon(Icons.Outlined.Description)
         }
         WalletSettingsCard {
+            Text(
+                text = stringResource(R.string.security_export_source_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SelectablePill(
+                    label = stringResource(R.string.security_export_source_personal),
+                    selected = uiState.selectedExportSource is ExportSource.PersonalLedger,
+                    onClick = { onIntent(SecurityIntent.SelectExportSource(ExportSource.PersonalLedger)) },
+                    modifier = Modifier.weight(1f),
+                )
+                SelectablePill(
+                    label = stringResource(R.string.security_export_source_budget),
+                    selected = uiState.selectedExportSource is ExportSource.BudgetAndSavings,
+                    onClick = { onIntent(SecurityIntent.SelectExportSource(ExportSource.BudgetAndSavings())) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (uiState.selectedExportSource is ExportSource.BudgetAndSavings) {
+                if (uiState.budgetPlans.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.security_export_budget_no_plan),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        uiState.budgetPlans.take(3).forEach { plan ->
+                            SelectablePill(
+                                label = plan.key,
+                                selected = uiState.selectedBudgetPeriodKey == plan.key,
+                                onClick = { onIntent(SecurityIntent.SelectBudgetExportPeriod(plan.key)) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (uiState.selectedExportSource is ExportSource.PersonalLedger) WalletSettingsCard {
             Text(
                 text = stringResource(R.string.security_export_period_label),
                 style = MaterialTheme.typography.labelMedium,

@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Notificações push remotas ativadas para esta conta.</string>
     <string name="security_account_logout_ok">Desconectado da conta vinculada.</string>
     <string name="security_account_connect_error">Não foi possível conectar ao servidor.</string>
+
+    <string name="security_export_source_label">Fonte do relatório</string>
+    <string name="security_export_source_personal">Livro pessoal</string>
+    <string name="security_export_source_budget">Orçamento e poupança</string>
+    <string name="security_export_budget_title">Relatório de orçamento e poupança</string>
+    <string name="security_export_budget_no_plan">Nenhum período de orçamento. A exportação incluirá metas e despesas.</string>
 </resources>

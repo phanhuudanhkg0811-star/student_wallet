@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">เปิดการแจ้งเตือนแบบพุชสำหรับบัญชีนี้แล้ว</string>
     <string name="security_account_logout_ok">ออกจากระบบบัญชีที่เชื่อมโยงแล้ว</string>
     <string name="security_account_connect_error">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์</string>
+
+    <string name="security_export_source_label">แหล่งข้อมูลรายงาน</string>
+    <string name="security_export_source_personal">บัญชีส่วนตัว</string>
+    <string name="security_export_source_budget">งบประมาณและการออม</string>
+    <string name="security_export_budget_title">รายงานงบประมาณและการออม</string>
+    <string name="security_export_budget_no_plan">ยังไม่มีรอบงบประมาณ รายงานจะรวมเป้าหมายออมและรายจ่ายทั้งหมด</string>
 </resources>

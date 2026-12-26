@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Notificaciones push remotas activadas para esta cuenta.</string>
     <string name="security_account_logout_ok">Sesión cerrada de la cuenta vinculada.</string>
     <string name="security_account_connect_error">No se pudo conectar al servidor.</string>
+
+    <string name="security_export_source_label">Fuente del informe</string>
+    <string name="security_export_source_personal">Libro personal</string>
+    <string name="security_export_source_budget">Presupuesto y ahorro</string>
+    <string name="security_export_budget_title">Informe de presupuesto y ahorro</string>
+    <string name="security_export_budget_no_plan">Aún no hay período de presupuesto. Se exportarán metas y todos los gastos.</string>
 </resources>

@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Notifications push à distance activées pour ce compte.</string>
     <string name="security_account_logout_ok">Déconnecté du compte lié.</string>
     <string name="security_account_connect_error">Impossible de se connecter au serveur.</string>
+
+    <string name="security_export_source_label">Source du rapport</string>
+    <string name="security_export_source_personal">Journal personnel</string>
+    <string name="security_export_source_budget">Budget et épargne</string>
+    <string name="security_export_budget_title">Rapport budget et épargne</string>
+    <string name="security_export_budget_no_plan">Aucune période de budget. L\'export inclura l\'épargne et toutes les dépenses.</string>
 </resources>

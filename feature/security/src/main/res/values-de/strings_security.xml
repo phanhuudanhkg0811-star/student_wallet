@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">Remote-Push-Benachrichtigungen für dieses Konto aktiviert.</string>
     <string name="security_account_logout_ok">Vom verknüpften Konto abgemeldet.</string>
     <string name="security_account_connect_error">Keine Verbindung zum Server.</string>
+
+    <string name="security_export_source_label">Berichtsquelle</string>
+    <string name="security_export_source_personal">Persönliches Buch</string>
+    <string name="security_export_source_budget">Budget &amp; Sparen</string>
+    <string name="security_export_budget_title">Budget- &amp; Sparbericht</string>
+    <string name="security_export_budget_no_plan">Noch kein Budgetzeitraum. Export enthält Sparziele und alle Ausgaben.</string>
 </resources>

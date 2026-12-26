@@ -1,8 +1,17 @@
 package com.example.student_wallet.feature.security
 
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.export.ReportDocument
 import com.example.student_wallet.core.domain.export.ReportExporter
+import com.example.student_wallet.core.domain.repository.BudgetLimit
+import com.example.student_wallet.core.domain.repository.BudgetMove
+import com.example.student_wallet.core.domain.repository.BudgetPlan
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.core.domain.repository.WalletSavingGoal
+import java.time.LocalDate
+import java.time.YearMonth
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
@@ -186,6 +195,60 @@ class SecurityViewModelTest {
         val messageEffect = viewModel.effects.first() as SecurityEffect.ShowMessage
         assertTrue(messageEffect.message.contains("thành công"))
         assertEquals("CSV:Báo cáo", String(buffer.toByteArray(), StandardCharsets.UTF_8))
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `budgetAndSavings export source uses BudgetReportBuilder prefix and exports to stream`() = runTest(testDispatcher) {
+        val plan = BudgetPlan(
+            start = LocalDate.of(2026, 12, 1),
+            end = LocalDate.of(2026, 12, 31),
+            income = 5_000_000L,
+        )
+        val limit = BudgetLimit(
+            periodKey = plan.key,
+            categoryId = 1L,
+            name = "Ăn uống",
+            amount = 2_000_000L,
+        )
+        val goal = WalletSavingGoal(
+            id = 1L,
+            name = "Laptop",
+            target = 15_000_000L,
+            saved = 3_000_000L,
+            daily = 100_000L,
+        )
+        val exporter = FakeReportExporter()
+        val viewModel = SecurityViewModel(
+            settingsRepository = FakeSettingsRepository(),
+            transactionRepository = FakeTransactionRepository(),
+            reportExporter = exporter,
+            appLockManager = createAppLockManager(),
+            backupCoordinator = FakeWalletBackupCoordinator(),
+            budgetRepository = FakeBudgetRepository(listOf(plan), listOf(limit)),
+            savingGoalRepository = FakeSavingGoalRepository(listOf(goal)),
+        )
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onIntent(SecurityIntent.SelectExportSource(ExportSource.BudgetAndSavings(plan.key)))
+        viewModel.onIntent(SecurityIntent.SelectFormat(ExportFormat.XLSX))
+        advanceUntilIdle()
+
+        viewModel.onIntent(SecurityIntent.RequestSaveExport)
+        val createEffect = viewModel.effects.first() as SecurityEffect.LaunchCreateDocument
+        assertEquals(ExportFormat.XLSX.mimeType, createEffect.mimeType)
+        assertTrue(createEffect.suggestedFileName.startsWith("StudentWallet_Budget_"))
+        assertTrue(createEffect.suggestedFileName.endsWith(".xlsx"))
+
+        val buffer = ByteArrayOutputStream()
+        viewModel.onIntent(SecurityIntent.ExportToStream { buffer })
+        advanceUntilIdle()
+
+        val messageEffect = viewModel.effects.first() as SecurityEffect.ShowMessage
+        assertTrue(messageEffect.message.contains("thành công"))
+        assertNotNull(exporter.lastDocument)
         collectJob.cancel()
     }
 
@@ -442,11 +505,13 @@ class SecurityViewModelTest {
     }
 
     private class FakeReportExporter : ReportExporter {
+        var lastDocument: ReportDocument? = null
         override suspend fun exportToStream(
             document: ReportDocument,
             format: ExportFormat,
             outputStream: OutputStream,
         ) {
+            lastDocument = document
             outputStream.write("${format.name}:Báo cáo".toByteArray(StandardCharsets.UTF_8))
         }
 
@@ -454,7 +519,39 @@ class SecurityViewModelTest {
             document: ReportDocument,
             format: ExportFormat,
             fileNamePrefix: String,
-        ): File = File("${fileNamePrefix}.${format.extension}")
+        ): File {
+            lastDocument = document
+            return File("${fileNamePrefix}.${format.extension}")
+        }
+    }
+
+    private class FakeBudgetRepository(
+        plans: List<BudgetPlan> = emptyList(),
+        limits: List<BudgetLimit> = emptyList(),
+    ) : BudgetRepository {
+        private val plansFlow = MutableStateFlow(plans)
+        private val limitsFlow = MutableStateFlow(limits)
+        override fun observePlans(): Flow<List<BudgetPlan>> = plansFlow
+        override fun observeBudgets(): Flow<List<BudgetLimit>> = limitsFlow
+        override fun observeMoves(): Flow<List<BudgetMove>> = MutableStateFlow(emptyList())
+        override fun observeMonthlyTotalLimit(yearMonth: YearMonth): Flow<Long?> = MutableStateFlow(null)
+        override suspend fun savePlan(plan: BudgetPlan) = Unit
+        override suspend fun setLimit(limit: BudgetLimit) = Unit
+        override suspend fun removeLimit(periodKey: String, categoryId: Long): BudgetLimit? = null
+        override suspend fun toggleAlerts(periodKey: String, categoryId: Long) = Unit
+        override suspend fun transfer(periodKey: String, from: Long, to: Long, amount: Long) = Unit
+        override suspend fun markNotified(periodKey: String, categoryId: Long, tier: Int) = Unit
+    }
+
+    private class FakeSavingGoalRepository(
+        goals: List<WalletSavingGoal> = emptyList(),
+    ) : SavingGoalRepository {
+        private val goalsFlow = MutableStateFlow(goals)
+        override fun observeGoals(): Flow<List<WalletSavingGoal>> = goalsFlow
+        override fun observeTotalSavedAmount(): Flow<Long> = MutableStateFlow(goalsFlow.value.sumOf { it.saved })
+        override suspend fun createGoal(name: String, target: Long, daily: Long) = Unit
+        override suspend fun updateGoal(id: Long, name: String, target: Long, daily: Long) = Unit
+        override suspend fun contribute(id: Long, amount: Long, note: String) = Unit
     }
 
     private class FakeWalletBackupCoordinator(

@@ -327,4 +327,10 @@
     <string name="security_account_push_enabled">このアカウントのリモートプッシュ通知を有効にしました。</string>
     <string name="security_account_logout_ok">連携アカウントからログアウトしました。</string>
     <string name="security_account_connect_error">サーバーに接続できませんでした。</string>
+
+    <string name="security_export_source_label">レポート対象</string>
+    <string name="security_export_source_personal">個人家計簿</string>
+    <string name="security_export_source_budget">予算と貯蓄</string>
+    <string name="security_export_budget_title">予算・貯蓄レポート</string>
+    <string name="security_export_budget_no_plan">予算期間が未設定です。貯蓄目標と全支出を含めて出力します。</string>
 </resources>
