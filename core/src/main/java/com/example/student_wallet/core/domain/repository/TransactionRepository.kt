@@ -2,12 +2,37 @@ package com.example.student_wallet.core.domain.repository
 
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 interface TransactionRepository {
     fun observeTransactions(): Flow<List<Transaction>>
     fun observeCategories(): Flow<List<Category>>
     suspend fun addTransaction(transaction: Transaction): Long
+
+    suspend fun findSimilarActive(
+        type: TransactionType,
+        amount: Long,
+        fromMillis: Long,
+        toMillis: Long,
+    ): Transaction? = observeTransactions().first().firstOrNull {
+        !it.isDeleted &&
+            it.type == type &&
+            it.amount == amount &&
+            it.timestampEpochMillis in fromMillis..toMillis
+    }
+
+    suspend fun findLatestActiveByNote(
+        type: TransactionType,
+        note: String,
+    ): Transaction? {
+        val trimmed = note.trim()
+        if (trimmed.isEmpty()) return null
+        return observeTransactions().first()
+            .filter { !it.isDeleted && it.type == type && it.note.trim().equals(trimmed, ignoreCase = true) }
+            .maxByOrNull { it.timestampEpochMillis }
+    }
 }
 
 data class CategoryTotal(val type: String, val categoryName: String, val amount: Long, val count: Int)

@@ -172,14 +172,17 @@ class QrScanViewModel(
     /** Uses the category of the last expense with the same note, or the name of the shop. The user can change it. */
     private suspend fun suggestCategory(payment: PaymentQr) {
         val note = _uiState.value.draft.note.trim()
-        val before = try {
-            transactionRepository.observeTransactions().first()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }.filter { !it.isDeleted && it.type == TransactionType.EXPENSE && note.isNotEmpty() && it.note.trim().equals(note, ignoreCase = true) }
-            .maxByOrNull { it.timestampEpochMillis }
+        val before = if (note.isEmpty()) {
+            null
+        } else {
+            try {
+                transactionRepository.findLatestActiveByNote(TransactionType.EXPENSE, note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
         val name = StoreCategoryMatcher.matchFirst(listOfNotNull(payment.recipientName, payment.content))
         _uiState.update { state ->
             val expenses = state.categories.filter { it.type == TransactionType.EXPENSE }

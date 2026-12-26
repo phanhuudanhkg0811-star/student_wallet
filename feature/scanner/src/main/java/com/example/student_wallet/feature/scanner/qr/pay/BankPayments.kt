@@ -390,10 +390,12 @@ internal class BankPayments(
     /** Statement imports and notifications without a code cannot be linked, so the user decides. */
     private suspend fun similar(session: PaySession, signals: List<DebitSignal>): Transaction? {
         val time = signals.minOfOrNull { it.at } ?: session.createdAt
-        return transactions.observeTransactions().first().firstOrNull {
-            !it.isDeleted && it.type == TransactionType.EXPENSE && it.amount == session.amount &&
-                abs(it.timestampEpochMillis - time) <= PayMatcher.WINDOW_MS
-        }
+        return transactions.findSimilarActive(
+            type = TransactionType.EXPENSE,
+            amount = session.amount,
+            fromMillis = time - PayMatcher.WINDOW_MS,
+            toMillis = time + PayMatcher.WINDOW_MS,
+        )
     }
 
     private fun setCheck(id: String, transform: (PayCheck) -> PayCheck) =

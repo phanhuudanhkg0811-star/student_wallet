@@ -45,6 +45,22 @@ class OfflineTransactionRepository(
     override suspend fun recentActive(limit: Int): List<Transaction> =
         if (limit <= 0) emptyList() else transactionDao.recentActive(limit).map { it.toDomain() }
 
+    override suspend fun findSimilarActive(
+        type: TransactionType,
+        amount: Long,
+        fromMillis: Long,
+        toMillis: Long,
+    ): Transaction? = transactionDao.findSimilarActive(type.name, amount, fromMillis, toMillis)?.toDomain()
+
+    override suspend fun findLatestActiveByNote(
+        type: TransactionType,
+        note: String,
+    ): Transaction? {
+        val trimmed = note.trim()
+        if (trimmed.isEmpty()) return null
+        return transactionDao.findLatestActiveByNote(type.name, trimmed)?.toDomain()
+    }
+
     override suspend fun linkedIds(path: String) = transactionDao.receiptIds(path)
 
     override suspend fun detach(path: String) = transactionDao.detachReceipt(path)

@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.student_wallet.core.account.AccountSessionStore
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,6 +45,7 @@ internal fun classifyOutboxFailure(error: Throwable): DeliveryOutcome = when (er
 internal class LinkedOutboxStore(
     private val outboxFile: File,
     private val proofCacheDir: File,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     constructor(context: Context) : this(
         outboxFile = File(context.noBackupFilesDir, OUTBOX_FILE_NAME),
@@ -50,15 +53,38 @@ internal class LinkedOutboxStore(
     )
 
     private val mutex = Mutex()
-    private val _entries = MutableStateFlow(readEntriesUnsafe())
+    @Volatile
+    private var loaded = false
+    private val warmUpScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val _entries = MutableStateFlow<List<OutboxEntry>>(emptyList())
     val entries: StateFlow<List<OutboxEntry>> = _entries.asStateFlow()
 
-    suspend fun snapshot(): List<OutboxEntry> = mutex.withLock { _entries.value }
+    init {
+        warmUpScope.launch { ensureLoaded() }
+    }
+
+    private suspend fun ensureLoaded() {
+        if (loaded) return
+        mutex.withLock { ensureLoadedLocked() }
+    }
+
+    private suspend fun ensureLoadedLocked() {
+        if (loaded) return
+        val initial = withContext(ioDispatcher) { readEntriesUnsafe() }
+        _entries.value = initial
+        loaded = true
+    }
+
+    suspend fun snapshot(): List<OutboxEntry> = mutex.withLock {
+        ensureLoadedLocked()
+        _entries.value
+    }
 
     suspend fun update(transform: (List<OutboxEntry>) -> List<OutboxEntry>): List<OutboxEntry> =
         mutex.withLock {
+            ensureLoadedLocked()
             val next = transform(_entries.value)
-            writeEntriesUnsafe(next)
+            withContext(ioDispatcher) { writeEntriesUnsafe(next) }
             _entries.value = next
             next
         }
@@ -84,29 +110,35 @@ internal class LinkedOutboxStore(
 
     suspend fun pruneEntriesNotOwnedBy(userId: Long, serverUrl: String): List<OutboxEntry> =
         mutex.withLock {
+            ensureLoadedLocked()
             val (keep, drop) = _entries.value.partition { entry ->
                 userId > 0L && entry.ownerUserId == userId && entry.serverUrl == serverUrl
             }
             if (drop.isNotEmpty()) {
-                for (entry in drop) {
-                    val proofFile = runCatching {
-                        JSONObject(entry.payloadJson).optString("proofFile")
-                    }.getOrDefault("")
-                    deleteProofFile(proofFile)
+                withContext(ioDispatcher) {
+                    for (entry in drop) {
+                        val proofFile = runCatching {
+                            JSONObject(entry.payloadJson).optString("proofFile")
+                        }.getOrDefault("")
+                        deleteProofFile(proofFile)
+                    }
+                    writeEntriesUnsafe(keep)
                 }
-                writeEntriesUnsafe(keep)
                 _entries.value = keep
             }
             keep
         }
 
     suspend fun clearAll() = mutex.withLock {
-        runCatching { outboxFile.delete() }
-        runCatching {
-            if (proofCacheDir.exists()) {
-                proofCacheDir.deleteRecursively()
+        withContext(ioDispatcher) {
+            runCatching { outboxFile.delete() }
+            runCatching {
+                if (proofCacheDir.exists()) {
+                    proofCacheDir.deleteRecursively()
+                }
             }
         }
+        loaded = true
         _entries.value = emptyList()
     }
 

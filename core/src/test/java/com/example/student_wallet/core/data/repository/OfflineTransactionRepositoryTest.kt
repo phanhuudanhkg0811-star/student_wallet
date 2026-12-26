@@ -258,6 +258,22 @@ class OfflineTransactionRepositoryTest {
         override suspend fun between(start: Long, endExclusive: Long): List<TransactionEntity> =
             items.value.filter { !it.isDeleted && it.timestampEpochMillis in start until endExclusive }
 
+        override suspend fun findSimilarActive(
+            type: String,
+            amount: Long,
+            fromMillis: Long,
+            toMillis: Long,
+        ): TransactionEntity? = items.value.firstOrNull {
+            !it.isDeleted && it.type == type && it.amount == amount && it.timestampEpochMillis in fromMillis..toMillis
+        }
+
+        override suspend fun findLatestActiveByNote(
+            type: String,
+            note: String,
+        ): TransactionEntity? = items.value
+            .filter { !it.isDeleted && it.type == type && it.note.trim().equals(note.trim(), ignoreCase = true) }
+            .maxByOrNull { it.timestampEpochMillis }
+
         override suspend fun findActiveByIds(ids: List<Long>): List<TransactionEntity> =
             items.value.filter { !it.isDeleted && it.id in ids }
 

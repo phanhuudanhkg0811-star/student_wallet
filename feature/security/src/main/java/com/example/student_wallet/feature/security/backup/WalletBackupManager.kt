@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -479,8 +480,10 @@ internal class AndroidWalletBackupManager(
     override fun discardStagedRestore() {
         val current = synchronized(sessionLock) {
             stagedSession.also { stagedSession = null }
+        } ?: return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher).launch {
+            runCatching { current.stagingDir.deleteRecursively() }
         }
-        current?.stagingDir?.deleteRecursively()
     }
 
     private suspend fun writeEncryptedWalletToStream(passphrase: String, outputStream: OutputStream) {

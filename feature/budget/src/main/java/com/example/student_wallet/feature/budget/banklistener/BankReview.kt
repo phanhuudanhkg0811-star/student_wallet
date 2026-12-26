@@ -25,8 +25,10 @@ import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.budget.BudgetEngine
 import com.example.student_wallet.feature.budget.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import kotlin.math.abs
 
@@ -49,12 +51,14 @@ internal fun BankReview(message: (String) -> Unit) {
     var search by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirmDuplicate by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val apps = remember(context) {
-        val manager = context.packageManager
-        manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .map { it.activityInfo.applicationInfo }.distinctBy { it.packageName }
-            .filterNot { it.packageName == context.packageName }
-            .associate { it.packageName to manager.getApplicationLabel(it).toString() }
+    val apps by produceState<Map<String, String>>(initialValue = emptyMap(), key1 = context) {
+        value = withContext(Dispatchers.IO) {
+            val manager = context.packageManager
+            manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.applicationInfo }.distinctBy { it.packageName }
+                .filterNot { it.packageName == context.packageName }
+                .associate { it.packageName to manager.getApplicationLabel(it).toString() }
+        }
     }
 
     val saveFailedMessage by rememberUpdatedState(stringResource(R.string.budget_save_failed))
@@ -218,10 +222,12 @@ internal fun BankReview(message: (String) -> Unit) {
                             message(if (added) savedTransactionMessage else alreadySavedMessage)
                         }
                         change {
-                            val similar = repository.observeTransactions().first().any {
-                                !it.isDeleted && it.type == transaction.type && it.amount == transaction.amount &&
-                                    abs(it.timestampEpochMillis - transaction.timestampEpochMillis) <= 300_000
-                            }
+                            val similar = repository.findSimilarActive(
+                                type = transaction.type,
+                                amount = transaction.amount,
+                                fromMillis = transaction.timestampEpochMillis - 300_000L,
+                                toMillis = transaction.timestampEpochMillis + 300_000L,
+                            ) != null
                             if (similar) confirmDuplicate = { change { save() } } else save()
                         }
                     }) { Text(stringResource(R.string.budget_bank_confirm_save), maxLines = 1) }
