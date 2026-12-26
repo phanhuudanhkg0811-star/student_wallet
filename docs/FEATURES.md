@@ -25,7 +25,7 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | **15** | Receipt Verification & Matching | Review Assistant đối chiếu ảnh gốc + dữ liệu OCR, sửa nhanh, tự map danh mục (`WinMart -> Groceries`), lưu WebP. |
 | **16** | VietQR & MoMo QR Reader | ML Kit Barcode Scanning giải mã chuẩn EMVCo, tách STK, ngân hàng, số tiền, nội dung chuyển khoản vào form. Từ một lần quét có thể mở 44 ứng dụng ngân hàng và ví để trả tiền: MB, VietinBank, ACB, BIDV, OCB được điền sẵn qua VietQR.io, các ứng dụng khác quét ảnh QR do app lưu sẵn. Quay lại app chỉ cần một lần xác nhận để ghi khoản chi. |
 | **18** | Local Receipt Image Library | Xem ảnh hóa đơn độ phân giải cao với Coil, hỗ trợ xoay `90°`, zoom, xóa giải phóng bộ nhớ. |
-| **22** | One-Tap Debt Payment (VietQR) | Chia một hóa đơn thành nhiều mã VietQR, mỗi người một mã riêng. Gửi thẻ có số tiền và lời nhắn qua Zalo, Messenger hoặc ứng dụng khác, nhắc người chưa trả, xác nhận đã nhận bằng một chạm có hoàn tác và đính kèm biên lai. Có mã cá nhân để người đứng cạnh quét ngay. |
+| **22** | One-Tap Debt Payment (VietQR) | Chia một hóa đơn thành nhiều mã VietQR, mỗi người một mã và một số tiền sửa được, trừ phần đã đưa tiền mặt. Gửi ảnh có số tiền và lời nhắn qua Zalo, Messenger hoặc ứng dụng khác, nhắc người chưa trả, theo dõi theo từng đợt, thu lại đợt cũ, sửa, xóa và hoàn tác. Quét mã QR để thêm tài khoản nhận. Có mã cá nhân để người đứng cạnh quét ngay. |
 
 ## 3. Module `:feature:budget` — Phụ trách: Nguyen Trung Chinh (`6 tính năng`)
 

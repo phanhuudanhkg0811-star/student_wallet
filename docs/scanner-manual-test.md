@@ -76,7 +76,8 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 4. Mã không có nội dung thì **Thêm mã đối chiếu** bật sẵn, vì VietQR.io chỉ điền được khi có nội dung chuyển. Tắt công tắc này thì ngân hàng chỉ được mở, không điền sẵn.
 5. Bấm **Mở …**. Với ngân hàng điền sẵn, trang VietQR.io hiện trong trình duyệt, có thể kèm quảng cáo, rồi chuyển sang ngân hàng. Kiểm tra tên người nhận, số tài khoản và số tiền. **Hủy tại đây nếu chỉ thử.**
 6. Quay lại Student Wallet. App hỏi **Bạn đã trả … chưa?** và Ví chưa đổi. Nếu đã hủy, bấm **Chưa trả**. Nếu đã trả, bấm **Đã trả, ghi vào Ví**. Nếu Ví đã có khoản bằng số tiền trong khoảng 30 phút, app hỏi lại trước khi ghi. Nếu đã bật đọc thông báo của ngân hàng đó, app có thể nhận ra tiền ra và hiện **Ghi khoản chi này**.
-7. Chọn một ngân hàng chưa cài. App báo **Chưa cài** và chỉ hiện thông tin để tự nhập.
+7. **Đổi cách trả:** trên màn chờ, bấm **Đổi cách trả** rồi chọn ngân hàng, ví khác hoặc **Tiền mặt**. App hỏi bạn chưa chuyển ở ứng dụng trước, để tránh trả hai lần. Mã SX giữ nguyên và Ví chỉ ghi một khoản. Nếu đã phát hiện tiền ra thì không đổi được nữa.
+8. Chọn một ngân hàng chưa cài. App báo **Chưa cài** và chỉ hiện thông tin để tự nhập.
 
 **Ngân hàng giả lập (chỉ bản debug, không có tiền thật):**
 
@@ -89,19 +90,20 @@ Các mã chỉ phục vụ kiểm thử trong Student Wallet. Không dùng ứng
 
 Xem thêm [hướng dẫn thiết lập, kiểm tra thông báo và kiểm soát chi phí](f22-setup.md). Không chuyển tiền đến tài khoản mẫu.
 
-1. Từ trung tâm Scanner, chọn **Thu tiền bằng QR**. Nếu chưa có tài khoản, chọn **Thiết lập tài khoản nhận tiền**, chọn Vietcombank, nhập `DEMO0000` và tên `TAI KHOAN MAU`. Bấm **Lưu tài khoản**. Không thay đổi tài khoản thật đang dùng.
-2. **Chia tiền cho nhóm:** bấm **Đòi tiền**, giữ **Chia đều một khoản**, nhập tổng `480000`, tiền gì **Lẩu tối**, thu của `An, Bình, Chi`. Mục **Sẽ thu** phải ghi mỗi người 120.000 đ và mình tự trả 120.000 đ. Tắt **Tính cả phần của mình**, mỗi người phải thành 160.000 đ. Bật lại rồi bấm **Tạo 3 mã QR**.
-3. Thử tổng `500000` cho ba người, không tính mình. Mỗi người 166.000 đ, phần lẻ 2.000 đ mình chịu. Chọn **Mỗi người một mức** để đòi đúng một số tiền từ từng người.
-4. **Gửi mã:** ở **Gửi cho từng người**, bấm **Gửi mã** của An. Kiểm tra thẻ có số tiền, lý do, tài khoản và mã SW. Sửa thử lời nhắn. Zalo và Messenger chỉ hiện khi đã cài. Bấm một ứng dụng, chọn người nhận trong ứng dụng đó. Nếu không thấy lời nhắn thì dán vào, vì app đã sao chép sẵn. **Khác** mở bảng chia sẻ của Android. **Tin nhắn** chỉ gửi chữ.
+1. Từ trung tâm Scanner, chọn **Thu tiền bằng QR → Thêm tài khoản**. Thử **Quét QR của tôi** hoặc **Chọn ảnh QR** với mã nhận tiền của bạn: ngân hàng và số tài khoản phải tự điền, mã không ghi tên thì chỉ cần gõ tên. Quét mã MoMo kiểu cũ hoặc mã website, app phải báo mã không có tài khoản. Với ví thử, chọn **Nhập tay**, Vietcombank, `DEMO0000`, `TAI KHOAN MAU`.
+2. **Chia một bill:** bấm **Tạo khoản thu**, thu tiền gì **Lẩu tối**, tổng `500000`. Gõ `Huy, An` rồi bấm **Thêm**, cả hai phải hiện ngay dưới ô nhập. Thêm tiếp `Bình` và `Chi`. Mỗi người 100.000 đ, phần mình 100.000 đ. Gõ dở một tên rồi bấm **Tạo mã**: app chỉ thêm tên vào danh sách để xem lại, chưa tạo mã.
+3. **Sửa tiền riêng:** đổi An thành 50.000 đ. Bill gốc và những người khác phải giữ nguyên. Tích **Đã đưa tiền mặt, ghi 50.000 đ vào Ví**, mục **Thu bằng mã QR** phải là 350.000 đ. Chọn **Nhập từng người** để mỗi người một số tiền khác nhau mà không cần mức chung. Tạo xong, thử **Hoàn tác**: form trở lại và khoản tiền mặt trong Ví biến mất.
+4. **Gửi mã:** ở **Gửi cho từng người**, bấm **Gửi mã** của An. Kiểm tra thẻ có số tiền, lý do, tài khoản và mã SW. Sửa thử lời nhắn. Zalo và Messenger chỉ hiện khi đã cài. Lời nhắn được in sẵn trên ảnh, nên ứng dụng chỉ nhận ảnh như Messenger vẫn có đủ. Bấm một ứng dụng, chọn người nhận trong ứng dụng đó. Muốn gửi thêm chữ thì dán vào, vì app đã sao chép sẵn. **Khác** mở bảng chia sẻ của Android. **Tin nhắn** chỉ gửi chữ.
 5. Quay lại app. An phải hiện **Đã mở Zalo hôm nay**, không phải đã gửi, vì app không biết bạn có bấm gửi hay không.
 6. Bấm **Lưu ảnh QR**, dùng F16 đọc lại ảnh trong **Ảnh → Student Wallet**. Số tiền và nội dung phải trùng. **Cho quét tại chỗ** mở mã lớn.
 7. **Nhắc:** với khoản đã gửi hoặc từ hôm trước, bấm **Nhắc**, đổi giọng **Nhẹ nhàng**, **Vui vui**, **Ngắn gọn**. Khoản để qua ngày phải ghi số ngày đã chờ.
-8. **Đã nhận một chạm:** bấm **Đã nhận** của An. Tổng còn phải thu giảm 120.000 đ, Ví có đúng một khoản **Thu hồi nợ**. Bấm **Hoàn tác** trên thông báo, mọi thứ về như cũ. Bấm liên tiếp cũng chỉ ghi một khoản.
-9. Mở chi tiết một khoản, menu **⋮** có **Đã nhận, không ghi vào Ví**, sao chép thông tin, biên lai và xóa. Sau khi nhận, sửa giao dịch trong Ví rồi kiểm tra F22 chặn hoàn tác để tránh xóa nhầm.
-10. Khi SePay hoặc thông báo ngân hàng lệch số tiền, danh sách hiện **Kiểm tra** thay cho **Đã nhận**. App mở chi tiết và bắt xác nhận riêng.
-11. **Mã của tôi:** mở là có mã không kèm số tiền. Chọn **50k**, bấm **Đã nhận, ghi vào Ví**, kiểm tra Ví tăng 50.000 đ. Hoàn tác phải xóa cả khoản này.
-12. Menu **⋮** ở màn chính có tài khoản nhận tiền, **Tự nhận ra tiền vào** và **Kết nối SePay** (chỉ bản thử).
-13. Gõ thật nhanh hoặc dán `An, Bình, Chi`, tên không được mất chữ. Nhập số tiền 13 chữ số, app phải báo lỗi. Bấm quay lại rồi **Tiếp tục sửa**, dữ liệu còn nguyên.
+8. **Đã nhận:** bấm dấu tích cạnh An. App hỏi lại trước khi ghi, có ô **Không hỏi lại lần sau**. Xác nhận xong, Ví có đúng một khoản **Thu hồi nợ** và các dòng không đổi chỗ. Bấm **Hoàn tác**, mọi thứ về như cũ. Bật lại câu hỏi ở **⋮ → Hỏi lại trước khi ghi đã nhận**.
+9. **Sửa và xóa:** mở một khoản, bấm biểu tượng bút, bớt số tiền. Mã mới phải mang số mới và danh sách ghi **Đã sửa, gửi lại mã** nếu đã gửi trước đó. Xóa một người thì có **Hoàn tác**. Menu **⋮** của đợt có **Thêm người vào đợt này**, **Thu lại đợt này** và **Xóa cả đợt**. Khoản có ảnh biên lai thì app hỏi trước và không hoàn tác được.
+10. **Thu lại:** với đợt trong **Đã xong**, bấm **Thu lại đợt này**. Người và số tiền giữ như lần trước. Sửa một người, app phải ghi số lần trước.
+11. Mở chi tiết một khoản, menu **⋮** có **Đã nhận, không ghi vào Ví**, sao chép thông tin, biên lai và xóa. Sau khi nhận, sửa giao dịch trong Ví rồi kiểm tra F22 chặn hoàn tác để tránh xóa nhầm.
+12. Khi SePay hoặc thông báo ngân hàng lệch số tiền, danh sách hiện **Kiểm tra** thay cho dấu tích. App mở chi tiết và bắt xác nhận riêng.
+13. **Mã của tôi:** mở là có mã không kèm số tiền. Chọn **50k**, bấm **Đã nhận, ghi vào Ví**, kiểm tra Ví tăng 50.000 đ. Hoàn tác phải xóa cả khoản này.
+14. Nhập số tiền 13 chữ số, app phải báo lỗi. Bấm quay lại rồi **Tiếp tục sửa**, dữ liệu còn nguyên.
 
 ### F18 · Ảnh và biên lai
 

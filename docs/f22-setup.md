@@ -4,11 +4,11 @@
 
 ## 1. Thử trên ví mẫu
 
-1. Vào Scanner → **Thu tiền bằng QR** → **Thiết lập tài khoản nhận tiền**. Chỉ trên ví thử, chọn Vietcombank, nhập DEMO0000 và TAI KHOAN MAU. Không chuyển tiền tới mã mẫu.
-2. Chọn **Đòi tiền → Mỗi người một mức**, nhập `100000`, tiền gì “Chia tiền ăn tối”, thu của An. Bấm **Tạo mã QR**. Muốn chia một hóa đơn cho nhiều người thì giữ **Chia đều một khoản**, mỗi người có một mã riêng.
+1. Vào Scanner → **Thu tiền bằng QR** → **Thêm tài khoản**. Có thể quét hoặc chọn ảnh mã QR nhận tiền của ngân hàng để khỏi gõ số tài khoản. Chỉ trên ví thử, chọn **Nhập tay**, Vietcombank, nhập DEMO0000 và TAI KHOAN MAU. Không chuyển tiền tới mã mẫu.
+2. Chọn **Tạo khoản thu → Nhập từng người**, mức chung `100000`, thu tiền gì “Chia tiền ăn tối”, gõ An rồi bấm **Thêm**. Bấm **Tạo mã QR**. Muốn chia một hóa đơn cho nhiều người thì giữ **Chia một bill**. Mỗi người có một mã riêng và sửa được số tiền riêng.
 3. Kiểm tra số tiền, tên chủ tài khoản và nội dung bắt đầu bằng SW cùng tám ký tự. Nội dung QR tối đa 25 ký tự, còn ghi chú gốc được giữ trong Ví. Yêu cầu cũ vẫn dùng mã QR cũ và xác nhận thủ công.
 4. Chạm thẻ QR để phóng to. Bấm **Lưu ảnh QR**, dùng F16 đọc lại ảnh, kiểm tra số tiền cùng mã rồi thoát. Khi gửi, chỉ gửi cho người cần trả vì ảnh và lời nhắn có số tài khoản đầy đủ.
-5. Trên ví thử, bấm **Đã nhận, ghi vào Ví** và kiểm tra chỉ có một khoản thu. Bấm **Hoàn tác**. Với khoản không muốn ghi sổ, mở menu **⋮** và chọn **Đã nhận, không ghi vào Ví**.
+5. Trên ví thử, bấm **Đã nhận, ghi vào Ví**, đồng ý ở câu hỏi và kiểm tra chỉ có một khoản thu. Bấm **Hoàn tác**. Với khoản không muốn ghi sổ, mở menu **⋮** và chọn **Đã nhận, không ghi vào Ví**.
 6. Với tiền thật, chỉ xác nhận sau khi kiểm tra lịch sử tài khoản nhận trong ứng dụng ngân hàng. Hình chụp, thông báo và QR không chứng minh tiền đã vào.
 
 ## 2. Bật đối chiếu trên điện thoại nhận tiền (tùy chọn)
