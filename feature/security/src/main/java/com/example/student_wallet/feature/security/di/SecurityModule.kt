@@ -66,7 +66,15 @@ val securityModule = module {
             savingGoalRepository = get(),
         )
     }
-    viewModelOf(::AccountSettingsViewModel)
+    viewModel {
+        AccountSettingsViewModel(
+            sessionStore = get(),
+            authApi = get(),
+            pushManager = get(),
+            livePushClient = get(),
+            localBankProfileRepository = get(),
+        )
+    }
     viewModelOf(::CategoryColorsViewModel)
     viewModelOf(::QuickAddWidgetViewModel)
     viewModel {

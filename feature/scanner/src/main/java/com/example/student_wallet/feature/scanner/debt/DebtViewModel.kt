@@ -38,6 +38,7 @@ class DebtViewModel internal constructor(
     private val readPicture: suspend (uri: String) -> List<String> = { emptyList() },
     /** The bank account saved in the personal profile, if any. */
     private val profileAccount: () -> ReceivingAccount? = { null },
+    private val localBankProfile: com.example.student_wallet.core.domain.repository.LocalBankProfileRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
@@ -280,6 +281,14 @@ class DebtViewModel internal constructor(
         viewModelScope.launch {
             try {
                 store.update { it.copy(account = account) }
+                localBankProfile?.saveBankProfile(
+                    com.example.student_wallet.core.account.BankProfile(
+                        bankBin = account.bankBin,
+                        bankName = account.bankName,
+                        accountNumber = account.accountNumber,
+                        accountName = account.holderName,
+                    ),
+                )
                 // The request that was waiting for an account comes next.
                 localState.update { it.copy(accountForm = null, accountError = null, requestForm = it.prefill) }
                 showMessage("Đã lưu tài khoản nhận tiền.")

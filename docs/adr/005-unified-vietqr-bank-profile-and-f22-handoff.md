@@ -1,6 +1,6 @@
 # ADR-005: Unified Local-First VietQR `BankProfile` & Pre-Filled Group → F22 Handoff
 
-- **Status**: Proposed (Group → F22 pre-fill handoff implemented in Plan `045`; `LocalBankProfileRepository` unification pending sign-off)
+- **Status**: Implemented (Group → F22 pre-fill in Plan `045`; `LocalBankProfileRepository` in Plan `070`)
 - **Date**: 2026-12-26
 - **Related**: `core/.../account/AccountModels.kt`, `core/.../domain/payment/VietQrPrefillDraft.kt`, `feature/scanner/.../debt/DebtStore.kt`, `app/.../MainActivity.kt`, Plan `045`
 

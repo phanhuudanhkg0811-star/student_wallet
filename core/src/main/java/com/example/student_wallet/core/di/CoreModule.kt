@@ -11,7 +11,9 @@ import com.example.student_wallet.core.domain.repository.BankTransactionWriter
 import com.example.student_wallet.core.data.repository.RoomBudgetRepository
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.core.data.datastore.DataStoreLocalBankProfileRepository
 import com.example.student_wallet.core.data.datastore.DataStoreSettingsRepository
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
 import com.example.student_wallet.core.data.export.AndroidReportExporter
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
@@ -73,6 +75,10 @@ val coreModule = module {
 
     single<SettingsRepository> {
         DataStoreSettingsRepository(context = androidContext())
+    }
+
+    single<LocalBankProfileRepository> {
+        DataStoreLocalBankProfileRepository(context = androidContext())
     }
 
     single<ReportExporter> {

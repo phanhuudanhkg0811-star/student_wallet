@@ -2,6 +2,9 @@ package com.example.student_wallet.feature.scanner.debt
 
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.example.student_wallet.feature.scanner.qr.pay.PayStore
 import kotlinx.coroutines.flow.combine
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
@@ -34,10 +37,14 @@ val debtModule = module {
             deleteOrphan = deletion::deleteOrphan,
             readPicture = get<QrImageDecoder>()::decode,
             profileAccount = {
-                get<AccountSessionStore>().session.value.user?.bankProfile?.takeIf { it.isConfigured }?.let {
-                    ReceivingAccount(it.bankBin, it.accountNumber, it.accountName)
-                }
+                val localProfile = runCatching {
+                    runBlocking { get<LocalBankProfileRepository>().observeBankProfile().first() }
+                }.getOrNull()?.takeIf { it.isConfigured }
+                val effective = localProfile
+                    ?: get<AccountSessionStore>().session.value.user?.bankProfile?.takeIf { it.isConfigured }
+                effective?.let { ReceivingAccount(it.bankBin, it.accountNumber, it.accountName) }
             },
+            localBankProfile = get(),
         )
     }
 }

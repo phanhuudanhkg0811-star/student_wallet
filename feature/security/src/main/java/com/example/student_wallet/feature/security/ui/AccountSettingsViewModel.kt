@@ -17,6 +17,7 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.PersonalProfile
 import com.example.student_wallet.core.account.ServerAuthConfig
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
 import com.example.student_wallet.feature.security.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -115,6 +116,7 @@ private class DefaultAccountSettingsGateway(
 
 class AccountSettingsViewModel private constructor(
     private val gateway: AccountSettingsGateway,
+    private val localBankProfileRepository: LocalBankProfileRepository? = null,
 ) : ViewModel() {
 
     constructor(
@@ -122,11 +124,18 @@ class AccountSettingsViewModel private constructor(
         authApi: AccountAuthApiClient,
         pushManager: AccountPushManager,
         livePushClient: AccountLivePushClient,
-    ) : this(DefaultAccountSettingsGateway(sessionStore, authApi, pushManager, livePushClient))
+        localBankProfileRepository: LocalBankProfileRepository? = null,
+    ) : this(
+        DefaultAccountSettingsGateway(sessionStore, authApi, pushManager, livePushClient),
+        localBankProfileRepository,
+    )
 
     internal companion object {
-        fun forTesting(gateway: AccountSettingsGateway): AccountSettingsViewModel =
-            AccountSettingsViewModel(gateway)
+        fun forTesting(
+            gateway: AccountSettingsGateway,
+            localBankProfileRepository: LocalBankProfileRepository? = null,
+        ): AccountSettingsViewModel =
+            AccountSettingsViewModel(gateway, localBankProfileRepository)
     }
 
     private val localState = MutableStateFlow(
@@ -269,6 +278,9 @@ class AccountSettingsViewModel private constructor(
         message: AccountMessage,
     ) {
         gateway.saveAuth(auth.token, auth.user)
+        if (auth.user.bankProfile.isConfigured) {
+            localBankProfileRepository?.saveBankProfile(auth.user.bankProfile)
+        }
         val synced = gateway.syncDevicePushToken()
         val status = suspendRunCatching { gateway.getPushStatus(normalized, auth.token) }.getOrNull()
         localState.update {
@@ -343,6 +355,9 @@ class AccountSettingsViewModel private constructor(
                 bankProfile = bankProfile,
             )
             gateway.updateUser(updated)
+            if (updated.bankProfile.isConfigured) {
+                localBankProfileRepository?.saveBankProfile(updated.bankProfile)
+            }
             _messages.send(AccountMessage.Res(R.string.security_account_profile_saved))
         }
     }
