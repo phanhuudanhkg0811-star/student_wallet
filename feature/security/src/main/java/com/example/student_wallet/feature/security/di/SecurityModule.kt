@@ -32,6 +32,7 @@ val securityModule = module {
             context = androidContext(),
             appDatabase = get(),
             settingsRepository = get(),
+            recurringBackupPort = get(),
         )
     }
     single {

@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.backup
 
+import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
 import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.ThemeMode
@@ -33,6 +34,7 @@ internal data class ExtractedBackupPayload(
     val manifestTransactionCount: Int,
     val manifestCategoryCount: Int,
     val manifestReceiptCount: Int,
+    val recurringSchedulesJson: String? = null,
 )
 
 /**
@@ -59,6 +61,7 @@ internal object WalletBackupArchive {
         settings: UserSettings,
         receiptEntries: List<ReceiptBackupEntry>,
         output: OutputStream,
+        recurringSchedulesJson: String? = null,
     ) {
         packInternal(
             dbVersion = dbVersion,
@@ -68,6 +71,7 @@ internal object WalletBackupArchive {
             settings = settings,
             receiptEntries = receiptEntries,
             output = output,
+            recurringSchedulesJson = recurringSchedulesJson,
         ) { zip ->
             dbFile.inputStream().use { input -> input.copyTo(zip) }
         }
@@ -81,6 +85,7 @@ internal object WalletBackupArchive {
         categoryCount: Int,
         settings: UserSettings,
         receiptEntries: List<ReceiptBackupEntry>,
+        recurringSchedulesJson: String? = null,
     ): ByteArray {
         val output = ByteArrayOutputStream()
         packInternal(
@@ -91,6 +96,7 @@ internal object WalletBackupArchive {
             settings = settings,
             receiptEntries = receiptEntries,
             output = output,
+            recurringSchedulesJson = recurringSchedulesJson,
         ) { zip ->
             zip.write(dbBytes)
         }
@@ -105,6 +111,7 @@ internal object WalletBackupArchive {
         settings: UserSettings,
         receiptEntries: List<ReceiptBackupEntry>,
         output: OutputStream,
+        recurringSchedulesJson: String? = null,
         writeDatabase: (ZipOutputStream) -> Unit,
     ) {
         val zip = ZipOutputStream(output)
@@ -143,6 +150,11 @@ internal object WalletBackupArchive {
             }
         }
         writePropertiesEntry(zip, ENTRY_RECEIPTS_MAP, receiptMapProps)
+        if (!recurringSchedulesJson.isNullOrBlank()) {
+            zip.putNextEntry(ZipEntry(RecurringScheduleBackupCodec.ARCHIVE_ENTRY_NAME))
+            zip.write(recurringSchedulesJson.toByteArray(StandardCharsets.UTF_8))
+            zip.closeEntry()
+        }
         zip.finish()
         zip.flush()
     }
@@ -164,6 +176,7 @@ internal object WalletBackupArchive {
         var manifestProps: Properties? = null
         var settingsProps: Properties? = null
         var receiptMapProps: Properties? = null
+        var recurringJson: String? = null
         var dbFile: File? = null
         var totalBytesRead = 0L
 
@@ -192,6 +205,11 @@ internal object WalletBackupArchive {
                             safeName == ENTRY_RECEIPTS_MAP -> receiptMapProps = readProperties(zip, totalBytesRead).also {
                                 totalBytesRead += it.second
                             }.first
+                            safeName == RecurringScheduleBackupCodec.ARCHIVE_ENTRY_NAME -> {
+                                val outFile = File(destinationDir, RecurringScheduleBackupCodec.ARCHIVE_ENTRY_NAME)
+                                totalBytesRead += copyBounded(zip, outFile, totalBytesRead)
+                                recurringJson = outFile.readText(StandardCharsets.UTF_8)
+                            }
                             safeName == ENTRY_DATABASE -> {
                                 val outFile = File(destinationDir, "student_wallet.db")
                                 totalBytesRead += copyBounded(zip, outFile, totalBytesRead)
@@ -250,6 +268,7 @@ internal object WalletBackupArchive {
             manifestTransactionCount = txCount,
             manifestCategoryCount = catCount,
             manifestReceiptCount = receiptCount,
+            recurringSchedulesJson = recurringJson,
         )
     }
 

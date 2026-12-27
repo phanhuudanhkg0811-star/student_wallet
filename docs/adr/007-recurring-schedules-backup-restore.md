@@ -1,6 +1,6 @@
 # ADR-007: Recurring Expense Schedules in `.wallet` v2 Backup/Restore
 
-- **Status**: Proposed (Domain codec spike completed; live backup/worker wiring pending sign-off)
+- **Status**: Implemented (codec in Plan `047`; live `RecurringBackupPort` + `.wallet` v2 archive & worker coordination in Plan `072`)
 - **Date**: 2026-12-26
 - **Related**: `core/.../domain/backup/RecurringScheduleBackupCodec.kt`, `feature/transaction/.../recurring/RecurringStore.kt`, `feature/security/.../backup/WalletBackupManager.kt`, Plan `047`
 

@@ -134,4 +134,34 @@ internal class RecurringStore(
             count
         }
     }
+
+    suspend fun exportAll(): List<ExpenseSchedule> = mutex.withLock {
+        schedules.first()
+    }
+
+    suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock {
+        data.edit { prefs ->
+            prefs.clear()
+            for (plan in next) {
+                val json = with(plan.expense) {
+                    JSONObject().put("name", name).put("amount", amount).put("day", day)
+                        .put("category", categoryId).put("payment", payment.name)
+                        .put("month", plan.month.toString())
+                }
+                prefs[stringPreferencesKey(plan.id)] = json.toString()
+            }
+        }
+    }
+
+    suspend fun pauseScheduling() = mutex.withLock {
+        scheduler.cancel()
+    }
+
+    suspend fun resumeScheduling(now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
+        if (schedules.first().isNotEmpty()) {
+            scheduler.reschedule(now)
+        } else {
+            scheduler.cancel()
+        }
+    }
 }

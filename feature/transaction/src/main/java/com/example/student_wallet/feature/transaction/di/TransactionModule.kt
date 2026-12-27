@@ -1,7 +1,9 @@
 package com.example.student_wallet.feature.transaction.di
 
+import com.example.student_wallet.core.domain.backup.RecurringBackupPort
 import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
 import com.example.student_wallet.feature.transaction.TransactionViewModel
+import com.example.student_wallet.feature.transaction.recurring.RecurringBackupAdapter
 import com.example.student_wallet.feature.transaction.recurring.RecurringCommitmentAdapter
 import com.example.student_wallet.feature.transaction.recurring.RecurringStore
 import com.example.student_wallet.feature.transaction.recurring.RecurringViewModel
@@ -22,6 +24,7 @@ val transactionModule = module {
     }
     single { RecurringStore(androidContext().expenseSchedules, get(), get(), WorkExpenseScheduler(androidContext())) }
     single<RecurringCommitmentObserver> { RecurringCommitmentAdapter(get<RecurringStore>()) }
+    single<RecurringBackupPort> { RecurringBackupAdapter(get<RecurringStore>()) }
     viewModel { RecurringViewModel(get<RecurringStore>()) }
     viewModel {
         ImportViewModel(

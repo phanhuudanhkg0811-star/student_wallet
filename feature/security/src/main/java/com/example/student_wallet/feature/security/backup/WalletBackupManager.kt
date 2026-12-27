@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteStatement
 import com.example.student_wallet.core.data.local.AppDatabase
+import com.example.student_wallet.core.domain.backup.RecurringBackupPort
+import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.security.widget.WalletWidgetUpdater
@@ -69,6 +71,7 @@ internal class AndroidWalletBackupManager(
     private val walletCrypto: WalletCrypto = WalletCrypto(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val restoreOperations: WalletRestoreOperations = DirectWalletRestoreOperations,
+    private val recurringBackupPort: RecurringBackupPort = RecurringBackupPort.NoOp,
 ) : WalletBackupCoordinator {
 
     @Volatile
@@ -297,6 +300,26 @@ internal class AndroidWalletBackupManager(
             settingsRepository.setCurrency(session.extracted.settings.currency)
             settingsRepository.setDynamicColor(session.extracted.settings.dynamicColor)
             settingsRepository.setLanguage(session.extracted.settings.language)
+            val recurringJson = session.extracted.recurringSchedulesJson
+            if (recurringJson != null) {
+                val decoded = RecurringScheduleBackupCodec.decode(recurringJson).getOrThrow()
+                val expenseCategoryIds = withContext(ioDispatcher) {
+                    appDatabase.openHelper.readableDatabase
+                        .query("SELECT id FROM categories WHERE type = 'EXPENSE'")
+                        .use { cursor ->
+                            buildSet {
+                                while (cursor.moveToNext()) add(cursor.getLong(0))
+                            }
+                        }
+                }
+                val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decoded, expenseCategoryIds)
+                runCatching { recurringBackupPort.pauseWorker() }
+                try {
+                    recurringBackupPort.replaceFromSnapshot(plan.validSchedules)
+                } finally {
+                    runCatching { recurringBackupPort.resumeWorker() }
+                }
+            }
             appDatabase.invalidationTracker.refreshAsync()
             WalletWidgetUpdater.refreshAll(context)
             recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
@@ -511,6 +534,12 @@ internal class AndroidWalletBackupManager(
                 val snapshotDbFile = File(tempDir, DATABASE_NAME)
                 copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
 
+                val recurringSchedules = recurringBackupPort.exportSnapshot()
+                val recurringJson = if (recurringSchedules.isNotEmpty()) {
+                    RecurringScheduleBackupCodec.encode(recurringSchedules)
+                } else {
+                    null
+                }
                 val tempZipFile = File(tempDir, "payload.zip")
                 FileOutputStream(tempZipFile).buffered().use { zipOut ->
                     WalletBackupArchive.packToStream(
@@ -522,6 +551,7 @@ internal class AndroidWalletBackupManager(
                         settings = settings,
                         receiptEntries = receiptEntries,
                         output = zipOut,
+                        recurringSchedulesJson = recurringJson,
                     )
                 }
 
