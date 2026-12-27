@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,7 +56,7 @@ class AskGeminiTest {
             repeat(2_000) {
                 scope.advanceUntilIdle()
                 if (!state.isThinking) return
-                withContext(Dispatchers.Default) { Thread.sleep(1) }
+                withContext(Dispatchers.Default) { yield() }
             }
             error("Still thinking")
         }
@@ -243,7 +244,7 @@ class AskGeminiTest {
         val world = CloudWorld(now = now, categoryNames = names, rows = listOf(row(1, 0, 35_000, "Phở", now - hour), row(2, 0, 90_000, "x", now - hour).copy(categoryId = 8, categoryName = "Nợ anh Tuấn")))
         val vm = world.viewModel()
         backgroundScope.launch { vm.uiState.collect {} }
-        suspend fun wait() { repeat(2_000) { advanceUntilIdle(); if (!vm.uiState.value.isThinking) return; withContext(Dispatchers.Default) { Thread.sleep(1) } } }
+        suspend fun wait() { repeat(2_000) { advanceUntilIdle(); if (!vm.uiState.value.isThinking) return; withContext(Dispatchers.Default) { yield() } } }
         advanceUntilIdle()
         vm.onIntent(AssistantUiIntent.SetConsent(true)); vm.onIntent(AssistantUiIntent.ConsentAnswered(true)); wait()
         vm.onIntent(AssistantUiIntent.SendMessage("tổng kết ví nay")); wait()

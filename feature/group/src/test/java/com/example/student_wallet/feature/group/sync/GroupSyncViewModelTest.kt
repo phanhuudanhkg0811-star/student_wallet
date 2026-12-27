@@ -7,6 +7,7 @@ import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.LinkedNotificationInbox
 import com.example.student_wallet.core.account.LinkedNotificationItem
 import com.example.student_wallet.core.domain.model.UserSettings
+import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -450,6 +451,80 @@ class GroupSyncViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.notifications.isEmpty())
         assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun outboxState_queuesOnIoFailure_transitionsTerminal_andSupportsRetryAndDismiss() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_vm_test").toFile()
+        try {
+            val outboxStore = LinkedOutboxStore(
+                outboxFile = tempDir.resolve("outbox.json"),
+                proofCacheDir = tempDir.resolve("proofs"),
+                ioDispatcher = testDispatcher,
+            )
+            var scheduledCount = 0
+            val vm = GroupSyncViewModel(
+                gateway = gateway,
+                outboxStore = outboxStore,
+                scheduleOutboxDrain = { scheduledCount++ },
+            )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                vm.uiState.collect {}
+            }
+            gateway.signIn()
+            advanceUntilIdle()
+
+            // Seed a queued entry and a terminal entry owned by current user.
+            outboxStore.update {
+                listOf(
+                    OutboxEntry(
+                        mutationId = "m-queued",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 10L,
+                        kind = OutboxMutationKind.ADD_EXPENSE,
+                        payloadJson = "{}",
+                        status = OutboxStatus.QUEUED,
+                        attemptCount = 1,
+                        nextAttemptAtMillis = 0L,
+                        createdAtMillis = 1L,
+                        lastError = null,
+                    ),
+                    OutboxEntry(
+                        mutationId = "m-term",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 10L,
+                        kind = OutboxMutationKind.ADD_EXPENSE,
+                        payloadJson = "{}",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        attemptCount = 3,
+                        nextAttemptAtMillis = 0L,
+                        createdAtMillis = 2L,
+                        lastError = "Conflict 409",
+                    ),
+                )
+            }
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.pendingOutboxCount)
+            assertEquals(1, vm.uiState.value.terminalOutboxErrors.size)
+            assertEquals("m-term", vm.uiState.value.terminalOutboxErrors.single().mutationId)
+
+            // Retry moves terminal entry back to QUEUED and schedules drain.
+            val beforeSchedule = scheduledCount
+            vm.retryOutboxEntry("m-term")
+            advanceUntilIdle()
+            assertEquals(2, vm.uiState.value.pendingOutboxCount)
+            assertTrue(vm.uiState.value.terminalOutboxErrors.isEmpty())
+            assertTrue(scheduledCount > beforeSchedule)
+
+            // Dismiss removes the entry completely.
+            vm.dismissOutboxEntry("m-queued")
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.pendingOutboxCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(

@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -70,7 +71,7 @@ class CloudFlowTest {
             repeat(2_000) {
                 scope.advanceUntilIdle()
                 if (!state.isThinking) return
-                withContext(Dispatchers.Default) { Thread.sleep(1) }
+                withContext(Dispatchers.Default) { yield() }
             }
             error("Still thinking about: ${state.messages.last { it.role == ChatRole.USER }.text}")
         }
