@@ -40,32 +40,33 @@ internal class RecurringStore(
     // One instance shared by the screen and WorkManager. Removal waits for an in-flight posting.
     private val mutex = Mutex()
     override val schedules: Flow<List<ExpenseSchedule>> = data.data
-        .map { preferences ->
-            preferences.asMap().mapNotNull { (key, value) ->
-                val raw = value as? String ?: return@mapNotNull null
-                runCatching {
-                    val json = JSONObject(raw)
-                    val pending = if (json.has("pending") && !json.isNull("pending")) {
-                        json.optLong("pending").takeIf { it > 0L }
-                    } else {
-                        null
-                    }
-                    ExpenseSchedule(
-                        key.name,
-                        MonthlyExpense(
-                            json.getString("name"),
-                            json.getLong("amount"),
-                            json.getInt("day"),
-                            json.getLong("category"),
-                            PaymentMethod.valueOf(json.getString("payment")),
-                        ),
-                        YearMonth.parse(json.getString("month")),
-                        pending,
-                    )
-                }.getOrNull()
-            }.sortedBy { it.date }
-        }
+        .map { it.toSchedules() }
         .catch { emit(emptyList()) }
+
+    private fun Preferences.toSchedules(): List<ExpenseSchedule> =
+        asMap().mapNotNull { (key, value) ->
+            val raw = value as? String ?: return@mapNotNull null
+            runCatching {
+                val json = JSONObject(raw)
+                val pending = if (json.has("pending") && !json.isNull("pending")) {
+                    json.optLong("pending").takeIf { it > 0L }
+                } else {
+                    null
+                }
+                ExpenseSchedule(
+                    key.name,
+                    MonthlyExpense(
+                        json.getString("name"),
+                        json.getLong("amount"),
+                        json.getInt("day"),
+                        json.getLong("category"),
+                        PaymentMethod.valueOf(json.getString("payment")),
+                    ),
+                    YearMonth.parse(json.getString("month")),
+                    pending,
+                )
+            }.getOrNull()
+        }.sortedBy { it.date }
 
     private suspend fun save(plan: ExpenseSchedule) {
         val json = with(plan.expense) {
@@ -139,7 +140,49 @@ internal class RecurringStore(
         schedules.first()
     }
 
-    suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock {
+    suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock { replaceAllLocked(next) }
+
+    suspend fun pauseScheduling() = mutex.withLock { pauseSchedulingLocked() }
+
+    suspend fun resumeScheduling(now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
+        resumeSchedulingLocked(now)
+    }
+
+    /**
+     * Runs [block] under the store's only lock. The lock is not reentrant: inside [block] use only
+     * the `*Locked` operations below, never the public ones that lock again.
+     */
+    suspend fun <T> locked(block: suspend () -> T): T = mutex.withLock { block() }
+
+    suspend fun pauseSchedulingLocked() = scheduler.cancel()
+
+    /** Re-reads the real store (a read error throws instead of looking empty) and matches the worker to it. */
+    suspend fun resumeSchedulingLocked(now: ZonedDateTime = ZonedDateTime.now()) {
+        if (data.data.first().toSchedules().isNotEmpty()) {
+            scheduler.reschedule(now)
+        } else {
+            scheduler.cancel()
+        }
+    }
+
+    /** Strict read of every raw string entry (schedule key -> stored JSON, journal included). */
+    suspend fun readRawLocked(): Map<String, String> = buildMap {
+        for ((key, value) in data.data.first().asMap()) {
+            val raw = value as? String
+                ?: throw IllegalStateException("Non-string recurring entry for key ${key.name}")
+            put(key.name, raw)
+        }
+    }
+
+    /** Replaces the whole raw store in a single DataStore edit. */
+    suspend fun writeRawLocked(entries: Map<String, String>) {
+        data.edit { prefs ->
+            prefs.clear()
+            for ((key, value) in entries) prefs[stringPreferencesKey(key)] = value
+        }
+    }
+
+    suspend fun replaceAllLocked(next: List<ExpenseSchedule>) {
         data.edit { prefs ->
             prefs.clear()
             for (plan in next) {
@@ -150,18 +193,6 @@ internal class RecurringStore(
                 }
                 prefs[stringPreferencesKey(plan.id)] = json.toString()
             }
-        }
-    }
-
-    suspend fun pauseScheduling() = mutex.withLock {
-        scheduler.cancel()
-    }
-
-    suspend fun resumeScheduling(now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
-        if (schedules.first().isNotEmpty()) {
-            scheduler.reschedule(now)
-        } else {
-            scheduler.cancel()
         }
     }
 }

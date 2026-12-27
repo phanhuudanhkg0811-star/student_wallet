@@ -5,6 +5,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
+import com.example.student_wallet.core.domain.backup.RecurringBackupPort
+import com.example.student_wallet.core.domain.backup.RecurringRestoreSession
+import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
+import com.example.student_wallet.core.domain.backup.RecurringScheduleSnapshot
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
@@ -16,6 +20,8 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.time.YearMonth
+import java.util.Properties
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -350,6 +356,243 @@ class WalletBackupManagerTest {
         assertTrue(restoredSettings.dynamicColor)
     }
 
+    @Test
+    fun scheduleRestorePausesBeforeSwapAndRollbackReturnsPreviousSchedules() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("backup-rent", categoryId)))
+        val backup = createEmptyBackup(manager(port = port, events = events))
+        port.live = listOf(schedule("live-rent", categoryId, "Live rent"))
+        port.failAfterReplace = true
+        val failing = manager(port = port, events = events)
+        failing.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        events.clear()
+
+        val error = runCatching { failing.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertTrue(events.toString(), events.indexOf("pause") in 0 until events.indexOf("SNAPSHOT"))
+        assertTrue(events.toString(), events.indexOf("SNAPSHOT") < events.indexOf("APPLY_DATABASE_AND_RECEIPTS"))
+        assertTrue(events.toString(), events.indexOf("APPLY_DATABASE_AND_RECEIPTS") < events.indexOf("APPLY_SCHEDULES"))
+        assertTrue(events.toString(), events.indexOf("ROLLBACK_SCHEDULES") > events.indexOf("APPLY_SCHEDULES"))
+        assertTrue(events.toString(), events.lastIndexOf("resume") > events.indexOf("ROLLBACK_SCHEDULES"))
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertFalse(failing.hasPendingRecovery())
+    }
+
+    @Test
+    fun scheduleRollbackFailureRetainsPendingAndRetryFromNewManagerRestoresOldSchedules() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("backup-rent", categoryId)))
+        val backup = createEmptyBackup(manager(port = port, events = events))
+        addCurrentTransaction()
+        port.live = listOf(schedule("live-rent", categoryId, "Live rent"))
+        port.failAfterReplace = true
+        val failing = manager(
+            failAt = setOf(WalletRestoreStep.ROLLBACK_SCHEDULES),
+            port = port,
+            events = events,
+        )
+        failing.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        events.clear()
+
+        val error = runCatching { failing.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (error as WalletBackupException).reason)
+        assertTrue(failing.hasPendingRecovery())
+        assertEquals(listOf("backup-rent"), port.live.map { it.id })
+        assertFalse("Worker must remain paused while recovery is pending: $events", "resume" in events)
+
+        port.failAfterReplace = false
+        events.clear()
+        val restarted = manager(port = port, events = events)
+        restarted.retryPendingRecovery()
+
+        assertFalse(restarted.hasPendingRecovery())
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertEquals(1, repository.observeTransactions().first().size)
+        assertTrue(events.toString(), events.indexOf("pause") in 0 until events.indexOf("ROLLBACK_DATABASE"))
+        assertTrue(events.toString(), events.lastIndexOf("resume") > events.indexOf("ROLLBACK_SCHEDULES"))
+    }
+
+    @Test
+    fun pauseFailureAbortsRestoreWithoutTouchingDatabase() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("backup-rent", categoryId)))
+        val backup = createEmptyBackup(manager(port = port, events = events))
+        addCurrentTransaction()
+        port.live = listOf(schedule("live-rent", categoryId, "Live rent"))
+        port.failPause = true
+
+        val failing = manager(port = port, events = events)
+        failing.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val error = runCatching { failing.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.IO_FAILURE, (error as WalletBackupException).reason)
+        assertEquals(1, repository.observeTransactions().first().size)
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertFalse(failing.hasPendingRecovery())
+    }
+
+    @Test
+    fun missingRecurringEntryRetainsSchedulesAndCoordinatesWorker() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val backup = createArchiveBackup(recurringSchedulesJson = null)
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("live-rent", categoryId, "Live rent")))
+        val backupManager = manager(port = port, events = events)
+        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        events.clear()
+
+        backupManager.confirmStagedRestore()
+
+        assertFalse(backupManager.hasPendingRecovery())
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertFalse("replace" in events)
+        assertTrue(events.toString(), events.indexOf("pause") in 0 until events.indexOf("APPLY_DATABASE_AND_RECEIPTS"))
+        assertTrue(events.toString(), "resume" in events)
+    }
+
+    @Test
+    fun invalidRecurringEntryAbortsBeforeDestructiveWrites() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        addCurrentTransaction()
+        val backup = createArchiveBackup(recurringSchedulesJson = "{not-valid-json")
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("live-rent", categoryId, "Live rent")))
+        val backupManager = manager(port = port, events = events)
+        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        events.clear()
+
+        val error = runCatching { backupManager.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.IO_FAILURE, (error as WalletBackupException).reason)
+        assertEquals(1, repository.observeTransactions().first().size)
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertTrue("No lock/swap steps should run on invalid JSON: $events", events.isEmpty())
+        assertFalse(backupManager.hasPendingRecovery())
+    }
+
+    @Test
+    fun invalidCategoryReconcilesSchedulesAndSkipsOrphans() = runBlocking {
+        openDatabase()
+        val expenseCategoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(
+            listOf(
+                schedule("valid-rent", expenseCategoryId),
+                schedule("orphan-rent", 999_999L, "Orphan"),
+            ),
+        )
+        val backup = createArchiveBackup(recurringSchedulesJson = encoded)
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, emptyList())
+        val backupManager = manager(port = port, events = events)
+        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        backupManager.confirmStagedRestore()
+
+        assertFalse(backupManager.hasPendingRecovery())
+        assertEquals(listOf("valid-rent"), port.live.map { it.id })
+    }
+
+    @Test
+    fun resumeFailureRetainsPendingRecoveryAndRetryCompletes() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("backup-rent", categoryId)))
+        val backup = createEmptyBackup(manager(port = port, events = events))
+        addCurrentTransaction()
+        port.live = listOf(schedule("live-rent", categoryId, "Live rent"))
+        port.failResume = true
+
+        val failing = manager(port = port, events = events)
+        failing.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val error = runCatching { failing.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (error as WalletBackupException).reason)
+        assertTrue(failing.hasPendingRecovery())
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+        assertEquals(1, repository.observeTransactions().first().size)
+
+        port.failResume = false
+        manager(port = port, events = events).retryPendingRecovery()
+        assertFalse(manager(port = port, events = events).hasPendingRecovery())
+        assertEquals(listOf("live-rent"), port.live.map { it.id })
+    }
+
+    @Test
+    fun legacySnapshotUsesOriginalBehaviorAndV2MissingRecurringFileIsRejected() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        addCurrentTransaction()
+        val pendingDir = File(context.filesDir, "$RECOVERY_DIR/pending").apply { mkdirs() }
+        val db = requireNotNull(database).openHelper.writableDatabase
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        context.getDatabasePath(DATABASE_NAME).copyTo(File(pendingDir, WalletRecoveryCopy.DATABASE_SNAPSHOT), overwrite = true)
+        File(pendingDir, WalletRecoveryCopy.RECEIPTS_SNAPSHOT).mkdirs()
+        File(pendingDir, WalletRecoveryCopy.SETTINGS_SNAPSHOT).outputStream().use { out ->
+            Properties().apply {
+                setProperty("themeMode", ThemeMode.SYSTEM.name)
+                setProperty("currency", CurrencyOption.VND.name)
+                setProperty("dynamicColor", "false")
+                setProperty("language", "SYSTEM")
+            }.store(out, null)
+        }
+        File(pendingDir, WalletRecoveryCopy.OUTCOME_MARKER).writeText(WalletRecoveryOutcome.PENDING.name)
+        File(pendingDir, WalletRecoveryCopy.SNAPSHOT_COMPLETE_MARKER).writeText("complete")
+
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("keep-me", categoryId)))
+        manager(port = port, events = events).retryPendingRecovery()
+        assertFalse(events.contains("restoreLocalState"))
+        assertEquals(listOf("keep-me"), port.live.map { it.id })
+        assertFalse(pendingDir.exists())
+
+        // If snapshot_v2.complete is present without recurring_state.json, it must NOT be treated as legacy.
+        pendingDir.mkdirs()
+        context.getDatabasePath(DATABASE_NAME).copyTo(File(pendingDir, WalletRecoveryCopy.DATABASE_SNAPSHOT), overwrite = true)
+        File(pendingDir, WalletRecoveryCopy.RECEIPTS_SNAPSHOT).mkdirs()
+        File(pendingDir, WalletRecoveryCopy.SETTINGS_SNAPSHOT).writeText("themeMode=SYSTEM\ncurrency=VND\ndynamicColor=false\nlanguage=SYSTEM\n")
+        File(pendingDir, WalletRecoveryCopy.OUTCOME_MARKER).writeText(WalletRecoveryOutcome.PENDING.name)
+        File(pendingDir, WalletRecoveryCopy.SNAPSHOT_COMPLETE_MARKER).writeText("complete")
+        File(pendingDir, WalletRecoveryCopy.SNAPSHOT_V2_COMPLETE_MARKER).writeText("complete")
+        val error = runCatching { manager(port = port, events = events).retryPendingRecovery() }.exceptionOrNull()
+        assertTrue(error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (error as WalletBackupException).reason)
+        assertTrue(pendingDir.exists())
+    }
+
+    @Test
+    fun cleanupOnlyRetryDoesNotTouchSchedulesOrWorker() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(events, listOf(schedule("backup-rent", categoryId)))
+        val backup = createEmptyBackup(manager(port = port, events = events))
+        port.live = listOf(schedule("live-rent", categoryId))
+        val failingCleanup = manager(failAt = setOf(WalletRestoreStep.CLEANUP), port = port, events = events)
+        failingCleanup.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        failingCleanup.confirmStagedRestore()
+        assertTrue(failingCleanup.hasPendingRecovery())
+
+        events.clear()
+        manager(port = port, events = events).retryPendingRecovery()
+        assertFalse(manager(port = port, events = events).hasPendingRecovery())
+        assertEquals(listOf("CLEANUP"), events)
+        assertEquals(listOf("backup-rent"), port.live.map { it.id })
+    }
     private fun openDatabase() {
         context.deleteDatabase(DATABASE_NAME)
         database = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
@@ -377,18 +620,41 @@ class WalletBackupManagerTest {
     private suspend fun createEmptyBackup(manager: AndroidWalletBackupManager): File =
         manager.createBackupCacheFile(PASSPHRASE, "recovery-test")
 
+    private suspend fun createArchiveBackup(recurringSchedulesJson: String?): File {
+        val db = requireNotNull(database).openHelper.writableDatabase
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        val dbBytes = context.getDatabasePath(DATABASE_NAME).readBytes()
+        val zipBytes = WalletBackupArchive.packToZipBytes(
+            dbBytes = dbBytes,
+            dbVersion = db.version,
+            createdAtEpochMillis = 1_700_000_000_000L,
+            transactionCount = 0,
+            categoryCount = repository.observeCategories().first().size,
+            settings = settings.observeSettings().first(),
+            receiptEntries = emptyList(),
+            recurringSchedulesJson = recurringSchedulesJson,
+        )
+        val encrypted = WalletCrypto().encrypt(zipBytes, PASSPHRASE)
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        return File(exportDir, "archive-${System.nanoTime()}.wallet").apply { writeBytes(encrypted) }
+    }
+
     private fun manager(
         failAt: Set<WalletRestoreStep> = emptySet(),
         walletCrypto: WalletCrypto = WalletCrypto(),
         maxWalletFileBytes: Long = WalletCrypto.MAX_WALLET_FILE_BYTES,
+        port: RecurringBackupPort = RecurringBackupPort.NoOp,
+        events: MutableList<String>? = null,
     ) = AndroidWalletBackupManager(
         context = context,
         appDatabase = requireNotNull(database),
         settingsRepository = settings,
         walletCrypto = walletCrypto,
         maxWalletFileBytes = maxWalletFileBytes,
+        recurringBackupPort = port,
         restoreOperations = object : WalletRestoreOperations {
             override suspend fun run(step: WalletRestoreStep, operation: suspend () -> Unit) {
+                events?.add(step.name)
                 if (step == WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS && step in failAt) {
                     operation()
                     throw IOException("Injected failure after staged data was applied")
@@ -399,6 +665,75 @@ class WalletBackupManagerTest {
         },
     )
 
+    private fun schedule(id: String, categoryId: Long, name: String = "Rent") = RecurringScheduleSnapshot(
+        id = id,
+        name = name,
+        amount = 1_000_000,
+        dayOfMonth = 5,
+        categoryId = categoryId,
+        paymentMethod = PaymentMethod.CASH,
+        nextDueMonth = YearMonth.of(2030, 1),
+    )
+
+    private class RecordingRecurringPort(
+        val events: MutableList<String>,
+        var live: List<RecurringScheduleSnapshot>,
+    ) : RecurringBackupPort {
+        var failAfterReplace = false
+        var failPause = false
+        var failResume = false
+
+        private val session = object : RecurringRestoreSession {
+            override suspend fun captureLocalState(): String {
+                events += "captureLocalState"
+                return """{"ids":${live.joinToString(",", "[", "]") { "\"${it.id}:${it.categoryId}:${it.name}\"" }}}"""
+            }
+
+            override suspend fun restoreLocalState(state: String) {
+                events += "restoreLocalState"
+                val inner = state.substringAfter("[").substringBefore("]")
+                live = if (inner.isBlank()) {
+                    emptyList()
+                } else {
+                    inner.split(",").map { token ->
+                        val parts = token.trim('"').split(":")
+                        RecurringScheduleSnapshot(
+                            id = parts[0],
+                            name = parts[2],
+                            amount = 1_000_000,
+                            dayOfMonth = 5,
+                            categoryId = parts[1].toLong(),
+                            paymentMethod = PaymentMethod.CASH,
+                            nextDueMonth = YearMonth.of(2030, 1),
+                        )
+                    }
+                }
+            }
+
+            override suspend fun pauseWorker() {
+                events += "pause"
+                if (failPause) throw IOException("Injected pause failure")
+            }
+
+            override suspend fun replaceFromSnapshot(schedules: List<RecurringScheduleSnapshot>) {
+                events += "replace"
+                live = schedules
+                if (failAfterReplace) throw IOException("Injected failure after schedule replacement")
+            }
+
+            override suspend fun resumeWorker() {
+                events += "resume"
+                if (failResume) throw IOException("Injected resume failure")
+            }
+        }
+
+        override suspend fun exportSnapshot() = live
+        override suspend fun <T> withRestoreLock(block: suspend (RecurringRestoreSession) -> T): T = block(session)
+        override suspend fun pauseWorker() = session.pauseWorker()
+        override suspend fun replaceFromSnapshot(schedules: List<RecurringScheduleSnapshot>) =
+            session.replaceFromSnapshot(schedules)
+        override suspend fun resumeWorker() = session.resumeWorker()
+    }
     private class FakeSettingsRepository : SettingsRepository {
         private val settings = MutableStateFlow(UserSettings())
         override fun observeSettings() = settings

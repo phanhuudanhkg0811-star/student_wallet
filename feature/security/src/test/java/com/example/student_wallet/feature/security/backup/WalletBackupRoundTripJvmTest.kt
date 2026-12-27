@@ -285,6 +285,26 @@ class WalletBackupRoundTripJvmTest {
         }
     }
 
+    @Test
+    fun `recurring schedule entry round-trips verbatim and a legacy archive without one unpacks as null`() {
+        val schedulesJson = """{"schemaVersion":1,"schedules":[{"id":"rent","name":"Rent","amount":2500000,"dayOfMonth":5,"categoryId":1,"paymentMethod":"CASH","nextDueMonth":"2030-01"}]}"""
+        fun unpack(json: String?): ExtractedBackupPayload {
+            val zipBytes = WalletBackupArchive.packToZipBytes(
+                dbBytes = buildPopulatedSqlitePayload(),
+                dbVersion = DB_VERSION,
+                createdAtEpochMillis = CREATED_AT,
+                transactionCount = TX_COUNT,
+                categoryCount = CAT_COUNT,
+                settings = populatedSettings(),
+                receiptEntries = emptyList(),
+                recurringSchedulesJson = json,
+            )
+            return WalletBackupArchive.unpackFromStream(zipBytes.inputStream(), tempFolder.newFolder())
+        }
+
+        assertEquals(schedulesJson, unpack(schedulesJson).recurringSchedulesJson)
+        assertEquals(null, unpack(null).recurringSchedulesJson)
+    }
     private fun buildPopulatedSqlitePayload(): ByteArray {
         val header = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII)
         val body = ByteArray(128 * 1024) { idx -> ((idx * 31 + 17) and 0xFF).toByte() }
