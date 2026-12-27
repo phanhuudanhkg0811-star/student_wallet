@@ -470,4 +470,9 @@
     <string name="group_sync_outbox_queued">当前离线 — 已加入队列，联网后将自动同步。</string>
     <string name="group_sync_outbox_retry">重试</string>
     <string name="group_sync_outbox_dismiss">忽略</string>
+    <string name="group_sync_inbox_title">群组通知</string>
+    <string name="group_sync_inbox_open_cd">打开通知</string>
+    <string name="group_sync_inbox_mark_all_read">全部标记为已读</string>
+    <string name="group_sync_inbox_empty_title">暂无通知</string>
+    <string name="group_sync_inbox_empty_body">付款提醒和回执确认请求将显示在此处。</string>
 </resources>

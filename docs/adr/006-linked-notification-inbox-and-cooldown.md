@@ -1,6 +1,6 @@
 # ADR-006: Linked Notification Inbox & Reminder Cooldown
 
-- **Status**: Proposed (Server API implemented; Android UI rollout pending review)
+- **Status**: Implemented (server inbox + 90-day pruning + Android `LinkedNotificationInboxSheet` across 10 locales in Plan `071`)
 - **Date**: 2026-12-26
 - **Related**: `server/src/db.ts`, `server/src/routes/authRoutes.ts`, Plan `032` (`remindLimiter`), Plan `046`
 

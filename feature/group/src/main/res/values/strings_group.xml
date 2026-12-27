@@ -488,4 +488,9 @@
     <string name="group_sync_outbox_queued">Mất mạng — đã lưu hàng đợi và sẽ tự đồng bộ khi có Internet.</string>
     <string name="group_sync_outbox_retry">Thử lại</string>
     <string name="group_sync_outbox_dismiss">Bỏ qua</string>
+    <string name="group_sync_inbox_title">Thông báo nhóm</string>
+    <string name="group_sync_inbox_open_cd">Mở thông báo</string>
+    <string name="group_sync_inbox_mark_all_read">Đánh dấu đã đọc tất cả</string>
+    <string name="group_sync_inbox_empty_title">Chưa có thông báo nào</string>
+    <string name="group_sync_inbox_empty_body">Nhắc thanh toán và yêu cầu xác nhận biên lai sẽ hiển thị tại đây.</string>
 </resources>

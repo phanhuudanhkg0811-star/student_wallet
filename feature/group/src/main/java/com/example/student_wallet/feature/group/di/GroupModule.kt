@@ -36,6 +36,7 @@ val groupModule = module {
             outboxStore = get(),
             scheduleOutboxDrain = { LinkedOutboxDrainWorker.enqueue(appContext) },
             cancelOutboxDrain = { LinkedOutboxDrainWorker.cancel(appContext) },
+            authApi = get(),
         )
     }
 }

@@ -4,6 +4,8 @@ import com.example.student_wallet.core.account.AccountPushEvent
 import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
+import com.example.student_wallet.core.account.LinkedNotificationInbox
+import com.example.student_wallet.core.account.LinkedNotificationItem
 import com.example.student_wallet.core.domain.model.UserSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -397,6 +399,59 @@ class GroupSyncViewModelTest {
         assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
     }
 
+    @Test
+    fun notificationInbox_refreshOpenMarkAllAndSignOut_behaveCorrectly() = runTest {
+        collectUiState()
+        val n1 = LinkedNotificationItem(
+            id = 101L,
+            groupId = 42L,
+            eventType = "REMINDER",
+            title = "Pay up",
+            body = "50k VND",
+            deliveryStatus = "DELIVERED",
+            createdAt = 1000L,
+            readAt = null,
+        )
+        val n2 = LinkedNotificationItem(
+            id = 102L,
+            groupId = null,
+            eventType = "SYSTEM",
+            title = "Welcome",
+            body = "Hi",
+            deliveryStatus = "DELIVERED",
+            createdAt = 2000L,
+            readAt = null,
+        )
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(notifications = listOf(n1, n2), unreadCount = 2) }
+        gateway.markNotificationsReadHandler = { ids -> if (ids == null) 0 else 1 }
+        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+
+        gateway.signIn()
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.notifications.size)
+        assertEquals(2, viewModel.uiState.value.unreadNotificationCount)
+
+        // Opening unread notification marks it read and deep-links into its group.
+        viewModel.openNotification(n1)
+        advanceUntilIdle()
+        assertEquals(42L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals(listOf(101L), gateway.lastMarkedNotificationIds)
+        assertNotNull(viewModel.uiState.value.notifications.first { it.id == 101L }.readAt)
+
+        // Mark all read clears remaining unread count.
+        viewModel.markAllNotificationsRead()
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertNull(gateway.lastMarkedNotificationIds)
+
+        // Sign out wipes inbox state.
+        gateway.signOut()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+    }
+
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
         id = id,
         name = "Nhóm $id",
@@ -453,6 +508,9 @@ class GroupSyncViewModelTest {
         var confirmSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var rejectSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var offlineConfirmHandler: suspend (Long) -> OfflineConfirmSettlementResponse = { error("Unused") }
+        var getNotificationsHandler: suspend () -> LinkedNotificationInbox = { LinkedNotificationInbox() }
+        var markNotificationsReadHandler: suspend (List<Long>?) -> Int = { 0 }
+        var lastMarkedNotificationIds: List<Long>? = emptyList()
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
@@ -609,5 +667,20 @@ class GroupSyncViewModelTest {
             currency: String,
             note: String,
         ): EmailNoticeResult = error("Unused")
+
+        override suspend fun getNotifications(
+            serverUrl: String,
+            token: String,
+            limit: Int,
+        ): LinkedNotificationInbox = getNotificationsHandler()
+
+        override suspend fun markNotificationsRead(
+            serverUrl: String,
+            token: String,
+            notificationIds: List<Long>?,
+        ): Int {
+            lastMarkedNotificationIds = notificationIds
+            return markNotificationsReadHandler(notificationIds)
+        }
     }
 }

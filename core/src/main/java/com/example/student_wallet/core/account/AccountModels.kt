@@ -80,6 +80,24 @@ data class AccountTestPushResult(
     val deliveredLiveStreams: Int = 0,
 )
 
+data class LinkedNotificationItem(
+    val id: Long,
+    val groupId: Long?,
+    val eventType: String,
+    val title: String,
+    val body: String,
+    val deliveryStatus: String,
+    val createdAt: Long,
+    val readAt: Long?,
+) {
+    val isUnread: Boolean get() = readAt == null
+}
+
+data class LinkedNotificationInbox(
+    val notifications: List<LinkedNotificationItem> = emptyList(),
+    val unreadCount: Int = 0,
+)
+
 /**
  * In-process event bus triggered by FCM Remote Push so open linked group screens auto-refresh immediately.
  */

@@ -30,7 +30,10 @@ import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -119,6 +122,7 @@ internal fun LinkedGroupWorkspace(
     var showInviteQr by remember { mutableStateOf(false) }
     var showAddGuestDialog by remember { mutableStateOf(false) }
     var showAddExpenseSheet by remember { mutableStateOf(false) }
+    var showNotificationInbox by remember { mutableStateOf(false) }
     var activePayTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
     var activeOfflineSettleTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
 
@@ -242,6 +246,11 @@ internal fun LinkedGroupWorkspace(
                     groups = uiState.groups,
                     currency = uiState.currency,
                     isLoading = uiState.isLoading,
+                    unreadNotificationCount = uiState.unreadNotificationCount,
+                    onOpenNotifications = {
+                        showNotificationInbox = true
+                        viewModel.refreshNotifications()
+                    },
                     onRefresh = viewModel::refreshGroups,
                     onOpenAccountSettings = onOpenAccountSettings,
                     onCreateGroup = { showCreateDialog = true },
@@ -376,6 +385,16 @@ internal fun LinkedGroupWorkspace(
                 onDismiss = { viewModel.dismissProof() },
             )
         }
+
+        if (showNotificationInbox) {
+            LinkedNotificationInboxSheet(
+                notifications = uiState.notifications,
+                unreadCount = uiState.unreadNotificationCount,
+                onDismiss = { showNotificationInbox = false },
+                onMarkAllRead = viewModel::markAllNotificationsRead,
+                onClickItem = viewModel::openNotification,
+            )
+        }
     }
 }
 
@@ -488,6 +507,8 @@ private fun LinkedGroupsHubContent(
     groups: List<LinkedGroupSummary>,
     currency: CurrencyOption,
     isLoading: Boolean,
+    unreadNotificationCount: Int,
+    onOpenNotifications: () -> Unit,
     onRefresh: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onCreateGroup: () -> Unit,
@@ -535,6 +556,26 @@ private fun LinkedGroupsHubContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                IconButton(
+                    onClick = onOpenNotifications,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadNotificationCount > 0) {
+                                Badge {
+                                    Text(if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString())
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Notifications,
+                            contentDescription = stringResource(R.string.group_sync_inbox_open_cd),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
                 Button(
                     onClick = onCreateGroup,
                     shape = RoundedCornerShape(24.dp),

@@ -470,4 +470,9 @@
     <string name="group_sync_outbox_queued">オフラインのため待機列に保存しました。接続後に自動同期します。</string>
     <string name="group_sync_outbox_retry">再試行</string>
     <string name="group_sync_outbox_dismiss">破棄</string>
+    <string name="group_sync_inbox_title">グループ通知</string>
+    <string name="group_sync_inbox_open_cd">通知を開く</string>
+    <string name="group_sync_inbox_mark_all_read">すべて既読にする</string>
+    <string name="group_sync_inbox_empty_title">通知はまだありません</string>
+    <string name="group_sync_inbox_empty_body">支払いリマインダーや領収確認リクエストがここに表示されます。</string>
 </resources>
