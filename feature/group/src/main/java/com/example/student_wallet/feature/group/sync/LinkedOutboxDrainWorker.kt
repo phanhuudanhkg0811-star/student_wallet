@@ -76,13 +76,20 @@ internal suspend fun drainOutbox(
                 anyAcked = true
             }
 
-            outboxStore.update {
-                LinkedMutationQueueReducer.applyOutcome(
-                    queue = it,
+            var removedEntry = false
+            outboxStore.update { queue ->
+                val existed = queue.any { it.mutationId == entry.mutationId }
+                val next = LinkedMutationQueueReducer.applyOutcome(
+                    queue = queue,
                     mutationId = entry.mutationId,
                     outcome = outcome,
                     nowMillis = nowProvider(),
                 )
+                removedEntry = existed && next.none { it.mutationId == entry.mutationId }
+                next
+            }
+            if (outcome == DeliveryOutcome.Acked && removedEntry) {
+                outboxStore.emitAcknowledged(OutboxAckEvent(entry.ownerUserId, entry.serverUrl, entry.groupId))
             }
         }
         if (!anyAcked) break

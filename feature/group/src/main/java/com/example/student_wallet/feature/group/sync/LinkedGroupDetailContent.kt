@@ -86,6 +86,7 @@ internal fun LinkedGroupDetailContent(
     detail: LinkedGroupDetail,
     currency: CurrencyOption,
     isLoading: Boolean,
+    isStale: Boolean = false,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowInviteQr: () -> Unit,
@@ -637,6 +638,7 @@ internal fun LinkedGroupDetailContent(
                                             canCurrentUserConfirmOfflineTransfer(transfer, isCurrentUserAdmin) -> {
                                                 Button(
                                                     onClick = { onSettleOfflineTransfer(transfer) },
+                                                    enabled = !isStale,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -651,6 +653,7 @@ internal fun LinkedGroupDetailContent(
                                             transfer.isCurrentUserDebtor -> {
                                                 Button(
                                                     onClick = { onPayTransfer(transfer) },
+                                                    enabled = !isStale,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -665,7 +668,7 @@ internal fun LinkedGroupDetailContent(
                                             transfer.isCurrentUserCreditor -> {
                                                 OutlinedButton(
                                                     onClick = { onRemindTransfer(transfer) },
-                                                    enabled = !isLoading,
+                                                    enabled = !isLoading && !isStale,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),

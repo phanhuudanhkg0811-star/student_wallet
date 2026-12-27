@@ -2,11 +2,13 @@ package com.example.student_wallet.feature.group.sync
 
 import com.example.student_wallet.core.account.AccountPushEvent
 import com.example.student_wallet.core.account.AccountPushEventBus
+import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.LinkedNotificationInbox
 import com.example.student_wallet.core.account.LinkedNotificationItem
 import com.example.student_wallet.core.domain.model.UserSettings
+import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -589,6 +591,362 @@ class GroupSyncViewModelTest {
         }
     }
 
+    @Test
+    fun outboxReplayAck_reloadsOpenGroupAndClearsSuggestedTransfer() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_refresh").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.selectedDetail?.suggestedTransfers?.size)
+            val detailCallsBefore = gateway.getGroupDetailCallCount
+            val listCallsBefore = gateway.listGroupsCallCount
+
+            gateway.getGroupDetailHandler = { sampleDetail(1L) }
+            gateway.offlineConfirmHandler = { sampleOfflineResponse(it) }
+            store.update { listOf(queuedEntry("m-1", groupId = 1L)) }
+            drainOutbox(store, 1L, "https://example.test") { entry, _ ->
+                gateway.confirmOfflineMemberSettlement(
+                    "https://example.test", "token-123", entry.groupId, 5L, 1L, 50_000L, "", "", "", "", "", entry.mutationId,
+                )
+            }
+            advanceUntilIdle()
+
+            assertTrue(store.snapshot().isEmpty())
+            assertEquals(detailCallsBefore + 1, gateway.getGroupDetailCallCount)
+            assertEquals(listCallsBefore + 1, gateway.listGroupsCallCount)
+            assertTrue(vm.uiState.value.selectedDetail!!.suggestedTransfers.isEmpty())
+            assertFalse(vm.uiState.value.selectedDetailStale)
+            assertEquals(1, gateway.offlineConfirmCallCount)
+            assertEquals(0, gateway.submitSettlementCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_delayedReload_marksDetailStaleAndBlocksPaymentPosts() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_delayed").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            val reloadDeferred = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { reloadDeferred.await() }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+
+            assertTrue(vm.uiState.value.selectedDetailStale)
+            vm.confirmOfflineMemberSettlement(1L, "Nhóm 1", 5L, "Guest", 1L, "Test User", 50_000L, "", "", "", "", "")
+            vm.submitSettlement(1L, 2L, 50_000L, "", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.offlineConfirmCallCount)
+            assertEquals(0, gateway.submitSettlementCallCount)
+
+            reloadDeferred.complete(sampleDetail(1L))
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.selectedDetailStale)
+            assertTrue(vm.uiState.value.selectedDetail!!.suggestedTransfers.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_ignoresForeignSessionAndHandlesDirectSessionSwitch() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_session").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+            val detailCallsBefore = gateway.getGroupDetailCallCount
+
+            // Foreign owner and foreign server acks are ignored.
+            store.emitAcknowledged(OutboxAckEvent(2L, "https://example.test", 1L))
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://other.test", 1L))
+            runCurrent()
+            assertEquals(detailCallsBefore, gateway.getGroupDetailCallCount)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            // Direct switch from user 1 to user 2 while user 1's replay reload is in flight.
+            val user1Deferred = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { user1Deferred.await() }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            assertTrue(vm.uiState.value.selectedDetailStale)
+
+            gateway.switchUser(2L)
+            runCurrent()
+            assertNull(vm.uiState.value.selectedDetail)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            user1Deferred.complete(sampleDetail(1L))
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.selectedDetail)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+            assertEquals(detailCallsBefore + 1, gateway.getGroupDetailCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_navigationToB_preventsLateAReopenAndPreservesB() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_nav").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(it, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            // (a) Ack triggers delayed A; navigate to B; B wins and late A cannot reopen A.
+            val delayedA = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { id -> if (id == 1L) delayedA.await() else sampleDetail(id) }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            vm.openGroupDetail(2L)
+            advanceUntilIdle()
+            assertEquals(2L, vm.uiState.value.selectedDetail?.group?.id)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            delayedA.complete(sampleDetail(1L))
+            advanceUntilIdle()
+            assertEquals(2L, vm.uiState.value.selectedDetail?.group?.id)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            // (b) While on B, ack for A refreshes summaries only and does not touch B.
+            val detailCallsOnB = gateway.getGroupDetailCallCount
+            val listCallsOnB = gateway.listGroupsCallCount
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            advanceUntilIdle()
+            assertEquals(detailCallsOnB, gateway.getGroupDetailCallCount)
+            assertEquals(listCallsOnB + 1, gateway.listGroupsCallCount)
+            assertEquals(2L, vm.uiState.value.selectedDetail?.group?.id)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            // (c) Open A, start navigating to B (pending), then ack for A arrives: A marked stale, B still wins.
+            gateway.getGroupDetailHandler = { sampleDetail(it, listOf(sampleTransfer())) }
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+            val pendingB = CompletableDeferred<LinkedGroupDetail>()
+            val requestedGroups = mutableListOf<Long>()
+            gateway.getGroupDetailHandler = { id ->
+                requestedGroups += id
+                if (id == 2L) pendingB.await() else sampleDetail(id)
+            }
+            vm.openGroupDetail(2L)
+            runCurrent()
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            assertEquals(listOf(2L), requestedGroups)
+            assertTrue(vm.uiState.value.selectedDetailStale)
+
+            pendingB.complete(sampleDetail(2L))
+            advanceUntilIdle()
+            assertEquals(2L, vm.uiState.value.selectedDetail?.group?.id)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_closeGroupDetail_cancelsReloadAndClearsStale() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_back").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            val delayedA = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { delayedA.await() }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            assertTrue(vm.uiState.value.selectedDetailStale)
+
+            vm.closeGroupDetail()
+            runCurrent()
+            assertNull(vm.uiState.value.selectedDetail)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+
+            delayedA.complete(sampleDetail(1L))
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.selectedDetail)
+
+            val detailCallsOnHub = gateway.getGroupDetailCallCount
+            val listCallsOnHub = gateway.listGroupsCallCount
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            advanceUntilIdle()
+            assertEquals(detailCallsOnHub, gateway.getGroupDetailCallCount)
+            assertEquals(listCallsOnHub + 1, gateway.listGroupsCallCount)
+            assertNull(vm.uiState.value.selectedDetail)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_refreshFailure_keepsStaleAndBlocksPaymentsUntilManualRetrySucceeds() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_retry").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            gateway.getGroupDetailHandler = { throw IOException("temporary failure") }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.selectedDetailStale)
+            assertNotNull(vm.uiState.value.errorMessage)
+            assertFalse(vm.uiState.value.isLoading)
+            vm.confirmOfflineMemberSettlement(1L, "Nhóm 1", 5L, "Guest", 1L, "Test User", 50_000L, "", "", "", "", "")
+            vm.submitSettlement(1L, 2L, 50_000L, "", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.offlineConfirmCallCount)
+            assertEquals(0, gateway.submitSettlementCallCount)
+
+            gateway.getGroupDetailHandler = { sampleDetail(1L) }
+            vm.refreshCurrentDetail()
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.selectedDetailStale)
+            assertNull(vm.uiState.value.errorMessage)
+            assertTrue(vm.uiState.value.selectedDetail!!.suggestedTransfers.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outboxReplayAck_repeatedBurst_coalescesAndAppliesLatestDetailOnly() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_replay_burst").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            val firstReload = CompletableDeferred<LinkedGroupDetail>()
+            val secondReload = CompletableDeferred<LinkedGroupDetail>()
+            var attempt = 0
+            gateway.getGroupDetailHandler = {
+                attempt++
+                if (attempt == 1) firstReload.await() else secondReload.await()
+            }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+
+            assertEquals(2, attempt)
+            assertTrue(vm.uiState.value.selectedDetailStale)
+            secondReload.complete(sampleDetail(1L))
+            runCurrent()
+            firstReload.complete(sampleDetail(1L, listOf(sampleTransfer())))
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.selectedDetailStale)
+            assertFalse(vm.uiState.value.isLoading)
+            assertTrue(vm.uiState.value.selectedDetail!!.suggestedTransfers.isEmpty())
+            assertEquals(0, gateway.offlineConfirmCallCount)
+            assertEquals(0, gateway.submitSettlementCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun dismissOutboxEntry_doesNotReloadOpenDetailOrMarkStale() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_dismiss_no_ack").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+            val detailCallsBefore = gateway.getGroupDetailCallCount
+
+            store.update { listOf(queuedEntry("m-term", groupId = 1L).copy(status = OutboxStatus.FAILED_TERMINAL)) }
+            vm.dismissOutboxEntry("m-term")
+            advanceUntilIdle()
+
+            assertTrue(store.snapshot().isEmpty())
+            assertEquals(detailCallsBefore, gateway.getGroupDetailCallCount)
+            assertFalse(vm.uiState.value.selectedDetailStale)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    private fun sampleTransfer(): LinkedTransferSuggestion = LinkedTransferSuggestion(
+        fromUserId = 5L,
+        fromDisplayName = "Guest",
+        toUserId = 1L,
+        toDisplayName = "Test User",
+        amount = 50_000L,
+        suggestedMemo = "memo",
+        recipientBankProfile = BankProfile(),
+        isCurrentUserDebtor = false,
+        isCurrentUserCreditor = true,
+        fromIsGuest = true,
+    )
+
+    private fun sampleOfflineResponse(groupId: Long) = OfflineConfirmSettlementResponse(
+        settlementId = 9L,
+        verificationHash = "hash",
+        emailNotice = null,
+        pushNotice = null,
+        detail = sampleDetail(groupId),
+    )
+
+    private fun queuedEntry(mutationId: String, groupId: Long, createdAt: Long = 1L) = OutboxEntry(
+        mutationId = mutationId,
+        ownerUserId = 1L,
+        serverUrl = "https://example.test",
+        groupId = groupId,
+        kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
+        payloadJson = """{"fromUserId":5,"toUserId":1,"amount":50000}""",
+        createdAtMillis = createdAt,
+    )
+
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
         id = id,
         name = "Nhóm $id",
@@ -604,11 +962,14 @@ class GroupSyncViewModelTest {
         suggestedTransferCount = 1,
     )
 
-    private fun sampleDetail(id: Long): LinkedGroupDetail = LinkedGroupDetail(
+    private fun sampleDetail(
+        id: Long,
+        transfers: List<LinkedTransferSuggestion> = emptyList(),
+    ): LinkedGroupDetail = LinkedGroupDetail(
         group = sampleSummary(id),
         members = emptyList(),
         expenses = emptyList(),
-        suggestedTransfers = emptyList(),
+        suggestedTransfers = transfers,
         settlements = emptyList(),
         auditLogs = emptyList(),
     )
@@ -648,6 +1009,8 @@ class GroupSyncViewModelTest {
         var getNotificationsHandler: suspend () -> LinkedNotificationInbox = { LinkedNotificationInbox() }
         var markNotificationsReadHandler: suspend (List<Long>?) -> Int = { 0 }
         var lastMarkedNotificationIds: List<Long>? = emptyList()
+        var listGroupsCallCount = 0
+        var getGroupDetailCallCount = 0
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
@@ -655,13 +1018,21 @@ class GroupSyncViewModelTest {
         var offlineConfirmCallCount = 0
 
         fun signIn() {
+            switchUser(1L)
+        }
+
+        fun switchUser(
+            id: Long,
+            serverUrl: String = "https://example.test",
+            token: String = "token-$id",
+        ) {
             _session.value = LinkedAccountSession(
-                serverUrl = "https://example.test",
-                token = "token-123",
+                serverUrl = serverUrl,
+                token = token,
                 user = LinkedAccountUser(
-                    id = 1L,
-                    email = "user@example.test",
-                    displayName = "Test User",
+                    id = id,
+                    email = "user$id@example.test",
+                    displayName = "Test User $id",
                 ),
             )
         }
@@ -676,8 +1047,10 @@ class GroupSyncViewModelTest {
 
         override suspend fun syncDevicePushToken() = Unit
 
-        override suspend fun listGroups(serverUrl: String, token: String): List<LinkedGroupSummary> =
-            listGroupsHandler()
+        override suspend fun listGroups(serverUrl: String, token: String): List<LinkedGroupSummary> {
+            listGroupsCallCount++
+            return listGroupsHandler()
+        }
 
         override suspend fun createGroup(
             serverUrl: String,
@@ -705,7 +1078,10 @@ class GroupSyncViewModelTest {
             serverUrl: String,
             token: String,
             groupId: Long,
-        ): LinkedGroupDetail = getGroupDetailHandler(groupId)
+        ): LinkedGroupDetail {
+            getGroupDetailCallCount++
+            return getGroupDetailHandler(groupId)
+        }
 
         override suspend fun addExpense(
             serverUrl: String,

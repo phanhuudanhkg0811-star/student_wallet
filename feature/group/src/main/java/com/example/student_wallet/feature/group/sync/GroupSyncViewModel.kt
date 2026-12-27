@@ -50,6 +50,8 @@ data class GroupSyncUiState(
     val terminalOutboxErrors: List<OutboxEntry> = emptyList(),
     val notifications: List<LinkedNotificationItem> = emptyList(),
     val unreadNotificationCount: Int = 0,
+    /** True while the open detail may predate a just-acknowledged outbox replay (payments disabled). */
+    val selectedDetailStale: Boolean = false,
 )
 
 sealed interface GroupSyncMessage {
@@ -424,6 +426,9 @@ class GroupSyncViewModel internal constructor(
     private var openDetailJob: Job? = null
     private var loadProofJob: Job? = null
     private var activeMutationJob: Job? = null
+    private var pendingDetailGroupId: Long? = null
+    private var detailRequestSeq = 0L
+    private var groupsRequestSeq = 0L
 
     val uiState: StateFlow<GroupSyncUiState> = combine(
         gateway.session,
@@ -449,6 +454,7 @@ class GroupSyncViewModel internal constructor(
             terminalOutboxErrors = ownedOutbox.filter { it.status == OutboxStatus.FAILED_TERMINAL },
             notifications = local.notifications,
             unreadNotificationCount = local.unreadNotificationCount,
+            selectedDetailStale = local.selectedDetail?.group?.id?.let { it in local.staleDetailGroupIds } == true,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -458,12 +464,30 @@ class GroupSyncViewModel internal constructor(
 
     init {
         // React seamlessly whenever the user signs in or out from Settings -> Account!
+        var previousSessionIdentity: Pair<String, Long?>? = null
         viewModelScope.launch {
             gateway.session
                 .map { Triple(it.token, it.serverUrl, it.user?.id) }
                 .distinctUntilChanged()
                 .collect { (token, serverUrl, userId) ->
+                    val nextIdentity = serverUrl to userId
+                    val switchedSession = previousSessionIdentity != null && previousSessionIdentity != nextIdentity
+                    previousSessionIdentity = nextIdentity
                     if (!token.isNullOrBlank()) {
+                        if (switchedSession) {
+                            cancelAllReadJobs()
+                            localState.update {
+                                it.copy(
+                                    groups = emptyList(),
+                                    selectedDetail = null,
+                                    activeProof = null,
+                                    errorMessage = null,
+                                    notifications = emptyList(),
+                                    unreadNotificationCount = 0,
+                                    staleDetailGroupIds = emptySet(),
+                                )
+                            }
+                        }
                         outboxStore?.let { store ->
                             val scoped = if (userId != null && userId > 0L) {
                                 store.pruneEntriesNotOwnedBy(userId, serverUrl)
@@ -494,10 +518,18 @@ class GroupSyncViewModel internal constructor(
                                 errorMessage = null,
                                 notifications = emptyList(),
                                 unreadNotificationCount = 0,
+                                staleDetailGroupIds = emptySet(),
                             )
                         }
                     }
                 }
+        }
+
+        // Reconcile balances after the background outbox delivered a queued mutation for this session.
+        outboxStore?.let { store ->
+            viewModelScope.launch {
+                store.acknowledged.collect { event -> onOutboxAcknowledged(event) }
+            }
         }
 
         // Auto-refresh live whenever a Remote Push arrives while the app is active.
@@ -595,10 +627,22 @@ class GroupSyncViewModel internal constructor(
     fun refreshGroups() {
         val session = gateway.session.value
         val token = session.token ?: return
+        val serverUrl = session.serverUrl
+        val userId = session.user?.id
         refreshGroupsJob?.cancel()
+        val seq = ++groupsRequestSeq
         refreshGroupsJob = launchTrackedRequest {
-            val groups = gateway.listGroups(session.serverUrl, token)
+            val groups = gateway.listGroups(serverUrl, token)
             coroutineContext.ensureActive()
+            val current = gateway.session.value
+            if (
+                seq != groupsRequestSeq ||
+                current.token != token ||
+                current.serverUrl != serverUrl ||
+                current.user?.id != userId
+            ) {
+                return@launchTrackedRequest
+            }
             localState.update { it.copy(groups = groups) }
         }
     }
@@ -635,14 +679,48 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
+    private fun onOutboxAcknowledged(event: OutboxAckEvent) {
+        val session = gateway.session.value
+        val userId = session.user?.id?.takeIf { it > 0L } ?: return
+        if (session.token.isNullOrBlank()) return
+        if (event.ownerUserId != userId || event.serverUrl != session.serverUrl) return
+        refreshGroups()
+        val groupId = event.groupId
+        val pending = pendingDetailGroupId
+        if (localState.value.selectedDetail?.group?.id != groupId && pending != groupId) return
+        localState.update { it.copy(staleDetailGroupIds = it.staleDetailGroupIds + groupId) }
+        // A pending navigation to another group wins; the stale marker keeps payments disabled meanwhile.
+        if (pending == null || pending == groupId) openGroupDetail(groupId)
+    }
+
     fun openGroupDetail(groupId: Long) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val serverUrl = session.serverUrl
+        val userId = session.user?.id
         openDetailJob?.cancel()
+        val seq = ++detailRequestSeq
+        pendingDetailGroupId = groupId
         openDetailJob = launchTrackedRequest {
-            val detail = gateway.getGroupDetail(session.serverUrl, token, groupId)
-            coroutineContext.ensureActive()
-            localState.update { it.copy(selectedDetail = detail) }
+            try {
+                val detail = gateway.getGroupDetail(serverUrl, token, groupId)
+                coroutineContext.ensureActive()
+                val current = gateway.session.value
+                if (
+                    seq != detailRequestSeq ||
+                    current.token != token ||
+                    current.serverUrl != serverUrl ||
+                    current.user?.id != userId ||
+                    detail.group.id != groupId
+                ) {
+                    return@launchTrackedRequest
+                }
+                localState.update {
+                    it.copy(selectedDetail = detail, staleDetailGroupIds = it.staleDetailGroupIds - groupId)
+                }
+            } finally {
+                if (seq == detailRequestSeq) pendingDetailGroupId = null
+            }
         }
     }
 
@@ -654,9 +732,11 @@ class GroupSyncViewModel internal constructor(
     fun closeGroupDetail() {
         openDetailJob?.cancel()
         openDetailJob = null
+        detailRequestSeq++
+        pendingDetailGroupId = null
         loadProofJob?.cancel()
         loadProofJob = null
-        localState.update { it.copy(selectedDetail = null, activeProof = null) }
+        localState.update { it.copy(selectedDetail = null, activeProof = null, staleDetailGroupIds = emptySet()) }
         refreshGroups()
     }
 
@@ -759,6 +839,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        if (groupId in localState.value.staleDetailGroupIds) return
         val currency = uiState.value.currency
         val mutationId = UUID.randomUUID().toString()
         runMutation {
@@ -884,6 +965,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        if (groupId in localState.value.staleDetailGroupIds) return
         val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
@@ -1144,8 +1226,11 @@ class GroupSyncViewModel internal constructor(
     private fun cancelAllReadJobs() {
         refreshGroupsJob?.cancel()
         refreshGroupsJob = null
+        groupsRequestSeq++
         openDetailJob?.cancel()
         openDetailJob = null
+        detailRequestSeq++
+        pendingDetailGroupId = null
         loadProofJob?.cancel()
         loadProofJob = null
         activeMutationJob?.cancel()
@@ -1247,6 +1332,7 @@ class GroupSyncViewModel internal constructor(
         val errorMessage: GroupSyncMessage? = null,
         val notifications: List<LinkedNotificationItem> = emptyList(),
         val unreadNotificationCount: Int = 0,
+        val staleDetailGroupIds: Set<Long> = emptySet(),
     ) {
         val isLoading: Boolean get() = activeRequests > 0
     }

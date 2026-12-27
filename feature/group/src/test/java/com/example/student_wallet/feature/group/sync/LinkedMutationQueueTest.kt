@@ -3,6 +3,10 @@ package com.example.student_wallet.feature.group.sync
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -289,6 +293,114 @@ class LinkedMutationQueueTest {
 
             assertEquals(DrainResult.Complete, result)
             assertEquals(blocked, store.snapshot())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun drainOutbox_emitsAckEventAfterRemovalForAllMutationKinds() = runTest {
+        val root = Files.createTempDirectory("outbox_ack_kinds").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val observed = mutableListOf<Pair<OutboxAckEvent, List<String>>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.acknowledged.collect { event ->
+                    observed += event to store.snapshot().map { it.mutationId }
+                }
+            }
+            runCurrent()
+
+            val entries = listOf(
+                entry("m-exp", groupId = 10L, kind = OutboxMutationKind.ADD_EXPENSE)
+                    .copy(ownerUserId = 1L, serverUrl = server),
+                entry("m-sub", groupId = 20L, kind = OutboxMutationKind.SUBMIT_SETTLEMENT)
+                    .copy(ownerUserId = 1L, serverUrl = server),
+                entry("m-off", groupId = 30L, kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT)
+                    .copy(ownerUserId = 1L, serverUrl = server),
+            )
+            store.update { entries }
+
+            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> }
+            runCurrent()
+
+            assertEquals(DrainResult.Complete, result)
+            assertEquals(
+                listOf(
+                    OutboxAckEvent(1L, server, 10L) to listOf("m-sub", "m-off"),
+                    OutboxAckEvent(1L, server, 20L) to listOf("m-off"),
+                    OutboxAckEvent(1L, server, 30L) to emptyList(),
+                ),
+                observed,
+            )
+
+            // Late subscriber must not receive replayed acknowledgements.
+            val replayed = mutableListOf<OutboxAckEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.acknowledged.collect { replayed += it }
+            }
+            runCurrent()
+            assertTrue(replayed.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun drainOutbox_doesNotEmitAckEventForFailuresCancellationCleanupOrConcurrentRemoval() = runTest {
+        val root = Files.createTempDirectory("outbox_ack_negative").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val events = mutableListOf<OutboxAckEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.acknowledged.collect { events += it }
+            }
+            runCurrent()
+
+            val base = entry("m-1", groupId = 10L).copy(ownerUserId = 1L, serverUrl = server)
+
+            // Transport IO failure
+            store.update { listOf(base) }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw IOException("offline") }
+
+            // Terminal HTTP 409
+            store.update { listOf(base.copy(mutationId = "m-409")) }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw GroupSyncApiException(409, "conflict") }
+
+            // Auth pause HTTP 401
+            store.update { listOf(base.copy(mutationId = "m-401")) }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw GroupSyncApiException(401, "expired") }
+
+            // Corrupt payload JSON
+            store.update { listOf(base.copy(mutationId = "m-bad", payloadJson = "{not-json")) }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> }
+
+            // Cancellation
+            store.update { listOf(base.copy(mutationId = "m-cancel")) }
+            runCatching {
+                drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ ->
+                    throw CancellationException("stopped")
+                }
+            }
+
+            // Cleanup (prune foreign owner) and clearAll
+            store.update { listOf(base.copy(mutationId = "m-foreign", ownerUserId = 99L)) }
+            store.pruneEntriesNotOwnedBy(1L, server)
+            store.update { listOf(base.copy(mutationId = "m-clear")) }
+            store.clearAll()
+
+            // Concurrent removal before applyOutcome
+            store.update { listOf(base.copy(mutationId = "m-gone")) }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ ->
+                store.update { emptyList() }
+            }
+
+            runCurrent()
+            assertTrue("Expected no ack events, got $events", events.isEmpty())
         } finally {
             root.deleteRecursively()
         }

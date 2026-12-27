@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,6 +126,11 @@ internal fun LinkedGroupWorkspace(
     var showNotificationInbox by remember { mutableStateOf(false) }
     var activePayTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
     var activeOfflineSettleTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
+
+    LaunchedEffect(uiState.selectedDetail?.group?.id, uiState.selectedDetailStale, uiState.session.isLoggedIn) {
+        activePayTransfer = null
+        activeOfflineSettleTransfer = null
+    }
 
     Column(
         modifier = modifier
@@ -219,13 +225,14 @@ internal fun LinkedGroupWorkspace(
                     detail = detail,
                     currency = uiState.currency,
                     isLoading = uiState.isLoading,
+                    isStale = uiState.selectedDetailStale,
                     onBack = viewModel::closeGroupDetail,
                     onRefresh = viewModel::refreshCurrentDetail,
                     onShowInviteQr = { showInviteQr = true },
                     onAddOfflineGuest = { showAddGuestDialog = true },
                     onAddExpense = { showAddExpenseSheet = true },
-                    onPayTransfer = { activePayTransfer = it },
-                    onSettleOfflineTransfer = { activeOfflineSettleTransfer = it },
+                    onPayTransfer = { if (!uiState.selectedDetailStale) activePayTransfer = it },
+                    onSettleOfflineTransfer = { if (!uiState.selectedDetailStale) activeOfflineSettleTransfer = it },
                     onRemindTransfer = { transfer ->
                         viewModel.remindDebtor(
                             groupId = detail.group.id,
@@ -323,7 +330,7 @@ internal fun LinkedGroupWorkspace(
         }
 
         val payTransfer = activePayTransfer
-        if (payTransfer != null && detail != null) {
+        if (payTransfer != null && detail != null && !uiState.selectedDetailStale) {
             LinkedVietQrPaySheet(
                 transfer = payTransfer,
                 currency = uiState.currency,
@@ -345,7 +352,7 @@ internal fun LinkedGroupWorkspace(
         }
 
         val offlineTransfer = activeOfflineSettleTransfer
-        if (offlineTransfer != null && detail != null) {
+        if (offlineTransfer != null && detail != null && !uiState.selectedDetailStale) {
             OfflineMemberSettleSheet(
                 transfer = offlineTransfer,
                 currency = uiState.currency,
