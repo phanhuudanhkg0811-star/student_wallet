@@ -92,6 +92,79 @@ class AccountSessionStoreTest {
     }
 
     @Test
+    fun updateUserIfCurrent_persistsProfileForActiveSessionWithoutClearing() {
+        val prefs = InMemorySharedPreferences()
+        val ctx = fakeContext(prefs)
+        val cipher = FakeCipher()
+        val store = AccountSessionStore(ctx, cipher = cipher, allowCleartext = true)
+        var clearedCalls = 0
+        store.addSessionClearedListener { clearedCalls++ }
+        val user = LinkedAccountUser(1L, "a@example.test", "Account A")
+        store.saveServerUrl("https://example.test")
+        store.saveAuth("token-a", user)
+        val requestedSession = store.session.value
+        val updatedUser = user.copy(
+            displayName = "Updated A",
+            personalProfile = PersonalProfile(schoolName = "Test School"),
+            bankProfile = BankProfile(bankBin = "970436", accountNumber = "0123456789"),
+        )
+
+        assertTrue(store.updateUserIfCurrent(requestedSession, updatedUser))
+
+        val expectedSession = requestedSession.copy(user = updatedUser)
+        assertTrue(expectedSession == store.session.value)
+        val reloaded = AccountSessionStore(ctx, cipher = cipher, allowCleartext = true)
+        assertTrue(expectedSession == reloaded.session.value)
+        assertEquals(0, clearedCalls)
+    }
+
+    @Test
+    fun updateUserIfCurrent_rejectsStaleSessionsAndMismatchedUsersWithoutWritingOrClearing() {
+        val prefs = InMemorySharedPreferences()
+        val ctx = fakeContext(prefs)
+        val cipher = FakeCipher()
+        val store = AccountSessionStore(ctx, cipher = cipher, allowCleartext = true)
+        var clearedCalls = 0
+        store.addSessionClearedListener { clearedCalls++ }
+        val userA = LinkedAccountUser(1L, "a@example.test", "Account A")
+        val userB = LinkedAccountUser(2L, "b@example.test", "Account B")
+        store.saveServerUrl("https://example.test")
+        store.saveAuth("token-a", userA)
+        val requestedSession = store.session.value
+        val updatedUserA = userA.copy(displayName = "Updated A")
+
+        fun assertRejected(reason: String, returnedUser: LinkedAccountUser, expectedClears: Int) {
+            val activeSession = store.session.value
+            val persistedBefore = prefs.all
+            assertEquals(reason, expectedClears, clearedCalls)
+
+            assertFalse(reason, store.updateUserIfCurrent(requestedSession, returnedUser))
+
+            assertEquals(reason, expectedClears, clearedCalls)
+            assertTrue(reason, activeSession == store.session.value)
+            assertTrue(reason, persistedBefore == prefs.all)
+            val reloaded = AccountSessionStore(ctx, cipher = cipher, allowCleartext = true)
+            assertTrue(reason, activeSession == reloaded.session.value)
+        }
+
+        assertRejected("Mismatched returned user", userB, expectedClears = 0)
+
+        store.saveAuth("rotated-token-a", userA)
+        assertRejected("Rotated token with the same user ID", updatedUserA, expectedClears = 0)
+
+        store.saveAuth("token-a", userB)
+        assertRejected("Different current user ID", updatedUserA, expectedClears = 1)
+
+        store.logout()
+        assertRejected("Logged out", updatedUserA, expectedClears = 2)
+
+        store.saveAuth("token-a", userA)
+        store.saveServerUrl("https://other.example.test")
+        store.saveAuth("token-a", userA)
+        assertRejected("Changed origin with the same token and user ID", updatedUserA, expectedClears = 3)
+    }
+
+    @Test
     fun legacyPlaintext_migratesToEncryptedAndDeletesLegacyKeys() {
         val prefs = InMemorySharedPreferences()
         prefs.data["auth_token"] = "legacy-jwt"

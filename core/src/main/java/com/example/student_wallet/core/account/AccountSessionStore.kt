@@ -24,6 +24,7 @@ class AccountSessionStore(
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val sessionLock = Any()
     private val _session = MutableStateFlow(readFromPrefs())
     val session: StateFlow<LinkedAccountSession> = _session.asStateFlow()
     private val sessionClearedListeners = CopyOnWriteArrayList<SessionClearedListener>()
@@ -40,39 +41,58 @@ class AccountSessionStore(
 
     fun saveServerUrl(url: String) {
         val cleaned = normalizeServerUrl(url, allowCleartext)
-        val current = _session.value
-        val originChanged = !current.serverUrl.equals(cleaned, ignoreCase = true)
-        if (originChanged && current.token != null) {
-            prefs.edit().apply {
-                putString(KEY_SERVER_URL, cleaned)
-                remove(KEY_ENCRYPTED_SESSION)
-                remove(KEY_ENCRYPTED_FCM_TOKEN)
-                LEGACY_ALL_KEYS.forEach { remove(it) }
-            }.apply()
-            _session.value = current.copy(serverUrl = cleaned, token = null, user = null)
-            notifySessionCleared()
-        } else {
-            prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
-            _session.value = current.copy(serverUrl = cleaned)
+        val cleared = synchronized(sessionLock) {
+            val current = _session.value
+            val originChanged = !current.serverUrl.equals(cleaned, ignoreCase = true)
+            val clearAuth = originChanged && current.token != null
+            if (clearAuth) {
+                prefs.edit().apply {
+                    putString(KEY_SERVER_URL, cleaned)
+                    remove(KEY_ENCRYPTED_SESSION)
+                    remove(KEY_ENCRYPTED_FCM_TOKEN)
+                    LEGACY_ALL_KEYS.forEach { remove(it) }
+                }.apply()
+                _session.value = current.copy(serverUrl = cleaned, token = null, user = null)
+            } else {
+                prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
+                _session.value = current.copy(serverUrl = cleaned)
+            }
+            clearAuth
         }
+        if (cleared) notifySessionCleared()
     }
 
     fun saveAuth(token: String, user: LinkedAccountUser) {
-        val previousUserId = _session.value.user?.id
+        val userChanged = synchronized(sessionLock) {
+            val previousUserId = _session.value.user?.id
+            persistAuthLocked(token, user)
+            previousUserId != null && previousUserId != user.id
+        }
+        if (userChanged) notifySessionCleared()
+    }
+
+    fun updateUserIfCurrent(expectedSession: LinkedAccountSession, user: LinkedAccountUser): Boolean =
+        synchronized(sessionLock) {
+            val current = _session.value
+            val token = current.token
+            val expectedUserId = expectedSession.user?.id
+            if (token.isNullOrBlank() || token != expectedSession.token ||
+                current.serverUrl != expectedSession.serverUrl ||
+                expectedUserId == null || current.user?.id != expectedUserId || user.id != expectedUserId
+            ) {
+                return@synchronized false
+            }
+            persistAuthLocked(token, user)
+            true
+        }
+
+    private fun persistAuthLocked(token: String, user: LinkedAccountUser) {
         val encrypted = cipher.encrypt(encodeSessionJson(token, user))
         prefs.edit().apply {
             putString(KEY_ENCRYPTED_SESSION, encrypted)
             LEGACY_SESSION_KEYS.forEach { remove(it) }
         }.apply()
         _session.value = _session.value.copy(token = token, user = user)
-        if (previousUserId != null && previousUserId != user.id) {
-            notifySessionCleared()
-        }
-    }
-
-    fun updateUser(user: LinkedAccountUser) {
-        val currentToken = _session.value.token ?: return
-        saveAuth(currentToken, user)
     }
 
     fun getLastPushToken(): String? {
@@ -98,12 +118,14 @@ class AccountSessionStore(
     }
 
     fun logout() {
-        prefs.edit().apply {
-            remove(KEY_ENCRYPTED_SESSION)
-            remove(KEY_ENCRYPTED_FCM_TOKEN)
-            LEGACY_ALL_KEYS.forEach { remove(it) }
-        }.apply()
-        _session.value = _session.value.copy(token = null, user = null)
+        synchronized(sessionLock) {
+            prefs.edit().apply {
+                remove(KEY_ENCRYPTED_SESSION)
+                remove(KEY_ENCRYPTED_FCM_TOKEN)
+                LEGACY_ALL_KEYS.forEach { remove(it) }
+            }.apply()
+            _session.value = _session.value.copy(token = null, user = null)
+        }
         notifySessionCleared()
     }
 
