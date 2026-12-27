@@ -49,6 +49,7 @@ private val grouped = Regex("""[+-]?\d{1,3}([., ])\d{3}(?:\1\d{3})*""")
 private val decimal = Regex("""[+-]?\d+(?:[.,]0{1,2})?""")
 
 private val groupedDecimal = Regex("""[+-]?\d{1,3}(?:\.\d{3})+,00?|[+-]?\d{1,3}(?:,\d{3})+\.00?""")
+private val reportWholeAmount = Regex("""\d+|\d{1,3}(?:,\d{3})+""")
 private val clock = DateTimeFormatter.ofPattern("H:mm[:ss]").withResolverStyle(ResolverStyle.STRICT)
 
 private fun parseAmount(value: String, currency: String?): Long? {
@@ -125,6 +126,11 @@ internal fun Statement.preview(
     if (!map.valid) return emptyList()
     val duplicate = keys.checker()
     val report = reportCurrency != null
+    val protectedAmountPrefix = if (excel) null else when (reportCurrency) {
+        "USD" -> "'+\$"
+        "EUR" -> "'+€"
+        else -> null
+    }
     // Cache consecutive values without building another file-sized index.
     var lastDate: String? = null
     var parsedDate: LocalDateTime? = null
@@ -142,7 +148,11 @@ internal fun Statement.preview(
         val rawAmount = cell(map.amount)
         if (rawAmount != lastAmount) {
             lastAmount = rawAmount
-            parsedAmount = parseAmount(rawAmount, reportCurrency)
+            // Undo CSV formula protection only for a complete signed income amount from the report writer.
+            val amount = if (protectedAmountPrefix != null && rawAmount.startsWith(protectedAmountPrefix) &&
+                reportWholeAmount.matches(rawAmount.substring(protectedAmountPrefix.length))
+            ) rawAmount.drop(1) else rawAmount
+            parsedAmount = parseAmount(amount, reportCurrency)
         }
         val signed = parsedAmount
         val max = FinancialCalculator.MAX_AMOUNT

@@ -135,6 +135,72 @@ class StatementTest {
         assertEquals(Issue.DUPLICATE, file.check(listOf(tx.copy(timestampEpochMillis = tx.timestampEpochMillis + 59000))).single().issue)
     }
 
+    @Test fun personalUsdCsvImportsProtectedIncome() {
+        checkProtectedPersonalCsvIncome("USD", "\$")
+    }
+
+    @Test fun personalEurCsvImportsProtectedIncome() {
+        checkProtectedPersonalCsvIncome("EUR", "€")
+    }
+
+    private fun checkProtectedPersonalCsvIncome(currency: String, symbol: String) {
+        val file = personalCsv(
+            currency, symbol,
+            "10/12/2026 10:20,Thu nhập,Lương,Chuyển khoản,\"'+${symbol}1,250\",-",
+        )
+        assertNull("$currency grouped income issue", file.check().single().issue)
+        val tx = file.check().single().transaction!!
+        assertEquals(1250L, tx.amount)
+        assertEquals(TransactionType.INCOME, tx.type)
+        assertEquals(PaymentMethod.BANK_TRANSFER, tx.paymentMethod)
+        assertEquals(Issue.DUPLICATE, file.check(listOf(tx)).single().issue)
+
+        val rows = personalCsv(
+            currency, symbol,
+            "10/12/2026 10:20,Thu nhập,Lương,Tiền mặt,'+${symbol}25,-",
+            "10/12/2026 10:21,Chi tiêu,Nhà,MoMo,\"−${symbol}1,250\",-",
+        ).check()
+        assertEquals(listOf(null, null), rows.map { it.issue })
+        assertEquals(25L, rows[0].transaction?.amount)
+        assertEquals(TransactionType.INCOME, rows[0].transaction?.type)
+        assertEquals(1250L, rows[1].transaction?.amount)
+        assertEquals(TransactionType.EXPENSE, rows[1].transaction?.type)
+    }
+
+    @Test fun personalCsvRejectsInvalidProtectedAmounts() {
+        for (amount in listOf("'+€1,250", "''+\$1,250", "'+\$1,250+1", "'+\$1,00", "'+\$0", "'+\$999,000,001")) {
+            val row = personalCsv(
+                "USD", "\$",
+                "10/12/2026 10:20,Thu nhập,Lương,Chuyển khoản,\"$amount\",-",
+            ).check().single()
+            assertEquals(amount, Issue.AMOUNT, row.issue)
+        }
+    }
+
+    @Test fun genericCsvRejectsProtectedAmounts() {
+        val file = parse("Date,Amount\n10/12/2026,\"'+\$1,250\"\n10/12/2026,\"'+1,250\"")
+        assertEquals(listOf(Issue.AMOUNT, Issue.AMOUNT), file.check().map { it.issue })
+    }
+
+    @Test fun personalCsvStillImportsUnescapedSignedIncome() {
+        val row = personalCsv(
+            "USD", "\$",
+            "10/12/2026 10:20,Thu nhập,Lương,Chuyển khoản,\"+\$1,250\",'=1+1",
+        ).check().single()
+        assertNull(row.issue)
+        assertEquals(1250L, row.transaction?.amount)
+        assertEquals(TransactionType.INCOME, row.transaction?.type)
+        assertEquals("'=1+1", row.transaction?.note)
+    }
+
+    private fun personalCsv(currency: String, symbol: String, vararg rows: String) = parse(
+        "Báo cáo tài chính cá nhân (Tất cả thời gian)\n" +
+            "Xuất lúc 10/12/2026 18:00 · Đơn vị: $currency ($symbol)\n\n" +
+            "Thời gian,Loại,Danh mục,Phương thức,Số tiền,Ghi chú\n" +
+            rows.joinToString("\n") +
+            "\n\nSố giao dịch,${rows.size}\nTổng thu,\"${symbol}1,250\"",
+    )
+
     @Test fun refusesMalformedOrOversizedInput() {
         assertThrows(IllegalArgumentException::class.java) { parse("Date,Amount\n\"missing end,5") }
         assertThrows(IllegalArgumentException::class.java) { parse("a,b\n" + "1,2\n".repeat(MAX_ROWS)) }
