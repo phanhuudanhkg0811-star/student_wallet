@@ -75,6 +75,15 @@ class HomeSpendingTest {
         assertEquals(listOf(t4, t3, t2), recent)
     }
 
+    @Test
+    fun recentHomeTransactionsHandlesEmptyAndLargeLimit() {
+        assertEquals(emptyList<Transaction>(), recentHomeTransactions(emptyList(), today, zone))
+        val t1 = expense(1, 10, "2026-12-10T01:00:00Z")
+        val t2 = expense(2, 20, "2026-12-11T01:00:00Z")
+        assertEquals(listOf(t2, t1), recentHomeTransactions(listOf(t1, t2), today, zone, limit = 10))
+        assertEquals(emptyList<Transaction>(), recentHomeTransactions(listOf(t1, t2), today, zone, limit = 0))
+    }
+
     private fun expense(category: Long, amount: Long, instant: String = "2026-12-11T02:00:00Z") = Transaction(
         amount = amount,
         type = TransactionType.EXPENSE,

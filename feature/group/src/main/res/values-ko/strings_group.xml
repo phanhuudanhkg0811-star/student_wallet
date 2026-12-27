@@ -446,4 +446,28 @@
     <string name="group_report_empty_expenses">아직 지출이 없습니다</string>
     <string name="group_report_all_settled">모두 정산 완료</string>
     <string name="group_sync_remind_payment_btn">결제 알림 보내기</string>
+
+    <string name="group_sync_created">연결 그룹 생성됨 · 초대 코드 %1$s</string>
+    <string name="group_sync_joined">"%1$s" 그룹에 참여했습니다.</string>
+    <string name="group_sync_guest_added">오프라인 멤버 "%1$s" 추가됨.</string>
+    <string name="group_sync_expense_synced">지출을 동기화하고 그룹에 알렸습니다.</string>
+    <string name="group_sync_offline_confirmed_emailed">오프라인 확인됨 (코드 #%1$s) 및 %2$s 로 전송됨.</string>
+    <string name="group_sync_offline_confirmed">오프라인 정산 확인됨 (코드 #%1$s).</string>
+    <string name="group_sync_remind_sent">%1$s 님에게 결제 알림을 보냈습니다.</string>
+    <string name="group_sync_remind_logged">%1$s 알림 기록됨 · %2$s</string>
+    <string name="group_sync_proof_submitted">이체 영수증 제출됨 (코드 #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">입금을 확인하고 알렸습니다.</string>
+    <string name="group_sync_settlement_rejected">정산을 거절하고 알렸습니다.</string>
+    <string name="group_sync_email_sent">%1$s (코드 %2$s)</string>
+    <string name="group_sync_busy_message">이전 요청을 처리 중입니다. 잠시만 기다려 주세요.</string>
+    <string name="group_sync_connect_error">서버에 연결할 수 없습니다.</string>
+
+    <string name="group_settlement_sync_title">개인 가계부에도 기록</string>
+    <string name="group_settlement_sync_expense_hint">개인 지갑에 지출 항목을 생성합니다</string>
+    <string name="group_settlement_sync_income_hint">개인 지갑에 환급 수입을 생성합니다</string>
+
+    <string name="group_sync_outbox_pending">동기화 대기 (%1$d)</string>
+    <string name="group_sync_outbox_queued">오프라인 — 대기열에 저장되었으며 연결 시 자동 동기화됩니다.</string>
+    <string name="group_sync_outbox_retry">다시 시도</string>
+    <string name="group_sync_outbox_dismiss">닫기</string>
 </resources>

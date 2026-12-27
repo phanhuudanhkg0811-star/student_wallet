@@ -175,7 +175,36 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateAll_1To4_validatesFullUpgradeChain() = runBlocking {
+    fun migrate4To5_addsLinkedTransactionIdColumnAndIndex() {
+        helper.createDatabase(databaseName, 4).apply {
+            execSQL(
+                "INSERT INTO `groups` (`id`, `name`, `groupType`, `description`, `defaultSplitMode`, `adminMemberId`, `createdAtMillis`, `isArchived`) " +
+                    "VALUES (1, 'Trip', 'TRAVEL', '', 'EQUAL', NULL, 1765000000000, 0)",
+            )
+            execSQL(
+                "INSERT INTO `members` (`id`, `displayName`, `avatarColorHex`, `isCurrentUser`, `createdAtMillis`) " +
+                    "VALUES (1, 'Me', 0, 1, 1765000000000), (2, 'Friend', 0, 0, 1765000000000)",
+            )
+            execSQL(
+                "INSERT INTO `group_settlements` (`id`, `groupId`, `fromMemberId`, `toMemberId`, `amount`, `note`, `settledAtMillis`, `isReverted`, `revertedAtMillis`) " +
+                    "VALUES (1, 1, 1, 2, 50000, 'Paid', 1765000000000, 0, NULL)",
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(databaseName, 5, true, MIGRATION_4_5)
+        try {
+            migrated.query("SELECT linkedTransactionId FROM group_settlements WHERE id = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertTrue(cursor.isNull(0))
+            }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun migrateAll_1To5_validatesFullUpgradeChain() = runBlocking {
         helper.createDatabase(databaseName, 1).apply {
             execSQL(
                 "INSERT INTO `categories` (`id`, `name`, `emoji`, `type`, `colorHex`) " +
@@ -189,11 +218,11 @@ class AppDatabaseMigrationTest {
             close()
         }
 
-        helper.runMigrationsAndValidate(databaseName, 4, true, MIGRATION_2_3, MIGRATION_3_4).close()
+        helper.runMigrationsAndValidate(databaseName, 5, true, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).close()
 
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         roomDb = db

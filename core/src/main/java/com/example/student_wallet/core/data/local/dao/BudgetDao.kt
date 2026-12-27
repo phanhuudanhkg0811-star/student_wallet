@@ -13,8 +13,24 @@ interface BudgetDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun claimBankImport(entry: BankImportEntity): Long
 
-    @Query("SELECT fingerprint FROM bank_imports WHERE substr(fingerprint, 1, length(:prefix)) = :prefix")
-    suspend fun bankImportsStartingWith(prefix: String): List<String>
+    @Query("SELECT fingerprint FROM bank_imports")
+    suspend fun bankImportsAll(): List<String>
+
+    @Query("SELECT fingerprint FROM bank_imports WHERE fingerprint >= :prefix")
+    suspend fun bankImportsFrom(prefix: String): List<String>
+
+    @Query("SELECT fingerprint FROM bank_imports WHERE fingerprint >= :prefix AND fingerprint < :upperBound")
+    suspend fun bankImportsInRange(prefix: String, upperBound: String): List<String>
+
+    suspend fun bankImportsStartingWith(prefix: String): List<String> {
+        if (prefix.isEmpty()) return bankImportsAll()
+        val upperBound = nextPrefixUpperBound(prefix)
+        return if (upperBound != null) {
+            bankImportsInRange(prefix, upperBound)
+        } else {
+            bankImportsFrom(prefix).filter { it.startsWith(prefix) }
+        }
+    }
 
     @Query("SELECT * FROM budget_plans ORDER BY start DESC, end DESC")
     fun observePlans(): Flow<List<BudgetPlanEntity>>
@@ -50,4 +66,14 @@ interface BudgetDao {
     suspend fun walletBalance(now: Long): Long
     @Upsert suspend fun save(goal: SavingGoalEntity)
     @Insert suspend fun insert(entry: SavingContributionEntity)
+}
+
+internal fun nextPrefixUpperBound(prefix: String): String? {
+    for (i in prefix.lastIndex downTo 0) {
+        val ch = prefix[i]
+        if (ch < Char.MAX_VALUE) {
+            return prefix.substring(0, i) + (ch + 1)
+        }
+    }
+    return null
 }

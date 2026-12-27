@@ -1,5 +1,7 @@
 package com.example.student_wallet.feature.group.sync
 
+import com.example.student_wallet.core.account.AccountPushEvent
+import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -9,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -239,6 +242,161 @@ class GroupSyncViewModelTest {
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
+    @Test
+    fun signOut_cancelsInFlightMutationAndPreventsStaleStateWrite() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val mutationDeferred = CompletableDeferred<SettlementSubmitResponse>()
+        gateway.submitSettlementHandler = { mutationDeferred.await() }
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        gateway.signOut()
+        runCurrent()
+
+        mutationDeferred.complete(
+            SettlementSubmitResponse(
+                settlementId = 99L,
+                verificationHash = "stale",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun concurrentMutation_emitsBusyFeedbackInsteadOfSilentDrop() = runTest {
+        collectUiState()
+        gateway.signIn()
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<SettlementSubmitResponse>()
+        gateway.submitSettlementHandler = { gate.await() }
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "TRA TIEN",
+            transactionRef = "REF1",
+            note = "",
+            proofImageBase64 = "",
+        )
+        runCurrent()
+
+        viewModel.submitSettlement(
+            groupId = 1L,
+            toUserId = 2L,
+            amount = 60_000L,
+            transferMemo = "TRA TIEN 2",
+            transactionRef = "REF2",
+            note = "",
+            proofImageBase64 = "",
+        )
+        val effect = viewModel.effects.first()
+        assertTrue(effect is GroupSyncEffect.ShowMessage)
+        assertEquals(1, gateway.submitSettlementCallCount)
+
+        gate.complete(
+            SettlementSubmitResponse(
+                settlementId = 99L,
+                verificationHash = "ok",
+                pushNotice = null,
+                detail = sampleDetail(1L),
+            ),
+        )
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun remindDebtor_pushEventRefresh_andGroupSettlementMutations_workEndToEnd() = runTest {
+        collectUiState()
+        gateway.listGroupsHandler = { listOf(sampleSummary(1L)) }
+        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+        gateway.createGroupHandler = { name -> sampleDetail(5L).copy(group = sampleSummary(5L).copy(name = name)) }
+        gateway.joinGroupHandler = { sampleDetail(6L) }
+        gateway.remindHandler = { PushNoticeResult(status = "SENT", targetedUsers = 1, deliveredTokens = 1, detail = "OK") }
+        gateway.confirmSettlementHandler = { gid -> sampleDetail(gid) }
+        gateway.rejectSettlementHandler = { gid -> sampleDetail(gid) }
+        gateway.offlineConfirmHandler = { gid ->
+            OfflineConfirmSettlementResponse(
+                settlementId = 77L,
+                verificationHash = "h77",
+                emailNotice = null,
+                pushNotice = null,
+                detail = sampleDetail(gid),
+            )
+        }
+
+        gateway.signIn()
+        advanceUntilIdle()
+
+        viewModel.createLinkedGroup("Trip", "Desc")
+        advanceUntilIdle()
+        assertEquals(5L, viewModel.uiState.value.selectedDetail?.group?.id)
+
+        viewModel.joinLinkedGroup("SW-ABCDEF")
+        advanceUntilIdle()
+        assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
+
+        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        advanceUntilIdle()
+        assertEquals(1, gateway.remindCallCount)
+
+        // Push event for open group refreshes detail; different group refreshes hub only
+        AccountPushEventBus.emit(AccountPushEvent(groupId = 6L, eventType = "EXPENSE_ADDED", title = "T", body = "B", pushId = "ev-detail-1"))
+        advanceUntilIdle()
+        assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
+
+        viewModel.confirmSettlement(6L, 10L)
+        advanceUntilIdle()
+        assertEquals(1, gateway.confirmCallCount)
+
+        viewModel.rejectSettlement(6L, 11L, "Not received")
+        advanceUntilIdle()
+        assertEquals(1, gateway.rejectCallCount)
+
+        viewModel.confirmOfflineMemberSettlement(
+            groupId = 6L,
+            groupName = "Trip",
+            fromUserId = 3L,
+            fromName = "Guest",
+            toUserId = 1L,
+            toName = "Me",
+            amount = 20_000L,
+            transferMemo = "SW",
+            transactionRef = "REF",
+            note = "",
+            proofImageBase64 = "",
+            notifyEmail = "",
+        )
+        advanceUntilIdle()
+        assertEquals(1, gateway.offlineConfirmCallCount)
+
+        // Error propagation on remindDebtor
+        gateway.remindHandler = { throw GroupSyncApiException(400, "No debt") }
+        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        advanceUntilIdle()
+        assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
+    }
+
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
         id = id,
         name = "Nhóm $id",
@@ -289,7 +447,17 @@ class GroupSyncViewModelTest {
         var getGroupDetailHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var getSettlementProofHandler: suspend (Long) -> LinkedSettlementProof = { error("Unused") }
         var submitSettlementHandler: suspend () -> SettlementSubmitResponse = { error("Unused") }
+        var createGroupHandler: suspend (String) -> LinkedGroupDetail = { error("Unused") }
+        var joinGroupHandler: suspend (String) -> LinkedGroupDetail = { error("Unused") }
+        var remindHandler: suspend () -> PushNoticeResult = { error("Unused") }
+        var confirmSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
+        var rejectSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
+        var offlineConfirmHandler: suspend (Long) -> OfflineConfirmSettlementResponse = { error("Unused") }
         var submitSettlementCallCount = 0
+        var remindCallCount = 0
+        var confirmCallCount = 0
+        var rejectCallCount = 0
+        var offlineConfirmCallCount = 0
 
         fun signIn() {
             _session.value = LinkedAccountSession(
@@ -322,13 +490,13 @@ class GroupSyncViewModelTest {
             name: String,
             groupType: String,
             description: String,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail = createGroupHandler(name)
 
         override suspend fun joinGroup(
             serverUrl: String,
             token: String,
             inviteCodeOrQr: String,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail = joinGroupHandler(inviteCodeOrQr)
 
         override suspend fun addGuestMember(
             serverUrl: String,
@@ -362,7 +530,10 @@ class GroupSyncViewModelTest {
             toUserId: Long,
             amount: Long,
             message: String,
-        ): PushNoticeResult = error("Unused")
+        ): PushNoticeResult {
+            remindCallCount++
+            return remindHandler()
+        }
 
         override suspend fun submitSettlement(
             serverUrl: String,
@@ -391,14 +562,20 @@ class GroupSyncViewModelTest {
             note: String,
             proofImageBase64: String,
             notifyEmail: String,
-        ): OfflineConfirmSettlementResponse = error("Unused")
+        ): OfflineConfirmSettlementResponse {
+            offlineConfirmCallCount++
+            return offlineConfirmHandler(groupId)
+        }
 
         override suspend fun confirmSettlement(
             serverUrl: String,
             token: String,
             groupId: Long,
             settlementId: Long,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail {
+            confirmCallCount++
+            return confirmSettlementHandler(groupId)
+        }
 
         override suspend fun rejectSettlement(
             serverUrl: String,
@@ -406,7 +583,10 @@ class GroupSyncViewModelTest {
             groupId: Long,
             settlementId: Long,
             reason: String,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail {
+            rejectCallCount++
+            return rejectSettlementHandler(groupId)
+        }
 
         override suspend fun getSettlementProof(
             serverUrl: String,

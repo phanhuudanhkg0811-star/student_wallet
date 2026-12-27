@@ -92,6 +92,17 @@ class AppLockManager(
         }
     }
 
+    fun enforceAutoLockIfExpired() {
+        val backgroundAt = backgroundedElapsedMillis ?: return
+        val prefs = latestPrefs
+        if (!prefs.isPinEnabled) return
+        val elapsedMs = elapsedRealtimeMillis() - backgroundAt
+        if (elapsedMs >= prefs.autoLockSeconds * 1000L) {
+            backgroundedElapsedMillis = null
+            _state.update { it.copy(isLocked = true) }
+        }
+    }
+
     fun onAppForegrounded() {
         val backgroundAt = backgroundedElapsedMillis ?: return
         backgroundedElapsedMillis = null

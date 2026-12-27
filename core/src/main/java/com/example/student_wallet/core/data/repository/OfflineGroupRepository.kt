@@ -3,6 +3,12 @@ package com.example.student_wallet.core.data.repository
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.dao.GroupDao
+import com.example.student_wallet.core.data.local.entity.CategoryEntity
+import com.example.student_wallet.core.data.local.entity.TransactionEntity
+import com.example.student_wallet.core.data.local.entity.toDomain
+import com.example.student_wallet.core.domain.group.GroupSettlementLedgerMapper
+import com.example.student_wallet.core.domain.group.SettlementLedgerProjection
+import kotlinx.coroutines.flow.first
 import com.example.student_wallet.core.data.local.entity.GroupActivityEventEntity
 import com.example.student_wallet.core.data.local.entity.GroupEntity
 import com.example.student_wallet.core.data.local.entity.GroupExpenseEntity
@@ -431,6 +437,45 @@ class OfflineGroupRepository(
             val toMember = groupDao.getMemberById(draft.toMemberId)
                 ?: error("Thành viên nhận không tồn tại")
 
+            val linkedTransactionId = if (draft.syncToPersonalLedger) {
+                val categories = database.categoryDao().observeAll().first().map { it.toDomain() }
+                when (
+                    val projection = GroupSettlementLedgerMapper.project(
+                        groupName = group.name,
+                        fromMember = fromMember.toDomain(),
+                        toMember = toMember.toDomain(),
+                        amount = draft.amount,
+                        note = draft.note,
+                        settledAtMillis = draft.settledAtMillis,
+                        paymentMethod = draft.paymentMethod,
+                        categories = categories,
+                        preferredCategoryId = draft.preferredCategoryId,
+                    )
+                ) {
+                    is SettlementLedgerProjection.Ready -> {
+                        val tx = projection.transaction
+                        database.transactionDao().insert(
+                            TransactionEntity(
+                                amount = tx.amount,
+                                type = tx.type.name,
+                                categoryId = tx.categoryId,
+                                categoryName = tx.categoryName,
+                                categoryEmoji = tx.categoryEmoji,
+                                note = tx.note,
+                                paymentMethod = tx.paymentMethod.name,
+                                timestampEpochMillis = tx.timestampEpochMillis,
+                                isDeleted = false,
+                            ),
+                        )
+                    }
+                    SettlementLedgerProjection.NotApplicable,
+                    SettlementLedgerProjection.MissingCategory,
+                    -> null
+                }
+            } else {
+                null
+            }
+
             val settlementId = groupDao.insertSettlement(
                 GroupSettlementEntity(
                     groupId = draft.groupId,
@@ -441,6 +486,7 @@ class OfflineGroupRepository(
                     settledAtMillis = draft.settledAtMillis,
                     isReverted = false,
                     revertedAtMillis = null,
+                    linkedTransactionId = linkedTransactionId,
                 ),
             )
             groupDao.insertActivityEvent(
@@ -502,6 +548,10 @@ class OfflineGroupRepository(
             val now = System.currentTimeMillis()
             val updated = groupDao.markSettlementReverted(settlementId, now)
             if (updated == 0) return@withTransaction SafeRevertResult.AlreadyReverted
+
+            settlement.linkedTransactionId?.let { txId ->
+                database.transactionDao().softDelete(txId)
+            }
 
             val fromName = groupDao.getMemberById(settlement.fromMemberId)?.displayName.orEmpty()
             val toName = groupDao.getMemberById(settlement.toMemberId)?.displayName.orEmpty()

@@ -137,4 +137,9 @@
     <string name="budget_removal_undo_message">Removed limit for %1$s</string>
     <string name="budget_undo">Undo</string>
     <string name="budget_update_category_limit">Update category limit</string>
+
+    <string name="budget_forecast_title">Recurring forecast</string>
+    <string name="budget_forecast_upcoming_total">Upcoming this period: %1$s</string>
+    <string name="budget_forecast_discretionary_daily">Discretionary safe-to-spend: %1$s/day</string>
+    <string name="budget_forecast_over_allocated">Exceeds limit with recurring bills</string>
 </resources>

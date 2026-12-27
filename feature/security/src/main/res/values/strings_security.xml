@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">FCM nền: Chưa có app/google-services.json (đang chạy kênh đẩy trực tiếp qua Server)</string>
     <string name="security_account_push_fcm_needs_server_key">FCM nền: Cần thêm FIREBASE_SERVICE_ACCOUNT_PATH trong server/.env để nhận khi tắt hẳn app</string>
     <string name="security_account_push_test_btn">Gửi thông báo đẩy thử</string>
+
+    <string name="security_share_chooser_title">Chia sẻ tệp</string>
+    <string name="security_share_no_app">Không tìm thấy ứng dụng hỗ trợ chia sẻ tệp.</string>
+    <string name="security_account_config_error">Không thể kết nối server để lấy cấu hình Google OpenID.</string>
+    <string name="security_account_connection_ok">Kết nối server thành công.</string>
+    <string name="security_account_connection_unavailable">Server không phản hồi trạng thái sẵn sàng.</string>
+    <string name="security_account_google_login_ok">Đăng nhập Google thành công: %1$s</string>
+    <string name="security_account_login_ok">Đăng nhập thành công: %1$s</string>
+    <string name="security_account_register_ok">Tạo tài khoản thành công! Hãy cập nhật thông tin cá nhân của bạn.</string>
+    <string name="security_account_profile_saved">Đã lưu thông tin cá nhân &amp; hồ sơ VietQR.</string>
+    <string name="security_account_push_enabled">Đã bật Remote Push Notification cho tài khoản.</string>
+    <string name="security_account_logout_ok">Đã đăng xuất khỏi tài khoản liên kết.</string>
+    <string name="security_account_connect_error">Không thể kết nối server.</string>
+
+    <string name="security_export_source_label">Nguồn báo cáo</string>
+    <string name="security_export_source_personal">Sổ cá nhân</string>
+    <string name="security_export_source_budget">Ngân sách &amp; tiết kiệm</string>
+    <string name="security_export_budget_title">Báo cáo Ngân sách &amp; Tiết kiệm</string>
+    <string name="security_export_budget_no_plan">Chưa có kỳ ngân sách nào. Báo cáo sẽ hiển thị hũ tiết kiệm và toàn bộ chi tiêu.</string>
 </resources>

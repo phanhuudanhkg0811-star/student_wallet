@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">FCM arrière-plan : app/google-services.json manquant (flux direct actif)</string>
     <string name="security_account_push_fcm_needs_server_key">FCM arrière-plan : définir FIREBASE_SERVICE_ACCOUNT_PATH dans server/.env</string>
     <string name="security_account_push_test_btn">Envoyer une notification test</string>
+
+    <string name="security_share_chooser_title">Partager le fichier</string>
+    <string name="security_share_no_app">Aucune application trouvée pour partager ce fichier.</string>
+    <string name="security_account_config_error">Impossible de joindre le serveur pour la configuration Google OpenID.</string>
+    <string name="security_account_connection_ok">Connexion au serveur réussie.</string>
+    <string name="security_account_connection_unavailable">Le serveur n\'a pas renvoyé un statut prêt.</string>
+    <string name="security_account_google_login_ok">Connecté avec Google : %1$s</string>
+    <string name="security_account_login_ok">Connecté : %1$s</string>
+    <string name="security_account_register_ok">Compte créé ! Veuillez compléter votre profil.</string>
+    <string name="security_account_profile_saved">Profil personnel et bancaire VietQR enregistrés.</string>
+    <string name="security_account_push_enabled">Notifications push à distance activées pour ce compte.</string>
+    <string name="security_account_logout_ok">Déconnecté du compte lié.</string>
+    <string name="security_account_connect_error">Impossible de se connecter au serveur.</string>
+
+    <string name="security_export_source_label">Source du rapport</string>
+    <string name="security_export_source_personal">Journal personnel</string>
+    <string name="security_export_source_budget">Budget et épargne</string>
+    <string name="security_export_budget_title">Rapport budget et épargne</string>
+    <string name="security_export_budget_no_plan">Aucune période de budget. L\'export inclura l\'épargne et toutes les dépenses.</string>
 </resources>

@@ -29,7 +29,7 @@ import com.example.student_wallet.core.data.local.entity.*
         GroupSettlementEntity::class,
         GroupActivityEventEntity::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )

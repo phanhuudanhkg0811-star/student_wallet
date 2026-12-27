@@ -179,3 +179,16 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         MIGRATION_3_4_INDEX_STATEMENTS.forEach(db::execSQL)
     }
 }
+
+/**
+ * Non-destructive schema migration from Room v4 to v5 adding nullable `linkedTransactionId`
+ * soft-link column and index on `group_settlements` (ADR-001).
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `group_settlements` ADD COLUMN `linkedTransactionId` INTEGER DEFAULT NULL")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_group_settlements_linkedTransactionId` ON `group_settlements` (`linkedTransactionId`)",
+        )
+    }
+}

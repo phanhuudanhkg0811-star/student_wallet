@@ -446,4 +446,28 @@
     <string name="group_report_empty_expenses">Nenhuma despesa ainda</string>
     <string name="group_report_all_settled">Tudo quitado</string>
     <string name="group_sync_remind_payment_btn">Enviar lembrete de pagamento</string>
+
+    <string name="group_sync_created">Grupo vinculado criado · Código %1$s</string>
+    <string name="group_sync_joined">Você entrou no grupo "%1$s".</string>
+    <string name="group_sync_guest_added">Membro offline "%1$s" adicionado.</string>
+    <string name="group_sync_expense_synced">Despesa sincronizada e grupo notificado.</string>
+    <string name="group_sync_offline_confirmed_emailed">Confirmado localmente (Código #%1$s) e enviado para %2$s.</string>
+    <string name="group_sync_offline_confirmed">Liquidação offline confirmada (Código #%1$s).</string>
+    <string name="group_sync_remind_sent">Lembrete de pagamento enviado para %1$s.</string>
+    <string name="group_sync_remind_logged">Lembrete registrado para %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">Comprovante enviado (Código #%1$s).</string>
+    <string name="group_sync_settlement_confirmed">Recebimento confirmado e notificado.</string>
+    <string name="group_sync_settlement_rejected">Liquidação rejeitada e notificada.</string>
+    <string name="group_sync_email_sent">%1$s (Código %2$s)</string>
+    <string name="group_sync_busy_message">A solicitação anterior ainda está em andamento. Aguarde um momento.</string>
+    <string name="group_sync_connect_error">Não foi possível conectar ao servidor.</string>
+
+    <string name="group_settlement_sync_title">Registrar no livro pessoal</string>
+    <string name="group_settlement_sync_expense_hint">Cria uma despesa na sua carteira pessoal</string>
+    <string name="group_settlement_sync_income_hint">Cria uma receita de reembolso na carteira</string>
+
+    <string name="group_sync_outbox_pending">Pendentes (%1$d)</string>
+    <string name="group_sync_outbox_queued">Offline — salvo na fila para sincronizar automaticamente.</string>
+    <string name="group_sync_outbox_retry">Tentar novamente</string>
+    <string name="group_sync_outbox_dismiss">Ignorar</string>
 </resources>

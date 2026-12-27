@@ -446,4 +446,28 @@
     <string name="group_report_empty_expenses">まだ支出はありません</string>
     <string name="group_report_all_settled">すべて精算済み</string>
     <string name="group_sync_remind_payment_btn">支払いリマインダーを送る</string>
+
+    <string name="group_sync_created">連携グループを作成しました · コード %1$s</string>
+    <string name="group_sync_joined">グループ「%1$s」に参加しました。</string>
+    <string name="group_sync_guest_added">オフラインメンバー「%1$s」を追加しました。</string>
+    <string name="group_sync_expense_synced">支出を同期し、グループに通知しました。</string>
+    <string name="group_sync_offline_confirmed_emailed">対面確認済み（コード #%1$s）、%2$s に送信しました。</string>
+    <string name="group_sync_offline_confirmed">オフライン精算を確認しました（コード #%1$s）。</string>
+    <string name="group_sync_remind_sent">%1$s に支払いリマインダーを送信しました。</string>
+    <string name="group_sync_remind_logged">%1$s のリマインダーを記録しました · %2$s</string>
+    <string name="group_sync_proof_submitted">振込証明を送信しました（コード #%1$s）。</string>
+    <string name="group_sync_settlement_confirmed">着金を確認し通知しました。</string>
+    <string name="group_sync_settlement_rejected">精算を却下し通知しました。</string>
+    <string name="group_sync_email_sent">%1$s (コード %2$s)</string>
+    <string name="group_sync_busy_message">前のリクエストを処理中です。しばらくお待ちください。</string>
+    <string name="group_sync_connect_error">サーバーに接続できませんでした。</string>
+
+    <string name="group_settlement_sync_title">個人家計簿にも記録する</string>
+    <string name="group_settlement_sync_expense_hint">個人ウォレットに支出を作成します</string>
+    <string name="group_settlement_sync_income_hint">個人ウォレットに返金収入を作成します</string>
+
+    <string name="group_sync_outbox_pending">同期待ち (%1$d)</string>
+    <string name="group_sync_outbox_queued">オフラインのため待機列に保存しました。接続後に自動同期します。</string>
+    <string name="group_sync_outbox_retry">再試行</string>
+    <string name="group_sync_outbox_dismiss">破棄</string>
 </resources>

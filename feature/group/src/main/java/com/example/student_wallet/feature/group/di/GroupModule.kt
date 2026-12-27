@@ -4,6 +4,8 @@ import android.content.pm.ApplicationInfo
 import com.example.student_wallet.feature.group.GroupViewModel
 import com.example.student_wallet.feature.group.sync.GroupSyncApiClient
 import com.example.student_wallet.feature.group.sync.GroupSyncViewModel
+import com.example.student_wallet.feature.group.sync.LinkedOutboxDrainWorker
+import com.example.student_wallet.feature.group.sync.LinkedOutboxStore
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -21,12 +23,17 @@ val groupModule = module {
             reportExporter = get(),
         )
     }
+    single { LinkedOutboxStore(androidContext()) }
     viewModel {
+        val appContext = androidContext()
         GroupSyncViewModel(
             sessionStore = get(),
             api = get(),
             pushManager = get(),
             settingsRepository = get(),
+            outboxStore = get(),
+            scheduleOutboxDrain = { LinkedOutboxDrainWorker.enqueue(appContext) },
+            cancelOutboxDrain = { LinkedOutboxDrainWorker.cancel(appContext) },
         )
     }
 }

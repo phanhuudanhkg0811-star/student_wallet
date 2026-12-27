@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">FCM เบื้องหลัง: ยังไม่มี app/google-services.json (ใช้ช่องทางสดแทน)</string>
     <string name="security_account_push_fcm_needs_server_key">FCM เบื้องหลัง: ตั้งค่า FIREBASE_SERVICE_ACCOUNT_PATH ใน server/.env</string>
     <string name="security_account_push_test_btn">ส่งการแจ้งเตือนทดสอบ</string>
+
+    <string name="security_share_chooser_title">แชร์ไฟล์</string>
+    <string name="security_share_no_app">ไม่พบแอปที่รองรับการแชร์ไฟล์นี้</string>
+    <string name="security_account_config_error">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อดึงการตั้งค่า Google OpenID</string>
+    <string name="security_account_connection_ok">เชื่อมต่อเซิร์ฟเวอร์สำเร็จ</string>
+    <string name="security_account_connection_unavailable">เซิร์ฟเวอร์ไม่ตอบกลับสถานะพร้อมใช้งาน</string>
+    <string name="security_account_google_login_ok">เข้าสู่ระบบด้วย Google สำเร็จ: %1$s</string>
+    <string name="security_account_login_ok">เข้าสู่ระบบสำเร็จ: %1$s</string>
+    <string name="security_account_register_ok">สร้างบัญชีสำเร็จ! กรุณาอัปเดตข้อมูลส่วนตัวของคุณ</string>
+    <string name="security_account_profile_saved">บันทึกข้อมูลส่วนตัวและบัญชี VietQR แล้ว</string>
+    <string name="security_account_push_enabled">เปิดการแจ้งเตือนแบบพุชสำหรับบัญชีนี้แล้ว</string>
+    <string name="security_account_logout_ok">ออกจากระบบบัญชีที่เชื่อมโยงแล้ว</string>
+    <string name="security_account_connect_error">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์</string>
+
+    <string name="security_export_source_label">แหล่งข้อมูลรายงาน</string>
+    <string name="security_export_source_personal">บัญชีส่วนตัว</string>
+    <string name="security_export_source_budget">งบประมาณและการออม</string>
+    <string name="security_export_budget_title">รายงานงบประมาณและการออม</string>
+    <string name="security_export_budget_no_plan">ยังไม่มีรอบงบประมาณ รายงานจะรวมเป้าหมายออมและรายจ่ายทั้งหมด</string>
 </resources>

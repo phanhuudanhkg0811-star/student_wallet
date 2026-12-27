@@ -14,7 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -118,39 +121,66 @@ private fun HomeScreenContent(
 ) {
     val colors = homeColors()
     val (today, zone) = monthlyBudget.day
-    val totalSaved = goals.sumOf { it.saved }
-    val summary = remember(transactions, currency, monthlyBudget, totalSaved) {
-        WidgetSummaryCalculator.compute(
-            transactions = transactions,
-            settings = UserSettings(currency = currency),
-            monthlyBudgetOverride = monthlyBudget.limit,
-            today = today,
-            zoneId = zone,
-            totalSaved = totalSaved,
-        )
-    }
-    val spending = remember(transactions, today, zone) { monthlyHomeSpending(transactions, today, zone) }
-    val recentItems = remember(transactions, categoryColors, today, zone) {
-        recentHomeTransactions(transactions, today, zone)
-            .map { transaction ->
-                val dateTime = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(zone)
-                val timeLabel = if (dateTime.toLocalDate() == today) {
-                    timeFormat.format(dateTime)
-                } else {
-                    shortDateFormat.format(dateTime)
+    val uncategorizedLabel = stringResource(R.string.home_category_uncategorized)
+    val otherCategoriesLabel = stringResource(R.string.home_category_other)
+    val totalSaved = remember(goals) { goals.sumOf { it.saved } }
+    val computed by produceState(
+        initialValue = HomeComputedState(
+            summary = WidgetSummaryCalculator.compute(
+                transactions = emptyList(),
+                settings = UserSettings(currency = currency),
+                monthlyBudgetOverride = monthlyBudget.limit,
+                today = today,
+                zoneId = zone,
+                totalSaved = totalSaved,
+            ),
+            spending = emptyList(),
+            recentItems = emptyList(),
+        ),
+        transactions,
+        currency,
+        monthlyBudget,
+        totalSaved,
+        categoryColors,
+        today,
+        zone,
+        uncategorizedLabel,
+        otherCategoriesLabel,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val summary = WidgetSummaryCalculator.compute(
+                transactions = transactions,
+                settings = UserSettings(currency = currency),
+                monthlyBudgetOverride = monthlyBudget.limit,
+                today = today,
+                zoneId = zone,
+                totalSaved = totalSaved,
+            )
+            val spending = monthlyHomeSpending(transactions, today, zone, uncategorizedLabel, otherCategoriesLabel)
+            val recentItems = recentHomeTransactions(transactions, today, zone)
+                .map { transaction ->
+                    val dateTime = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(zone)
+                    val timeLabel = if (dateTime.toLocalDate() == today) {
+                        timeFormat.format(dateTime)
+                    } else {
+                        shortDateFormat.format(dateTime)
+                    }
+                    HomeTxItem(
+                        id = transaction.id,
+                        category = transaction.categoryName,
+                        title = transaction.note.ifBlank { transaction.categoryName },
+                        timeLabel = timeLabel,
+                        amount = transaction.amount,
+                        isIncome = transaction.type == TransactionType.INCOME,
+                        categoryColorHex = categoryColors[transaction.categoryId],
+                    )
                 }
-                HomeTxItem(
-                    id = transaction.id,
-                    category = transaction.categoryName,
-                    title = transaction.note.ifBlank { transaction.categoryName },
-                    timeLabel = timeLabel,
-                    amount = transaction.amount,
-                    isIncome = transaction.type == TransactionType.INCOME,
-                    categoryColorHex = categoryColors[transaction.categoryId],
-                )
-            }
-            .toList()
+            HomeComputedState(summary, spending, recentItems)
+        }
     }
+    val summary = computed.summary
+    val spending = computed.spending
+    val recentItems = computed.recentItems
     LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.background),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 76.dp),
@@ -212,6 +242,12 @@ private fun HomeScreenContent(
     }
 }
 
+private data class HomeComputedState(
+    val summary: com.example.student_wallet.feature.security.widget.WidgetSummary,
+    val spending: List<HomeSpendingCategory>,
+    val recentItems: List<HomeTxItem>,
+)
+
 internal data class HomeSpendingCategory(val id: Long?, val label: String, val amount: Long)
 
 internal fun recentHomeTransactions(
@@ -220,18 +256,32 @@ internal fun recentHomeTransactions(
     zone: ZoneId,
     limit: Int = 3,
 ): List<Transaction> {
+    if (limit <= 0) return emptyList()
     val endOfTodayExclusive = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    return transactions.asSequence()
-        .filter { !it.isDeleted && it.timestampEpochMillis < endOfTodayExclusive }
-        .sortedByDescending { it.timestampEpochMillis }
-        .take(limit)
-        .toList()
+    val top = ArrayList<Transaction>(limit)
+    for (tx in transactions) {
+        if (tx.isDeleted || tx.timestampEpochMillis >= endOfTodayExclusive) continue
+        var insertAt = top.size
+        for (i in top.indices) {
+            if (tx.timestampEpochMillis > top[i].timestampEpochMillis) {
+                insertAt = i
+                break
+            }
+        }
+        if (insertAt < limit) {
+            if (top.size == limit) top.removeAt(limit - 1)
+            top.add(insertAt, tx)
+        }
+    }
+    return top
 }
 
 internal fun monthlyHomeSpending(
     transactions: List<Transaction>,
     today: LocalDate,
     zone: ZoneId,
+    uncategorizedLabel: String = "Chưa phân loại",
+    otherCategoriesLabel: String = "Danh mục khác",
 ): List<HomeSpendingCategory> {
     val month = YearMonth.from(today)
     val start = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -240,13 +290,13 @@ internal fun monthlyHomeSpending(
         .filter { !it.isDeleted && it.type == TransactionType.EXPENSE && it.timestampEpochMillis in start..<end }
         .groupBy { it.categoryId }
         .map { (id, entries) ->
-            HomeSpendingCategory(id, entries.first().categoryName.ifBlank { "Chưa phân loại" }, entries.sumOf { it.amount })
+            HomeSpendingCategory(id, entries.first().categoryName.ifBlank { uncategorizedLabel }, entries.sumOf { it.amount })
         }
         .filter { it.amount > 0L }
         .sortedWith(compareByDescending<HomeSpendingCategory> { it.amount }.thenBy { it.id })
 
     return if (ranked.size <= 4) ranked else ranked.take(3) +
-        HomeSpendingCategory(null, "Danh mục khác", ranked.drop(3).sumOf { it.amount })
+        HomeSpendingCategory(null, otherCategoriesLabel, ranked.drop(3).sumOf { it.amount })
 }
 
 @Composable

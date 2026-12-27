@@ -53,10 +53,16 @@ internal class DraftActions(
     fun cancel(id: String) {
         if (id !in session.openDrafts() || session.state.value.isThinking || session.state.value.draft?.isSaving == true) return
         session.scope.launch {
-            val currency = settingsRepository.observeSettings().first().currency
-            if (id !in session.openDrafts() || session.state.value.busyMessage != null) return@launch
-            session.reasoning = "tap -> Cancel"
-            session.append(dropDrafts(listOf(id)) { MoneyFormatter.format(it, currency) }, RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE))
+            try {
+                val currency = settingsRepository.observeSettings().first().currency
+                if (id !in session.openDrafts() || session.state.value.busyMessage != null) return@launch
+                session.reasoning = "tap -> Cancel"
+                session.append(dropDrafts(listOf(id)) { MoneyFormatter.format(it, currency) }, RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                session.effects.trySend(AssistantEffect.ShowSnackbar("Không thể hủy nháp lúc này. Bạn thử lại nhé."))
+            }
         }
     }
 

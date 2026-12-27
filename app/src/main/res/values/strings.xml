@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">Còn %1$s</string>
     <string name="home_goal_saved">Đã tiết kiệm</string>
     <string name="home_goal_target">Mục tiêu</string>
+
+    <string name="home_category_uncategorized">Chưa phân loại</string>
+    <string name="home_category_other">Danh mục khác</string>
 </resources>

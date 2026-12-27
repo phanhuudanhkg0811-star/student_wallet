@@ -67,4 +67,14 @@ class BudgetAlertEvaluatorTest {
             BudgetAlertEvaluator.nextEvaluationDelayMillis(listOf(budget), listOf(immediateFuture), now, ZoneOffset.UTC),
         )
     }
+
+    @Test fun malformedOrReversedPeriodKeysAreSafelySkipped() {
+        val badBudgets = listOf(
+            budget.copy(periodKey = ""),
+            budget.copy(periodKey = "bad-key"),
+            budget.copy(periodKey = "2026-13-40/2026-12-31"),
+            budget.copy(periodKey = "2026-12-31/2026-12-01"),
+        )
+        assertTrue(BudgetAlertEvaluator.evaluate(badBudgets, listOf(expense(200)), now, ZoneOffset.UTC).isEmpty())
+    }
 }

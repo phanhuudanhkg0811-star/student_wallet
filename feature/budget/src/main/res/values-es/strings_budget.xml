@@ -137,4 +137,9 @@
     <string name="budget_removal_undo_message">Límite de %1$s eliminado</string>
     <string name="budget_undo">Deshacer</string>
     <string name="budget_update_category_limit">Actualizar límite de categoría</string>
+
+    <string name="budget_forecast_title">Previsión recurrente</string>
+    <string name="budget_forecast_upcoming_total">Próximo en este período: %1$s</string>
+    <string name="budget_forecast_discretionary_daily">Disponible libre: %1$s/día</string>
+    <string name="budget_forecast_over_allocated">Supera el límite con gastos fijos</string>
 </resources>

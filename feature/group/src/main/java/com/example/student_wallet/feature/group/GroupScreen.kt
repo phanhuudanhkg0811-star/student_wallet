@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.GroupMemberStatus
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
+import com.example.student_wallet.core.ui.util.ShareFileHelper
 import com.example.student_wallet.feature.group.sync.GroupSyncEffect
 import com.example.student_wallet.feature.group.sync.GroupSyncViewModel
 import com.example.student_wallet.feature.group.sync.LinkedGroupWorkspace
@@ -73,7 +75,7 @@ fun GroupScreen(
     pendingLinkedGroupNonce: Long = 0L,
     onConsumePendingLinkedGroup: () -> Unit = {},
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
-    onOpenVietQrPayment: () -> Unit = {},
+    onOpenVietQrPayment: (VietQrPrefillDraft?) -> Unit = {},
     onOpenAccountSettings: () -> Unit = {},
     viewModel: GroupViewModel = koinViewModel(),
     syncViewModel: GroupSyncViewModel = koinViewModel(),
@@ -95,7 +97,7 @@ fun GroupScreen(
                 is GroupEffect.HapticConfirm -> haptic.performHapticFeedback(
                     if (effect.celebratory) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
                 )
-                GroupEffect.OpenVietQrPayment -> onOpenVietQrPayment()
+                is GroupEffect.OpenVietQrPayment -> onOpenVietQrPayment(effect.prefill)
                 is GroupEffect.ShareExportFile -> {
                     shareExportFile(
                         file = effect.file,
@@ -140,10 +142,11 @@ fun GroupScreen(
         }
     }
 
+    val localizedResources = LocalResources.current
     LaunchedEffect(syncViewModel) {
         syncViewModel.effects.collect { effect ->
             when (effect) {
-                is GroupSyncEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                is GroupSyncEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message.resolve(localizedResources))
                 is GroupSyncEffect.OpenMailFallback -> {
                     openMailFallback(
                         recipientEmail = effect.recipientEmail,
@@ -389,17 +392,14 @@ private suspend fun shareExportFile(
     context: android.content.Context,
     onError: suspend (String) -> Unit,
 ) {
-    val authority = "${context.packageName}.fileprovider"
-    val uri = FileProvider.getUriForFile(context, authority, file)
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = mimeType
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, title)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    try {
-        context.startActivity(Intent.createChooser(shareIntent, title))
-    } catch (_: ActivityNotFoundException) {
+    val shared = ShareFileHelper.shareFile(
+        context = context,
+        file = file,
+        mimeType = mimeType,
+        chooserTitle = title,
+        subject = title,
+    )
+    if (!shared) {
         onError(context.getString(R.string.group_no_share_app_error))
     }
 }

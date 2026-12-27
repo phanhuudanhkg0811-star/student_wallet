@@ -4,6 +4,9 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.budget.CashflowForecast
+import com.example.student_wallet.core.domain.budget.CashflowForecastCalculator
+import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.core.domain.repository.BudgetRepository
@@ -28,11 +31,13 @@ data class BudgetUiState(
     val messageRes: Int? = null,
     val pendingRemoval: BudgetLimit? = null,
     val undoDeadline: Long? = null,
+    val cashflowForecast: CashflowForecast? = null,
 )
 
 class BudgetViewModel(
     private val budgets: BudgetRepository,
     private val savings: SavingGoalRepository,
+    private val commitments: RecurringCommitmentObserver = RecurringCommitmentObserver.Empty,
 ) : ViewModel() {
     internal var monotonicTime: () -> Long = { SystemClock.elapsedRealtime() }
 
@@ -63,8 +68,21 @@ class BudgetViewModel(
         )
     }
 
-    val state = combine(workspace, action) { data, status ->
-        status.copy(workspace = data, ready = true)
+    val state = combine(workspace, action, commitments.observeCommitments()) { data, status, recurringList ->
+        val forecast = if (recurringList.isNotEmpty() && data.allocations.isNotEmpty()) {
+            val totalLimit = data.allocations.sumOf { it.limit }
+            CashflowForecastCalculator.compute(
+                periodStart = data.period.start,
+                periodEnd = data.period.end,
+                budgetLimit = totalLimit,
+                spentSoFar = 0L,
+                commitments = recurringList,
+                today = LocalDate.now(),
+            )
+        } else {
+            null
+        }
+        status.copy(workspace = data, ready = true, cashflowForecast = forecast)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetUiState())
 
     fun message(value: String?) { action.value = action.value.copy(message = value, messageRes = null) }

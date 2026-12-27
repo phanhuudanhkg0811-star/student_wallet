@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">Faltan %1$s</string>
     <string name="home_goal_saved">Ahorrado</string>
     <string name="home_goal_target">Meta</string>
+
+    <string name="home_category_uncategorized">Sin categoría</string>
+    <string name="home_category_other">Otras categorías</string>
 </resources>

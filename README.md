@@ -78,7 +78,7 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **Localization (i18n)** | 10 display languages (`AppLanguage` + `AppLocaleManager` + `values-{de,en,es,fr,ja,ko,pt,th,zh-rCN}/`) |
 | **Optional Group Sync** | Self-hosted Node.js `>=22.5` + Express 5 + `node:sqlite` (`server/`), Google OIDC, FCM remote push |
 | **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256-GCM` (v2 backup, legacy v1 CBC read-only restore), `SHA-256` integrity checks |
-| **CI/CD** | GitHub Actions (`testDebugUnitTest`, `assembleDebug`, APK artifact upload) |
+| **CI/CD** | GitHub Actions (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `:app:assembleRelease`, `server-ci`, `f22-ci`) |
 
 ---
 
@@ -90,13 +90,17 @@ The project targets **30 feature slots** across five functional domains (see [do
 student_wallet/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                  # GitHub Actions CI: unit tests + debug APK build
+│       └── ci.yml                  # GitHub Actions CI: Android tests/lint/debug/release + server + f22
+├── backend/
+│   └── f22/                        # Cloudflare Worker + D1 SePay reconciliation backend (F22)
 ├── docs/
 │   ├── README.md                   # Documentation index
 │   ├── FEATURES.md                 # 30-slot feature catalog (02, 06, 08 TBD)
 │   ├── TEAM_ALLOCATION.md          # Per-member feature allocation
 │   ├── assistant-manual-test.md    # Feature 14 manual test guide
 │   ├── scanner-manual-test.md      # Scanner manual test guide
+│   ├── f22-setup.md                # F22 payment reconciliation setup guide
+│   ├── adr/                        # Architecture Decision Records (001–004+)
 │   └── privacy-policy.html         # Privacy policy (VI/EN)
 ├── app/                            # Application entry point & root 5-tab navigation shell
 ├── core/                           # Single shared module across all features
@@ -144,11 +148,10 @@ student_wallet/
 
 ## CI/CD Pipeline
 
-Every push or pull request targeting `main` or `dev` triggers [ci.yml](.github/workflows/ci.yml), which:
-1. Sets up JDK 25 (`Temurin`) and Gradle caching.
-2. Runs `./gradlew testDebugUnitTest --no-daemon`.
-3. Builds `./gradlew assembleDebug --no-daemon`.
-4. Uploads `app-debug.apk` as a workflow artifact (`student-wallet-debug-apk`, retained for 7 days).
+Every push or pull request targeting `main` or `dev` triggers [ci.yml](.github/workflows/ci.yml), which runs 3 jobs:
+1. **Android (`build-and-test`)**: Sets up JDK 25 (`Temurin`), runs `./gradlew testDebugUnitTest lintDebug assembleDebug :app:assembleRelease --no-daemon`, and uploads `app-debug.apk` (7-day retention).
+2. **Linked Group Server (`server-ci`)**: Node.js 22 — `npm ci && npm run typecheck && npm test`.
+3. **F22 Payment Backend (`f22-ci`)**: Node.js 24 — `npm ci && npm run typecheck && npm test`.
 
 ---
 

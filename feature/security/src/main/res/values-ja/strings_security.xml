@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">バックグラウンドFCM: app/google-services.json未設定 (ライブ通知で動作中)</string>
     <string name="security_account_push_fcm_needs_server_key">バックグラウンドFCM: server/.env に FIREBASE_SERVICE_ACCOUNT_PATH を設定してください</string>
     <string name="security_account_push_test_btn">テスト通知を送信</string>
+
+    <string name="security_share_chooser_title">ファイルを共有</string>
+    <string name="security_share_no_app">このファイルを共有できるアプリが見つかりません。</string>
+    <string name="security_account_config_error">サーバーに接続できず Google OpenID 設定を取得できませんでした。</string>
+    <string name="security_account_connection_ok">サーバーに接続しました。</string>
+    <string name="security_account_connection_unavailable">サーバーが準備完了状態を返しませんでした。</string>
+    <string name="security_account_google_login_ok">Googleでログインしました: %1$s</string>
+    <string name="security_account_login_ok">ログインしました: %1$s</string>
+    <string name="security_account_register_ok">アカウントを作成しました！プロフィールを更新してください。</string>
+    <string name="security_account_profile_saved">プロフィールとVietQR銀行情報を保存しました。</string>
+    <string name="security_account_push_enabled">このアカウントのリモートプッシュ通知を有効にしました。</string>
+    <string name="security_account_logout_ok">連携アカウントからログアウトしました。</string>
+    <string name="security_account_connect_error">サーバーに接続できませんでした。</string>
+
+    <string name="security_export_source_label">レポート対象</string>
+    <string name="security_export_source_personal">個人家計簿</string>
+    <string name="security_export_source_budget">予算と貯蓄</string>
+    <string name="security_export_budget_title">予算・貯蓄レポート</string>
+    <string name="security_export_budget_no_plan">予算期間が未設定です。貯蓄目標と全支出を含めて出力します。</string>
 </resources>

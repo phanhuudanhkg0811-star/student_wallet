@@ -574,7 +574,7 @@ class GroupViewModelTest {
 
         viewModel.onIntent(GroupIntent.TriggerVietQrPayment)
         advanceUntilIdle()
-        assertEquals(GroupEffect.OpenVietQrPayment, viewModel.effects.first())
+        assertEquals(GroupEffect.OpenVietQrPayment(), viewModel.effects.first())
 
         viewModel.onIntent(GroupIntent.OpenExportSheet)
         viewModel.onIntent(GroupIntent.SelectExportFormat(ExportFormat.XLSX))

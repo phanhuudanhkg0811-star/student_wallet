@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">Background FCM: app/google-services.json not added yet (using live server stream)</string>
     <string name="security_account_push_fcm_needs_server_key">Background FCM: Set FIREBASE_SERVICE_ACCOUNT_PATH in server/.env for killed-app delivery</string>
     <string name="security_account_push_test_btn">Send Test Push Notification</string>
+
+    <string name="security_share_chooser_title">Share file</string>
+    <string name="security_share_no_app">No app found to share this file.</string>
+    <string name="security_account_config_error">Could not reach server to fetch Google OpenID config.</string>
+    <string name="security_account_connection_ok">Server connection succeeded.</string>
+    <string name="security_account_connection_unavailable">Server did not report a ready status.</string>
+    <string name="security_account_google_login_ok">Signed in with Google: %1$s</string>
+    <string name="security_account_login_ok">Signed in: %1$s</string>
+    <string name="security_account_register_ok">Account created! Please update your profile details.</string>
+    <string name="security_account_profile_saved">Saved personal &amp; VietQR bank profile.</string>
+    <string name="security_account_push_enabled">Remote push notifications enabled for this account.</string>
+    <string name="security_account_logout_ok">Signed out of linked account.</string>
+    <string name="security_account_connect_error">Could not connect to server.</string>
+
+    <string name="security_export_source_label">Report source</string>
+    <string name="security_export_source_personal">Personal ledger</string>
+    <string name="security_export_source_budget">Budget &amp; savings</string>
+    <string name="security_export_budget_title">Budget &amp; Savings Report</string>
+    <string name="security_export_budget_no_plan">No budget period yet. Export will include saving goals and all expenses.</string>
 </resources>

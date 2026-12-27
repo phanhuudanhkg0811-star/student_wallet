@@ -181,6 +181,17 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "users", "school_name", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "student_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "bio", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "push_notifications", "read_at", "INTEGER");
+  ensureColumn(db, "linked_expenses", "client_mutation_id", "TEXT");
+  ensureColumn(db, "linked_settlements", "client_mutation_id", "TEXT");
+  db.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_linked_expenses_group_mutation
+       ON linked_expenses (group_id, client_mutation_id)
+       WHERE client_mutation_id IS NOT NULL;
+     CREATE UNIQUE INDEX IF NOT EXISTS idx_linked_settlements_group_mutation
+       ON linked_settlements (group_id, client_mutation_id)
+       WHERE client_mutation_id IS NOT NULL;`,
+  );
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL",
   );

@@ -20,6 +20,7 @@ import com.example.student_wallet.core.domain.model.MemberRemovalResult
 import com.example.student_wallet.core.domain.model.SafeRevertResult
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import com.example.student_wallet.core.domain.repository.GroupRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.group.domain.ExpenseSplitCalculator
@@ -240,10 +241,17 @@ class GroupViewModel(
             is GroupIntent.ToggleExpenseParticipant -> toggleExpenseParticipant(intent.memberId)
             is GroupIntent.UpdatePercentageInput -> updateComposerAndValidate {
                 var hasSeparator = false
+                var decimalDigits = 0
                 val filtered = buildString {
                     intent.value.forEach { ch ->
+                        if (length >= 6) return@forEach
                         when {
-                            ch.isDigit() -> append(ch)
+                            ch.isDigit() -> {
+                                if (!hasSeparator || decimalDigits < 2) {
+                                    if (hasSeparator) decimalDigits++
+                                    append(ch)
+                                }
+                            }
                             (ch == '.' || ch == ',') && !hasSeparator -> {
                                 hasSeparator = true
                                 append(ch)
@@ -311,8 +319,31 @@ class GroupViewModel(
                     ),
                 )
             }
+            is GroupIntent.ToggleSettlementSyncToLedger -> _uiState.update {
+                val current = it.settlementConfirm ?: return@update it
+                it.copy(
+                    settlementConfirm = current.copy(
+                        syncToPersonalLedger = intent.enabled && current.canSyncToPersonalLedger,
+                    ),
+                )
+            }
             GroupIntent.SubmitSettlementConfirm -> submitSettlement()
-            GroupIntent.TriggerVietQrPayment -> emitEffect(GroupEffect.OpenVietQrPayment)
+            GroupIntent.TriggerVietQrPayment -> {
+                val confirm = _uiState.value.settlementConfirm
+                val groupName = _uiState.value.selectedGroup?.name.orEmpty()
+                val prefill = if (confirm != null) {
+                    val amount = confirm.amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
+                    VietQrPrefillDraft.fromSettlement(
+                        groupName = groupName,
+                        fromName = confirm.fromMember.displayName,
+                        toName = confirm.toMember.displayName,
+                        amount = amount,
+                    )
+                } else {
+                    null
+                }
+                emitEffect(GroupEffect.OpenVietQrPayment(prefill))
+            }
 
             is GroupIntent.SelectTimelineMemberFilter -> {
                 _uiState.update { current ->
@@ -1108,6 +1139,7 @@ class GroupViewModel(
                     toMemberId = confirm.toMember.id,
                     amount = amount,
                     note = confirm.note,
+                    syncToPersonalLedger = confirm.syncToPersonalLedger && confirm.canSyncToPersonalLedger,
                 ),
             ).onSuccess { settlementId ->
                 val snapshot = latestSnapshot

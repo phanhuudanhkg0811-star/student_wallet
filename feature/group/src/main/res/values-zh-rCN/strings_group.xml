@@ -446,4 +446,28 @@
     <string name="group_report_empty_expenses">暂无支出记录</string>
     <string name="group_report_all_settled">全部已结清</string>
     <string name="group_sync_remind_payment_btn">发送付款提醒</string>
+
+    <string name="group_sync_created">已创建关联群组 · 邀请码 %1$s</string>
+    <string name="group_sync_joined">已加入群组“%1$s”。</string>
+    <string name="group_sync_guest_added">已添加离线成员“%1$s”。</string>
+    <string name="group_sync_expense_synced">已同步支出并通知群组。</string>
+    <string name="group_sync_offline_confirmed_emailed">已线下确认（编号 #%1$s）并发送至 %2$s。</string>
+    <string name="group_sync_offline_confirmed">已确认线下结算（编号 #%1$s）。</string>
+    <string name="group_sync_remind_sent">已向 %1$s 发送付款提醒。</string>
+    <string name="group_sync_remind_logged">已记录提醒 %1$s · %2$s</string>
+    <string name="group_sync_proof_submitted">已提交转账凭证（编号 #%1$s）。</string>
+    <string name="group_sync_settlement_confirmed">已确认收款并发送通知。</string>
+    <string name="group_sync_settlement_rejected">已拒绝结算并发送通知。</string>
+    <string name="group_sync_email_sent">%1$s（编号 %2$s）</string>
+    <string name="group_sync_busy_message">上一个请求正在处理中，请稍候。</string>
+    <string name="group_sync_connect_error">无法连接服务器。</string>
+
+    <string name="group_settlement_sync_title">同步记入个人账本</string>
+    <string name="group_settlement_sync_expense_hint">将在个人钱包中创建一笔支出</string>
+    <string name="group_settlement_sync_income_hint">将在个人钱包中创建一笔报销收入</string>
+
+    <string name="group_sync_outbox_pending">待同步 (%1$d)</string>
+    <string name="group_sync_outbox_queued">当前离线 — 已加入队列，联网后将自动同步。</string>
+    <string name="group_sync_outbox_retry">重试</string>
+    <string name="group_sync_outbox_dismiss">忽略</string>
 </resources>

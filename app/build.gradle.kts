@@ -69,6 +69,9 @@ android {
     buildFeatures {
         compose = true
     }
+    lint {
+        checkDependencies = true
+    }
 }
 
 // Opt in only for a demo device registered under the previous Firebase Android client.

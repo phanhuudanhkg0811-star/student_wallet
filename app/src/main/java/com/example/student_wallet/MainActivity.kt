@@ -308,9 +308,7 @@ private fun StudentWalletMainScreen(
     val showFab = currentRoute == AppRoutes.HOME || currentRoute == AppRoutes.TRANSACTION
     val showAssistantFab = !isAppLocked &&
         (showFab || currentRoute == AppRoutes.BUDGET)
-    val typingInAssistant = currentRoute == AppRoutes.ASSISTANT_DESTINATION &&
-        WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val showBottomBar = !isAppLocked && !typingInAssistant && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
+    val canShowBottomBar = !isAppLocked && currentRoute?.startsWith("${ScannerRoutes.HUB}/") != true
 
     val assistantHost = rememberAssistantHost(navController) { place ->
         navigateToTab(
@@ -340,13 +338,20 @@ private fun StudentWalletMainScreen(
         )
     }
 
-    val bottomNavTabs = listOf(
-        WalletTab(AppRoutes.HOME, stringResource(R.string.nav_wallet), R.drawable.ic_nav_wallet),
-        WalletTab(AppRoutes.TRANSACTION, stringResource(R.string.nav_transactions), R.drawable.ic_nav_transactions),
-        WalletTab(AppRoutes.BUDGET, stringResource(R.string.nav_budget), R.drawable.ic_nav_budget),
-        WalletTab(AppRoutes.GROUP, stringResource(R.string.nav_group), R.drawable.ic_nav_group),
-        WalletTab(AppRoutes.SECURITY, stringResource(R.string.nav_settings), R.drawable.ic_nav_settings),
-    )
+    val walletLabel = stringResource(R.string.nav_wallet)
+    val txLabel = stringResource(R.string.nav_transactions)
+    val budgetLabel = stringResource(R.string.nav_budget)
+    val groupLabel = stringResource(R.string.nav_group)
+    val settingsLabel = stringResource(R.string.nav_settings)
+    val bottomNavTabs = remember(walletLabel, txLabel, budgetLabel, groupLabel, settingsLabel) {
+        listOf(
+            WalletTab(AppRoutes.HOME, walletLabel, R.drawable.ic_nav_wallet),
+            WalletTab(AppRoutes.TRANSACTION, txLabel, R.drawable.ic_nav_transactions),
+            WalletTab(AppRoutes.BUDGET, budgetLabel, R.drawable.ic_nav_budget),
+            WalletTab(AppRoutes.GROUP, groupLabel, R.drawable.ic_nav_group),
+            WalletTab(AppRoutes.SECURITY, settingsLabel, R.drawable.ic_nav_settings),
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -381,22 +386,37 @@ private fun StudentWalletMainScreen(
             }
         },
         bottomBar = {
-            if (showBottomBar) {
-                WalletBottomBar(
-                    tabs = bottomNavTabs,
-                    selectedRoute = selectedTab,
-                    onSelect = { tab ->
-                        if (currentRoute != tab.route) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val returnedToRoot = tab.route == selectedTab &&
-                                navController.popBackStack(tab.route, inclusive = false)
-                            if (!returnedToRoot) navigateToTab(tab.route)
-                        } else if (tab.route == AppRoutes.GROUP && isGroupDetailVisible) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            groupReturnToRootRequest++
+            if (canShowBottomBar) {
+                val isAssistantRoute = currentRoute == AppRoutes.ASSISTANT_DESTINATION
+                val density = LocalDensity.current
+                val imeVisible = if (isAssistantRoute) {
+                    val imeInsets = WindowInsets.ime
+                    val hiddenByIme by remember(density, imeInsets) {
+                        androidx.compose.runtime.derivedStateOf {
+                            imeInsets.getBottom(density) > 0
                         }
-                    },
-                )
+                    }
+                    hiddenByIme
+                } else {
+                    false
+                }
+                if (!imeVisible) {
+                    WalletBottomBar(
+                        tabs = bottomNavTabs,
+                        selectedRoute = selectedTab,
+                        onSelect = { tab ->
+                            if (currentRoute != tab.route) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val returnedToRoot = tab.route == selectedTab &&
+                                    navController.popBackStack(tab.route, inclusive = false)
+                                if (!returnedToRoot) navigateToTab(tab.route)
+                            } else if (tab.route == AppRoutes.GROUP && isGroupDetailVisible) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                groupReturnToRootRequest++
+                            }
+                        },
+                    )
+                }
             }
         },
     ) { innerPadding ->
@@ -458,8 +478,13 @@ private fun StudentWalletMainScreen(
                         pendingLinkedGroupNonce = 0L
                     },
                     onDetailVisibilityChanged = { isGroupDetailVisible = it },
-                    onOpenVietQrPayment = {
-                        navController.navigate(ScannerRoutes.DEBT) { launchSingleTop = true }
+                    onOpenVietQrPayment = { prefill ->
+                        val target = if (prefill != null) {
+                            ScannerRoutes.debtRequest(prefill.amount, prefill.note)
+                        } else {
+                            ScannerRoutes.DEBT
+                        }
+                        navController.navigate(target) { launchSingleTop = true }
                     },
                     onOpenAccountSettings = {
                         openSecurityAccountRequest++

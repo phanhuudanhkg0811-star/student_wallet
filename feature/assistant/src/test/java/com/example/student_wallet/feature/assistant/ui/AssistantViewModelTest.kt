@@ -1048,6 +1048,29 @@ class AssistantViewModelTest {
         )
     }
 
+    @Test
+    fun allowance_withNullInsightsAndNullDailySafe_returnsNullWithoutThrowing() = runTest {
+        val runner = AssistantLedgerAnswerRunner(
+            transactionRepository = transactionRepo,
+            settingsRepository = FakeSettingsRepository(),
+            answerEngine = engine,
+            ledger = transactionRepo,
+            insights = null,
+            zoneId = zone,
+        )
+        val result = runner.allowance(
+            turn = com.example.student_wallet.feature.assistant.domain.Turn.Analysis(
+                com.example.student_wallet.feature.assistant.domain.AnalysisKind.ALLOWANCE,
+                Period.Today,
+            ),
+            now = now,
+            money = { "$it đ" },
+            places = setOf(com.example.student_wallet.feature.assistant.AppPlace.BUDGET),
+            dailySafe = { null },
+        )
+        assertNull(result)
+    }
+
     private class FakeTransactionRepository(categories: List<Category>) : TransactionRepository, TransactionEditor, LedgerOperations {
         override suspend fun between(start: Long, endExclusive: Long) = rows.filter { it.timestampEpochMillis in start until endExclusive }
         override suspend fun balanceBefore(endExclusive: Long): Long = error("Not used")

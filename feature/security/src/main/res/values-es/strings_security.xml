@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">FCM en segundo plano: falta app/google-services.json (usando flujo en vivo)</string>
     <string name="security_account_push_fcm_needs_server_key">FCM en segundo plano: configura FIREBASE_SERVICE_ACCOUNT_PATH en server/.env</string>
     <string name="security_account_push_test_btn">Enviar notificación push de prueba</string>
+
+    <string name="security_share_chooser_title">Compartir archivo</string>
+    <string name="security_share_no_app">No se encontró ninguna app para compartir este archivo.</string>
+    <string name="security_account_config_error">No se pudo conectar al servidor para obtener la configuración de Google OpenID.</string>
+    <string name="security_account_connection_ok">Conexión al servidor exitosa.</string>
+    <string name="security_account_connection_unavailable">El servidor no informó estado listo.</string>
+    <string name="security_account_google_login_ok">Sesión iniciada con Google: %1$s</string>
+    <string name="security_account_login_ok">Sesión iniciada: %1$s</string>
+    <string name="security_account_register_ok">¡Cuenta creada! Actualiza los datos de tu perfil.</string>
+    <string name="security_account_profile_saved">Perfil personal y bancario VietQR guardados.</string>
+    <string name="security_account_push_enabled">Notificaciones push remotas activadas para esta cuenta.</string>
+    <string name="security_account_logout_ok">Sesión cerrada de la cuenta vinculada.</string>
+    <string name="security_account_connect_error">No se pudo conectar al servidor.</string>
+
+    <string name="security_export_source_label">Fuente del informe</string>
+    <string name="security_export_source_personal">Libro personal</string>
+    <string name="security_export_source_budget">Presupuesto y ahorro</string>
+    <string name="security_export_budget_title">Informe de presupuesto y ahorro</string>
+    <string name="security_export_budget_no_plan">Aún no hay período de presupuesto. Se exportarán metas y todos los gastos.</string>
 </resources>

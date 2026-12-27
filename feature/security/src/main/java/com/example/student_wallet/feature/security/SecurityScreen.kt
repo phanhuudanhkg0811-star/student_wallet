@@ -83,6 +83,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -92,6 +93,7 @@ import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.motion.pressScaleClickable
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.core.ui.theme.financeColors
+import com.example.student_wallet.core.ui.util.ShareFileHelper
 import com.example.student_wallet.feature.security.biometric.BiometricAvailability
 import com.example.student_wallet.feature.security.biometric.BiometricPromptHelper
 import com.example.student_wallet.feature.security.ui.AccountSettingsPage
@@ -212,7 +214,16 @@ fun SecurityScreen(
                     openBackupLauncher.launch(Unit)
                 }
                 is SecurityEffect.ShareExportedFile -> {
-                    shareExportFile(context, effect.file, effect.mimeType, effect.title)
+                    val shared = ShareFileHelper.shareFile(
+                        context = context,
+                        file = effect.file,
+                        mimeType = effect.mimeType,
+                        chooserTitle = resources.getString(R.string.security_share_chooser_title),
+                        subject = effect.title,
+                    )
+                    if (!shared) {
+                        snackbarHostState.showSnackbar(resources.getString(R.string.security_share_no_app))
+                    }
                 }
                 SecurityEffect.RefreshWidgets -> {
                     WalletWidgetUpdater.refreshAll(context)
@@ -226,7 +237,7 @@ fun SecurityScreen(
 
     LaunchedEffect(accountViewModel) {
         accountViewModel.messages.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(message.resolve(resources))
         }
     }
 
@@ -548,6 +559,53 @@ private fun ExportReportCard(
             WalletHeroIcon(Icons.Outlined.Description)
         }
         WalletSettingsCard {
+            Text(
+                text = stringResource(R.string.security_export_source_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SelectablePill(
+                    label = stringResource(R.string.security_export_source_personal),
+                    selected = uiState.selectedExportSource is ExportSource.PersonalLedger,
+                    onClick = { onIntent(SecurityIntent.SelectExportSource(ExportSource.PersonalLedger)) },
+                    modifier = Modifier.weight(1f),
+                )
+                SelectablePill(
+                    label = stringResource(R.string.security_export_source_budget),
+                    selected = uiState.selectedExportSource is ExportSource.BudgetAndSavings,
+                    onClick = { onIntent(SecurityIntent.SelectExportSource(ExportSource.BudgetAndSavings())) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (uiState.selectedExportSource is ExportSource.BudgetAndSavings) {
+                if (uiState.budgetPlans.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.security_export_budget_no_plan),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        uiState.budgetPlans.take(3).forEach { plan ->
+                            SelectablePill(
+                                label = plan.key,
+                                selected = uiState.selectedBudgetPeriodKey == plan.key,
+                                onClick = { onIntent(SecurityIntent.SelectBudgetExportPeriod(plan.key)) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (uiState.selectedExportSource is ExportSource.PersonalLedger) WalletSettingsCard {
             Text(
                 text = stringResource(R.string.security_export_period_label),
                 style = MaterialTheme.typography.labelMedium,
@@ -935,22 +993,6 @@ private fun IconBadge(
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
     }
-}
-
-private fun shareExportFile(
-    context: Context,
-    file: File,
-    mimeType: String,
-    title: String,
-) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = mimeType
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, title)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ tệp"))
 }
 
 @Preview(showBackground = true)

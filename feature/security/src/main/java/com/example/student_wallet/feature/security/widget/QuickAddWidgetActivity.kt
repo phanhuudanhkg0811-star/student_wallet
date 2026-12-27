@@ -88,6 +88,7 @@ import com.example.student_wallet.feature.security.ui.WalletSettingsPanelShape
 import com.example.student_wallet.feature.security.ui.WalletSettingsSpacing
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -107,15 +108,22 @@ private val paymentOptions = listOf(
 /** Translucent floating dialog launched from the Home Screen Glance Widget Quick Add button. */
 class QuickAddWidgetActivity : ComponentActivity() {
 
+    private val appLockManager: AppLockManager by inject()
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
+    override fun onStart() {
+        super.onStart()
+        appLockManager.enforceAutoLockIfExpired()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appLockManager.enforceAutoLockIfExpired()
         val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
-            val appLockManager: AppLockManager = koinInject()
             val lockState by appLockManager.state.collectAsStateWithLifecycle()
 
             LaunchedEffect(lockState.isInitialized, lockState.isLocked) {

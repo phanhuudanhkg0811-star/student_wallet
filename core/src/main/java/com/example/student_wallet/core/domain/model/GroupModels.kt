@@ -107,6 +107,7 @@ data class DebtSettlement(
     val settledAtMillis: Long,
     val isReverted: Boolean = false,
     val revertedAtMillis: Long? = null,
+    val linkedTransactionId: Long? = null,
 )
 
 @Immutable
@@ -176,6 +177,9 @@ data class DebtSettlementDraft(
     val amount: Long,
     val note: String = "",
     val settledAtMillis: Long = System.currentTimeMillis(),
+    val syncToPersonalLedger: Boolean = false,
+    val paymentMethod: PaymentMethod = PaymentMethod.BANK_TRANSFER,
+    val preferredCategoryId: Long? = null,
 )
 
 sealed interface MemberRemovalResult {

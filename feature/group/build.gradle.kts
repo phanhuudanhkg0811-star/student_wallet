@@ -26,6 +26,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.lottie.compose)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

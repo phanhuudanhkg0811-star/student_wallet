@@ -89,5 +89,13 @@ class CsvReportWriterTest {
         assertEquals("-45.000 đ", CsvReportWriter.escapeCell("-45.000 đ"))
         assertEquals("+150.000 đ", CsvReportWriter.escapeCell("+150.000 đ"))
         assertEquals("\"-1,234.50 USD\"", CsvReportWriter.escapeCell("-1,234.50 USD"))
+
+        // Leading whitespace / newline formula injection bypass checks
+        assertEquals("' =SUM(A1)", CsvReportWriter.escapeCell(" =SUM(A1)"))
+        assertEquals("'  +cmd|' /C calc'!A0", CsvReportWriter.escapeCell("  +cmd|' /C calc'!A0"))
+        assertEquals("\"'\n=1+1\"", CsvReportWriter.escapeCell("\n=1+1"))
+        assertEquals("'\tfoo", CsvReportWriter.escapeCell("\tfoo"))
+        assertEquals("' -HYPERLINK(\"\"http://evil\"\")".replace("\"\"", "\"").let { "\"' -HYPERLINK(\"\"http://evil\"\")\"" }, CsvReportWriter.escapeCell(" -HYPERLINK(\"http://evil\")"))
+        assertEquals(" -45.000 đ", CsvReportWriter.escapeCell(" -45.000 đ"))
     }
 }

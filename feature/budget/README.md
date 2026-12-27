@@ -7,7 +7,7 @@ Chứa giao diện & logic xử lý cho cụm **Ngân sách, Tiết kiệm & Bi�
 - **Feature 09:** Saving Piggy Bank Goals (Lottie Confetti) — nạp/rút từ hũ tiết kiệm, không tạo giao dịch chi.
 - **Feature 10:** Tiered Overspending Alerts (`80%` / `90%` / `100%`) — `BudgetAlertMonitor` được khởi động từ `:app`; hiển thị phụ thuộc quyền thông báo và tiến trình app.
 - **Feature 11:** Drag-and-Drop Budget Reallocation — lưu lịch sử điều chuyển vào Room.
-- **Feature 25:** Interactive Multi-dimensional Spending Analysis Charts — Donut, Stacked Bar, Trend Line vẽ bằng Compose `Canvas` (Vico chỉ khai báo trong version catalog, chưa dùng).
+- **Feature 25:** Interactive Multi-dimensional Spending Analysis Charts — Donut, Stacked Bar, Trend Line vẽ bằng Compose `Canvas`.
 
 Ngoài ra module có **bank notification listener** (tùy chọn, chỉ đọc app do người dùng chọn; hộp thư local yêu cầu xác nhận trước khi ghi giao dịch qua `TransactionRepository`).
 

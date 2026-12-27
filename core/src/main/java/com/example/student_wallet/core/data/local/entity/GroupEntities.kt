@@ -189,6 +189,7 @@ data class GroupExpenseItemEntity(
         Index(value = ["fromMemberId"], name = "index_group_settlements_fromMemberId"),
         Index(value = ["toMemberId"], name = "index_group_settlements_toMemberId"),
         Index(value = ["groupId", "settledAtMillis"], name = "index_group_settlements_groupId_settledAtMillis"),
+        Index(value = ["linkedTransactionId"], name = "index_group_settlements_linkedTransactionId"),
     ],
 )
 data class GroupSettlementEntity(
@@ -202,6 +203,7 @@ data class GroupSettlementEntity(
     val settledAtMillis: Long,
     val isReverted: Boolean = false,
     val revertedAtMillis: Long? = null,
+    val linkedTransactionId: Long? = null,
 )
 
 @Entity(
@@ -294,6 +296,7 @@ fun GroupSettlementEntity.toDomain(): DebtSettlement = DebtSettlement(
     settledAtMillis = settledAtMillis,
     isReverted = isReverted,
     revertedAtMillis = revertedAtMillis,
+    linkedTransactionId = linkedTransactionId,
 )
 
 fun GroupActivityEventEntity.toDomain(): GroupActivityEvent = GroupActivityEvent(

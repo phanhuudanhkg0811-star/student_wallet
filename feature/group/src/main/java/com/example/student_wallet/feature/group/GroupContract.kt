@@ -16,6 +16,7 @@ import com.example.student_wallet.core.domain.model.SettlementTransfer
 import com.example.student_wallet.core.domain.model.SplitMode
 import com.example.student_wallet.feature.group.domain.LineItemDraftInput
 import com.example.student_wallet.feature.group.domain.SplitCalculationResult
+import com.example.student_wallet.core.domain.payment.VietQrPrefillDraft
 import java.io.File
 
 enum class GroupHubFilter(@StringRes val labelRes: Int) {
@@ -121,7 +122,10 @@ data class SettlementConfirmState(
     val errorMessage: String? = null,
     val errorTrigger: Int = 0,
     val isSaving: Boolean = false,
+    val syncToPersonalLedger: Boolean = false,
 ) {
+    val canSyncToPersonalLedger: Boolean
+        get() = fromMember.isCurrentUser != toMember.isCurrentUser
     val hasUnsavedChanges: Boolean
         get() = amountInput != initialAmountInput || note.isNotBlank()
 }
@@ -297,6 +301,7 @@ sealed interface GroupIntent {
     data object DismissSettlementConfirm : GroupIntent
     data class UpdateSettlementAmount(val value: String) : GroupIntent
     data class UpdateSettlementNote(val value: String) : GroupIntent
+    data class ToggleSettlementSyncToLedger(val enabled: Boolean) : GroupIntent
     data object SubmitSettlementConfirm : GroupIntent
     data object TriggerVietQrPayment : GroupIntent
 
@@ -320,7 +325,7 @@ sealed interface GroupIntent {
 sealed interface GroupEffect {
     data class ShowMessage(val message: String) : GroupEffect
     data class HapticConfirm(val celebratory: Boolean = false) : GroupEffect
-    data object OpenVietQrPayment : GroupEffect
+    data class OpenVietQrPayment(val prefill: VietQrPrefillDraft? = null) : GroupEffect
     data class ShareExportFile(
         val file: File,
         val mimeType: String,

@@ -137,4 +137,9 @@
     <string name="budget_removal_undo_message">%1$sの上限を削除しました</string>
     <string name="budget_undo">元に戻す</string>
     <string name="budget_update_category_limit">カテゴリ上限を更新</string>
+
+    <string name="budget_forecast_title">定期支出の予測</string>
+    <string name="budget_forecast_upcoming_total">今期の予定額: %1$s</string>
+    <string name="budget_forecast_discretionary_daily">自由支出の安全目安: %1$s/日</string>
+    <string name="budget_forecast_over_allocated">定期支出を含めると上限超過</string>
 </resources>

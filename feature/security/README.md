@@ -15,5 +15,5 @@ Chứa giao diện & logic xử lý cho cụm **Bảo mật, Sao lưu, Cài đ�
 - `audit/`: `AuditJournalScreen.kt`, `AuditJournalViewModel.kt`, `AuditJournalAnalyzer.kt`, `AuditModels.kt`
 - `backup/`: `WalletBackupManager.kt`, `WalletBackupArchive.kt`, `WalletCrypto.kt`, `WalletRestoreOperations.kt`
 - `biometric/`, `crypto/`, `data/`, `lock/`: `BiometricPromptHelper.kt`, `PinHasher.kt`, `KeystoreSecretProtector.kt`, `SecurityLockStore.kt`, `AppLockManager.kt`
-- `ui/`: `AppLockScreen.kt`, `LanguageSettingsPage.kt`, `CategoryColorsPage.kt`, `WalletSettingsMenu.kt`, `BackupRestoreCard.kt`, `HomeWidgetCard.kt`, ...
+- `ui/`: `AppLockScreen.kt`, `AccountSettingsPage.kt`, `AccountSettingsViewModel.kt`, `GoogleOidcSignInHelper.kt`, `LanguageSettingsPage.kt`, `CategoryColorsPage.kt`, `WalletSettingsMenu.kt`, `BackupRestoreCard.kt`, `HomeWidgetCard.kt`, ...
 - `widget/`: `WalletGlanceWidget.kt`, `QuickAddWidgetActivity.kt`, `WalletWidgetAutoSync.kt`, `WalletWidgetUpdater.kt`

@@ -123,6 +123,7 @@ export function createAuthRouter(
   const loginLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
   const registerLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
   const googleLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
+  const testPushLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
 
   // Public auth capabilities discovery for Android client (Google OIDC Web Client ID & FCM status)
   router.get("/config", (_req, res) => {
@@ -475,6 +476,16 @@ export function createAuthRouter(
 
   // Live SSE Remote Push Stream for authenticated Android devices
   router.get("/push/stream", requireAuth, (req: AuthenticatedRequest, res) => {
+    const rawHasFcm = String(req.query.hasFcm ?? "").trim().toLowerCase();
+    const hasFcm = rawHasFcm === "0" || rawHasFcm === "false" ? false : undefined;
+    const unsubscribe = pushService.subscribeStream(req.auth!.userId, res, { hasFcm });
+    if (!unsubscribe) {
+      res.status(503).json({
+        error: "Máy chủ đã đạt giới hạn kết nối thông báo trực tiếp. Vui lòng thử lại sau.",
+      });
+      return;
+    }
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
@@ -487,10 +498,9 @@ export function createAuthRouter(
       })}\n\n`,
     );
 
-    const unsubscribe = pushService.subscribeStream(req.auth!.userId, res);
-    req.on("close", () => {
-      unsubscribe();
-    });
+    req.on("close", unsubscribe);
+    res.on("close", unsubscribe);
+    res.on("error", unsubscribe);
   });
 
   // Inspect push channel readiness for the authenticated user
@@ -503,9 +513,102 @@ export function createAuthRouter(
     });
   });
 
+  // Notification inbox for missed remote push alerts (strictly scoped to authenticated user)
+  const markReadSchema = z.object({
+    notificationIds: z.array(z.number().int().positive()).max(100).optional(),
+  });
+
+  router.get("/me/notifications", requireAuth, (req: AuthenticatedRequest, res) => {
+    const userId = req.auth!.userId;
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 50) : 30;
+    const rows = db
+      .prepare(
+        `SELECT id, group_id, event_type, title, body, delivery_status, created_at, read_at
+         FROM push_notifications
+         WHERE user_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+      )
+      .all(userId, limit) as Array<{
+      id: number;
+      group_id: number | null;
+      event_type: string;
+      title: string;
+      body: string;
+      delivery_status: string;
+      created_at: number;
+      read_at: number | null;
+    }>;
+    const unreadRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM push_notifications WHERE user_id = ? AND read_at IS NULL")
+      .get(userId) as { cnt: number };
+
+    res.json({
+      notifications: rows.map((r) => ({
+        id: Number(r.id),
+        groupId: r.group_id === null ? null : Number(r.group_id),
+        eventType: r.event_type,
+        title: r.title,
+        body: r.body,
+        deliveryStatus: r.delivery_status,
+        createdAt: Number(r.created_at),
+        readAt: r.read_at === null ? null : Number(r.read_at),
+      })),
+      unreadCount: Number(unreadRow?.cnt || 0),
+    });
+  });
+
+  router.post("/me/notifications/read", requireAuth, (req: AuthenticatedRequest, res) => {
+    const parsed = markReadSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Danh sách thông báo không hợp lệ." });
+      return;
+    }
+    const userId = req.auth!.userId;
+    const now = Date.now();
+    const ids = parsed.data.notificationIds;
+    let updatedCount = 0;
+
+    if (ids && ids.length > 0) {
+      const placeholders = ids.map(() => "?").join(",");
+      const result = db
+        .prepare(
+          `UPDATE push_notifications
+           SET read_at = ?
+           WHERE user_id = ? AND read_at IS NULL AND id IN (${placeholders})`,
+        )
+        .run(now, userId, ...ids);
+      updatedCount = Number(result.changes || 0);
+    } else {
+      const result = db
+        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
+        .run(now, userId);
+      updatedCount = Number(result.changes || 0);
+    }
+
+    const unreadRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM push_notifications WHERE user_id = ? AND read_at IS NULL")
+      .get(userId) as { cnt: number };
+
+    res.json({
+      ok: true,
+      updatedCount,
+      unreadCount: Number(unreadRow?.cnt || 0),
+    });
+  });
+
   // Trigger a real test push notification back to the authenticated user's device(s)
   router.post("/me/test-push", requireAuth, async (req: AuthenticatedRequest, res) => {
     const userId = req.auth!.userId;
+    const rate = testPushLimiter.consume(`test-push:${userId}`);
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSeconds));
+      res.status(429).json({
+        error: "Bạn đã gửi quá nhiều thông báo thử nghiệm. Vui lòng thử lại sau.",
+      });
+      return;
+    }
     const user = db
       .prepare("SELECT display_name FROM users WHERE id = ?")
       .get(userId) as { display_name: string } | undefined;

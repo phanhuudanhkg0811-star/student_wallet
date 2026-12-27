@@ -45,4 +45,7 @@
     <string name="home_goal_remaining">Noch %1$s</string>
     <string name="home_goal_saved">Gespart</string>
     <string name="home_goal_target">Ziel</string>
+
+    <string name="home_category_uncategorized">Nicht kategorisiert</string>
+    <string name="home_category_other">Weitere Kategorien</string>
 </resources>

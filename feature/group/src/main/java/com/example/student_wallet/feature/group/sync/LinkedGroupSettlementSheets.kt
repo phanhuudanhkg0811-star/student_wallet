@@ -55,6 +55,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1062,8 +1064,10 @@ internal fun ProofVerificationDialog(
     val finColors = MaterialTheme.financeColors
     var rejectReason by remember { mutableStateOf("") }
     var showRejectField by remember { mutableStateOf(false) }
-    val bitmap = remember(proof.proofImageBase64) {
-        ProofImageEncoder.decodeBase64ToImageBitmap(proof.proofImageBase64)
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = proof.proofImageBase64) {
+        value = withContext(Dispatchers.Default) {
+            ProofImageEncoder.decodeBase64ToImageBitmap(proof.proofImageBase64)
+        }
     }
 
     AlertDialog(
@@ -1169,10 +1173,10 @@ internal fun ProofVerificationDialog(
                         }
                     }
                 }
-
-                if (bitmap != null) {
+                val proofBitmap = bitmap
+                if (proofBitmap != null) {
                     Image(
-                        bitmap = bitmap,
+                        bitmap = proofBitmap,
                         contentDescription = stringResource(R.string.group_sync_receipt_attached),
                         contentScale = ContentScale.FillWidth,
                         modifier = Modifier

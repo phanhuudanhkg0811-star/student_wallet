@@ -85,18 +85,26 @@ object ExpenseSplitCalculator {
                 reason = "Chọn ít nhất 1 thành viên để chia tiền",
             )
         }
-        if (percentageBpsByMember.any { it.second < 0 }) {
+        if (percentageBpsByMember.any { it.second !in 0..TOTAL_PERCENTAGE_BPS }) {
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = totalAmount,
                 remainingBps = TOTAL_PERCENTAGE_BPS,
-                reason = "Phần trăm không được âm",
+                reason = "Phần trăm phải nằm trong khoảng 0% đến 100%",
             )
         }
 
-        val totalBps = percentageBpsByMember.sumOf { it.second }
-        if (totalBps != TOTAL_PERCENTAGE_BPS) {
-            val remainingBps = TOTAL_PERCENTAGE_BPS - totalBps
-            val approxMissing = (totalAmount * remainingBps.toLong()) / TOTAL_PERCENTAGE_BPS
+        val totalBps = percentageBpsByMember.sumOf { it.second.toLong() }
+        if (totalBps != TOTAL_PERCENTAGE_BPS.toLong()) {
+            val remainingBpsLong = TOTAL_PERCENTAGE_BPS.toLong() - totalBps
+            val boundedRemaining = remainingBpsLong.coerceIn(
+                -TOTAL_PERCENTAGE_BPS.toLong() * 100L,
+                TOTAL_PERCENTAGE_BPS.toLong(),
+            )
+            val approxMissing = java.math.BigInteger.valueOf(totalAmount)
+                .multiply(java.math.BigInteger.valueOf(boundedRemaining))
+                .divide(java.math.BigInteger.valueOf(TOTAL_PERCENTAGE_BPS.toLong()))
+                .toLong()
+            val remainingBps = remainingBpsLong.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
             return SplitCalculationResult.Invalid(
                 discrepancyAmount = approxMissing,
                 remainingBps = remainingBps,

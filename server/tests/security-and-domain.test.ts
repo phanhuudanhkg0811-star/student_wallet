@@ -7,7 +7,12 @@ import { openDatabase, runInTransaction, type WalletDb } from "../src/db.js";
 import { readConfig, type ServerConfig } from "../src/config.js";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { computeMinCashFlow } from "../src/minCashFlow.js";
-import { FCM_MULTICAST_MAX_TOKENS, PushService, type PushSender } from "../src/pushService.js";
+import {
+  FCM_MULTICAST_MAX_TOKENS,
+  MAX_STREAMS_PER_USER,
+  PushService,
+  type PushSender,
+} from "../src/pushService.js";
 import { GoogleOidcService } from "../src/googleOidc.js";
 import { EmailService } from "../src/emailService.js";
 
@@ -1619,5 +1624,568 @@ test("PushService.sendToUsers chunks >500 tokens into <=500 batches and prunes i
     }
   } finally {
     db.close();
+  }
+});
+
+test("offline-confirm enforces emailLimiter and returns 429 on 6th emailed confirmation", async () => {
+  const ctx = await startTestServer();
+  try {
+    const admin = await registerUser(ctx.baseUrl, "offline-limit@student.edu.vn", "Admin Limit");
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: admin.token,
+      body: { name: "Offline Limit Group", groupType: "GENERAL" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: admin.token,
+      body: { displayName: "Khach A", contactEmail: "guest-limit@example.com" },
+    });
+    assert.equal(guestRes.status, 201);
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    for (let i = 0; i < 5; i++) {
+      const res = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+        method: "POST",
+        token: admin.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: admin.userId,
+          amount: 10000,
+          notifyEmail: "other@example.com",
+        },
+      });
+      assert.equal(res.status, 201, `Request ${i + 1} should succeed`);
+    }
+
+    const blocked = await fetch(`${ctx.baseUrl}/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${admin.token}`,
+      },
+      body: JSON.stringify({
+        fromUserId: guestId,
+        toUserId: admin.userId,
+        amount: 10000,
+        notifyEmail: "other@example.com",
+      }),
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
+    const emailLogs = ctx.db
+      .prepare("SELECT COUNT(*) AS cnt FROM email_notifications")
+      .get() as { cnt: number };
+    assert.equal(Number(emailLogs.cnt), 5);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("/remind enforces creditor-debtor balance, bounds amount, and rate-limits after 5 requests", async () => {
+  const ctx = await startTestServer();
+  try {
+    const creditor = await registerUser(ctx.baseUrl, "creditor@student.edu.vn", "Creditor");
+    const debtor = await registerUser(ctx.baseUrl, "debtor@student.edu.vn", "Debtor");
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: creditor.token,
+      body: { name: "Remind Guard Group", groupType: "GENERAL" },
+    });
+    const groupId = groupRes.data.group.id as number;
+    const inviteCode = groupRes.data.group.inviteCode as string;
+
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: debtor.token,
+      body: { inviteCode },
+    });
+
+    // Zero balance -> 400
+    const zeroBalance = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: creditor.token,
+      body: { toUserId: debtor.userId, amount: 50000 },
+    });
+    assert.equal(zeroBalance.status, 400);
+
+    // Add 200k expense paid by creditor -> debtor owes 100k
+    const expRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: creditor.token,
+      body: { title: "An trua", totalAmount: 200000, splitMode: "EQUAL" },
+    });
+    assert.equal(expRes.status, 201);
+
+    // Debtor trying to remind creditor -> 400
+    const reverse = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: debtor.token,
+      body: { toUserId: creditor.userId, amount: 50000 },
+    });
+    assert.equal(reverse.status, 400);
+
+    // Amount exceeding owed balance -> 400
+    const excessive = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: creditor.token,
+      body: { toUserId: debtor.userId, amount: 150000 },
+    });
+    assert.equal(excessive.status, 400);
+
+    // 5 valid reminders succeed, 6th returns 429 with Retry-After
+    for (let i = 0; i < 5; i++) {
+      const ok = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: creditor.token,
+        body: { toUserId: debtor.userId, amount: 100000 },
+      });
+      assert.equal(ok.status, 200);
+    }
+    const limited = await fetch(`${ctx.baseUrl}/api/groups/${groupId}/remind`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${creditor.token}`,
+      },
+      body: JSON.stringify({ toUserId: debtor.userId, amount: 100000 }),
+    });
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get("retry-after")) >= 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("POST /api/auth/me/test-push rate-limits after 5 requests", async () => {
+  const ctx = await startTestServer();
+  try {
+    const user = await registerUser(ctx.baseUrl, "testpush-limit@student.edu.vn", "Push Tester");
+    for (let i = 0; i < 5; i++) {
+      const res = await apiJson(ctx.baseUrl, "/api/auth/me/test-push", {
+        method: "POST",
+        token: user.token,
+      });
+      assert.equal(res.status, 200);
+    }
+    const blocked = await fetch(`${ctx.baseUrl}/api/auth/me/test-push`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${user.token}` },
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("trustProxy: 1 isolates loginLimiter buckets by X-Forwarded-For client IP", async () => {
+  const ctx = await startTestServer({ configOverrides: { trustProxy: 1 } });
+  try {
+    const hitLogin = async (forwardedIp: string) => {
+      const res = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": forwardedIp,
+        },
+        body: JSON.stringify({ email: "nobody@student.edu.vn", password: "wrong-password" }),
+      });
+      return res.status;
+    };
+
+    for (let i = 0; i < 20; i++) {
+      assert.equal(await hitLogin("203.0.113.10"), 401);
+    }
+    assert.equal(await hitLogin("203.0.113.10"), 429);
+    assert.equal(await hitLogin("203.0.113.20"), 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("PushService caps per-user SSE streams at 5, evicts oldest, cleans dead sockets, and preserves ?hasFcm=0 banners", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    });
+    const uid = Number(
+      db
+        .prepare("INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)")
+        .run("sse-cap@student.edu.vn", "hash", "SSE Cap", Date.now()).lastInsertRowid,
+    );
+
+    const pushService = new PushService(config, db, {
+      async sendEachForMulticast(params) {
+        return { successCount: params.tokens.length, invalidTokens: [], errorSummary: "" };
+      },
+    });
+    pushService.registerToken(uid, "fcm-primary", "android", "Primary");
+
+    const makeFakeRes = (opts: { throwOnWrite?: boolean } = {}) => {
+      const chunks: string[] = [];
+      let ended = false;
+      const res = {
+        writableEnded: false,
+        destroyed: false,
+        write(data: string) {
+          if (opts.throwOnWrite) throw new Error("socket closed");
+          chunks.push(data);
+          return true;
+        },
+        end() {
+          ended = true;
+          res.writableEnded = true;
+        },
+      };
+      return { res: res as unknown as import("express").Response, chunks, isEnded: () => ended };
+    };
+
+    const opened = Array.from({ length: 6 }, (_, i) => makeFakeRes({ throwOnWrite: i === 2 }));
+    opened.forEach((entry, idx) => {
+      const unsub = pushService.subscribeStream(uid, entry.res, { hasFcm: idx === 5 ? false : undefined });
+      assert.ok(unsub);
+    });
+
+    assert.equal(pushService.getLiveStreamCountForUser(uid), MAX_STREAMS_PER_USER);
+    assert.equal(opened[0].isEnded(), true, "Oldest stream must be evicted on 6th subscribe");
+
+    // Sending push removes dead stream (index 2) and delivers skipSystemBanner="false" to ?hasFcm=0 client (index 5)
+    await pushService.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "TEST_PUSH",
+      title: "Hi",
+      body: "Body",
+    });
+
+    assert.equal(pushService.getLiveStreamCountForUser(uid), 4);
+    assert.equal(opened[2].isEnded(), true);
+    assert.match(opened[1].chunks.join(""), /"skipSystemBanner":"true"/);
+    assert.match(opened[5].chunks.join(""), /"skipSystemBanner":"false"/);
+
+    pushService.closeAllStreams();
+    assert.equal(pushService.getLiveStreamCountForUser(uid), 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("PushService SSE falls back to skipSystemBanner=false when FCM is unconfigured or fails", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+      firebaseServiceAccountPath: "",
+      firebaseServiceAccountJson: "",
+    });
+    const uid = Number(
+      db
+        .prepare("INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)")
+        .run("sse-fallback@student.edu.vn", "hash", "SSE Fallback", Date.now()).lastInsertRowid,
+    );
+    const makeFakeRes = () => {
+      const chunks: string[] = [];
+      const res = {
+        writableEnded: false,
+        destroyed: false,
+        write(data: string) {
+          chunks.push(data);
+          return true;
+        },
+        end() {
+          res.writableEnded = true;
+        },
+      };
+      return { res: res as unknown as import("express").Response, chunks };
+    };
+
+    // Case 1: FCM unconfigured
+    const unconfigured = new PushService(config, db);
+    const c1 = makeFakeRes();
+    unconfigured.subscribeStream(uid, c1.res);
+    const r1 = await unconfigured.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "EXPENSE_ADDED",
+      title: "T1",
+      body: "B1",
+    });
+    assert.equal(r1.status, "SENT");
+    assert.match(c1.chunks.join(""), /"skipSystemBanner":"false"/);
+    unconfigured.closeAllStreams();
+
+    // Case 2: FCM configured but returns 0 successes
+    const failing = new PushService(config, db, {
+      async sendEachForMulticast() {
+        return { successCount: 0, invalidTokens: [], errorSummary: "fcm down" };
+      },
+    });
+    failing.registerToken(uid, "fcm-failing", "android", "Phone");
+    const c2 = makeFakeRes();
+    failing.subscribeStream(uid, c2.res);
+    const r2 = await failing.sendToUsers([uid], {
+      groupId: 1,
+      eventType: "PAYMENT_REMINDER",
+      title: "T2",
+      body: "B2",
+    });
+    assert.equal(r2.status, "SENT");
+    assert.match(c2.chunks.join(""), /"skipSystemBanner":"false"/);
+    failing.closeAllStreams();
+  } finally {
+    db.close();
+  }
+});
+
+test("/remind returns 403 for non-member and 400 for self, non-member target, guest target, and invalid amount", async () => {
+  const ctx = await startTestServer();
+  try {
+    const owner = await registerUser(ctx.baseUrl, "rem-owner@student.edu.vn", "Owner");
+    const member = await registerUser(ctx.baseUrl, "rem-member@student.edu.vn", "Member");
+    const outsider = await registerUser(ctx.baseUrl, "rem-outsider@student.edu.vn", "Outsider");
+
+    const gRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: owner.token,
+      body: { name: "Remind Edge Cases", groupType: "GENERAL" },
+    });
+    const groupId = gRes.data.group.id as number;
+    const inviteCode = gRes.data.group.inviteCode as string;
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: member.token,
+      body: { inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: owner.token,
+      body: { displayName: "Offline Guest" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: outsider.token,
+        body: { toUserId: member.userId, amount: 10000 },
+      })).status,
+      403,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: owner.userId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: outsider.userId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: guestId, amount: 10000 },
+      })).status,
+      400,
+    );
+    assert.equal(
+      (await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+        method: "POST",
+        token: owner.token,
+        body: { toUserId: member.userId, amount: 0 },
+      })).status,
+      400,
+    );
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("X-Request-Id echoes safe custom IDs and sanitizes missing or invalid headers", async () => {
+  const ctx = await startTestServer({ appOptions: { enableRequestLogging: false } });
+  try {
+    const generated = await fetch(`${ctx.baseUrl}/health`);
+    const genId = generated.headers.get("x-request-id");
+    assert.ok(genId && genId.length >= 16, `Expected generated UUID, got ${genId}`);
+
+    const echoed = await fetch(`${ctx.baseUrl}/health`, {
+      headers: { "X-Request-Id": "req_trace-123.ok" },
+    });
+    assert.equal(echoed.headers.get("x-request-id"), "req_trace-123.ok");
+
+    const invalid = await fetch(`${ctx.baseUrl}/health`, {
+      headers: { "X-Request-Id": "x".repeat(80) },
+    });
+    const sanitizedId = invalid.headers.get("x-request-id");
+    assert.ok(sanitizedId && sanitizedId !== "x".repeat(80) && sanitizedId.length <= 64);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("GET /api/auth/me/notifications and POST /read enforce scoping, limit clamp, no error leak, and IDOR isolation", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "inbox-a@student.edu.vn", "User A");
+    const userB = await registerUser(ctx.baseUrl, "inbox-b@student.edu.vn", "User B");
+
+    const insert = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const base = Date.now() - 100_000;
+    for (let i = 1; i <= 55; i++) {
+      insert.run(userA.userId, 1, "EXPENSE_ADDED", `Title ${i}`, `Body ${i}`, "LOGGED_ONLY", "secret-stack", base + i * 1000);
+    }
+    insert.run(userB.userId, 2, "PAYMENT_REMINDER", "B Title", "B Body", "SENT", "", base + 99_000);
+
+    // Limit clamp (999 -> 50) and descending order + no error_message leak
+    const listA = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=999", { token: userA.token });
+    assert.equal(listA.status, 200);
+    assert.equal(listA.data.notifications.length, 50);
+    assert.equal(listA.data.unreadCount, 55);
+    assert.equal(listA.data.notifications[0].title, "Title 55");
+    assert.equal(listA.data.notifications[0].error_message, undefined);
+    assert.equal(listA.data.notifications[0].errorMessage, undefined);
+
+    // Invalid limit defaults to 30
+    const listDefault = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=abc", { token: userA.token });
+    assert.equal(listDefault.status, 200);
+    assert.equal(listDefault.data.notifications.length, 30);
+
+    // IDOR: User B cannot mark User A's notification read or see User A's rows
+    const userANotifId = listA.data.notifications[0].id as number;
+    const idorRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userB.token,
+      body: { notificationIds: [userANotifId] },
+    });
+    assert.equal(idorRead.status, 200);
+    assert.equal(idorRead.data.updatedCount, 0);
+    assert.equal(idorRead.data.unreadCount, 1);
+
+    const listB = await apiJson(ctx.baseUrl, "/api/auth/me/notifications", { token: userB.token });
+    assert.equal(listB.status, 200);
+    assert.equal(listB.data.notifications.length, 1);
+    assert.equal(listB.data.notifications[0].title, "B Title");
+
+    // User A marks one read, then marks all remaining read
+    const readOne = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userA.token,
+      body: { notificationIds: [userANotifId] },
+    });
+    assert.equal(readOne.status, 200);
+    assert.equal(readOne.data.updatedCount, 1);
+    assert.equal(readOne.data.unreadCount, 54);
+
+    const readAll = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userA.token,
+      body: {},
+    });
+    assert.equal(readAll.status, 200);
+    assert.equal(readAll.data.updatedCount, 54);
+    assert.equal(readAll.data.unreadCount, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Idempotency-Key / clientMutationId replays return 200 without duplicating expenses or settlements", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "idem-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "idem-b@student.edu.vn", "Bob");
+    const g = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Idem Group", groupType: "GENERAL" },
+    });
+    const groupId = g.data.group.id as number;
+    const inviteCode = g.data.group.inviteCode as string;
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: a.token,
+      body: { displayName: "Offline Charlie" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    // Expense replay
+    const exp1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "mut-exp-0001" },
+    });
+    const exp2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "mut-exp-0001" },
+    });
+    assert.equal(exp1.status, 201);
+    assert.equal(exp2.status, 200);
+    assert.equal(exp2.data.deduplicated, true);
+    assert.equal((exp2.data.expenses as unknown[]).length, 1);
+
+    // Online settlement replay
+    const st1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "mut-st-0001" },
+    });
+    const st2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "mut-st-0001" },
+    });
+    assert.equal(st1.status, 201);
+    assert.equal(st2.status, 200);
+    assert.equal(st2.data.deduplicated, true);
+    assert.equal(st2.data.settlementId, st1.data.settlementId);
+
+    // Offline confirm replay
+    const off1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "mut-off-0001" },
+    });
+    const off2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "mut-off-0001" },
+    });
+    assert.equal(off1.status, 201);
+    assert.equal(off2.status, 200);
+    assert.equal(off2.data.deduplicated, true);
+    assert.equal(off2.data.settlementId, off1.data.settlementId);
+
+    const stCount = ctx.db.prepare("SELECT COUNT(*) AS cnt FROM linked_settlements WHERE group_id = ?").get(groupId) as { cnt: number };
+    assert.equal(Number(stCount.cnt), 2);
+  } finally {
+    await ctx.close();
   }
 });

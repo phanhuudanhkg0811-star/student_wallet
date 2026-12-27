@@ -165,4 +165,27 @@ class ExpenseSplitCalculatorTest {
         ) as SplitCalculationResult.Invalid
         assertTrue(vndUnit.containsMatchIn(vndByItemMismatch.reason))
     }
+
+    @Test
+    fun percentageRejectsOutOfRangeBpsWithoutIntegerOverflow() {
+        val overflowAttempt = ExpenseSplitCalculator.calculatePercentage(
+            totalAmount = 500_000L,
+            payerMemberId = 1L,
+            percentageBpsByMember = listOf(
+                1L to Int.MAX_VALUE,
+                2L to Int.MAX_VALUE,
+            ),
+        )
+        assertTrue(overflowAttempt is SplitCalculationResult.Invalid)
+        val invalid = overflowAttempt as SplitCalculationResult.Invalid
+        assertEquals(ExpenseSplitCalculator.TOTAL_PERCENTAGE_BPS, invalid.remainingBps)
+        assertTrue(invalid.reason.contains("0%") && invalid.reason.contains("100%"))
+
+        val negativeAttempt = ExpenseSplitCalculator.calculatePercentage(
+            totalAmount = 500_000L,
+            payerMemberId = 1L,
+            percentageBpsByMember = listOf(1L to -100, 2L to 10_100),
+        )
+        assertTrue(negativeAttempt is SplitCalculationResult.Invalid)
+    }
 }

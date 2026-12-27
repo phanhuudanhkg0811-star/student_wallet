@@ -6,11 +6,9 @@ import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.feature.group.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
 
 /**
@@ -18,14 +16,14 @@ import org.koin.core.context.GlobalContext
  */
 class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     @Deprecated("Overrides FirebaseMessagingService.onNewToken")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         val pushManager = resolvePushManager() ?: return
-        serviceScope.launch {
-            pushManager.syncRefreshedToken(token)
+        runBlocking(Dispatchers.IO) {
+            withTimeoutOrNull(TOKEN_SYNC_TIMEOUT_MS) {
+                pushManager.syncRefreshedToken(token)
+            }
         }
     }
 
@@ -61,12 +59,11 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
         )
     }
 
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
-    }
-
     private fun resolvePushManager(): AccountPushManager? = runCatching {
         GlobalContext.getOrNull()?.get<AccountPushManager>()
     }.getOrNull()
+
+    private companion object {
+        const val TOKEN_SYNC_TIMEOUT_MS = 10_000L
+    }
 }

@@ -314,4 +314,23 @@
     <string name="security_account_push_fcm_needs_app_config">백그라운드 FCM: app/google-services.json 미추가 (실시간 스트림 사용 중)</string>
     <string name="security_account_push_fcm_needs_server_key">백그라운드 FCM: server/.env에 FIREBASE_SERVICE_ACCOUNT_PATH를 설정하세요</string>
     <string name="security_account_push_test_btn">테스트 푸시 알림 보내기</string>
+
+    <string name="security_share_chooser_title">파일 공유</string>
+    <string name="security_share_no_app">이 파일을 공유할 앱을 찾을 수 없습니다.</string>
+    <string name="security_account_config_error">Google OpenID 구성을 가져오려면 서버에 연결할 수 없습니다.</string>
+    <string name="security_account_connection_ok">서버 연결에 성공했습니다.</string>
+    <string name="security_account_connection_unavailable">서버가 준비 상태를 반환하지 않았습니다.</string>
+    <string name="security_account_google_login_ok">Google 로그인 성공: %1$s</string>
+    <string name="security_account_login_ok">로그인 성공: %1$s</string>
+    <string name="security_account_register_ok">계정이 생성되었습니다! 프로필 정보를 업데이트해 주세요.</string>
+    <string name="security_account_profile_saved">개인 정보 및 VietQR 계좌 정보를 저장했습니다.</string>
+    <string name="security_account_push_enabled">이 계정의 원격 푸시 알림이 활성화되었습니다.</string>
+    <string name="security_account_logout_ok">연결된 계정에서 로그아웃했습니다.</string>
+    <string name="security_account_connect_error">서버에 연결할 수 없습니다.</string>
+
+    <string name="security_export_source_label">보고서 대상</string>
+    <string name="security_export_source_personal">개인 가계부</string>
+    <string name="security_export_source_budget">예산 및 저축</string>
+    <string name="security_export_budget_title">예산 및 저축 보고서</string>
+    <string name="security_export_budget_no_plan">예산 기간이 없습니다. 저축 목표와 전체 지출이 포함됩니다.</string>
 </resources>

@@ -1,6 +1,6 @@
 # ADR 002: Offline-First Linked-Group Sync Queue
 
-- **Status**: Proposed (Direction Spike D2 — ADR + pure-Kotlin state-machine spike only; no server/Room rollout yet)
+- **Status**: Accepted & Implemented (Plan `044` — Stage 1 Server Idempotency + Stage 2 Android Outbox & WorkManager)
 - **Date**: 2026-12-26
 - **Scope**: `:feature:group` (`sync/`) and `server/` (`linked_expenses`, `linked_settlements`)
 

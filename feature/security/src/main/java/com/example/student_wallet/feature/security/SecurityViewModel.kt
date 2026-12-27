@@ -2,13 +2,21 @@ package com.example.student_wallet.feature.security
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.export.BudgetReportBuilder
 import com.example.student_wallet.core.domain.export.ExportFormat
+import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.export.ReportDocument
 import com.example.student_wallet.core.domain.export.ReportExporter
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.UserSettings
+import com.example.student_wallet.core.domain.repository.BudgetLimit
+import com.example.student_wallet.core.domain.repository.BudgetPlan
+import com.example.student_wallet.core.domain.repository.BudgetRepository
+import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.repository.WalletSavingGoal
+import kotlinx.coroutines.flow.flowOf
 import com.example.student_wallet.feature.security.backup.WalletBackupCoordinator
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.lock.AppLockState
@@ -33,23 +41,40 @@ class SecurityViewModel(
     private val reportExporter: ReportExporter,
     private val appLockManager: AppLockManager,
     private val backupCoordinator: WalletBackupCoordinator,
+    budgetRepository: BudgetRepository? = null,
+    savingGoalRepository: SavingGoalRepository? = null,
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(LocalSecurityState())
     private val latestTransactions = MutableStateFlow<List<Transaction>>(emptyList())
+    private val latestPlans = MutableStateFlow<List<BudgetPlan>>(emptyList())
+    private val latestLimits = MutableStateFlow<List<BudgetLimit>>(emptyList())
+    private val latestGoals = MutableStateFlow<List<WalletSavingGoal>>(emptyList())
     private var pendingBackupPassphrase: String? = null
     private var pendingRestoreOpenStream: (() -> InputStream?)? = null
 
     private val _effects = Channel<SecurityEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
+    private val budgetSnapshotFlow = combine(
+        budgetRepository?.observePlans() ?: flowOf(emptyList()),
+        budgetRepository?.observeBudgets() ?: flowOf(emptyList()),
+        savingGoalRepository?.observeGoals() ?: flowOf(emptyList()),
+    ) { plans, limits, goals ->
+        Triple(plans, limits, goals)
+    }
+
     val uiState: StateFlow<SecurityUiState> = combine(
         settingsRepository.observeSettings(),
         transactionRepository.observeTransactions(),
         appLockManager.state,
         localState,
-    ) { settings, transactions, lockState, local ->
+        budgetSnapshotFlow,
+    ) { settings, transactions, lockState, local, (plans, limits, goals) ->
         latestTransactions.value = transactions
+        latestPlans.value = plans
+        latestLimits.value = limits
+        latestGoals.value = goals
         val filtered = PersonalReportBuilder.filterByPeriod(transactions, local.selectedPeriod)
         SecurityUiState(
             settings = settings,
@@ -57,6 +82,9 @@ class SecurityViewModel(
             activePinDialog = local.activePinDialog,
             pinDialogError = local.pinDialogError,
             isProcessingPin = local.isProcessingPin,
+            selectedExportSource = local.selectedExportSource,
+            budgetPlans = plans,
+            selectedBudgetPeriodKey = local.selectedBudgetPeriodKey ?: plans.firstOrNull()?.key,
             selectedPeriod = local.selectedPeriod,
             selectedFormat = local.selectedFormat,
             periodStats = PersonalReportBuilder.summarize(filtered),
@@ -111,6 +139,8 @@ class SecurityViewModel(
                 appLockManager.setAutoLockSeconds(intent.seconds)
             }
             SecurityIntent.LockNowClick -> appLockManager.lockNow()
+            is SecurityIntent.SelectExportSource -> localState.update { it.copy(selectedExportSource = intent.source) }
+            is SecurityIntent.SelectBudgetExportPeriod -> localState.update { it.copy(selectedBudgetPeriodKey = intent.periodKey) }
             is SecurityIntent.SelectPeriod -> localState.update { it.copy(selectedPeriod = intent.period) }
             is SecurityIntent.SelectFormat -> localState.update { it.copy(selectedFormat = intent.format) }
             SecurityIntent.RequestSaveExport -> requestSaveExport()
@@ -169,21 +199,22 @@ class SecurityViewModel(
     private fun submitCreatePin(newPin: String) {
         viewModelScope.launch {
             localState.update { it.copy(isProcessingPin = true, pinDialogError = null) }
-            runCatching { appLockManager.enablePin(newPin) }
-                .onSuccess {
-                    localState.update {
-                        it.copy(activePinDialog = null, isProcessingPin = false, pinDialogError = null)
-                    }
-                    _effects.send(SecurityEffect.ShowMessage("Đã bật khóa ứng dụng bằng PIN 6 số."))
+            try {
+                appLockManager.enablePin(newPin)
+                localState.update {
+                    it.copy(activePinDialog = null, isProcessingPin = false, pinDialogError = null)
                 }
-                .onFailure { error ->
-                    localState.update {
-                        it.copy(
-                            isProcessingPin = false,
-                            pinDialogError = "Không thể lưu mã PIN: ${error.message ?: "Lỗi bảo mật"}",
-                        )
-                    }
+                _effects.send(SecurityEffect.ShowMessage("Đã bật khóa ứng dụng bằng PIN 6 số."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                localState.update {
+                    it.copy(
+                        isProcessingPin = false,
+                        pinDialogError = "Không thể lưu mã PIN: ${error.message ?: "Lỗi bảo mật"}",
+                    )
                 }
+            }
         }
     }
 
@@ -241,9 +272,23 @@ class SecurityViewModel(
         }
     }
 
+    private fun suggestedExportPrefix(state: SecurityUiState): String = when (state.selectedExportSource) {
+        is ExportSource.BudgetAndSavings -> {
+            val plan = resolveSelectedBudgetPlan(state)
+            BudgetReportBuilder.suggestedFileNamePrefix(plan)
+        }
+        else -> PersonalReportBuilder.suggestedFileNamePrefix(state.selectedPeriod)
+    }
+
+    private fun resolveSelectedBudgetPlan(state: SecurityUiState): BudgetPlan? {
+        val targetKey = (state.selectedExportSource as? ExportSource.BudgetAndSavings)?.periodKey
+            ?: state.selectedBudgetPeriodKey
+        return latestPlans.value.firstOrNull { it.key == targetKey } ?: latestPlans.value.firstOrNull()
+    }
+
     private fun requestSaveExport() {
         val state = uiState.value
-        val fileName = "${PersonalReportBuilder.suggestedFileNamePrefix(state.selectedPeriod)}.${state.selectedFormat.extension}"
+        val fileName = "${suggestedExportPrefix(state)}.${state.selectedFormat.extension}"
         viewModelScope.launch {
             _effects.send(
                 SecurityEffect.LaunchCreateDocument(
@@ -256,7 +301,7 @@ class SecurityViewModel(
 
     private fun exportToStream(openStream: () -> java.io.OutputStream?) {
         val state = uiState.value
-        val doc = buildReport(state.settings, state.selectedPeriod)
+        val doc = buildReport(state)
         viewModelScope.launch {
             localState.update { it.copy(isExporting = true) }
             try {
@@ -269,6 +314,8 @@ class SecurityViewModel(
                     reportExporter.exportToStream(doc, state.selectedFormat, output)
                 }
                 _effects.send(SecurityEffect.ShowMessage("Đã xuất báo cáo ${state.selectedFormat.displayLabel} thành công."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _effects.send(SecurityEffect.ShowMessage("Xuất báo cáo thất bại: ${e.message ?: "Lỗi không xác định"}"))
             } finally {
@@ -279,8 +326,8 @@ class SecurityViewModel(
 
     private fun requestShareExport() {
         val state = uiState.value
-        val doc = buildReport(state.settings, state.selectedPeriod)
-        val prefix = PersonalReportBuilder.suggestedFileNamePrefix(state.selectedPeriod)
+        val doc = buildReport(state)
+        val prefix = suggestedExportPrefix(state)
         viewModelScope.launch {
             localState.update { it.copy(isExporting = true) }
             try {
@@ -292,6 +339,8 @@ class SecurityViewModel(
                         title = doc.title,
                     ),
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _effects.send(SecurityEffect.ShowMessage("Không thể tạo tệp chia sẻ: ${e.message ?: "Lỗi không xác định"}"))
             } finally {
@@ -300,12 +349,28 @@ class SecurityViewModel(
         }
     }
 
-    private fun buildReport(settings: UserSettings, period: ReportPeriod): ReportDocument =
-        PersonalReportBuilder.buildDocument(
+    private fun buildReport(state: SecurityUiState): ReportDocument = when (state.selectedExportSource) {
+        is ExportSource.BudgetAndSavings -> {
+            val plan = resolveSelectedBudgetPlan(state)
+            val limits = if (plan != null) {
+                latestLimits.value.filter { it.periodKey == plan.key }
+            } else {
+                latestLimits.value
+            }
+            BudgetReportBuilder.buildDocument(
+                plan = plan,
+                limits = limits,
+                transactions = latestTransactions.value,
+                goals = latestGoals.value,
+                currency = state.settings.currency,
+            )
+        }
+        else -> PersonalReportBuilder.buildDocument(
             transactions = latestTransactions.value,
-            period = period,
-            currency = settings.currency,
+            period = state.selectedPeriod,
+            currency = state.settings.currency,
         )
+    }
 
     private fun openCreateBackupSheet() {
         pendingBackupPassphrase = null
@@ -358,6 +423,8 @@ class SecurityViewModel(
                     it.copy(activeBackupDialog = null, backupDialogError = null, isBackupBusy = false)
                 }
                 _effects.send(SecurityEffect.ShowMessage("Đã tạo bản sao lưu mã hóa .wallet thành công."))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -389,6 +456,8 @@ class SecurityViewModel(
                         title = "Bản sao lưu StudentWallet (.wallet)",
                     ),
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -497,8 +566,14 @@ class SecurityViewModel(
 
     private fun refreshPendingRecovery() {
         viewModelScope.launch {
-            runCatching { backupCoordinator.hasPendingRecovery() }
-                .onSuccess { pending -> localState.update { it.copy(recoveryPending = pending) } }
+            try {
+                val pending = backupCoordinator.hasPendingRecovery()
+                localState.update { it.copy(recoveryPending = pending) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Unit
+            }
         }
     }
 
@@ -539,6 +614,8 @@ class SecurityViewModel(
         val activePinDialog: PinDialogMode? = null,
         val pinDialogError: String? = null,
         val isProcessingPin: Boolean = false,
+        val selectedExportSource: ExportSource = ExportSource.PersonalLedger,
+        val selectedBudgetPeriodKey: String? = null,
         val selectedPeriod: ReportPeriod = ReportPeriod.THIS_MONTH,
         val selectedFormat: ExportFormat = ExportFormat.PDF,
         val isExporting: Boolean = false,

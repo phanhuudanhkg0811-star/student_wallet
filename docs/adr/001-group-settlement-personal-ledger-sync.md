@@ -1,6 +1,6 @@
 # ADR 001: Group Settlement ↔ Personal Ledger Sync
 
-- **Status**: Proposed (Direction Spike D1 — pending team sign-off)
+- **Status**: Accepted & Implemented (Plan `042` — nullable soft-link `linkedTransactionId` + index on `group_settlements`)
 - **Date**: 2026-12-26
 - **Context Commit**: `2c71fb4`
 - **Scope**: `:core`, `:feature:group` (follow-up Room v4→v5 migration & UI rollout)

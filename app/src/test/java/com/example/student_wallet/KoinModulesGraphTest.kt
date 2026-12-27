@@ -4,6 +4,7 @@ import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.GroupDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.di.coreModule
+import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.export.ReportDocument
 import com.example.student_wallet.core.domain.export.ReportExporter
@@ -93,6 +94,7 @@ class KoinModulesGraphTest {
             single<SettingsRepository> { FakeSettingsRepository() }
             single<BudgetRepository> { FakeBudgetRepository() }
             single<SavingGoalRepository> { FakeSavingGoalRepository() }
+            single<RecurringCommitmentObserver> { RecurringCommitmentObserver.Empty }
             single<GroupRepository> { FakeGroupRepository() }
             single<ReportExporter> { FakeReportExporter() }
         }

@@ -248,7 +248,20 @@ class AssistantViewModel(
         shownHelp?.second?.let { session.effects.trySend(AssistantEffect.Open(it)) }
         if (safeToSpend) {
             session.reasoning += " -> daily safe"
-            session.scope.launch { turns.handle(Turn.Analysis(AnalysisKind.ALLOWANCE, Period.Today), session.categoriesState.value.orEmpty(), session.clock(), said = asked) }
+            session.scope.launch {
+                try {
+                    turns.handle(Turn.Analysis(AnalysisKind.ALLOWANCE, Period.Today), session.categoriesState.value.orEmpty(), session.clock(), said = asked)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    session.append(
+                        AssistantAnswer("Mình chưa kiểm tra được mức chi an toàn lúc này. Bạn thử lại nhé.", status = ReplyStatus.FAILED),
+                        RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE),
+                    )
+                } finally {
+                    session.state.update { it.copy(isThinking = false) }
+                }
+            }
         } else if (helpReply == null) {
             session.scope.launch { process(asked, if (localOnly) CloudAccess.LOCAL_ONLY else null) }
         }
@@ -453,8 +466,14 @@ class AssistantViewModel(
         val answer = CloudInputGuard.mask(message.text)
         val text = if (question != null) "Hỏi: $question\nĐáp: $answer" else answer
         session.scope.launch {
-            preferences.addReport(ReportedMessage(id = message.id, text = text, timestampEpochMillis = session.clock()))
-            session.effects.send(AssistantEffect.ShowSnackbar("Cảm ơn bạn đã báo cáo"))
+            try {
+                preferences.addReport(ReportedMessage(id = message.id, text = text, timestampEpochMillis = session.clock()))
+                session.effects.send(AssistantEffect.ShowSnackbar("Cảm ơn bạn đã báo cáo"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                session.effects.trySend(AssistantEffect.ShowSnackbar("Chưa gửi được báo cáo. Bạn thử lại nhé."))
+            }
         }
     }
 
