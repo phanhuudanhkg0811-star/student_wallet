@@ -13,6 +13,7 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,6 +151,45 @@ class WalletBackupManagerTest {
         manager().retryPendingRecovery()
         assertFalse(manager().hasPendingRecovery())
         assertTrue(repository.observeTransactions().first().isEmpty())
+    }
+
+    @Test
+    fun oversizedStreamExportRejectsWithoutClosingCallerDestination() = runBlocking {
+        openDatabase()
+        val maxWalletFileBytes = WalletCrypto.V2_HEADER_BYTES.toLong()
+        val manager = manager(maxWalletFileBytes = maxWalletFileBytes)
+        val destination = object : ByteArrayOutputStream() {
+            var closed = false
+
+            override fun close() {
+                closed = true
+                super.close()
+            }
+        }
+
+        val error = runCatching { manager.createBackupToStream(PASSPHRASE, destination) }.exceptionOrNull()
+
+        assertTrue("Expected size rejection, got $error", error is WalletBackupException)
+        assertEquals(WalletBackupErrorReason.INVALID_FORMAT, (error as WalletBackupException).reason)
+        assertEquals(maxWalletFileBytes, destination.size().toLong())
+        assertFalse(destination.closed)
+    }
+
+    @Test
+    fun oversizedCacheExportLeavesNoPartialFileAndPreservesPreviousBackup() = runBlocking {
+        openDatabase()
+        val previous = createEmptyBackup(manager())
+        val previousBytes = previous.readBytes()
+        val manager = manager(maxWalletFileBytes = WalletCrypto.V2_HEADER_BYTES.toLong())
+
+        for (fileName in listOf("oversized", previous.name)) {
+            val error = runCatching { manager.createBackupCacheFile(PASSPHRASE, fileName) }.exceptionOrNull()
+
+            assertTrue("Expected size rejection for $fileName, got $error", error is WalletBackupException)
+            assertEquals(WalletBackupErrorReason.INVALID_FORMAT, (error as WalletBackupException).reason)
+            assertEquals(listOf(previous.name), previous.parentFile?.list()?.toList())
+            assertArrayEquals(previousBytes, previous.readBytes())
+        }
     }
 
     @Test
@@ -340,11 +380,13 @@ class WalletBackupManagerTest {
     private fun manager(
         failAt: Set<WalletRestoreStep> = emptySet(),
         walletCrypto: WalletCrypto = WalletCrypto(),
+        maxWalletFileBytes: Long = WalletCrypto.MAX_WALLET_FILE_BYTES,
     ) = AndroidWalletBackupManager(
         context = context,
         appDatabase = requireNotNull(database),
         settingsRepository = settings,
         walletCrypto = walletCrypto,
+        maxWalletFileBytes = maxWalletFileBytes,
         restoreOperations = object : WalletRestoreOperations {
             override suspend fun run(step: WalletRestoreStep, operation: suspend () -> Unit) {
                 if (step == WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS && step in failAt) {

@@ -72,6 +72,7 @@ internal class AndroidWalletBackupManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val restoreOperations: WalletRestoreOperations = DirectWalletRestoreOperations,
     private val recurringBackupPort: RecurringBackupPort = RecurringBackupPort.NoOp,
+    private val maxWalletFileBytes: Long = WalletCrypto.MAX_WALLET_FILE_BYTES,
 ) : WalletBackupCoordinator {
 
     @Volatile
@@ -144,7 +145,7 @@ internal class AndroidWalletBackupManager(
             try {
                 val tempWalletFile = File(stagingDir, ".incoming.wallet")
                 openInputStream()?.use { input ->
-                    copyStreamBoundedToFile(input, tempWalletFile, MAX_WALLET_FILE_BYTES)
+                    copyStreamBoundedToFile(input, tempWalletFile, WalletCrypto.MAX_WALLET_FILE_BYTES)
                 } ?: throw WalletBackupException(
                     WalletBackupErrorReason.IO_FAILURE,
                     "Không thể mở tệp .wallet đã chọn.",
@@ -555,10 +556,11 @@ internal class AndroidWalletBackupManager(
                     )
                 }
 
+                val boundedOutput = BackupSizeLimitOutputStream(outputStream, maxWalletFileBytes, WALLET_SIZE_ERROR)
                 tempZipFile.inputStream().buffered().use { zipIn ->
-                    walletCrypto.encryptStream(zipIn, outputStream, passphrase)
+                    walletCrypto.encryptStream(zipIn, boundedOutput, passphrase)
                 }
-                outputStream.flush()
+                boundedOutput.flush()
             } finally {
                 tempDir.deleteRecursively()
             }
@@ -958,7 +960,7 @@ internal class AndroidWalletBackupManager(
                 if (total > maxBytes) {
                     throw WalletBackupException(
                         WalletBackupErrorReason.INVALID_FORMAT,
-                        "Tệp .wallet vượt quá giới hạn dung lượng cho phép.",
+                        WALLET_SIZE_ERROR,
                     )
                 }
                 out.write(chunk, 0, count)
@@ -1000,7 +1002,7 @@ internal class AndroidWalletBackupManager(
         private const val STAGING_ROOT_DIR = "restore_staging"
         private const val RECOVERY_ROOT_DIR = "restore_recovery"
         private const val PENDING_RECOVERY_DIR = "pending"
-        private const val MAX_WALLET_FILE_BYTES = 128L * 1024L * 1024L
+        private const val WALLET_SIZE_ERROR = "Tệp .wallet vượt quá giới hạn dung lượng cho phép."
         private const val CACHE_TTL_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
