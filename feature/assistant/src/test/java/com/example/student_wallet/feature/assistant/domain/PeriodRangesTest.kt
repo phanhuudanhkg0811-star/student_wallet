@@ -69,6 +69,95 @@ class PeriodRangesTest {
     }
 
     @Test
+    fun `comparison after February matches 28 days in March`() {
+        val march = at(LocalDateTime.of(2026, 3, 31, 12, 0))
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 29)),
+                range(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 3, 1)),
+                28,
+            ),
+            comparedRanges(Period.ThisMonth, march, zone),
+        )
+    }
+
+    @Test
+    fun `comparison after leap February matches 29 days in March`() {
+        val march = at(LocalDateTime.of(2028, 3, 31, 12, 0))
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2028, 3, 1), LocalDate.of(2028, 3, 30)),
+                range(LocalDate.of(2028, 2, 1), LocalDate.of(2028, 3, 1)),
+                29,
+            ),
+            comparedRanges(Period.ThisMonth, march, zone),
+        )
+    }
+
+    @Test
+    fun `comparison after April matches 30 days in May`() {
+        val may = at(LocalDateTime.of(2026, 5, 31, 12, 0))
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31)),
+                range(LocalDate.of(2026, 4, 1), LocalDate.of(2026, 5, 1)),
+                30,
+            ),
+            comparedRanges(Period.ThisMonth, may, zone),
+        )
+    }
+
+    @Test
+    fun `comparison honors a shorter requested window`() {
+        val march = at(LocalDateTime.of(2026, 3, 31, 12, 0))
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 16)),
+                range(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 16)),
+                15,
+            ),
+            comparedRanges(Period.ThisMonth, march, zone, throughDay = 15),
+        )
+    }
+
+    @Test
+    fun `whole previous month leaves the current window uncapped`() {
+        val march = at(LocalDateTime.of(2026, 3, 31, 12, 0))
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 1)),
+                range(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 3, 1)),
+                31,
+            ),
+            comparedRanges(Period.ThisMonth, march, zone, wholePrevious = true),
+        )
+    }
+
+    @Test
+    fun `week comparison uses the same days of the previous week`() {
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 26)),
+                range(LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 19)),
+                3,
+            ),
+            comparedRanges(Period.ThisWeek, now, zone),
+        )
+    }
+
+    @Test
+    fun `day comparison uses today and yesterday`() {
+        assertEquals(
+            ComparedRanges(
+                range(LocalDate.of(2026, 11, 25), LocalDate.of(2026, 11, 26)),
+                range(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 25)),
+                1,
+            ),
+            comparedRanges(Period.Today, now, zone),
+        )
+    }
+
+    @Test
     fun `week starts on Monday midweek`() {
         assertEquals(
             range(LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 30)),

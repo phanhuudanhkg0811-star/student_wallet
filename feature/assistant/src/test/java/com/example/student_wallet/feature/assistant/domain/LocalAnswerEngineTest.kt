@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -312,6 +313,33 @@ class LocalAnswerEngineTest {
         val income = ask(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, type = TransactionType.INCOME), rows)
         assertEquals(3_000_000L, (income.cards.single() as AnswerCard.Comparison).currentAmount)
         assertEquals(ReplyStatus.NO_DATA, income.status)
+    }
+
+    @Test
+    fun `short month comparisons use matching local dates across daylight saving time`() {
+        val newYork = ZoneId.of("America/New_York")
+        fun midnight(month: Int, day: Int): Long =
+            LocalDate.of(2026, month, day).atStartOfDay(newYork).toInstant().toEpochMilli()
+
+        val rows = (1..28).flatMap { day ->
+            listOf(tx(1_000, food, midnight(2, day)), tx(1_000, food, midnight(3, day)))
+        } + listOf(tx(2_000, food, midnight(3, 29)), tx(5_000, food, midnight(3, 31)))
+        fun answer(intent: AssistantIntent) =
+            engine.answer(intent, rows, categories, midnight(3, 31), newYork, formatMoney)
+
+        val same = answer(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth))
+        val comparison = same.cards.single() as AnswerCard.Comparison
+        assertEquals(28_000L, comparison.currentAmount)
+        assertEquals(28_000L, comparison.previousAmount)
+        assertTrue(same.text, same.text.endsWith("Tính cùng 28 ngày đầu tháng."))
+
+        val top = answer(AssistantIntent.TopChange())
+        assertEquals("Không có nhóm chi nào tăng so với tháng trước, tính cùng 28 ngày đầu tháng.", top.text)
+
+        val whole = answer(AssistantIntent.ComparePeriods(Period.ThisMonth, Period.LastMonth, wholePrevious = true))
+        val wholeComparison = whole.cards.single() as AnswerCard.Comparison
+        assertEquals(35_000L, wholeComparison.currentAmount)
+        assertEquals(28_000L, wholeComparison.previousAmount)
     }
 
     @Test

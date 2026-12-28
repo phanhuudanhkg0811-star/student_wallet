@@ -274,8 +274,11 @@ class FinancialInsightEngine(
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         fun at(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val start = today.withDayOfMonth(1)
-        val range = question.within.toDateRange(now, zone)
         val before = comparedRanges(Period.ThisMonth, now, zone)
+        val range = when (question) {
+            is Reasoning.Attribution, is Reasoning.Verify -> before.current
+            else -> question.within.toDateRange(now, zone)
+        }
         return LedgerReasoner.answer(question, ReasoningRows(
             rows = ledger.between(range.startInclusive, min(at(today.plusDays(1)), range.endExclusive)),
             earlier = ledger.between(before.previous.startInclusive, before.previous.endExclusive),
