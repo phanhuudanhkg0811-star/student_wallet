@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.coroutineContext
 
 data class GroupSyncUiState(
@@ -422,6 +423,9 @@ class GroupSyncViewModel internal constructor(
     val effects = _effects.receiveAsFlow()
 
     private val mutationMutex = Mutex()
+    private val inboxMutex = Mutex()
+    private var refreshNotificationsJob: Job? = null
+    private var latestInboxWrite = 0L
     private var refreshGroupsJob: Job? = null
     private var openDetailJob: Job? = null
     private var loadProofJob: Job? = null
@@ -550,15 +554,20 @@ class GroupSyncViewModel internal constructor(
     fun refreshNotifications() {
         val session = gateway.session.value
         val token = session.token ?: return
-        viewModelScope.launch {
+        refreshNotificationsJob?.cancel()
+        refreshNotificationsJob = viewModelScope.launch {
             try {
-                val inbox = gateway.getNotifications(session.serverUrl, token, limit = 30)
-                if (gateway.session.value.token != token) return@launch
-                localState.update {
-                    it.copy(
-                        notifications = inbox.notifications,
-                        unreadNotificationCount = inbox.unreadCount,
-                    )
+                inboxMutex.withLock {
+                    if (!isCurrentInboxSession(session)) return@withLock
+                    val inbox = gateway.getNotifications(session.serverUrl, token, limit = 30)
+                    coroutineContext.ensureActive()
+                    if (!isCurrentInboxSession(session)) return@withLock
+                    localState.update {
+                        it.copy(
+                            notifications = inbox.notifications,
+                            unreadNotificationCount = inbox.unreadCount,
+                        )
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -569,33 +578,58 @@ class GroupSyncViewModel internal constructor(
     }
 
     fun markAllNotificationsRead() {
-        val session = gateway.session.value
+        markNotificationsRead(gateway.session.value, ids = null)
+    }
+
+    private fun markNotificationsRead(session: LinkedAccountSession, ids: List<Long>?) {
         val token = session.token ?: return
+        refreshNotificationsJob?.cancel()
+        val write = ++latestInboxWrite
         val now = System.currentTimeMillis()
         viewModelScope.launch {
             try {
-                val remaining = gateway.markNotificationsRead(session.serverUrl, token, null)
-                if (gateway.session.value.token != token) return@launch
-                localState.update { state ->
-                    state.copy(
-                        notifications = state.notifications.map { n ->
-                            if (n.readAt == null) n.copy(readAt = now) else n
-                        },
-                        unreadNotificationCount = remaining,
-                    )
+                inboxMutex.withLock {
+                    if (!isCurrentInboxSession(session)) return@withLock
+                    val remaining = gateway.markNotificationsRead(session.serverUrl, token, ids)
+                    coroutineContext.ensureActive()
+                    if (!isCurrentInboxSession(session)) return@withLock
+                    localState.update { state ->
+                        state.copy(
+                            notifications = if (ids == null) {
+                                state.notifications.map { n ->
+                                    if (n.readAt == null) n.copy(readAt = now) else n
+                                }
+                            } else {
+                                state.notifications
+                            },
+                            // A later write may already have changed the badge optimistically.
+                            unreadNotificationCount = if (write == latestInboxWrite) {
+                                remaining
+                            } else {
+                                state.unreadNotificationCount
+                            },
+                        )
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Keep silent.
+                // Optimistic changes stay; the next refresh reconciles.
             }
         }
     }
 
+    private fun isCurrentInboxSession(session: LinkedAccountSession): Boolean {
+        val current = gateway.session.value
+        return current.token == session.token &&
+            current.serverUrl == session.serverUrl &&
+            current.user?.id == session.user?.id
+    }
+
     fun openNotification(item: LinkedNotificationItem) {
         val session = gateway.session.value
-        val token = session.token ?: return
-        if (item.isUnread) {
+        if (session.token == null) return
+        if (localState.value.notifications.any { it.id == item.id && it.isUnread }) {
             val now = System.currentTimeMillis()
             localState.update { state ->
                 state.copy(
@@ -605,18 +639,7 @@ class GroupSyncViewModel internal constructor(
                     unreadNotificationCount = (state.unreadNotificationCount - 1).coerceAtLeast(0),
                 )
             }
-            viewModelScope.launch {
-                try {
-                    val remaining = gateway.markNotificationsRead(session.serverUrl, token, listOf(item.id))
-                    if (gateway.session.value.token == token) {
-                        localState.update { it.copy(unreadNotificationCount = remaining) }
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Optimistic update stays; next refresh reconciles.
-                }
-            }
+            markNotificationsRead(session, listOf(item.id))
         }
         val groupId = item.groupId
         if (groupId != null && groupId > 0L) {
@@ -1224,6 +1247,8 @@ class GroupSyncViewModel internal constructor(
     }
 
     private fun cancelAllReadJobs() {
+        refreshNotificationsJob?.cancel()
+        refreshNotificationsJob = null
         refreshGroupsJob?.cancel()
         refreshGroupsJob = null
         groupsRequestSeq++

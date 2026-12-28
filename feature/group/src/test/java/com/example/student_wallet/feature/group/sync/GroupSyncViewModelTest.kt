@@ -403,6 +403,203 @@ class GroupSyncViewModelTest {
     }
 
     @Test
+    fun notificationInbox_oldRefreshDoesNotUndoMarkAll() = runTest {
+        collectUiState()
+        val notifications = listOf(inboxItem(101L), inboxItem(102L))
+        val unreadInbox = LinkedNotificationInbox(notifications = notifications, unreadCount = 2)
+        gateway.getNotificationsHandler = { unreadInbox }
+        gateway.signIn()
+        runCurrent()
+        assertEquals(2, viewModel.uiState.value.unreadNotificationCount)
+
+        val oldRefresh = CompletableDeferred<LinkedNotificationInbox>()
+        gateway.getNotificationsHandler = { oldRefresh.await() }
+        viewModel.refreshNotifications()
+        runCurrent()
+
+        viewModel.markAllNotificationsRead()
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+
+        oldRefresh.complete(unreadInbox)
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals(2, viewModel.uiState.value.notifications.count { !it.isUnread })
+    }
+
+    @Test
+    fun notificationInbox_twoQuickOpensKeepOptimisticBadgeUntilBothWritesFinish() = runTest {
+        collectUiState()
+        val first = inboxItem(101L)
+        val second = inboxItem(102L)
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(listOf(first, second), unreadCount = 42) }
+        val firstAck = CompletableDeferred<Int>()
+        val secondAck = CompletableDeferred<Int>()
+        val writes = mutableListOf<List<Long>?>()
+        gateway.markNotificationsReadHandler = { ids ->
+            writes += ids
+            if (ids == listOf(first.id)) firstAck.await() else secondAck.await()
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.openNotification(first)
+        viewModel.openNotification(second)
+        runCurrent()
+        assertEquals(listOf(listOf(first.id)), writes)
+        assertEquals(40, viewModel.uiState.value.unreadNotificationCount)
+
+        firstAck.complete(41)
+        runCurrent()
+        assertEquals(listOf(listOf(first.id), listOf(second.id)), writes)
+        assertEquals(40, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.none { it.isUnread })
+
+        secondAck.complete(45)
+        runCurrent()
+        assertEquals(45, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_duplicateTapDoesNotDecrementOrWriteTwice() = runTest {
+        collectUiState()
+        val first = inboxItem(101L)
+        val second = inboxItem(102L)
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(listOf(first, second), unreadCount = 2) }
+        val ack = CompletableDeferred<Int>()
+        var writes = 0
+        gateway.markNotificationsReadHandler = {
+            writes++
+            ack.await()
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.openNotification(first)
+        viewModel.openNotification(first)
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+
+        ack.complete(1)
+        runCurrent()
+        assertEquals(1, writes)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.first { it.id == second.id }.isUnread)
+    }
+
+    @Test
+    fun notificationInbox_pushRefreshWaitsForWriteButGroupNavigationDoesNot() = runTest {
+        collectUiState()
+        val item = inboxItem(101L, groupId = 42L)
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(listOf(item), unreadCount = 1) }
+        val ack = CompletableDeferred<Int>()
+        gateway.markNotificationsReadHandler = { ack.await() }
+        val openedGroups = mutableListOf<Long>()
+        gateway.getGroupDetailHandler = { id ->
+            openedGroups += id
+            sampleDetail(id)
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.openNotification(item)
+        runCurrent()
+        assertEquals(42L, viewModel.uiState.value.selectedDetail?.group?.id)
+
+        var refreshes = 0
+        gateway.getNotificationsHandler = {
+            refreshes++
+            LinkedNotificationInbox(listOf(item.copy(readAt = 2000L)), unreadCount = 34)
+        }
+        AccountPushEventBus.emit(AccountPushEvent(
+            groupId = 99L,
+            eventType = "EXPENSE_ADDED",
+            title = "T",
+            body = "B",
+            pushId = "ev-inbox-1",
+        ))
+        runCurrent()
+        assertEquals(0, refreshes)
+
+        ack.complete(0)
+        runCurrent()
+        assertEquals(1, refreshes)
+        assertEquals(listOf(42L), openedGroups)
+        assertEquals(34, viewModel.uiState.value.unreadNotificationCount)
+        assertFalse(viewModel.uiState.value.notifications.single().isUnread)
+    }
+
+    @Test
+    fun notificationInbox_refreshReconcilesFailedWrite() = runTest {
+        collectUiState()
+        val item = inboxItem(101L)
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(listOf(item), unreadCount = 1) }
+        gateway.markNotificationsReadHandler = { throw java.io.IOException("Write failed") }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.openNotification(item)
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertFalse(viewModel.uiState.value.notifications.single().isUnread)
+
+        viewModel.refreshNotifications()
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.single().isUnread)
+    }
+
+    @Test
+    fun notificationInbox_sessionSwitchSkipsQueuedOldWriteAndIgnoresOldResponse() = runTest {
+        collectUiState()
+        val first = inboxItem(101L)
+        val second = inboxItem(102L)
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(listOf(first, second), unreadCount = 2) }
+        val oldAck = CompletableDeferred<Int>()
+        val writes = mutableListOf<List<Long>?>()
+        gateway.markNotificationsReadHandler = { ids ->
+            writes += ids
+            oldAck.await()
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.markAllNotificationsRead()
+        runCurrent()
+        viewModel.openNotification(first)
+        runCurrent()
+        assertEquals(listOf(null), writes)
+
+        val newRefresh = CompletableDeferred<LinkedNotificationInbox>()
+        gateway.getNotificationsHandler = { newRefresh.await() }
+        gateway.signIn(serverUrl = "https://other.example.test")
+        runCurrent()
+
+        oldAck.complete(0)
+        runCurrent()
+        assertEquals(listOf(null), writes)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.first { it.id == second.id }.isUnread)
+
+        val newItem = inboxItem(201L)
+        newRefresh.complete(LinkedNotificationInbox(listOf(newItem), unreadCount = 1))
+        runCurrent()
+        assertEquals(listOf(newItem), viewModel.uiState.value.notifications)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    private fun inboxItem(id: Long, groupId: Long? = null) = LinkedNotificationItem(
+        id = id,
+        groupId = groupId,
+        eventType = "REMINDER",
+        title = "Pay up",
+        body = "50k VND",
+        deliveryStatus = "DELIVERED",
+        createdAt = 1000L,
+        readAt = null,
+    )
+
+    @Test
     fun notificationInbox_refreshOpenMarkAllAndSignOut_behaveCorrectly() = runTest {
         collectUiState()
         val n1 = LinkedNotificationItem(
@@ -1017,8 +1214,8 @@ class GroupSyncViewModelTest {
         var rejectCallCount = 0
         var offlineConfirmCallCount = 0
 
-        fun signIn() {
-            switchUser(1L)
+        fun signIn(serverUrl: String = "https://example.test") {
+            switchUser(1L, serverUrl = serverUrl)
         }
 
         fun switchUser(
