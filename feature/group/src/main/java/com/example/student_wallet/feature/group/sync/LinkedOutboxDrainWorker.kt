@@ -88,8 +88,12 @@ internal suspend fun drainOutbox(
         if (!anyAcked) break
     }
 
+    val remaining = outboxStore.snapshot()
     val now = nowProvider()
-    val nextAt = LinkedMutationQueueReducer.nextDelayedAttemptMillis(outboxStore.snapshot(), now)
+    if (LinkedMutationQueueReducer.nextReadyForGroup(remaining, now).isNotEmpty()) {
+        return DrainResult.ScheduleDelay(1_000L)
+    }
+    val nextAt = LinkedMutationQueueReducer.nextDelayedAttemptMillis(remaining, now)
     return if (nextAt != null) {
         DrainResult.ScheduleDelay((nextAt - now).coerceAtLeast(1_000L))
     } else {

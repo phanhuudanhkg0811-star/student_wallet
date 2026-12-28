@@ -1001,12 +1001,26 @@ class GroupSyncViewModel internal constructor(
     fun dismissOutboxEntry(mutationId: String) {
         val store = outboxStore ?: return
         viewModelScope.launch {
-            val current = store.snapshot().firstOrNull { it.mutationId == mutationId }
-            current?.let { entry ->
-                val proofFile = runCatching { JSONObject(entry.payloadJson).optString("proofFile") }.getOrDefault("")
-                store.deleteProofFile(proofFile)
+            var dismissed: OutboxEntry? = null
+            val remaining = store.update { queue ->
+                dismissed = queue.firstOrNull { it.mutationId == mutationId }
+                queue.filterNot { it.mutationId == mutationId }
             }
-            store.update { queue -> queue.filterNot { it.mutationId == mutationId } }
+            val entry = dismissed ?: return@launch
+            val proofFile = runCatching { JSONObject(entry.payloadJson).optString("proofFile") }.getOrDefault("")
+            store.deleteProofFile(proofFile)
+
+            val session = gateway.session.value
+            val userId = session.user?.id?.takeIf { it > 0L } ?: return@launch
+            if (session.token.isNullOrBlank()) return@launch
+            val owned = remaining.filter { it.ownerUserId == userId && it.serverUrl == session.serverUrl }
+            val now = System.currentTimeMillis()
+            if (
+                LinkedMutationQueueReducer.nextReadyForGroup(owned, now).isNotEmpty() ||
+                LinkedMutationQueueReducer.nextDelayedAttemptMillis(owned, now) != null
+            ) {
+                scheduleOutboxDrain()
+            }
         }
     }
 

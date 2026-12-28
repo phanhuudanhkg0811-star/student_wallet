@@ -231,8 +231,64 @@ class LinkedMutationQueueTest {
             val r2 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _ ->
                 throw IOException("offline")
             }
-            assertTrue(r2 is DrainResult.ScheduleDelay)
+            assertEquals(DrainResult.ScheduleDelay(5_000L), r2)
             assertEquals(OutboxStatus.FAILED_RETRYABLE, store.snapshot().single().status)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun drainOutbox_schedulesHeadThatBecomesReadyDuringZeroAckPass() = runTest {
+        val root = Files.createTempDirectory("outbox_ready_test").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val a = entry("a", groupId = 1L).copy(ownerUserId = 1L, serverUrl = server)
+            val b = a.copy(mutationId = "b", groupId = 2L, createdAtMillis = 1_100L)
+            val future = a.copy(mutationId = "future", groupId = 3L, nextAttemptAtMillis = 20_000L)
+            for (pastDeadline in listOf(0L, 1L)) {
+                store.update { listOf(a, b, future) }
+                var now = 2_000L
+                val dispatched = mutableListOf<String>()
+
+                val result = drainOutbox(store, 1L, server, nowProvider = { now }) { entry, _ ->
+                    dispatched += entry.mutationId
+                    if (entry.mutationId == a.mutationId) throw IOException("offline")
+                    now += LinkedMutationQueueReducer.BASE_BACKOFF_MILLIS + pastDeadline
+                    throw IllegalStateException("permanent failure")
+                }
+
+                assertEquals(listOf("a", "b"), dispatched)
+                val ready = LinkedMutationQueueReducer.nextReadyForGroup(store.snapshot(), now)
+                assertEquals(listOf("a"), ready.map { it.mutationId })
+                assertEquals(DrainResult.ScheduleDelay(1_000L), result)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun drainOutbox_ignoresReadyAndDelayedTailsBehindBlockedHeads() = runTest {
+        val root = Files.createTempDirectory("outbox_blocked_test").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val terminal = entry("terminal", status = OutboxStatus.FAILED_TERMINAL)
+                .copy(ownerUserId = 1L, serverUrl = server)
+            val ready = terminal.copy(mutationId = "ready", status = OutboxStatus.QUEUED)
+            val paused = terminal.copy(mutationId = "paused", groupId = 2L, status = OutboxStatus.PAUSED_AUTH)
+            val delayed = ready.copy(mutationId = "delayed", groupId = 2L, nextAttemptAtMillis = 5_000L)
+            val blocked = listOf(terminal, ready, paused, delayed)
+            store.update { blocked }
+
+            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { entry, _ ->
+                throw AssertionError("Dispatched blocked entry ${entry.mutationId}")
+            }
+
+            assertEquals(DrainResult.Complete, result)
+            assertEquals(blocked, store.snapshot())
         } finally {
             root.deleteRecursively()
         }

@@ -527,6 +527,68 @@ class GroupSyncViewModelTest {
         }
     }
 
+    @Test
+    fun dismissOutboxEntry_schedulesReadyTailOnce() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_dismiss_test").toFile()
+        try {
+            val store = LinkedOutboxStore(
+                outboxFile = tempDir.resolve("outbox.json"),
+                proofCacheDir = tempDir.resolve("proofs"),
+                ioDispatcher = testDispatcher,
+            )
+            var scheduledCount = 0
+            val vm = GroupSyncViewModel(
+                gateway = gateway,
+                outboxStore = store,
+                scheduleOutboxDrain = { scheduledCount++ },
+            )
+            gateway.signIn()
+            advanceUntilIdle()
+            val head = OutboxEntry(
+                mutationId = "head",
+                ownerUserId = 1L,
+                serverUrl = "https://example.test",
+                groupId = 10L,
+                kind = OutboxMutationKind.ADD_EXPENSE,
+                payloadJson = "{}",
+                status = OutboxStatus.FAILED_TERMINAL,
+                createdAtMillis = 1L,
+            )
+            val tail = head.copy(mutationId = "tail", status = OutboxStatus.QUEUED, createdAtMillis = 2L)
+            store.update { listOf(head, tail) }
+
+            val beforeDismiss = scheduledCount
+            vm.dismissOutboxEntry(head.mutationId)
+            advanceUntilIdle()
+
+            assertEquals(beforeDismiss + 1, scheduledCount)
+            assertEquals(listOf(tail), store.snapshot())
+            val dispatched = mutableListOf<String>()
+            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, head.serverUrl) { entry, _ ->
+                dispatched += entry.mutationId
+            })
+            assertEquals(listOf(tail.mutationId), dispatched)
+            assertTrue(store.snapshot().isEmpty())
+
+            val delayedTail = tail.copy(status = OutboxStatus.FAILED_RETRYABLE, nextAttemptAtMillis = Long.MAX_VALUE)
+            store.update { listOf(head, delayedTail) }
+            vm.dismissOutboxEntry(head.mutationId)
+            advanceUntilIdle()
+            assertEquals(beforeDismiss + 2, scheduledCount)
+
+            val paused = head.copy(mutationId = "paused", status = OutboxStatus.PAUSED_AUTH)
+            val otherTerminal = head.copy(mutationId = "other-terminal", groupId = 11L)
+            val foreignTail = tail.copy(mutationId = "foreign", groupId = 12L, ownerUserId = 2L)
+            val otherServerTail = tail.copy(mutationId = "other-server", groupId = 13L, serverUrl = "https://other.test")
+            store.update { listOf(head, paused, tail, otherTerminal, foreignTail, otherServerTail) }
+            vm.dismissOutboxEntry(head.mutationId)
+            advanceUntilIdle()
+            assertEquals(beforeDismiss + 2, scheduledCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
         id = id,
         name = "Nhóm $id",
