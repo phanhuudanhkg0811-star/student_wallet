@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,7 +53,7 @@ class HostFlowTest {
             repeat(2_000) {
                 scope.advanceUntilIdle()
                 if (!state.isThinking) return
-                withContext(Dispatchers.Default) { Thread.sleep(1) }
+                withContext(Dispatchers.Default) { yield() }
             }
             error("Still thinking")
         }

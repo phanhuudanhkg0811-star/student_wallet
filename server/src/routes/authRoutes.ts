@@ -83,11 +83,12 @@ export interface UserRow {
   bank_name: string;
   account_number: string;
   account_name: string;
+  token_version: number;
   created_at: number;
 }
 
 const PUBLIC_USER_COLUMNS =
-  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, created_at";
+  "id, email, display_name, auth_provider, google_sub, avatar_url, phone_number, school_name, student_id, bio, bank_bin, bank_name, account_number, account_name, token_version, created_at";
 
 export function toPublicUser(row: Omit<UserRow, "password_hash">) {
   return {
@@ -121,6 +122,7 @@ export function createAuthRouter(
   const router = Router();
   const requireAuth = createAuthMiddleware(config.jwtSecret, db);
   const loginLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
+  const loginIpLimiter = new SlidingWindowRateLimiter(30, 15 * 60 * 1000);
   const registerLimiter = new SlidingWindowRateLimiter(15, 15 * 60 * 1000);
   const googleLimiter = new SlidingWindowRateLimiter(20, 15 * 60 * 1000);
   const testPushLimiter = new SlidingWindowRateLimiter(5, 15 * 60 * 1000);
@@ -162,15 +164,15 @@ export function createAuthRouter(
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
       .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
 
-    // Generate an unguessable password hash before entering the synchronous SQLite transaction
-    // so local password login cannot authenticate OIDC-only or newly linked accounts.
+    // Use a non-bcrypt unmatchable sentinel so local password login can never authenticate
+    // OIDC-only or newly linked accounts without stalling the event loop on bcrypt.
     const preparedPasswordHash = preExistingBySub
       ? null
-      : await hashPassword(crypto.randomBytes(32).toString("hex"));
+      : `!disabled!${crypto.randomBytes(24).toString("hex")}`;
 
-    let userRow: Omit<UserRow, "password_hash">;
+    let userRow: Omit<UserRow, "password_hash"> | null;
     try {
-      userRow = runInTransaction(db, () => {
+      userRow = runInTransaction(db, (): Omit<UserRow, "password_hash"> | null => {
         const existingBySub = db
           .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE google_sub = ?`)
           .get(identity.sub) as unknown as Omit<UserRow, "password_hash"> | undefined;
@@ -195,17 +197,35 @@ export function createAuthRouter(
           crypto.randomBytes(32).toString("hex");
 
         if (existingByEmail) {
+          if (existingByEmail.google_sub && existingByEmail.google_sub !== identity.sub) {
+            return null;
+          }
           db.prepare(
             `UPDATE users
-             SET google_sub = ?, auth_provider = 'google', password_hash = ?, avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END
+             SET google_sub = ?,
+                 auth_provider = 'google',
+                 password_hash = ?,
+                 display_name = ?,
+                 avatar_url = CASE WHEN ? <> '' THEN ? ELSE avatar_url END,
+                 phone_number = '',
+                 school_name = '',
+                 student_id = '',
+                 bio = '',
+                 bank_bin = '',
+                 bank_name = '',
+                 account_number = '',
+                 account_name = '',
+                 token_version = token_version + 1
              WHERE id = ?`,
           ).run(
             identity.sub,
             passwordHash,
+            identity.displayName,
             identity.avatarUrl,
             identity.avatarUrl,
             existingByEmail.id,
           );
+          db.prepare("DELETE FROM device_push_tokens WHERE user_id = ?").run(existingByEmail.id);
 
           return db
             .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
@@ -246,7 +266,15 @@ export function createAuthRouter(
       }
     }
 
-    const token = signToken({ userId: Number(userRow.id), email: userRow.email }, config.jwtSecret);
+    if (!userRow) {
+      res.status(409).json({ error: "Email này đã liên kết với một tài khoản Google khác." });
+      return;
+    }
+
+    const token = signToken(
+      { userId: Number(userRow.id), email: userRow.email, tokenVersion: Number(userRow.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.json({ token, user: toPublicUser(userRow) });
   });
 
@@ -310,7 +338,10 @@ export function createAuthRouter(
       .prepare(`SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = ?`)
       .get(userId) as unknown as Omit<UserRow, "password_hash">;
 
-    const token = signToken({ userId, email }, config.jwtSecret);
+    const token = signToken(
+      { userId, email, tokenVersion: Number(row.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.status(201).json({ token, user: toPublicUser(row) });
   });
 
@@ -321,7 +352,14 @@ export function createAuthRouter(
       typeof (req.body as { email?: unknown }).email === "string"
         ? (req.body as { email: string }).email.trim().toLowerCase()
         : "";
-    const loginKey = rawEmail ? `${req.ip || "unknown"}:${rawEmail}` : `${req.ip || "unknown"}`;
+    const clientIp = req.ip || "unknown";
+    const ipRate = loginIpLimiter.consume(clientIp);
+    if (!ipRate.allowed) {
+      res.setHeader("Retry-After", String(ipRate.retryAfterSeconds));
+      res.status(429).json({ error: "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau." });
+      return;
+    }
+    const loginKey = rawEmail ? `${clientIp}:${rawEmail}` : clientIp;
     const loginRate = loginLimiter.consume(loginKey);
     if (!loginRate.allowed) {
       res.setHeader("Retry-After", String(loginRate.retryAfterSeconds));
@@ -343,13 +381,17 @@ export function createAuthRouter(
     if (
       !row ||
       row.auth_provider !== "local" ||
+      !row.password_hash.startsWith("$2") ||
       !(await verifyPassword(parsed.data.password, row.password_hash))
     ) {
       res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
       return;
     }
 
-    const token = signToken({ userId: Number(row.id), email: row.email }, config.jwtSecret);
+    const token = signToken(
+      { userId: Number(row.id), email: row.email, tokenVersion: Number(row.token_version ?? 0) },
+      config.jwtSecret,
+    );
     res.json({ token, user: toPublicUser(row) });
   });
 
@@ -570,7 +612,12 @@ export function createAuthRouter(
     const ids = parsed.data.notificationIds;
     let updatedCount = 0;
 
-    if (ids && ids.length > 0) {
+    if (ids === undefined) {
+      const result = db
+        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
+        .run(now, userId);
+      updatedCount = Number(result.changes || 0);
+    } else if (ids.length > 0) {
       const placeholders = ids.map(() => "?").join(",");
       const result = db
         .prepare(
@@ -579,11 +626,6 @@ export function createAuthRouter(
            WHERE user_id = ? AND read_at IS NULL AND id IN (${placeholders})`,
         )
         .run(now, userId, ...ids);
-      updatedCount = Number(result.changes || 0);
-    } else {
-      const result = db
-        .prepare("UPDATE push_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
-        .run(now, userId);
       updatedCount = Number(result.changes || 0);
     }
 

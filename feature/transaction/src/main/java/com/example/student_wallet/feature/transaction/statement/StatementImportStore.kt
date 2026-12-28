@@ -27,6 +27,9 @@ internal interface StatementImportStore {
     suspend fun transactions(): List<Transaction>
     suspend fun <T> atomic(block: suspend StatementImportStore.() -> T): T
     suspend fun addTransaction(transaction: Transaction): Long
+    suspend fun addTransactions(items: List<Transaction>) {
+        items.forEach { addTransaction(it) }
+    }
 }
 
 internal class RoomStatementImportStore(
@@ -47,4 +50,14 @@ internal class RoomStatementImportStore(
         database.withTransaction { block(this@RoomStatementImportStore) }
 
     override suspend fun addTransaction(transaction: Transaction): Long = repository.addTransaction(transaction)
+
+    override suspend fun addTransactions(items: List<Transaction>) {
+        if (items.isEmpty()) return
+        val ops = repository as? com.example.student_wallet.core.domain.repository.LedgerOperations
+        if (ops != null) {
+            items.chunked(500).forEach { ops.addTransactions(it) }
+        } else {
+            items.forEach { repository.addTransaction(it) }
+        }
+    }
 }

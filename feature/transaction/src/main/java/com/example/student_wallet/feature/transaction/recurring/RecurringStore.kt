@@ -15,6 +15,7 @@ import java.time.YearMonth
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -38,20 +39,33 @@ internal class RecurringStore(
 ) : RecurringScheduleStore {
     // One instance shared by the screen and WorkManager. Removal waits for an in-flight posting.
     private val mutex = Mutex()
-    override val schedules: Flow<List<ExpenseSchedule>> = data.data.map { preferences ->
-        preferences.asMap().map { (key, value) ->
-            val json = JSONObject(value as String)
-            ExpenseSchedule(
-                key.name,
-                MonthlyExpense(
-                    json.getString("name"), json.getLong("amount"), json.getInt("day"),
-                    json.getLong("category"), PaymentMethod.valueOf(json.getString("payment")),
-                ),
-                YearMonth.parse(json.getString("month")),
-                if (json.has("pending")) json.getLong("pending") else null,
-            )
-        }.sortedBy { it.date }
-    }
+    override val schedules: Flow<List<ExpenseSchedule>> = data.data
+        .map { preferences ->
+            preferences.asMap().mapNotNull { (key, value) ->
+                val raw = value as? String ?: return@mapNotNull null
+                runCatching {
+                    val json = JSONObject(raw)
+                    val pending = if (json.has("pending") && !json.isNull("pending")) {
+                        json.optLong("pending").takeIf { it > 0L }
+                    } else {
+                        null
+                    }
+                    ExpenseSchedule(
+                        key.name,
+                        MonthlyExpense(
+                            json.getString("name"),
+                            json.getLong("amount"),
+                            json.getInt("day"),
+                            json.getLong("category"),
+                            PaymentMethod.valueOf(json.getString("payment")),
+                        ),
+                        YearMonth.parse(json.getString("month")),
+                        pending,
+                    )
+                }.getOrNull()
+            }.sortedBy { it.date }
+        }
+        .catch { emit(emptyList()) }
 
     private suspend fun save(plan: ExpenseSchedule) {
         val json = with(plan.expense) {
@@ -118,6 +132,36 @@ internal class RecurringStore(
             }
             scheduler.reschedule(now)
             count
+        }
+    }
+
+    suspend fun exportAll(): List<ExpenseSchedule> = mutex.withLock {
+        schedules.first()
+    }
+
+    suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock {
+        data.edit { prefs ->
+            prefs.clear()
+            for (plan in next) {
+                val json = with(plan.expense) {
+                    JSONObject().put("name", name).put("amount", amount).put("day", day)
+                        .put("category", categoryId).put("payment", payment.name)
+                        .put("month", plan.month.toString())
+                }
+                prefs[stringPreferencesKey(plan.id)] = json.toString()
+            }
+        }
+    }
+
+    suspend fun pauseScheduling() = mutex.withLock {
+        scheduler.cancel()
+    }
+
+    suspend fun resumeScheduling(now: ZonedDateTime = ZonedDateTime.now()) = mutex.withLock {
+        if (schedules.first().isNotEmpty()) {
+            scheduler.reschedule(now)
+        } else {
+            scheduler.cancel()
         }
     }
 }

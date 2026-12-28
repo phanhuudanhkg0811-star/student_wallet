@@ -26,6 +26,8 @@ class LinkedOutboxStoreTest {
                 kind = OutboxMutationKind.ADD_EXPENSE,
                 payloadJson = """{"title":"Lunch","totalAmount":50000,"proofFile":"$proofRef"}""",
                 createdAtMillis = 1_000L,
+                ownerUserId = 42L,
+                serverUrl = "https://sync.example",
             )
             store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
 
@@ -35,6 +37,61 @@ class LinkedOutboxStoreTest {
             reloaded.clearAll()
             assertTrue(reloaded.snapshot().isEmpty())
             assertEquals("", reloaded.readProofBase64(proofRef))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `pruneEntriesNotOwnedBy isolates by userId and serverUrl and drops legacy unscoped entries`() = runTest {
+        val root = Files.createTempDirectory("outbox_prune_test").toFile()
+        try {
+            val outboxFile = root.resolve("linked_outbox.json")
+            val proofDir = root.resolve("outbox_proofs")
+            val store = LinkedOutboxStore(outboxFile, proofDir)
+
+            val proofA = store.writeProofBase64("mut-a", "proof-a")
+            val proofB = store.writeProofBase64("mut-b", "proof-b")
+            val entryA = OutboxEntry(
+                mutationId = "mut-a",
+                groupId = 1L,
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"$proofA"}""",
+                createdAtMillis = 1_000L,
+                ownerUserId = 1L,
+                serverUrl = "https://orig.example",
+            )
+            val entryLegacy = OutboxEntry(
+                mutationId = "mut-legacy",
+                groupId = 1L,
+                kind = OutboxMutationKind.ADD_EXPENSE,
+                payloadJson = "{}",
+                createdAtMillis = 1_500L,
+            )
+            val entryWrongServer = OutboxEntry(
+                mutationId = "mut-srv",
+                groupId = 2L,
+                kind = OutboxMutationKind.ADD_EXPENSE,
+                payloadJson = "{}",
+                createdAtMillis = 1_750L,
+                ownerUserId = 2L,
+                serverUrl = "https://other.example",
+            )
+            val entryB = OutboxEntry(
+                mutationId = "mut-b",
+                groupId = 2L,
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"$proofB"}""",
+                createdAtMillis = 2_000L,
+                ownerUserId = 2L,
+                serverUrl = "https://orig.example",
+            )
+            store.update { listOf(entryA, entryLegacy, entryWrongServer, entryB) }
+
+            val kept = store.pruneEntriesNotOwnedBy(userId = 2L, serverUrl = "https://orig.example")
+            assertEquals(listOf(entryB), kept)
+            assertEquals("", store.readProofBase64(proofA))
+            assertEquals("proof-b", store.readProofBase64(proofB))
         } finally {
             root.deleteRecursively()
         }

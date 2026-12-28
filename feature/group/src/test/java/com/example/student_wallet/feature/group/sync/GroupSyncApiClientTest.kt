@@ -1,319 +1,197 @@
 package com.example.student_wallet.feature.group.sync
 
-import com.example.student_wallet.core.account.AccountAuthApiClient
-import com.example.student_wallet.core.account.AccountSessionStore
-import com.example.student_wallet.core.account.BankProfile
-import com.example.student_wallet.core.account.LinkedAccountSession
-import org.json.JSONArray
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 
 class GroupSyncApiClientTest {
 
-    @Test
-    fun parseInviteCode_handlesRawCodeAndQrPayloads() {
-        assertEquals("SW-AB12CD", GroupSyncApiClient.parseInviteCode("sw-ab12cd"))
-        assertEquals("SW-AB12CD", GroupSyncApiClient.parseInviteCode("  SW-AB12CD  "))
-        assertEquals(
-            "SW-9K8M2P",
-            GroupSyncApiClient.parseInviteCode("studentwallet://join?code=SW-9K8M2P"),
-        )
-        assertEquals(
-            "SW-7X4Q1Z",
-            GroupSyncApiClient.parseInviteCode("https://example.com/join?foo=1&code=sw-7x4q1z&bar=2"),
-        )
+    private lateinit var server: HttpServer
+    private lateinit var baseUrl: String
+    private val client = GroupSyncApiClient(allowCleartext = true)
+
+    @Before
+    fun setUp() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.start()
+        baseUrl = "http://127.0.0.1:${server.address.port}"
     }
 
-    @Test
-    fun normalizeServerUrl_appliesDefaultsAndTrimsSlashes() {
-        assertEquals(
-            LinkedAccountSession.DEFAULT_SERVER_URL,
-            AccountSessionStore.normalizeServerUrl("   "),
-        )
-        assertEquals(
-            "https://192.168.1.10:3000",
-            AccountSessionStore.normalizeServerUrl("192.168.1.10:3000/"),
-        )
-        assertEquals(
-            "http://192.168.1.10:3000",
-            AccountSessionStore.normalizeServerUrl("192.168.1.10:3000/", allowCleartext = true),
-        )
-        assertEquals(
-            "https://wallet-sync.onrender.com",
-            AccountSessionStore.normalizeServerUrl("https://wallet-sync.onrender.com///"),
-        )
+    @After
+    fun tearDown() {
+        server.stop(0)
     }
 
-    @Test
-    fun bankProfile_isConfigured_validatesSixDigitBinAndAccountLength() {
-        assertFalse(BankProfile().isConfigured)
-        assertFalse(BankProfile(bankBin = "9704", accountNumber = "12345678").isConfigured)
-        assertFalse(BankProfile(bankBin = "970436", accountNumber = "123").isConfigured)
-        assertTrue(
-            BankProfile(
-                bankBin = "970436",
-                bankName = "Vietcombank",
-                accountNumber = "1029384756",
-                accountName = "NGUYEN VAN A",
-            ).isConfigured,
+    private fun sampleDetailJson(groupId: Long = 10L): String = JSONObject().apply {
+        put(
+            "group",
+            JSONObject().apply {
+                put("id", groupId)
+                put("name", "Trip")
+                put("groupType", "GENERAL")
+                put("description", "Fun")
+                put("inviteCode", "SW-ABC123")
+                put("totalSpend", 100_000L)
+                put("currentUserNetBalance", 50_000L)
+                put("memberCount", 2)
+                put("expenseCount", 1)
+            },
         )
-    }
+        put("members", org.json.JSONArray())
+        put("expenses", org.json.JSONArray())
+        put("suggestedTransfers", org.json.JSONArray())
+        put("settlements", org.json.JSONArray())
+        put("auditLogs", org.json.JSONArray())
+    }.toString()
 
     @Test
-    fun settlementStatus_parse_mapsAllStatuses() {
-        assertEquals(
-            LinkedSettlementStatus.PENDING_CONFIRMATION,
-            LinkedSettlementStatus.parse("PENDING_CONFIRMATION"),
-        )
-        assertEquals(
-            LinkedSettlementStatus.CONFIRMED,
-            LinkedSettlementStatus.parse("confirmed"),
-        )
-        assertEquals(
-            LinkedSettlementStatus.REJECTED,
-            LinkedSettlementStatus.parse("REJECTED"),
-        )
-        assertEquals(
-            LinkedSettlementStatus.PENDING_CONFIRMATION,
-            LinkedSettlementStatus.parse("UNKNOWN_VALUE"),
-        )
-    }
+    fun addExpense_sendsBearerAuthClientMutationId_andParsesDetail() = runTest {
+        val capturedAuth = AtomicReference<String?>(null)
+        val capturedMethod = AtomicReference<String?>(null)
+        val capturedBody = AtomicReference<JSONObject?>(null)
 
-    @Test
-    fun parseGroupDetail_deserializesFullServerPayload() {
-        val payload = JSONObject().apply {
-            put(
-                "group",
-                JSONObject().apply {
-                    put("id", 42L)
-                    put("name", "Tro Linh Trung")
-                    put("groupType", "ROOMMATE")
-                    put("description", "Tien dien nuoc")
-                    put("inviteCode", "SW-A1B2C3")
-                    put("inviteQrPayload", "studentwallet://join?code=SW-A1B2C3")
-                    put("totalSpend", 300_000L)
-                    put("currentUserNetBalance", -150_000L)
-                    put("pendingConfirmationsForMe", 1)
-                },
-            )
-            put(
-                "members",
-                JSONArray().apply {
-                    put(
-                        JSONObject().apply {
-                            put("userId", 1L)
-                            put("email", "alice@gmail.com")
-                            put("displayName", "Alice")
-                            put("role", "OWNER")
-                            put("isCurrentUser", false)
-                            put("netBalance", 150_000L)
-                            put(
-                                "bankProfile",
-                                JSONObject().apply {
-                                    put("bankBin", "970436")
-                                    put("bankName", "Vietcombank")
-                                    put("accountNumber", "1029384756")
-                                    put("accountName", "ALICE NGUYEN")
-                                },
-                            )
-                        },
-                    )
-                    put(
-                        JSONObject().apply {
-                            put("userId", 2L)
-                            put("email", "bob@gmail.com")
-                            put("displayName", "Bob")
-                            put("role", "MEMBER")
-                            put("isCurrentUser", true)
-                            put("isGuest", true)
-                            put("contactEmail", "bob.guest@gmail.com")
-                            put("netBalance", -150_000L)
-                            put("bankProfile", JSONObject())
-                        },
-                    )
-                },
-            )
-            put(
-                "expenses",
-                JSONArray().apply {
-                    put(
-                        JSONObject().apply {
-                            put("id", 7L)
-                            put("title", "Tien dien thang 12")
-                            put("payerUserId", 1L)
-                            put("payerName", "Alice")
-                            put("totalAmount", 300_000L)
-                            put("splitMode", "EQUAL")
-                            put("note", "Hoa don EVN")
-                            put("createdAt", 1_760_000_000_000L)
-                            put(
-                                "splits",
-                                JSONArray().apply {
-                                    put(
-                                        JSONObject().apply {
-                                            put("userId", 1L)
-                                            put("displayName", "Alice")
-                                            put("shareAmount", 150_000L)
-                                        },
-                                    )
-                                    put(
-                                        JSONObject().apply {
-                                            put("userId", 2L)
-                                            put("displayName", "Bob")
-                                            put("shareAmount", 150_000L)
-                                        },
-                                    )
-                                },
-                            )
-                        },
-                    )
-                },
-            )
-            put(
-                "suggestedTransfers",
-                JSONArray().apply {
-                    put(
-                        JSONObject().apply {
-                            put("fromUserId", 2L)
-                            put("fromDisplayName", "Bob")
-                            put("toUserId", 1L)
-                            put("toDisplayName", "Alice")
-                            put("amount", 150_000L)
-                            put("suggestedMemo", "SW42 Bob->Alice")
-                            put("isCurrentUserDebtor", true)
-                            put("isCurrentUserCreditor", false)
-                            put("fromIsGuest", true)
-                            put("toIsGuest", false)
-                            put("guestContactEmail", "bob.guest@gmail.com")
-                            put(
-                                "recipientBankProfile",
-                                JSONObject().apply {
-                                    put("bankBin", "970436")
-                                    put("bankName", "Vietcombank")
-                                    put("accountNumber", "1029384756")
-                                    put("accountName", "ALICE NGUYEN")
-                                },
-                            )
-                        },
-                    )
-                },
-            )
-            put(
-                "settlements",
-                JSONArray().apply {
-                    put(
-                        JSONObject().apply {
-                            put("id", 99L)
-                            put("fromUserId", 2L)
-                            put("fromDisplayName", "Bob")
-                            put("toUserId", 1L)
-                            put("toDisplayName", "Alice")
-                            put("amount", 150_000L)
-                            put("transferMemo", "SW42 Bob->Alice")
-                            put("transactionRef", "FT250001")
-                            put("note", "Chuyen VCB")
-                            put("hasProofImage", true)
-                            put("status", "PENDING_CONFIRMATION")
-                            put("submittedAt", 1_760_000_100_000L)
-                            put("confirmedAt", JSONObject.NULL)
-                            put("rejectedAt", JSONObject.NULL)
-                            put("rejectReason", "")
-                            put("verificationHash", "A1B2C3D4E5F6")
-                            put("notifyEmail", "alice@gmail.com")
-                            put("canConfirm", false)
-                        },
-                    )
-                },
-            )
-            put(
-                "auditLogs",
-                JSONArray().apply {
-                    put(
-                        JSONObject().apply {
-                            put("id", 500L)
-                            put("eventType", "SETTLEMENT_SUBMITTED")
-                            put("actorName", "Bob")
-                            put("summary", "Bob gui xac nhan chuyen 150000")
-                            put("verificationHash", "A1B2C3D4E5F6")
-                            put("createdAt", 1_760_000_100_000L)
-                        },
-                    )
-                },
-            )
+        server.createContext("/api/groups/10/expenses") { exchange ->
+            capturedAuth.set(exchange.requestHeaders.getFirst("Authorization"))
+            capturedMethod.set(exchange.requestMethod)
+            val bodyStr = exchange.requestBody.bufferedReader(StandardCharsets.UTF_8).readText()
+            capturedBody.set(JSONObject(bodyStr))
+            val resp = sampleDetailJson(10L).toByteArray(StandardCharsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, resp.size.toLong())
+            exchange.responseBody.use { it.write(resp) }
         }
 
-        val detail = GroupSyncApiClient.parseGroupDetail(payload)
-        assertEquals(42L, detail.group.id)
-        assertEquals("SW-A1B2C3", detail.group.inviteCode)
-        assertEquals(2, detail.members.size)
-        assertTrue(detail.members[0].bankProfile.isConfigured)
-        assertFalse(detail.members[0].isGuest)
-        assertTrue(detail.members[1].isGuest)
-        assertEquals("bob.guest@gmail.com", detail.members[1].contactEmail)
-        assertEquals(1, detail.expenses.size)
-        assertEquals(2, detail.expenses[0].splits.size)
-        assertEquals(1, detail.suggestedTransfers.size)
-        assertTrue(detail.suggestedTransfers[0].isCurrentUserDebtor)
-        assertTrue(detail.suggestedTransfers[0].involvesOfflineMember)
-        assertEquals("bob.guest@gmail.com", detail.suggestedTransfers[0].guestContactEmail)
-        assertEquals("970436", detail.suggestedTransfers[0].recipientBankProfile.bankBin)
-        assertEquals(1, detail.settlements.size)
-        assertEquals(LinkedSettlementStatus.PENDING_CONFIRMATION, detail.settlements[0].status)
-        assertNull(detail.settlements[0].confirmedAt)
-        assertEquals("A1B2C3D4E5F6", detail.settlements[0].verificationHash)
-        assertEquals(1, detail.auditLogs.size)
+        val detail = client.addExpense(
+            serverUrl = baseUrl,
+            token = "jwt-abc",
+            groupId = 10L,
+            title = "Dinner",
+            totalAmount = 120_000L,
+            payerUserId = 1L,
+            participantUserIds = listOf(1L, 2L),
+            note = "Hotpot",
+            clientMutationId = "mut-exp-1",
+        )
+
+        assertEquals("POST", capturedMethod.get())
+        assertEquals("Bearer jwt-abc", capturedAuth.get())
+        assertEquals("mut-exp-1", capturedBody.get()?.getString("clientMutationId"))
+        assertEquals("Dinner", capturedBody.get()?.getString("title"))
+        assertEquals(120_000L, capturedBody.get()?.getLong("totalAmount"))
+        assertEquals(10L, detail.group.id)
+        assertEquals("SW-ABC123", detail.group.inviteCode)
     }
 
     @Test
-    fun parseAuthConfigAndGoogleUserAndPushNotice_deserializeCorrectly() {
-        val cfg = AccountAuthApiClient.parseAuthConfig(
-            JSONObject().apply {
-                put("googleOidcEnabled", true)
-                put("googleWebClientId", "12345.apps.googleusercontent.com")
-                put("fcmEnabled", true)
-            },
-        )
-        assertTrue(cfg.googleOidcEnabled)
-        assertEquals("12345.apps.googleusercontent.com", cfg.googleWebClientId)
-        assertTrue(cfg.fcmEnabled)
+    fun submitAndOfflineConfirmSettlement_serializePayloadAndParseResponse() = runTest {
+        val submitBody = AtomicReference<JSONObject?>(null)
+        val offlineBody = AtomicReference<JSONObject?>(null)
 
-        val user = AccountAuthApiClient.parseUser(
-            JSONObject().apply {
-                put("id", 9L)
-                put("email", "student@gmail.com")
-                put("displayName", "Student A")
-                put("authProvider", "google")
-                put("avatarUrl", "https://example.com/a.jpg")
+        server.createContext("/api/groups/10/settlements/offline-confirm") { exchange ->
+            val bodyStr = exchange.requestBody.bufferedReader(StandardCharsets.UTF_8).readText()
+            offlineBody.set(JSONObject(bodyStr))
+            val resp = JSONObject().apply {
+                put("settlementId", 88L)
+                put("verificationHash", "hash-offline-88")
                 put(
-                    "personalProfile",
+                    "emailNotice",
                     JSONObject().apply {
-                        put("phoneNumber", "0912345678")
-                        put("schoolName", "HCMUS")
-                        put("studentId", "24120224")
-                        put("bio", "Nam 2 CNTT")
+                        put("status", "SENT")
+                        put("recipientEmail", "guest@example.test")
+                        put("detail", "Sent ok")
                     },
                 )
-                put("bankProfile", JSONObject())
-            },
-        )
-        assertEquals("google", user.authProvider)
-        assertEquals("https://example.com/a.jpg", user.avatarUrl)
-        assertEquals("HCMUS", user.personalProfile.schoolName)
-        assertEquals("24120224", user.personalProfile.studentId)
+                put("detail", JSONObject(sampleDetailJson(10L)))
+            }.toString().toByteArray(StandardCharsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, resp.size.toLong())
+            exchange.responseBody.use { it.write(resp) }
+        }
+        server.createContext("/api/groups/10/settlements") { exchange ->
+            val bodyStr = exchange.requestBody.bufferedReader(StandardCharsets.UTF_8).readText()
+            submitBody.set(JSONObject(bodyStr))
+            val resp = JSONObject().apply {
+                put("settlementId", 77L)
+                put("verificationHash", "hash-77")
+                put("detail", JSONObject(sampleDetailJson(10L)))
+            }.toString().toByteArray(StandardCharsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, resp.size.toLong())
+            exchange.responseBody.use { it.write(resp) }
+        }
 
-        val push = GroupSyncApiClient.parsePushNotice(
-            JSONObject().apply {
-                put("status", "SENT")
-                put("targetedUsers", 1)
-                put("deliveredTokens", 2)
-                put("detail", "Sent to 2 devices")
-            },
+        val submitRes = client.submitSettlement(
+            serverUrl = baseUrl,
+            token = "jwt-1",
+            groupId = 10L,
+            toUserId = 2L,
+            amount = 50_000L,
+            transferMemo = "SW12AB34CD",
+            transactionRef = "REF1",
+            note = "Paid",
+            proofImageBase64 = "aGVsbG8=",
+            clientMutationId = "mut-settle-1",
         )
-        assertEquals("SENT", push.status)
-        assertEquals(2, push.deliveredTokens)
+        assertEquals("mut-settle-1", submitBody.get()?.getString("clientMutationId"))
+        assertEquals("aGVsbG8=", submitBody.get()?.getString("proofImageBase64"))
+        assertEquals(77L, submitRes.settlementId)
+        assertEquals("hash-77", submitRes.verificationHash)
+
+        val offlineRes = client.confirmOfflineMemberSettlement(
+            serverUrl = baseUrl,
+            token = "jwt-1",
+            groupId = 10L,
+            fromUserId = 3L,
+            toUserId = 1L,
+            amount = 30_000L,
+            transferMemo = "CASH",
+            transactionRef = "REF2",
+            note = "On spot",
+            proofImageBase64 = "cHJvb2Y=",
+            notifyEmail = "guest@example.test",
+            clientMutationId = "mut-offline-1",
+        )
+        assertEquals("mut-offline-1", offlineBody.get()?.getString("clientMutationId"))
+        assertEquals("cHJvb2Y=", offlineBody.get()?.getString("proofImageBase64"))
+        assertEquals(88L, offlineRes.settlementId)
+        assertEquals("hash-offline-88", offlineRes.verificationHash)
+        assertNotNull(offlineRes.emailNotice)
+    }
+
+    @Test
+    fun httpErrorCodes_throwGroupSyncApiExceptionWithStatusAndMessage() = runTest {
+        for (code in listOf(401, 403, 409, 429)) {
+            val path = "/api/groups/$code"
+            server.createContext(path) { exchange ->
+                val resp = JSONObject().put("error", "Err $code").toString().toByteArray(StandardCharsets.UTF_8)
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(code, resp.size.toLong())
+                exchange.responseBody.use { it.write(resp) }
+            }
+            try {
+                client.getGroupDetail(baseUrl, "tok", code.toLong())
+                fail("Expected GroupSyncApiException for HTTP $code")
+            } catch (e: GroupSyncApiException) {
+                assertEquals(code, e.statusCode)
+                assertTrue("Expected message to contain 'Err $code', got '${e.message}'", e.message.contains("Err $code"))
+            }
+        }
+    }
+
+    @Test
+    fun parseInviteCode_handlesRawLowercaseAndDeepLink() {
+        assertEquals("SW-ABC123", GroupSyncApiClient.parseInviteCode("SW-ABC123"))
+        assertEquals("SW-ABC123", GroupSyncApiClient.parseInviteCode("  sw-abc123  "))
+        assertEquals("SW-ABC123", GroupSyncApiClient.parseInviteCode("studentwallet://join?code=sw-abc123&src=qr"))
     }
 }

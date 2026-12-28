@@ -32,6 +32,7 @@ val securityModule = module {
             context = androidContext(),
             appDatabase = get(),
             settingsRepository = get(),
+            recurringBackupPort = get(),
         )
     }
     single {
@@ -66,7 +67,15 @@ val securityModule = module {
             savingGoalRepository = get(),
         )
     }
-    viewModelOf(::AccountSettingsViewModel)
+    viewModel {
+        AccountSettingsViewModel(
+            sessionStore = get(),
+            authApi = get(),
+            pushManager = get(),
+            livePushClient = get(),
+            localBankProfileRepository = get(),
+        )
+    }
     viewModelOf(::CategoryColorsViewModel)
     viewModelOf(::QuickAddWidgetViewModel)
     viewModel {

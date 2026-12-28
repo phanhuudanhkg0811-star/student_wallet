@@ -46,6 +46,35 @@ interface TransactionDao {
     suspend fun recentActive(limit: Int): List<TransactionEntity>
 
     @Query("""
+        SELECT * FROM transactions
+        WHERE isDeleted = 0
+          AND type = :type
+          AND amount = :amount
+          AND timestampEpochMillis BETWEEN :fromMillis AND :toMillis
+        ORDER BY timestampEpochMillis DESC
+        LIMIT 1
+    """)
+    suspend fun findSimilarActive(
+        type: String,
+        amount: Long,
+        fromMillis: Long,
+        toMillis: Long,
+    ): TransactionEntity?
+
+    @Query("""
+        SELECT * FROM transactions
+        WHERE isDeleted = 0
+          AND type = :type
+          AND LOWER(TRIM(note)) = LOWER(TRIM(:note))
+        ORDER BY timestampEpochMillis DESC
+        LIMIT 1
+    """)
+    suspend fun findLatestActiveByNote(
+        type: String,
+        note: String,
+    ): TransactionEntity?
+
+    @Query("""
         SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0)
         FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis < :endExclusive
     """)

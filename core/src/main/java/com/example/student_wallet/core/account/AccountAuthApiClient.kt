@@ -173,6 +173,54 @@ class AccountAuthApiClient(
         )
     }
 
+    suspend fun getNotifications(
+        serverUrl: String,
+        token: String,
+        limit: Int = 30,
+    ): LinkedNotificationInbox = withContext(ioDispatcher) {
+        val clamped = limit.coerceIn(1, 50)
+        val obj = requestJson(serverUrl, "GET", "/api/auth/me/notifications?limit=$clamped", token = token)
+        val arr = obj.optJSONArray("notifications")
+        val items = buildList {
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONObject(i) ?: continue
+                    add(
+                        LinkedNotificationItem(
+                            id = row.getLong("id"),
+                            groupId = if (row.isNull("groupId")) null else row.optLong("groupId"),
+                            eventType = row.optString("eventType"),
+                            title = row.optString("title"),
+                            body = row.optString("body"),
+                            deliveryStatus = row.optString("deliveryStatus"),
+                            createdAt = row.optLong("createdAt"),
+                            readAt = if (row.isNull("readAt")) null else row.optLong("readAt"),
+                        ),
+                    )
+                }
+            }
+        }
+        LinkedNotificationInbox(
+            notifications = items,
+            unreadCount = obj.optInt("unreadCount"),
+        )
+    }
+
+    suspend fun markNotificationsRead(
+        serverUrl: String,
+        token: String,
+        notificationIds: List<Long>? = null,
+    ): Int = withContext(ioDispatcher) {
+        if (notificationIds != null && notificationIds.isEmpty()) return@withContext 0
+        val body = JSONObject().apply {
+            if (notificationIds != null) {
+                put("notificationIds", org.json.JSONArray(notificationIds))
+            }
+        }
+        val obj = requestJson(serverUrl, "POST", "/api/auth/me/notifications/read", token = token, body = body)
+        obj.optInt("unreadCount")
+    }
+
     private fun requestJson(
         serverUrl: String,
         method: String,

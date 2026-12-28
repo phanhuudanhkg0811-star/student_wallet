@@ -9,6 +9,7 @@ import com.example.student_wallet.feature.assistant.di.assistantModule
 import com.example.student_wallet.feature.budget.BudgetAlertMonitor
 import com.example.student_wallet.feature.budget.budgetModule
 import com.example.student_wallet.feature.group.di.groupModule
+import com.example.student_wallet.feature.group.sync.LinkedOutboxSessionCleaner
 import com.example.student_wallet.feature.scanner.di.scannerModule
 import com.example.student_wallet.feature.security.di.securityModule
 import com.example.student_wallet.feature.security.lock.AppLockManager
@@ -25,6 +26,7 @@ class StudentWalletApplication : Application() {
     private val budgetAlertMonitor: BudgetAlertMonitor by inject()
     private val appLockManager: AppLockManager by inject()
     private val livePushClient: AccountLivePushClient by inject()
+    private val outboxSessionCleaner: LinkedOutboxSessionCleaner by inject()
     private var startedActivities = 0
 
     override fun onCreate() {
@@ -40,6 +42,7 @@ class StudentWalletApplication : Application() {
 
         budgetAlertMonitor.start()
         livePushClient.start()
+        outboxSessionCleaner.start()
 
         registerActivityLifecycleCallbacks(
             object : ActivityLifecycleCallbacks {

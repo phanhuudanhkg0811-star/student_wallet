@@ -17,11 +17,13 @@ export function openDatabase(dbPath: string): WalletDb {
   return db;
 }
 
-function ensureColumn(db: WalletDb, table: string, column: string, definition: string): void {
+function ensureColumn(db: WalletDb, table: string, column: string, definition: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === column)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    return true;
   }
+  return false;
 }
 
 function initSchema(db: WalletDb): void {
@@ -47,6 +49,7 @@ function initSchema(db: WalletDb): void {
       bank_name TEXT NOT NULL DEFAULT '',
       account_number TEXT NOT NULL DEFAULT '',
       account_name TEXT NOT NULL DEFAULT '',
+      token_version INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
 
@@ -115,6 +118,7 @@ function initSchema(db: WalletDb): void {
       transaction_ref TEXT NOT NULL DEFAULT '',
       note TEXT NOT NULL DEFAULT '',
       proof_image_base64 TEXT NOT NULL DEFAULT '',
+      has_proof INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'PENDING_CONFIRMATION',
       submitted_at INTEGER NOT NULL,
       confirmed_at INTEGER,
@@ -181,9 +185,24 @@ function initSchema(db: WalletDb): void {
   ensureColumn(db, "users", "school_name", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "student_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "users", "bio", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "token_version", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "push_notifications", "read_at", "INTEGER");
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS idx_push_notifications_user_unread
+       ON push_notifications (user_id, created_at DESC)
+       WHERE read_at IS NULL;`,
+  );
   ensureColumn(db, "linked_expenses", "client_mutation_id", "TEXT");
   ensureColumn(db, "linked_settlements", "client_mutation_id", "TEXT");
+  ensureColumn(db, "linked_expenses", "client_mutation_fingerprint", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "linked_settlements", "client_mutation_fingerprint", "TEXT NOT NULL DEFAULT ''");
+  if (ensureColumn(db, "linked_settlements", "has_proof", "INTEGER NOT NULL DEFAULT 0")) {
+    db.exec(
+      `UPDATE linked_settlements
+       SET has_proof = CASE WHEN proof_image_base64 <> '' THEN 1 ELSE 0 END
+       WHERE has_proof = 0 AND proof_image_base64 <> '';`,
+    );
+  }
   db.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_linked_expenses_group_mutation
        ON linked_expenses (group_id, client_mutation_id)

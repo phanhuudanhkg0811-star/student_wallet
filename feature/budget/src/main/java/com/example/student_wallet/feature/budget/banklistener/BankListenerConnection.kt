@@ -11,10 +11,12 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Being allowed to read notifications does not mean Android is delivering them. After an update, or to save battery, some phones
@@ -38,6 +40,7 @@ internal object BankListenerConnection {
         },
     )
 
+    @Synchronized
     fun ensure(context: Context) {
         if (attempt?.isActive == true) return
         attempt = scope.launch {
@@ -50,8 +53,17 @@ internal object BankListenerConnection {
             if (settled(context)) return@launch
             // Switching the component off and on makes Android read its list of listeners again. The permission stays.
             val packages = context.packageManager
-            packages.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-            packages.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            withContext(NonCancellable) {
+                try {
+                    runCatching {
+                        packages.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    }
+                } finally {
+                    runCatching {
+                        packages.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                    }
+                }
+            }
         }
     }
 

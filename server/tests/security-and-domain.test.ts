@@ -933,11 +933,10 @@ test("Settlement authorization blocks 2-way guest settlements and enforces offli
   }
 });
 
-test("POST /notifications/settlement-email requires auth and rate-limits after 5 requests", async () => {
+test("POST /notifications/settlement-email requires auth, blocks external relay, allows self/member, and rate-limits after 5 requests", async () => {
   const ctx = await startTestServer();
   try {
-    const payload = {
-      recipientEmail: "friend@gmail.com",
+    const basePayload = {
       groupName: "Nhom An Trua",
       fromName: "An",
       toName: "Binh",
@@ -947,24 +946,52 @@ test("POST /notifications/settlement-email requires auth and rate-limits after 5
 
     const unauth = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
-      body: payload,
+      body: { ...basePayload, recipientEmail: "victim@external.example" },
     });
     assert.equal(unauth.status, 401);
 
     const user = await registerUser(ctx.baseUrl, "ratelimit@student.edu.vn", "Rate User");
-    for (let i = 0; i < 5; i++) {
+    const external = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: user.token,
+      body: { ...basePayload, recipientEmail: "victim@external.example" },
+    });
+    assert.equal(external.status, 403);
+    const mailCount = ctx.db.prepare("SELECT COUNT(*) AS cnt FROM email_notifications").get() as { cnt: number };
+    assert.equal(Number(mailCount.cnt), 0);
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: user.token,
+      body: { name: "Relay Test Group" },
+    });
+    const groupId = Number(groupRes.data.group.id);
+    await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: user.token,
+      body: { displayName: "Offline Guest", contactEmail: "guest.member@student.edu.vn" },
+    });
+    const guestOk = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
+      method: "POST",
+      token: user.token,
+      body: { ...basePayload, recipientEmail: "guest.member@student.edu.vn" },
+    });
+    assert.equal(guestOk.status, 200);
+
+    const selfPayload = { ...basePayload, recipientEmail: "ratelimit@student.edu.vn" };
+    for (let i = 0; i < 4; i++) {
       const ok = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
         method: "POST",
         token: user.token,
-        body: payload,
+        body: selfPayload,
       });
-      assert.equal(ok.status, 200, `Request ${i + 1} should succeed`);
+      assert.equal(ok.status, 200, `Request ${i + 2} should succeed`);
     }
 
     const throttled = await apiJson(ctx.baseUrl, "/api/notifications/settlement-email", {
       method: "POST",
       token: user.token,
-      body: payload,
+      body: selfPayload,
     });
     assert.equal(throttled.status, 429);
   } finally {
@@ -2187,5 +2214,477 @@ test("Idempotency-Key / clientMutationId replays return 200 without duplicating 
     assert.equal(Number(stCount.cnt), 2);
   } finally {
     await ctx.close();
+  }
+});
+
+test("security headers, CORS allowlist, and /demo gating + XSS hardening", async () => {
+  const disabledCtx = await startTestServer({
+    configOverrides: {
+      enableDemoPage: false,
+      corsAllowedOrigins: ["https://allowed.example"],
+    },
+  });
+  try {
+    const healthRes = await fetch(`${disabledCtx.baseUrl}/health`);
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(healthRes.headers.get("x-frame-options"), "DENY");
+    assert.equal(healthRes.headers.get("referrer-policy"), "no-referrer");
+    assert.match(healthRes.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+
+    const evilCors = await fetch(`${disabledCtx.baseUrl}/health`, {
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(evilCors.headers.get("access-control-allow-origin"), null);
+
+    const allowedCors = await fetch(`${disabledCtx.baseUrl}/health`, {
+      headers: { Origin: "https://allowed.example" },
+    });
+    assert.equal(allowedCors.headers.get("access-control-allow-origin"), "https://allowed.example");
+
+    const rootRes = await fetch(`${disabledCtx.baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(rootRes.headers.get("x-content-type-options"), "nosniff");
+    assert.match(rootRes.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    const rootHtml = await rootRes.text();
+    assert.doesNotMatch(rootHtml, /href="\/demo"/);
+
+    const demoOffRes = await fetch(`${disabledCtx.baseUrl}/demo`);
+    assert.equal(demoOffRes.status, 404);
+  } finally {
+    await disabledCtx.close();
+  }
+
+  const enabledCtx = await startTestServer({
+    configOverrides: { enableDemoPage: true },
+  });
+  try {
+    const demoOnRes = await fetch(`${enabledCtx.baseUrl}/demo`);
+    assert.equal(demoOnRes.status, 200);
+    const html = await demoOnRes.text();
+    assert.doesNotMatch(html, /localStorage/);
+    assert.doesNotMatch(html, /innerHTML/);
+  } finally {
+    await enabledCtx.close();
+  }
+});
+
+test("Google OIDC takeover revokes pre-seeded local JWT, push tokens, and bank/profile fields", async () => {
+  const ctx = await startTestServer({
+    appOptions: {
+      googleVerifier: async () => ({
+        sub: "google-sub-victim",
+        email: "victim@gmail.com",
+        displayName: "Real Victim",
+        avatarUrl: "https://example.com/avatar.png",
+      }),
+    },
+  });
+  try {
+    const reg = await apiJson(ctx.baseUrl, "/api/auth/register", {
+      method: "POST",
+      body: {
+        email: "victim@gmail.com",
+        password: "attacker-password-1",
+        displayName: "Attacker Seeded Name",
+        bankBin: "970422",
+        bankName: "MB Bank",
+        accountNumber: "9999999999",
+        accountName: "ATTACKER ACCOUNT",
+      },
+    });
+    assert.equal(reg.status, 201);
+    const attackerToken = String(reg.data.token);
+
+    const pushReg = await apiJson(ctx.baseUrl, "/api/auth/me/push-token", {
+      method: "POST",
+      token: attackerToken,
+      body: { fcmToken: "attacker-fcm-token-123456", platform: "android", deviceLabel: "Attacker Phone" },
+    });
+    assert.equal(pushReg.status, 200);
+
+    const googleRes = await apiJson(ctx.baseUrl, "/api/auth/google", {
+      method: "POST",
+      body: { idToken: "valid-google-id-token-for-victim" },
+    });
+    assert.equal(googleRes.status, 200);
+    const victimToken = String(googleRes.data.token);
+
+    const attackerMe = await apiJson(ctx.baseUrl, "/api/auth/me", { token: attackerToken });
+    assert.equal(attackerMe.status, 401);
+
+    const victimMe = await apiJson(ctx.baseUrl, "/api/auth/me", { token: victimToken });
+    assert.equal(victimMe.status, 200);
+    const victimUser = victimMe.data.user as {
+      displayName: string;
+      bankProfile: { accountNumber: string; bankBin: string };
+    };
+    assert.equal(victimUser.displayName, "Real Victim");
+    assert.equal(victimUser.bankProfile.accountNumber, "");
+    assert.equal(victimUser.bankProfile.bankBin, "");
+
+    const pushStatus = await apiJson(ctx.baseUrl, "/api/auth/me/push-status", { token: victimToken });
+    assert.equal(pushStatus.status, 200);
+    assert.equal(pushStatus.data.registeredFcmDevices, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("clientMutationId fingerprint enforces 409 on actor/payload/route mismatch and replays bypass emailLimiter", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "idem-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "idem-b@student.edu.vn", "Bob");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Idem Test" },
+    });
+    const groupId = Number(grp.data.group.id);
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    const guestRes = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: a.token,
+      body: { displayName: "Offline Guest", contactEmail: "guest-idem@student.edu.vn" },
+    });
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    const expOk = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expOk.status, 201);
+
+    const expReplay = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expReplay.status, 200);
+    assert.equal(expReplay.data.deduplicated, true);
+
+    const expDifferentAmount = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Lunch", totalAmount: 99000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expDifferentAmount.status, 409);
+
+    const expDifferentActor = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: b.token,
+      body: { title: "Lunch", totalAmount: 90000, splitMode: "EQUAL", clientMutationId: "fp-exp-0001" },
+    });
+    assert.equal(expDifferentActor.status, 409);
+
+    const stSubmit = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, clientMutationId: "fp-st-shared" },
+    });
+    assert.equal(stSubmit.status, 201);
+
+    const crossRoute = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+      method: "POST",
+      token: a.token,
+      body: { fromUserId: guestId, toUserId: a.userId, amount: 30000, clientMutationId: "fp-st-shared" },
+    });
+    assert.equal(crossRoute.status, 409);
+
+    // 6 identical offline-confirm calls with email must NOT trigger 429 on retries
+    for (let i = 0; i < 6; i++) {
+      const res = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements/offline-confirm`, {
+        method: "POST",
+        token: a.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: a.userId,
+          amount: 20000,
+          notifyEmail: "guest-idem@student.edu.vn",
+          clientMutationId: "fp-off-email-01",
+        },
+      });
+      assert.equal(res.status, i === 0 ? 201 : 200, `Attempt ${i + 1} failed`);
+      if (i > 0) assert.equal(res.data.deduplicated, true);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("IP login spray cap, unread push partial index, 50-guest cap, and bounded push dispatch", async () => {
+  let releasePush!: () => void;
+  const slowPushGate = new Promise<void>((resolve) => {
+    releasePush = resolve;
+  });
+  const ctx = await startTestServer({
+    appOptions: {
+      pushSender: {
+        async sendEachForMulticast(params) {
+          await slowPushGate;
+          return { successCount: params.tokens.length, invalidTokens: [], errorSummary: "" };
+        },
+      },
+    },
+  });
+  try {
+    // 1. Partial index exists
+    const idxRow = ctx.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_push_notifications_user_unread'",
+      )
+      .get() as { name: string } | undefined;
+    assert.equal(idxRow?.name, "idx_push_notifications_user_unread");
+
+    // 2. 50-guest cap
+    const owner = await registerUser(ctx.baseUrl, "cap-owner@student.edu.vn", "Owner");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: owner.token,
+      body: { name: "Guest Cap Group" },
+    });
+    const groupId = Number(grp.data.group.id);
+    for (let i = 0; i < 50; i++) {
+      const g = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+        method: "POST",
+        token: owner.token,
+        body: { displayName: `Guest ${i + 1}` },
+      });
+      assert.equal(g.status, 201, `Guest ${i + 1} should succeed`);
+    }
+    const overCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/guests`, {
+      method: "POST",
+      token: owner.token,
+      body: { displayName: "Guest 51" },
+    });
+    assert.equal(overCap.status, 400);
+
+    // 3. Slow push on /expenses is bounded (does not hang)
+    const member = await registerUser(ctx.baseUrl, "slow-push@student.edu.vn", "Member");
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: member.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    await apiJson(ctx.baseUrl, "/api/auth/me/push-token", {
+      method: "POST",
+      token: member.token,
+      body: { fcmToken: "slow-fcm-token-123456789", platform: "android" },
+    });
+    const start = Date.now();
+    const exp = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: owner.token,
+      body: {
+        title: "Slow Push Meal",
+        totalAmount: 50000,
+        splitMode: "EQUAL",
+        participantUserIds: [owner.userId, member.userId],
+      },
+    });
+    const elapsed = Date.now() - start;
+    assert.equal(exp.status, 201);
+    assert.ok(elapsed < 4000, `Expected bounded push dispatch, took ${elapsed}ms`);
+
+    // 4. IP login spray cap (30/15m across distinct emails)
+    let hit429 = false;
+    for (let i = 0; i < 32; i++) {
+      const r = await apiJson(ctx.baseUrl, "/api/auth/login", {
+        method: "POST",
+        body: { email: `spray-${i}@example.com`, password: "wrong-password" },
+      });
+      if (r.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    assert.equal(hit429, true);
+  } finally {
+    releasePush();
+    await ctx.close();
+  }
+});
+
+test("POST /me/notifications/read treats empty array as no-op, enforces IDOR & schema bounds, and /demo sets CSP", async () => {
+  const ctx = await startTestServer({ configOverrides: { enableDemoPage: true } });
+  try {
+    const a = await registerUser(ctx.baseUrl, "inbox-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "inbox-b@student.edu.vn", "Bob");
+
+    const now = Date.now();
+    const insertNotif = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, created_at)
+       VALUES (?, 1, 'EXPENSE_ADDED', ?, 'Body', 'SENT', ?)`,
+    );
+    const aIds: number[] = [];
+    for (let i = 1; i <= 55; i++) {
+      aIds.push(Number(insertNotif.run(a.userId, `Notif A ${i}`, now + i).lastInsertRowid));
+    }
+    const bNotifId = Number(insertNotif.run(b.userId, "Notif B 1", now + 100).lastInsertRowid);
+
+    // limit=999 clamps to 50; invalid limits fall back to 30
+    const clamped = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=999", { token: a.token });
+    assert.equal(clamped.status, 200);
+    assert.equal((clamped.data.notifications as unknown[]).length, 50);
+    assert.equal(clamped.data.unreadCount, 55);
+
+    for (const badLimit of ["-5", "abc"]) {
+      const fallback = await apiJson(ctx.baseUrl, `/api/auth/me/notifications?limit=${badLimit}`, {
+        token: a.token,
+      });
+      assert.equal(fallback.status, 200);
+      assert.equal((fallback.data.notifications as unknown[]).length, 30);
+    }
+
+    // Empty array MUST be a no-op
+    const emptyRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [] },
+    });
+    assert.equal(emptyRead.status, 200);
+    assert.equal(emptyRead.data.updatedCount, 0);
+    assert.equal(emptyRead.data.unreadCount, 55);
+
+    // IDOR: A cannot mark B's notification read
+    const idorRead = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [bNotifId] },
+    });
+    assert.equal(idorRead.status, 200);
+    assert.equal(idorRead.data.updatedCount, 0);
+    const bInbox = await apiJson(ctx.baseUrl, "/api/auth/me/notifications", { token: b.token });
+    assert.equal(bInbox.data.unreadCount, 1);
+
+    // Invalid schema returns 400
+    const negId = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: [-1] },
+    });
+    assert.equal(negId.status, 400);
+    const tooMany = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: { notificationIds: Array.from({ length: 101 }, (_, i) => i + 1) },
+    });
+    assert.equal(tooMany.status, 400);
+
+    // Omitted notificationIds marks all of A's unread as read
+    const markAll = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: a.token,
+      body: {},
+    });
+    assert.equal(markAll.status, 200);
+    assert.equal(markAll.data.updatedCount, 55);
+    assert.equal(markAll.data.unreadCount, 0);
+
+    // /demo enabled returns 200 HTML with CSP header
+    const demoRes = await fetch(`${ctx.baseUrl}/demo`);
+    assert.equal(demoRes.status, 200);
+    assert.match(demoRes.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(demoRes.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("has_proof column is maintained on insert and app.locals.shutdown closes cleanly", async () => {
+  const ctx = await startTestServer();
+  try {
+    const a = await registerUser(ctx.baseUrl, "proof-a@student.edu.vn", "Alice");
+    const b = await registerUser(ctx.baseUrl, "proof-b@student.edu.vn", "Bob");
+    const grp = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: a.token,
+      body: { name: "Proof Group" },
+    });
+    const groupId = Number(grp.data.group.id);
+    await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: b.token,
+      body: { inviteCode: grp.data.group.inviteCode },
+    });
+    await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: a.token,
+      body: { title: "Dinner", totalAmount: 100000, splitMode: "EQUAL" },
+    });
+
+    const noProof = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 20000 },
+    });
+    assert.equal(noProof.status, 201);
+    const withProof = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: b.token,
+      body: { toUserId: a.userId, amount: 30000, proofImageBase64: "data:image/png;base64,iVBORw0KGgo=" },
+    });
+    assert.equal(withProof.status, 201);
+
+    const detail = await apiJson(ctx.baseUrl, `/api/groups/${groupId}`, { token: a.token });
+    const settlements = detail.data.settlements as Array<{ id: number; hasProofImage: boolean }>;
+    assert.equal(settlements.find((s) => s.id === noProof.data.settlementId)?.hasProofImage, false);
+    assert.equal(settlements.find((s) => s.id === withProof.data.settlementId)?.hasProofImage, true);
+
+    const dbRows = ctx.db
+      .prepare("SELECT id, has_proof FROM linked_settlements WHERE group_id = ?")
+      .all(groupId) as Array<{ id: number; has_proof: number }>;
+    assert.equal(dbRows.find((r) => Number(r.id) === noProof.data.settlementId)?.has_proof, 0);
+    assert.equal(dbRows.find((r) => Number(r.id) === withProof.data.settlementId)?.has_proof, 1);
+
+    const summaries = await apiJson(ctx.baseUrl, "/api/groups", { token: a.token });
+    const sum = (summaries.data.groups as Array<{ id: number; totalSpend: number; currentUserNetBalance: number; pendingConfirmationsForMe: number }>).find(
+      (g) => g.id === groupId,
+    )!;
+    assert.equal(sum.totalSpend, 100000);
+    assert.equal(sum.currentUserNetBalance, 50000);
+    assert.equal(sum.pendingConfirmationsForMe, 2);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("PushService.pruneOldNotifications deletes rows older than 90 days and retains newer rows", () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+    });
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const userId = Number(
+      db
+        .prepare(
+          "INSERT INTO users (email, password_hash, display_name, created_at) VALUES ('p@test.local', '!disabled!', 'P', ?)",
+        )
+        .run(now).lastInsertRowid,
+    );
+    const ins = db.prepare(
+      "INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, created_at) VALUES (?, 1, 'EXPENSE_ADDED', 'T', 'B', 'SENT', ?)",
+    );
+    ins.run(userId, now - 91 * dayMs);
+    ins.run(userId, now - 89 * dayMs);
+
+    const pushService = new PushService(config, db);
+    const deleted = pushService.pruneOldNotifications(90, now);
+    assert.equal(deleted, 1);
+    const remaining = db.prepare("SELECT COUNT(*) AS cnt FROM push_notifications").get() as { cnt: number };
+    assert.equal(Number(remaining.cnt), 1);
+  } finally {
+    db.close();
   }
 });

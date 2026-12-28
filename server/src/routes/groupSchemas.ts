@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 
 export const createGroupSchema = z.object({
@@ -90,6 +91,10 @@ export function extractClientMutationId(
   const raw = (headerValue?.trim() || bodyValue?.trim() || "");
   if (raw.length < 8 || raw.length > 128) return null;
   return raw;
+}
+
+export function computeMutationFingerprint(parts: Record<string, unknown>): string {
+  return crypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
 export const offlineSettlementEmailSchema = z.object({

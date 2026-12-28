@@ -31,7 +31,6 @@
     <string name="core_payment_bank_transfer">銀行振込</string>
     <string name="core_payment_momo">MoMo</string>
     <string name="core_payment_other">その他</string>
-    <string name="core_placeholder_features">このモジュールの機能：</string>
 
     <!-- App Language display names (in current UI language) -->
     <string name="core_lang_system">端末の言語に合わせる</string>

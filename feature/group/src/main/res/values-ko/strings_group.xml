@@ -470,4 +470,9 @@
     <string name="group_sync_outbox_queued">오프라인 — 대기열에 저장되었으며 연결 시 자동 동기화됩니다.</string>
     <string name="group_sync_outbox_retry">다시 시도</string>
     <string name="group_sync_outbox_dismiss">닫기</string>
+    <string name="group_sync_inbox_title">그룹 알림</string>
+    <string name="group_sync_inbox_open_cd">알림 열기</string>
+    <string name="group_sync_inbox_mark_all_read">모두 읽음으로 표시</string>
+    <string name="group_sync_inbox_empty_title">아직 알림이 없습니다</string>
+    <string name="group_sync_inbox_empty_body">결제 알림 및 영수증 확인 요청이 여기에 표시됩니다.</string>
 </resources>

@@ -7,6 +7,8 @@
     <!-- Exclude payment tracking codes and bank notification inbox containing banking details. -->
     <exclude domain="file" path="datastore/scanner_debts.preferences_pb" />
     <exclude domain="file" path="datastore/bank_notification_inbox.preferences_pb" />
-    <!-- Exclude offline linked-group mutation outbox (contains pending financial payloads). -->
-    <exclude domain="file" path="linked_outbox.json" />
+    <!-- Exclude on-device AI assistant preferences and unencrypted SQLite restore recovery snapshots. -->
+    <exclude domain="file" path="datastore/assistant_prefs.preferences_pb" />
+    <exclude domain="file" path="restore_recovery" />
+    <!-- Note: linked_outbox.json and bank_payments.preferences_pb already live in noBackupFilesDir. -->
 </full-backup-content>

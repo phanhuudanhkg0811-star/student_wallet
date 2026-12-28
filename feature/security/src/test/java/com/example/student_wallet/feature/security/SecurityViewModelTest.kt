@@ -253,6 +253,56 @@ class SecurityViewModelTest {
     }
 
     @Test
+    fun `requestShareExport emits ShareExportedFile and resets isExporting on success and failure`() = runTest(testDispatcher) {
+        val plan = BudgetPlan(
+            start = LocalDate.of(2026, 12, 1),
+            end = LocalDate.of(2026, 12, 31),
+            income = 5_000_000L,
+        )
+        val exporter = FakeReportExporter()
+        val viewModel = SecurityViewModel(
+            settingsRepository = FakeSettingsRepository(),
+            transactionRepository = FakeTransactionRepository(),
+            reportExporter = exporter,
+            appLockManager = createAppLockManager(),
+            backupCoordinator = FakeWalletBackupCoordinator(),
+            budgetRepository = FakeBudgetRepository(listOf(plan)),
+            savingGoalRepository = FakeSavingGoalRepository(),
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        // PersonalLedger share
+        viewModel.onIntent(SecurityIntent.SelectExportSource(ExportSource.PersonalLedger))
+        viewModel.onIntent(SecurityIntent.SelectFormat(ExportFormat.CSV))
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.RequestShareExport)
+        val personalShare = viewModel.effects.first() as SecurityEffect.ShareExportedFile
+        advanceUntilIdle()
+        assertEquals(ExportFormat.CSV.mimeType, personalShare.mimeType)
+        assertFalse(viewModel.uiState.value.isExporting)
+
+        // BudgetAndSavings share
+        viewModel.onIntent(SecurityIntent.SelectExportSource(ExportSource.BudgetAndSavings(plan.key)))
+        viewModel.onIntent(SecurityIntent.SelectFormat(ExportFormat.XLSX))
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.RequestShareExport)
+        val budgetShare = viewModel.effects.first() as SecurityEffect.ShareExportedFile
+        advanceUntilIdle()
+        assertEquals(ExportFormat.XLSX.mimeType, budgetShare.mimeType)
+        assertFalse(viewModel.uiState.value.isExporting)
+
+        // Failure resets isExporting = false
+        exporter.failNext = true
+        viewModel.onIntent(SecurityIntent.RequestShareExport)
+        val errEffect = viewModel.effects.first() as SecurityEffect.ShowMessage
+        advanceUntilIdle()
+        assertTrue(errEffect.message.isNotBlank())
+        assertFalse(viewModel.uiState.value.isExporting)
+        collectJob.cancel()
+    }
+
+    @Test
     fun `backup save flow launches wallet document and writes encrypted bytes`() = runTest(testDispatcher) {
         val backupCoordinator = FakeWalletBackupCoordinator()
         val viewModel = SecurityViewModel(
@@ -506,11 +556,16 @@ class SecurityViewModelTest {
 
     private class FakeReportExporter : ReportExporter {
         var lastDocument: ReportDocument? = null
+        var failNext: Boolean = false
         override suspend fun exportToStream(
             document: ReportDocument,
             format: ExportFormat,
             outputStream: OutputStream,
         ) {
+            if (failNext) {
+                failNext = false
+                error("export boom")
+            }
             lastDocument = document
             outputStream.write("${format.name}:Báo cáo".toByteArray(StandardCharsets.UTF_8))
         }
@@ -520,6 +575,10 @@ class SecurityViewModelTest {
             format: ExportFormat,
             fileNamePrefix: String,
         ): File {
+            if (failNext) {
+                failNext = false
+                error("share boom")
+            }
             lastDocument = document
             return File("${fileNamePrefix}.${format.extension}")
         }

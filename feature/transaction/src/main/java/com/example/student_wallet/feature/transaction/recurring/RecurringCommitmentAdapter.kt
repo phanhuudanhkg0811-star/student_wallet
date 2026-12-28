@@ -3,13 +3,16 @@ package com.example.student_wallet.feature.transaction.recurring
 import com.example.student_wallet.core.domain.budget.RecurringCommitment
 import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 internal class RecurringCommitmentAdapter(
     private val store: RecurringScheduleStore,
 ) : RecurringCommitmentObserver {
     override fun observeCommitments(): Flow<List<RecurringCommitment>> =
-        store.schedules.map { schedules -> mapSchedulesToCommitments(schedules) }
+        store.schedules
+            .map { schedules -> mapSchedulesToCommitments(schedules) }
+            .catch { emit(emptyList()) }
 }
 
 internal fun mapSchedulesToCommitments(schedules: List<ExpenseSchedule>): List<RecurringCommitment> =

@@ -91,16 +91,17 @@ internal class ImportViewModel(
     }
 
     fun overrideCategory(number: Int, categoryId: Long) {
-        mutable.update { current ->
-            if (current.busy) return@update current
-            val row = current.rows.find { it.number == number } ?: return@update current
-            val type = row.transaction?.type ?: return@update current
-            if (current.categories.none { it.id == categoryId && it.type == type }) return@update current
-            val overrides = current.categoryOverrides + (number to categoryId)
-            current.copy(
+        val current = state.value
+        if (current.busy) return
+        val row = current.rows.find { it.number == number } ?: return
+        val type = row.transaction?.type ?: return
+        if (current.categories.none { it.id == categoryId && it.type == type }) return
+        run(current) { latest ->
+            val overrides = latest.categoryOverrides + (number to categoryId)
+            latest.copy(
                 categoryOverrides = overrides,
-                rows = requireNotNull(current.statement).preview(
-                    requireNotNull(current.mapping), current.categories, requireNotNull(current.keys), current.zone, overrides,
+                rows = requireNotNull(latest.statement).preview(
+                    requireNotNull(latest.mapping), latest.categories, requireNotNull(latest.keys), latest.zone, overrides,
                 ),
             )
         }
@@ -115,8 +116,9 @@ internal class ImportViewModel(
             if (!current.deletedAtOpen.containsAll(deletedTransactionIds())) return@atomic null
             val latestCategories = categories()
             val freshRows = file.preview(map, latestCategories, transactions(), current.zone, current.categoryOverrides)
+            val freshByNumber = freshRows.associateBy { it.number }
             if (current.categoryOverrides.keys.any { number ->
-                    freshRows.firstOrNull { it.number == number }?.issue == Issue.CATEGORY
+                    freshByNumber[number]?.issue == Issue.CATEGORY
                 }) {
                 throw UnavailableCategoryOverrideException(freshRows, latestCategories)
             }
@@ -126,7 +128,7 @@ internal class ImportViewModel(
                     original != null && row.transaction == original.transaction &&
                         (row.issue == null || (row.issue == Issue.DUPLICATE && row.number in current.overrides))
                 }
-            rows.forEach { addTransaction(requireNotNull(it.transaction)) }
+            addTransactions(rows.map { requireNotNull(it.transaction) })
             rows.size
         }
         if (count == null) current.copy(waitingForUndo = true) else ImportState(saved = count)

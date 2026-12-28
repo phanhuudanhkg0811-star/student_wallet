@@ -81,3 +81,11 @@ npm test
 - Để lưu dữ liệu bền vững trên Render, nâng cấp lên gói trả phí hỗ trợ **Render Persistent Disk**, mount ổ đĩa tại `/var/data` (xem block `disk:` mẫu trong [render.yaml](./render.yaml)) và đặt `DB_PATH=/var/data/student_wallet_sync.db`. Nếu mount ở đường dẫn khác `/var/data`, đặt thêm `RENDER_PERSISTENT_DISK_MOUNTED=true`.
 - **Docker:** Luôn gắn volume bền vững (ví dụ `-v student_wallet_data:/app/data`) để không mất file SQLite khi tạo lại container.
 - **Fail-fast guard (tùy chọn):** Đặt `REQUIRE_PERSISTENT_DB=true` trên môi trường production để server tự dừng (`exit 1`) thay vì âm thầm chạy trên ephemeral disk khi phát hiện `RENDER=true` với `DB_PATH` chưa trỏ vào Persistent Disk.
+
+## 6. Bảo mật, biến môi trường & Notification Inbox
+
+- `TRUST_PROXY`: số proxy tin cậy (mặc định `1` khi `RENDER=true`, ngược lại `false`).
+- `ENABLE_DEMO_PAGE`: bật/tắt trang giả lập `/demo` (mặc định `false` khi `NODE_ENV=production` hoặc `RENDER=true`, `true` khi dev local).
+- `CORS_ALLOWED_ORIGINS`: danh sách origin trình duyệt được phép gọi API (phân cách bằng dấu phẩy; mặc định rỗng — native Android app không bị ảnh hưởng).
+- `GET /api/auth/me/notifications` & `POST /api/auth/me/notifications/read`: hộp thư thông báo đã xác thực (`notificationIds: []` là no-op, bỏ trống `notificationIds` để đánh dấu tất cả đã đọc).
+- `POST /api/notifications/settlement-email`: chỉ gửi biên nhận tới email của chính người gọi hoặc thành viên/khách trong cùng nhóm liên kết (người nhận ngoài nhóm trả về `403` để app fallback sang Gmail trên máy).

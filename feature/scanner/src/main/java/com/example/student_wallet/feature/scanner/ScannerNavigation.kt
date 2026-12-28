@@ -5,7 +5,7 @@ import android.os.Bundle
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -179,7 +179,7 @@ private fun rememberSaveFeedback(entry: NavBackStackEntry): SnackbarHostState {
     val resources = LocalResources.current
     var showImage by rememberSaveable { mutableStateOf<String?>(null) }
     val handle = entry.savedStateHandle
-    val saved by handle.getStateFlow<Bundle?>("scannerSaved", null).collectAsState()
+    val saved by handle.getStateFlow<Bundle?>("scannerSaved", null).collectAsStateWithLifecycle()
     LaunchedEffect(saved) {
         val result = saved ?: return@LaunchedEffect
         val action = snackbar.showSnackbar(

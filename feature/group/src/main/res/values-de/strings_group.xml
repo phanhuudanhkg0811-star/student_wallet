@@ -470,4 +470,9 @@
     <string name="group_sync_outbox_queued">Offline — in Warteschlange gespeichert, wird automatisch synchronisiert.</string>
     <string name="group_sync_outbox_retry">Wiederholen</string>
     <string name="group_sync_outbox_dismiss">Verwerfen</string>
+    <string name="group_sync_inbox_title">Gruppenbenachrichtigungen</string>
+    <string name="group_sync_inbox_open_cd">Benachrichtigungen öffnen</string>
+    <string name="group_sync_inbox_mark_all_read">Alle als gelesen markieren</string>
+    <string name="group_sync_inbox_empty_title">Noch keine Benachrichtigungen</string>
+    <string name="group_sync_inbox_empty_body">Zahlungserinnerungen und Belegbestätigungen erscheinen hier.</string>
 </resources>

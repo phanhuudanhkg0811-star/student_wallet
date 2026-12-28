@@ -140,7 +140,16 @@ class SecurityViewModel(
             }
             SecurityIntent.LockNowClick -> appLockManager.lockNow()
             is SecurityIntent.SelectExportSource -> localState.update { it.copy(selectedExportSource = intent.source) }
-            is SecurityIntent.SelectBudgetExportPeriod -> localState.update { it.copy(selectedBudgetPeriodKey = intent.periodKey) }
+            is SecurityIntent.SelectBudgetExportPeriod -> localState.update { current ->
+                current.copy(
+                    selectedBudgetPeriodKey = intent.periodKey,
+                    selectedExportSource = if (current.selectedExportSource is ExportSource.BudgetAndSavings) {
+                        ExportSource.BudgetAndSavings(periodKey = intent.periodKey)
+                    } else {
+                        current.selectedExportSource
+                    },
+                )
+            }
             is SecurityIntent.SelectPeriod -> localState.update { it.copy(selectedPeriod = intent.period) }
             is SecurityIntent.SelectFormat -> localState.update { it.copy(selectedFormat = intent.format) }
             SecurityIntent.RequestSaveExport -> requestSaveExport()
@@ -281,8 +290,8 @@ class SecurityViewModel(
     }
 
     private fun resolveSelectedBudgetPlan(state: SecurityUiState): BudgetPlan? {
-        val targetKey = (state.selectedExportSource as? ExportSource.BudgetAndSavings)?.periodKey
-            ?: state.selectedBudgetPeriodKey
+        val targetKey = state.selectedBudgetPeriodKey
+            ?: (state.selectedExportSource as? ExportSource.BudgetAndSavings)?.periodKey
         return latestPlans.value.firstOrNull { it.key == targetKey } ?: latestPlans.value.firstOrNull()
     }
 
@@ -301,10 +310,12 @@ class SecurityViewModel(
 
     private fun exportToStream(openStream: () -> java.io.OutputStream?) {
         val state = uiState.value
-        val doc = buildReport(state)
         viewModelScope.launch {
             localState.update { it.copy(isExporting = true) }
             try {
+                val doc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    buildReport(state)
+                }
                 val stream = openStream()
                 if (stream == null) {
                     _effects.send(SecurityEffect.ShowMessage("Không mở được tệp đích để lưu."))
@@ -326,11 +337,13 @@ class SecurityViewModel(
 
     private fun requestShareExport() {
         val state = uiState.value
-        val doc = buildReport(state)
         val prefix = suggestedExportPrefix(state)
         viewModelScope.launch {
             localState.update { it.copy(isExporting = true) }
             try {
+                val doc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    buildReport(state)
+                }
                 val file = reportExporter.exportToCacheFile(doc, state.selectedFormat, prefix)
                 _effects.send(
                     SecurityEffect.ShareExportedFile(

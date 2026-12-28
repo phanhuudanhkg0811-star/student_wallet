@@ -1,5 +1,9 @@
 package com.example.student_wallet.feature.group.sync
 
+import java.io.IOException
+import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -178,6 +182,59 @@ class LinkedMutationQueueTest {
                 assertEquals(OutboxStatus.FAILED_TERMINAL, current.status)
                 assertEquals("still down", current.lastError)
             }
+        }
+    }
+
+    @Test
+    fun recoverInFlight_and_nextDelayedAttemptMillis() {
+        val queue = listOf(
+            entry(mutationId = "in-flight", groupId = 1L, status = OutboxStatus.IN_FLIGHT, nextAttemptAtMillis = 9_000L),
+            entry(mutationId = "delayed", groupId = 2L, status = OutboxStatus.FAILED_RETRYABLE, nextAttemptAtMillis = 15_000L),
+        )
+        val recovered = LinkedMutationQueueReducer.recoverInFlight(queue, nowMillis = 5_000L)
+        assertEquals(OutboxStatus.QUEUED, recovered.first().status)
+        assertEquals(5_000L, recovered.first().nextAttemptAtMillis)
+        assertEquals(15_000L, LinkedMutationQueueReducer.nextDelayedAttemptMillis(recovered, nowMillis = 5_000L))
+    }
+
+    @Test
+    fun drainOutbox_drainsSequentialGroupEntriesAndHandlesCancellationAndDelay() = runTest {
+        val root = Files.createTempDirectory("drain_test").toFile()
+        try {
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val e1 = entry("seq-1", groupId = 10L).copy(ownerUserId = 1L, serverUrl = "https://s.example")
+            val e2 = entry("seq-2", groupId = 10L, createdAtMillis = 1_100L).copy(ownerUserId = 1L, serverUrl = "https://s.example")
+            store.update { listOf(e1, e2) }
+
+            val dispatched = mutableListOf<String>()
+            val r1 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { e, _ ->
+                dispatched += e.mutationId
+            }
+            assertEquals(DrainResult.Complete, r1)
+            assertEquals(listOf("seq-1", "seq-2"), dispatched)
+            assertTrue(store.snapshot().isEmpty())
+
+            // Cancellation resets IN_FLIGHT back to QUEUED and rethrows
+            store.update { listOf(e1) }
+            var cancelled = false
+            try {
+                drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _ ->
+                    throw CancellationException("preempted")
+                }
+            } catch (_: CancellationException) {
+                cancelled = true
+            }
+            assertTrue(cancelled)
+            assertEquals(OutboxStatus.QUEUED, store.snapshot().single().status)
+
+            // Retryable error schedules delayed retry
+            val r2 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _ ->
+                throw IOException("offline")
+            }
+            assertTrue(r2 is DrainResult.ScheduleDelay)
+            assertEquals(OutboxStatus.FAILED_RETRYABLE, store.snapshot().single().status)
+        } finally {
+            root.deleteRecursively()
         }
     }
 }

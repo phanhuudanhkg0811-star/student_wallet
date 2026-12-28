@@ -9,9 +9,93 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.student_wallet.core.account.AccountSessionStore
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.koin.core.context.GlobalContext
+
+internal sealed interface DrainResult {
+    data object Complete : DrainResult
+    data class ScheduleDelay(val delayMillis: Long) : DrainResult
+}
+
+internal suspend fun drainOutbox(
+    outboxStore: LinkedOutboxStore,
+    ownerUserId: Long,
+    serverUrl: String,
+    nowProvider: () -> Long = System::currentTimeMillis,
+    dispatch: suspend (OutboxEntry, JSONObject) -> Unit,
+): DrainResult {
+    val owned = outboxStore.pruneEntriesNotOwnedBy(ownerUserId, serverUrl)
+    if (owned.isEmpty()) return DrainResult.Complete
+
+    outboxStore.update { LinkedMutationQueueReducer.recoverInFlight(it, nowProvider()) }
+
+    while (true) {
+        val ready = LinkedMutationQueueReducer.nextReadyForGroup(
+            queue = outboxStore.snapshot(),
+            nowMillis = nowProvider(),
+        )
+        if (ready.isEmpty()) break
+
+        var anyAcked = false
+        for (entry in ready) {
+            outboxStore.update { LinkedMutationQueueReducer.markInFlight(it, entry.mutationId) }
+            val payload = runCatching { JSONObject(entry.payloadJson) }.getOrNull()
+            val proofFile = payload?.optString("proofFile").orEmpty()
+
+            val outcome = try {
+                if (payload == null) {
+                    DeliveryOutcome.HttpError(400, "Corrupt outbox payload")
+                } else {
+                    dispatch(entry, payload)
+                    DeliveryOutcome.Acked
+                }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    outboxStore.update { queue ->
+                        queue.map { current ->
+                            if (current.mutationId == entry.mutationId && current.status == OutboxStatus.IN_FLIGHT) {
+                                current.copy(status = OutboxStatus.QUEUED)
+                            } else {
+                                current
+                            }
+                        }
+                    }
+                }
+                throw cancelled
+            } catch (err: Exception) {
+                classifyOutboxFailure(err)
+            }
+
+            if (outcome == DeliveryOutcome.Acked) {
+                outboxStore.deleteProofFile(proofFile)
+                anyAcked = true
+            }
+
+            outboxStore.update {
+                LinkedMutationQueueReducer.applyOutcome(
+                    queue = it,
+                    mutationId = entry.mutationId,
+                    outcome = outcome,
+                    nowMillis = nowProvider(),
+                )
+            }
+        }
+        if (!anyAcked) break
+    }
+
+    val now = nowProvider()
+    val nextAt = LinkedMutationQueueReducer.nextDelayedAttemptMillis(outboxStore.snapshot(), now)
+    return if (nextAt != null) {
+        DrainResult.ScheduleDelay((nextAt - now).coerceAtLeast(1_000L))
+    } else {
+        DrainResult.Complete
+    }
+}
 
 /**
  * WorkManager worker draining queued Linked-Group mutations in strict per-group FIFO order
@@ -30,50 +114,23 @@ class LinkedOutboxDrainWorker(
 
         val session = sessionStore.session.value
         val token = session.token?.takeIf { it.isNotBlank() } ?: return Result.success()
+        val currentUserId = session.user?.id?.takeIf { it > 0L } ?: return Result.success()
         val serverUrl = session.serverUrl
 
-        val ready = LinkedMutationQueueReducer.nextReadyForGroup(
-            queue = outboxStore.snapshot(),
-            nowMillis = System.currentTimeMillis(),
-        )
-        if (ready.isEmpty()) return Result.success()
-
-        var hasRetryable = false
-        for (entry in ready) {
-            outboxStore.update { LinkedMutationQueueReducer.markInFlight(it, entry.mutationId) }
-            val payload = runCatching { JSONObject(entry.payloadJson) }.getOrNull()
-            val proofFile = payload?.optString("proofFile").orEmpty()
-
-            val outcome = try {
-                if (payload == null) {
-                    DeliveryOutcome.HttpError(400, "Corrupt outbox payload")
-                } else {
-                    dispatchEntry(entry, payload, outboxStore, api, serverUrl, token)
-                    DeliveryOutcome.Acked
-                }
-            } catch (err: Exception) {
-                classifyOutboxFailure(err)
+        return when (
+            val result = drainOutbox(
+                outboxStore = outboxStore,
+                ownerUserId = currentUserId,
+                serverUrl = serverUrl,
+                dispatch = { entry, payload -> dispatchEntry(entry, payload, outboxStore, api, serverUrl, token) },
+            )
+        ) {
+            is DrainResult.ScheduleDelay -> {
+                enqueue(applicationContext, initialDelayMillis = result.delayMillis, replaceExisting = true)
+                Result.success()
             }
-
-            if (outcome == DeliveryOutcome.Acked) {
-                outboxStore.deleteProofFile(proofFile)
-            } else if (outcome is DeliveryOutcome.TransportError ||
-                (outcome is DeliveryOutcome.HttpError && (outcome.statusCode == 408 || outcome.statusCode == 429 || outcome.statusCode in 500..599))
-            ) {
-                hasRetryable = true
-            }
-
-            outboxStore.update {
-                LinkedMutationQueueReducer.applyOutcome(
-                    queue = it,
-                    mutationId = entry.mutationId,
-                    outcome = outcome,
-                    nowMillis = System.currentTimeMillis(),
-                )
-            }
+            DrainResult.Complete -> Result.success()
         }
-
-        return if (hasRetryable) Result.retry() else Result.success()
     }
 
     private suspend fun dispatchEntry(
@@ -138,18 +195,24 @@ class LinkedOutboxDrainWorker(
     companion object {
         const val UNIQUE_WORK_NAME = "linked_group_outbox_drain"
 
-        fun enqueue(context: Context) {
-            val request = OneTimeWorkRequestBuilder<LinkedOutboxDrainWorker>()
+        fun enqueue(
+            context: Context,
+            initialDelayMillis: Long = 0L,
+            replaceExisting: Boolean = false,
+        ) {
+            val builder = OneTimeWorkRequestBuilder<LinkedOutboxDrainWorker>()
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
                         .build(),
                 )
-                .build()
+            if (initialDelayMillis > 0L) {
+                builder.setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
+            }
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                request,
+                if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                builder.build(),
             )
         }
 

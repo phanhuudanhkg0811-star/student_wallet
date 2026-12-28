@@ -75,7 +75,7 @@ Ba ý cũ của mục **02, 06, 08** tuy quá nhỏ để tính thành một tí
 ## Tech Stack hiện tại
 
 - **UI:** Jetpack Compose, Material Design 3, Lottie Compose, Compose Canvas, Coil
-- **Local Storage:** Room (`AppDatabase` v4, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
+- **Local Storage:** Room (`AppDatabase` v5, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
 - **Background & OS:** WorkManager, Glance AppWidget, Android Canvas PDF Generator
 - **Computer Vision:** CameraX + Google ML Kit Text Recognition v2 + ML Kit Barcode Scanning
 - **AI Assistant:** Rule-based trên máy + Gemini qua Firebase AI Logic (tùy chọn, `:feature:assistant`)

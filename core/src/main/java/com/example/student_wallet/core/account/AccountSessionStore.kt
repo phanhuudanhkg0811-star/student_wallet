@@ -2,6 +2,7 @@ package com.example.student_wallet.core.account
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,23 +19,55 @@ class AccountSessionStore(
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
 ) {
 
+    fun interface SessionClearedListener {
+        fun onSessionCleared()
+    }
+
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val _session = MutableStateFlow(readFromPrefs())
     val session: StateFlow<LinkedAccountSession> = _session.asStateFlow()
+    private val sessionClearedListeners = CopyOnWriteArrayList<SessionClearedListener>()
+
+    fun addSessionClearedListener(listener: SessionClearedListener) {
+        sessionClearedListeners.addIfAbsent(listener)
+    }
+
+    private fun notifySessionCleared() {
+        for (listener in sessionClearedListeners) {
+            runCatching { listener.onSessionCleared() }
+        }
+    }
 
     fun saveServerUrl(url: String) {
         val cleaned = normalizeServerUrl(url, allowCleartext)
-        prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
-        _session.value = _session.value.copy(serverUrl = cleaned)
+        val current = _session.value
+        val originChanged = !current.serverUrl.equals(cleaned, ignoreCase = true)
+        if (originChanged && current.token != null) {
+            prefs.edit().apply {
+                putString(KEY_SERVER_URL, cleaned)
+                remove(KEY_ENCRYPTED_SESSION)
+                remove(KEY_ENCRYPTED_FCM_TOKEN)
+                LEGACY_ALL_KEYS.forEach { remove(it) }
+            }.apply()
+            _session.value = current.copy(serverUrl = cleaned, token = null, user = null)
+            notifySessionCleared()
+        } else {
+            prefs.edit().putString(KEY_SERVER_URL, cleaned).apply()
+            _session.value = current.copy(serverUrl = cleaned)
+        }
     }
 
     fun saveAuth(token: String, user: LinkedAccountUser) {
+        val previousUserId = _session.value.user?.id
         val encrypted = cipher.encrypt(encodeSessionJson(token, user))
         prefs.edit().apply {
             putString(KEY_ENCRYPTED_SESSION, encrypted)
             LEGACY_SESSION_KEYS.forEach { remove(it) }
         }.apply()
         _session.value = _session.value.copy(token = token, user = user)
+        if (previousUserId != null && previousUserId != user.id) {
+            notifySessionCleared()
+        }
     }
 
     fun updateUser(user: LinkedAccountUser) {
@@ -71,6 +104,7 @@ class AccountSessionStore(
             LEGACY_ALL_KEYS.forEach { remove(it) }
         }.apply()
         _session.value = _session.value.copy(token = null, user = null)
+        notifySessionCleared()
     }
 
     private fun readFromPrefs(): LinkedAccountSession {

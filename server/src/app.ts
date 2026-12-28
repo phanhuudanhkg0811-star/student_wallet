@@ -52,10 +52,33 @@ export function createApp(
   const googleOidc = new GoogleOidcService(config, options.googleVerifier);
   const pushService = new PushService(config, db, options.pushSender);
 
-  app.use(cors());
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    next();
+  });
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (config.corsAllowedOrigins.includes(origin)) return callback(null, true);
+        return callback(null, false);
+      },
+    }),
+  );
   app.use(express.json({ limit: "6mb" }));
 
+  const htmlCsp =
+    "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+
   app.get("/", (_req, res) => {
+    res.setHeader("Content-Security-Policy", htmlCsp);
+    const demoLinkHtml = config.enableDemoPage
+      ? `<p><a href="/demo" style="display:inline-block;margin-top:6px;padding:8px 14px;background:#00654c;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Mở trang Giả lập Người B (/demo) để test FCM 2 chiều →</a></p>`
+      : "";
     res.type("html").send(`<!doctype html>
 <html lang="vi">
 <head>
@@ -79,7 +102,7 @@ export function createApp(
     <p>Google OpenID Connect: <code>${googleOidc.isConfigured ? "Active" : "Set GOOGLE_WEB_CLIENT_ID in .env"}</code></p>
     <p>FCM Remote Push: <code>${pushService.isFcmConfigured ? "Active" : "Log-only mode (set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON in .env)"}</code></p>
     <p>Offline Gmail SMTP: <code>${emailService.isSmtpConfigured ? "Active" : "Log-only mode (optional, for unlinked offline settlements)"}</code></p>
-    <p><a href="/demo" style="display:inline-block;margin-top:6px;padding:8px 14px;background:#00654c;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Mở trang Giả lập Người B (/demo) để test FCM 2 chiều →</a></p>
+    ${demoLinkHtml}
   </div>
   <div class="card">
     <h2>API Endpoints</h2>
@@ -110,6 +133,11 @@ export function createApp(
   });
 
   app.get("/demo", (_req, res) => {
+    if (!config.enableDemoPage) {
+      res.status(404).json({ error: "Demo page is disabled." });
+      return;
+    }
+    res.setHeader("Content-Security-Policy", htmlCsp);
     res.type("html").send(
       renderDemoPageHtml({
         fcmConfigured: pushService.isFcmConfigured,
@@ -128,6 +156,10 @@ export function createApp(
       timestamp: Date.now(),
     });
   });
+
+  app.locals.shutdown = () => {
+    pushService.closeAllStreams();
+  };
 
   app.use("/api/auth", createAuthRouter(db, config, googleOidc, pushService));
   app.use("/api", createGroupRouter(db, config, emailService, pushService));

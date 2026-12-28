@@ -244,6 +244,14 @@ export class PushService {
     this.totalStreams = 0;
   }
 
+  pruneOldNotifications(retentionDays = 90, nowMs = Date.now()): number {
+    const cutoff = nowMs - retentionDays * 24 * 60 * 60 * 1000;
+    const result = this.db
+      .prepare("DELETE FROM push_notifications WHERE created_at < ?")
+      .run(cutoff);
+    return Number(result.changes || 0);
+  }
+
   registerToken(
     userId: number,
     fcmToken: string,

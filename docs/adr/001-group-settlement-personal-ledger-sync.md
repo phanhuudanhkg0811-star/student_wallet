@@ -39,7 +39,7 @@ Without a link between the two ledgers, students must double-enter every paid or
 
 ## 4. Decision — Atomicity, Room v5 Schema & Safe Revert
 
-The current database is `AppDatabase` `version = 4` (`core/src/main/java/com/example/student_wallet/core/data/local/AppDatabase.kt`). The follow-up rollout will introduce `MIGRATION_4_5` in `core/src/main/java/com/example/student_wallet/core/data/local/AppDatabaseMigrations.kt`:
+The database is now `AppDatabase` `version = 5` (`core/src/main/java/com/example/student_wallet/core/data/local/AppDatabase.kt`) with `MIGRATION_4_5` implemented in `core/src/main/java/com/example/student_wallet/core/data/local/AppDatabaseMigrations.kt`:
 
 - Add nullable `linkedTransactionId: Long? = null` to `group_settlements` (with `ON DELETE SET NULL` referencing `transactions(id)` or explicit cleanup on transaction deletion) and an index on `linkedTransactionId`.
 - In `OfflineGroupRepository.recordSettlement(...)`, execute both the `group_settlements` insert and (when opted in and `SettlementLedgerProjection.Ready`) the `transactions` insert inside a single `database.withTransaction { ... }` block so partial writes cannot happen.

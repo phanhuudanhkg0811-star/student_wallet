@@ -31,7 +31,6 @@
     <string name="core_payment_bank_transfer">银行转账</string>
     <string name="core_payment_momo">MoMo</string>
     <string name="core_payment_other">其他</string>
-    <string name="core_placeholder_features">此模块功能：</string>
 
     <!-- App Language display names (in current UI language) -->
     <string name="core_lang_system">跟随系统语言</string>

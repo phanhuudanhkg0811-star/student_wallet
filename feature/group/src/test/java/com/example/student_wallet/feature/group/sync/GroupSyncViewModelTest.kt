@@ -4,7 +4,10 @@ import com.example.student_wallet.core.account.AccountPushEvent
 import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
+import com.example.student_wallet.core.account.LinkedNotificationInbox
+import com.example.student_wallet.core.account.LinkedNotificationItem
 import com.example.student_wallet.core.domain.model.UserSettings
+import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -397,6 +400,133 @@ class GroupSyncViewModelTest {
         assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
     }
 
+    @Test
+    fun notificationInbox_refreshOpenMarkAllAndSignOut_behaveCorrectly() = runTest {
+        collectUiState()
+        val n1 = LinkedNotificationItem(
+            id = 101L,
+            groupId = 42L,
+            eventType = "REMINDER",
+            title = "Pay up",
+            body = "50k VND",
+            deliveryStatus = "DELIVERED",
+            createdAt = 1000L,
+            readAt = null,
+        )
+        val n2 = LinkedNotificationItem(
+            id = 102L,
+            groupId = null,
+            eventType = "SYSTEM",
+            title = "Welcome",
+            body = "Hi",
+            deliveryStatus = "DELIVERED",
+            createdAt = 2000L,
+            readAt = null,
+        )
+        gateway.getNotificationsHandler = { LinkedNotificationInbox(notifications = listOf(n1, n2), unreadCount = 2) }
+        gateway.markNotificationsReadHandler = { ids -> if (ids == null) 0 else 1 }
+        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+
+        gateway.signIn()
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.notifications.size)
+        assertEquals(2, viewModel.uiState.value.unreadNotificationCount)
+
+        // Opening unread notification marks it read and deep-links into its group.
+        viewModel.openNotification(n1)
+        advanceUntilIdle()
+        assertEquals(42L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals(listOf(101L), gateway.lastMarkedNotificationIds)
+        assertNotNull(viewModel.uiState.value.notifications.first { it.id == 101L }.readAt)
+
+        // Mark all read clears remaining unread count.
+        viewModel.markAllNotificationsRead()
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertNull(gateway.lastMarkedNotificationIds)
+
+        // Sign out wipes inbox state.
+        gateway.signOut()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun outboxState_queuesOnIoFailure_transitionsTerminal_andSupportsRetryAndDismiss() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_vm_test").toFile()
+        try {
+            val outboxStore = LinkedOutboxStore(
+                outboxFile = tempDir.resolve("outbox.json"),
+                proofCacheDir = tempDir.resolve("proofs"),
+                ioDispatcher = testDispatcher,
+            )
+            var scheduledCount = 0
+            val vm = GroupSyncViewModel(
+                gateway = gateway,
+                outboxStore = outboxStore,
+                scheduleOutboxDrain = { scheduledCount++ },
+            )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                vm.uiState.collect {}
+            }
+            gateway.signIn()
+            advanceUntilIdle()
+
+            // Seed a queued entry and a terminal entry owned by current user.
+            outboxStore.update {
+                listOf(
+                    OutboxEntry(
+                        mutationId = "m-queued",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 10L,
+                        kind = OutboxMutationKind.ADD_EXPENSE,
+                        payloadJson = "{}",
+                        status = OutboxStatus.QUEUED,
+                        attemptCount = 1,
+                        nextAttemptAtMillis = 0L,
+                        createdAtMillis = 1L,
+                        lastError = null,
+                    ),
+                    OutboxEntry(
+                        mutationId = "m-term",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 10L,
+                        kind = OutboxMutationKind.ADD_EXPENSE,
+                        payloadJson = "{}",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        attemptCount = 3,
+                        nextAttemptAtMillis = 0L,
+                        createdAtMillis = 2L,
+                        lastError = "Conflict 409",
+                    ),
+                )
+            }
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.pendingOutboxCount)
+            assertEquals(1, vm.uiState.value.terminalOutboxErrors.size)
+            assertEquals("m-term", vm.uiState.value.terminalOutboxErrors.single().mutationId)
+
+            // Retry moves terminal entry back to QUEUED and schedules drain.
+            val beforeSchedule = scheduledCount
+            vm.retryOutboxEntry("m-term")
+            advanceUntilIdle()
+            assertEquals(2, vm.uiState.value.pendingOutboxCount)
+            assertTrue(vm.uiState.value.terminalOutboxErrors.isEmpty())
+            assertTrue(scheduledCount > beforeSchedule)
+
+            // Dismiss removes the entry completely.
+            vm.dismissOutboxEntry("m-queued")
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.pendingOutboxCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun sampleSummary(id: Long): LinkedGroupSummary = LinkedGroupSummary(
         id = id,
         name = "Nhóm $id",
@@ -453,6 +583,9 @@ class GroupSyncViewModelTest {
         var confirmSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var rejectSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var offlineConfirmHandler: suspend (Long) -> OfflineConfirmSettlementResponse = { error("Unused") }
+        var getNotificationsHandler: suspend () -> LinkedNotificationInbox = { LinkedNotificationInbox() }
+        var markNotificationsReadHandler: suspend (List<Long>?) -> Int = { 0 }
+        var lastMarkedNotificationIds: List<Long>? = emptyList()
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
@@ -521,6 +654,7 @@ class GroupSyncViewModelTest {
             payerUserId: Long?,
             participantUserIds: List<Long>,
             note: String,
+            clientMutationId: String?,
         ): LinkedGroupDetail = error("Unused")
 
         override suspend fun sendPaymentReminder(
@@ -545,6 +679,7 @@ class GroupSyncViewModelTest {
             transactionRef: String,
             note: String,
             proofImageBase64: String,
+            clientMutationId: String?,
         ): SettlementSubmitResponse {
             submitSettlementCallCount++
             return submitSettlementHandler()
@@ -562,6 +697,7 @@ class GroupSyncViewModelTest {
             note: String,
             proofImageBase64: String,
             notifyEmail: String,
+            clientMutationId: String?,
         ): OfflineConfirmSettlementResponse {
             offlineConfirmCallCount++
             return offlineConfirmHandler(groupId)
@@ -606,5 +742,20 @@ class GroupSyncViewModelTest {
             currency: String,
             note: String,
         ): EmailNoticeResult = error("Unused")
+
+        override suspend fun getNotifications(
+            serverUrl: String,
+            token: String,
+            limit: Int,
+        ): LinkedNotificationInbox = getNotificationsHandler()
+
+        override suspend fun markNotificationsRead(
+            serverUrl: String,
+            token: String,
+            notificationIds: List<Long>?,
+        ): Int {
+            lastMarkedNotificationIds = notificationIds
+            return markNotificationsReadHandler(notificationIds)
+        }
     }
 }

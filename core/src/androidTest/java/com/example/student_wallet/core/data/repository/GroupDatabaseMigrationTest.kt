@@ -9,6 +9,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.MIGRATION_2_3
 import com.example.student_wallet.core.data.local.MIGRATION_3_4
+import com.example.student_wallet.core.data.local.MIGRATION_4_5
+import com.example.student_wallet.core.data.local.entity.CategoryEntity
 import com.example.student_wallet.core.domain.model.ExpenseSplitShare
 import com.example.student_wallet.core.domain.model.ExpenseLineItem
 import com.example.student_wallet.core.domain.model.DebtSettlementDraft
@@ -109,9 +111,9 @@ class GroupDatabaseMigrationTest {
         )
         v1Helper.writableDatabase.close()
 
-        // 2. Open through Room AppDatabase v4 with AutoMigration(1, 2) + MIGRATION_2_3 + MIGRATION_3_4 applied.
+        // 2. Open through Room AppDatabase v5 with AutoMigration(1, 2) + MIGRATION_2_3 + MIGRATION_3_4 + MIGRATION_4_5 applied.
         val db = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         migratedDb = db
@@ -258,5 +260,54 @@ class GroupDatabaseMigrationTest {
         assertEquals(baseline.settlements.size + 1, afterInvalidSettlements.settlements.size)
         assertEquals(baseline.activityEvents.size + 1, afterInvalidSettlements.activityEvents.size)
         assertTrue(afterInvalidSettlements.expenses.any { it.id == originalExpense })
+    }
+
+    @Test
+    fun recordSettlement_withSyncToPersonalLedger_insertsLinkedTxAndCascadesRevert() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        migratedDb = db
+        val catId = db.categoryDao().insert(
+            CategoryEntity(name = "Ăn uống", emoji = "🍜", type = "EXPENSE", colorHex = 0xFF0A6847L),
+        )
+        val repo = OfflineGroupRepository(database = db, groupDao = db.groupDao())
+        val groupId = repo.createGroup(
+            name = "Sync Trip",
+            groupType = GroupType.TRAVEL,
+            description = "",
+            defaultSplitMode = SplitMode.EQUAL,
+            members = listOf(
+                MemberDraft.New(displayName = "Thái", avatarColorHex = 0xFF0A6847L, isCurrentUser = true),
+                MemberDraft.New(displayName = "Minh", avatarColorHex = 0xFF285F75L),
+            ),
+        ).getOrThrow()
+        val members = repo.observeAllMembers().first()
+        val thaiId = members.first { it.displayName == "Thái" }.id
+        val minhId = members.first { it.displayName == "Minh" }.id
+
+        val syncedId = repo.recordSettlement(
+            DebtSettlementDraft(
+                groupId = groupId,
+                fromMemberId = thaiId,
+                toMemberId = minhId,
+                amount = 75_000L,
+                note = "Trả tiền lẩu",
+                syncToPersonalLedger = true,
+                preferredCategoryId = catId,
+            ),
+        ).getOrThrow()
+        val detail = repo.observeGroupDetail(groupId).first()!!
+        val settlement = detail.settlements.first { it.id == syncedId }
+        assertTrue(settlement.linkedTransactionId != null)
+        val activeTx = db.transactionDao().observeAll().first()
+        assertEquals(1, activeTx.size)
+        assertEquals(75_000L, activeTx.single().amount)
+        assertEquals("EXPENSE", activeTx.single().type)
+
+        val revert = repo.safeRevertSettlement(syncedId)
+        assertTrue(revert is SafeRevertResult.Reverted)
+        assertTrue(db.transactionDao().observeAll().first().isEmpty())
     }
 }

@@ -1,13 +1,20 @@
 package com.example.student_wallet.feature.group.sync
 
 import android.content.Context
+import com.example.student_wallet.core.account.AccountSessionStore
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -38,6 +45,7 @@ internal fun classifyOutboxFailure(error: Throwable): DeliveryOutcome = when (er
 internal class LinkedOutboxStore(
     private val outboxFile: File,
     private val proofCacheDir: File,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     constructor(context: Context) : this(
         outboxFile = File(context.noBackupFilesDir, OUTBOX_FILE_NAME),
@@ -45,15 +53,38 @@ internal class LinkedOutboxStore(
     )
 
     private val mutex = Mutex()
-    private val _entries = MutableStateFlow(readEntriesUnsafe())
+    @Volatile
+    private var loaded = false
+    private val warmUpScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val _entries = MutableStateFlow<List<OutboxEntry>>(emptyList())
     val entries: StateFlow<List<OutboxEntry>> = _entries.asStateFlow()
 
-    suspend fun snapshot(): List<OutboxEntry> = mutex.withLock { _entries.value }
+    init {
+        warmUpScope.launch { ensureLoaded() }
+    }
+
+    private suspend fun ensureLoaded() {
+        if (loaded) return
+        mutex.withLock { ensureLoadedLocked() }
+    }
+
+    private suspend fun ensureLoadedLocked() {
+        if (loaded) return
+        val initial = withContext(ioDispatcher) { readEntriesUnsafe() }
+        _entries.value = initial
+        loaded = true
+    }
+
+    suspend fun snapshot(): List<OutboxEntry> = mutex.withLock {
+        ensureLoadedLocked()
+        _entries.value
+    }
 
     suspend fun update(transform: (List<OutboxEntry>) -> List<OutboxEntry>): List<OutboxEntry> =
         mutex.withLock {
+            ensureLoadedLocked()
             val next = transform(_entries.value)
-            writeEntriesUnsafe(next)
+            withContext(ioDispatcher) { writeEntriesUnsafe(next) }
             _entries.value = next
             next
         }
@@ -77,13 +108,37 @@ internal class LinkedOutboxStore(
         runCatching { File(proofCacheDir, File(fileName).name).delete() }
     }
 
+    suspend fun pruneEntriesNotOwnedBy(userId: Long, serverUrl: String): List<OutboxEntry> =
+        mutex.withLock {
+            ensureLoadedLocked()
+            val (keep, drop) = _entries.value.partition { entry ->
+                userId > 0L && entry.ownerUserId == userId && entry.serverUrl == serverUrl
+            }
+            if (drop.isNotEmpty()) {
+                withContext(ioDispatcher) {
+                    for (entry in drop) {
+                        val proofFile = runCatching {
+                            JSONObject(entry.payloadJson).optString("proofFile")
+                        }.getOrDefault("")
+                        deleteProofFile(proofFile)
+                    }
+                    writeEntriesUnsafe(keep)
+                }
+                _entries.value = keep
+            }
+            keep
+        }
+
     suspend fun clearAll() = mutex.withLock {
-        runCatching { outboxFile.delete() }
-        runCatching {
-            if (proofCacheDir.exists()) {
-                proofCacheDir.deleteRecursively()
+        withContext(ioDispatcher) {
+            runCatching { outboxFile.delete() }
+            runCatching {
+                if (proofCacheDir.exists()) {
+                    proofCacheDir.deleteRecursively()
+                }
             }
         }
+        loaded = true
         _entries.value = emptyList()
     }
 
@@ -105,6 +160,8 @@ internal class LinkedOutboxStore(
                             attemptCount = obj.optInt("attemptCount", 0),
                             nextAttemptAtMillis = obj.optLong("nextAttemptAtMillis", obj.getLong("createdAtMillis")),
                             lastError = if (obj.isNull("lastError")) null else obj.optString("lastError"),
+                            ownerUserId = obj.optLong("ownerUserId", 0L),
+                            serverUrl = obj.optString("serverUrl", ""),
                         ),
                     )
                 }
@@ -126,7 +183,9 @@ internal class LinkedOutboxStore(
                     .put("status", entry.status.name)
                     .put("attemptCount", entry.attemptCount)
                     .put("nextAttemptAtMillis", entry.nextAttemptAtMillis)
-                    .put("lastError", entry.lastError ?: JSONObject.NULL),
+                    .put("lastError", entry.lastError ?: JSONObject.NULL)
+                    .put("ownerUserId", entry.ownerUserId)
+                    .put("serverUrl", entry.serverUrl),
             )
         }
         val tmp = File(outboxFile.parentFile, "${outboxFile.name}.tmp")
@@ -140,5 +199,28 @@ internal class LinkedOutboxStore(
     companion object {
         const val OUTBOX_FILE_NAME = "linked_outbox.json"
         const val PROOF_DIR_NAME = "outbox_proofs"
+    }
+}
+
+/**
+ * Ensures the offline linked-group outbox is wiped and its drain worker cancelled on any
+ * logout or account switch, even when `GroupSyncViewModel` is not mounted.
+ */
+class LinkedOutboxSessionCleaner internal constructor(
+    private val context: Context,
+    private val sessionStore: AccountSessionStore,
+    private val outboxStore: LinkedOutboxStore,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var started = false
+
+    @Synchronized
+    fun start() {
+        if (started) return
+        started = true
+        sessionStore.addSessionClearedListener {
+            runCatching { LinkedOutboxDrainWorker.cancel(context) }
+            scope.launch { outboxStore.clearAll() }
+        }
     }
 }

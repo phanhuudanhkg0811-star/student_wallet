@@ -470,4 +470,9 @@
     <string name="group_sync_outbox_queued">Offline — saved to queue and will sync automatically when online.</string>
     <string name="group_sync_outbox_retry">Retry</string>
     <string name="group_sync_outbox_dismiss">Dismiss</string>
+    <string name="group_sync_inbox_title">Group notifications</string>
+    <string name="group_sync_inbox_open_cd">Open notifications</string>
+    <string name="group_sync_inbox_mark_all_read">Mark all read</string>
+    <string name="group_sync_inbox_empty_title">No notifications yet</string>
+    <string name="group_sync_inbox_empty_body">Payment reminders and receipt confirmation requests will appear here.</string>
 </resources>

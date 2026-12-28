@@ -100,6 +100,7 @@ class ImportViewModelTest {
         vm.openFrom { statementStream() }
         advanceUntilIdle()
         vm.overrideCategory(2, 3)
+        advanceUntilIdle()
         vm.toggleDuplicate(3)
 
         vm.change(requireNotNull(vm.state.value.mapping).copy(note = -1))

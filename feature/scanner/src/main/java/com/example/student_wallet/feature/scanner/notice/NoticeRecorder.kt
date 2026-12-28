@@ -15,11 +15,12 @@ import com.example.student_wallet.feature.scanner.qr.pay.PayBanks
 import com.example.student_wallet.feature.scanner.qr.pay.PayStatus
 import com.example.student_wallet.feature.scanner.qr.pay.RecordSource
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retry
+import kotlinx.coroutines.flow.retryWhen
 
 /** What was just recorded without asking. */
 internal data class AutoRecorded(val income: Boolean, val amount: String, val who: String)
@@ -40,12 +41,19 @@ internal class NoticeRecorder(
         // A payment can also start waiting after its notification was read.
         val waiting = combine(
             debts.data.map { data -> data.requests.filter { !it.isPaid }.mapNotNull { it.paymentCode }.toSet() },
-            payments.data.map { data -> data.sessions.filter { it.open }.map { it.id }.toSet() },
-        ) { income, expenses -> income + expenses }
-        combine(inbox.state, waiting) { state, codes -> state to codes }
+            payments.data.map { data -> data.sessions.filter { it.open }.map { "${it.id}:${it.bankId.orEmpty()}" }.toSet() },
+        ) { income, expenses -> income to expenses }
+        combine(inbox.state, waiting) { state, (incomeCodes, sessionKeys) -> Triple(state, incomeCodes, sessionKeys) }
             .distinctUntilChanged()
-            .retry { it is IOException }
-            .collect { (state, codes) -> if (state.autoRecord && !state.unavailable) record(state, codes) }
+            .retryWhen { cause, attempt ->
+                if (cause is IOException && attempt < 5) {
+                    delay(1_000L * (attempt + 1))
+                    true
+                } else {
+                    false
+                }
+            }
+            .collect { (state, codes, _) -> if (state.autoRecord && !state.unavailable) record(state, codes) }
     }
 
     private suspend fun record(state: PaymentInboxState, codes: Set<String>) {

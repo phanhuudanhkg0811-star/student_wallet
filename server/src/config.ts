@@ -53,6 +53,19 @@ export interface ServerConfig {
   smtpUser: string;
   smtpPass: string;
   smtpFrom: string;
+  /** Whether to mount the browser-based /demo FCM test simulator. */
+  enableDemoPage: boolean;
+  /** Allowed browser CORS origins (comma-separated). Empty blocks cross-origin browsers. */
+  corsAllowedOrigins: string[];
+}
+
+function parseEnableDemoPage(raw: string | undefined): boolean {
+  if (raw !== undefined && raw.trim() !== "") {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "true" || normalized === "1") return true;
+    if (normalized === "false" || normalized === "0") return false;
+  }
+  return process.env.NODE_ENV !== "production" && process.env.RENDER !== "true";
 }
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
@@ -115,5 +128,9 @@ export function readConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     smtpFrom:
       overrides.smtpFrom ??
       (process.env.SMTP_FROM || "Student Wallet <no-reply@studentwallet.app>"),
+    enableDemoPage:
+      overrides.enableDemoPage ?? parseEnableDemoPage(process.env.ENABLE_DEMO_PAGE),
+    corsAllowedOrigins:
+      overrides.corsAllowedOrigins ?? parseClientIds(process.env.CORS_ALLOWED_ORIGINS),
   };
 }

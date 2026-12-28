@@ -4,10 +4,13 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.account.AccountAuthApiClient
 import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.account.LinkedAccountSession
+import com.example.student_wallet.core.account.LinkedNotificationInbox
+import com.example.student_wallet.core.account.LinkedNotificationItem
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -45,6 +48,8 @@ data class GroupSyncUiState(
     val errorMessage: GroupSyncMessage? = null,
     val pendingOutboxCount: Int = 0,
     val terminalOutboxErrors: List<OutboxEntry> = emptyList(),
+    val notifications: List<LinkedNotificationItem> = emptyList(),
+    val unreadNotificationCount: Int = 0,
 )
 
 sealed interface GroupSyncMessage {
@@ -108,6 +113,7 @@ internal interface GroupSyncGateway {
         payerUserId: Long?,
         participantUserIds: List<Long>,
         note: String,
+        clientMutationId: String? = null,
     ): LinkedGroupDetail
 
     suspend fun sendPaymentReminder(
@@ -129,6 +135,7 @@ internal interface GroupSyncGateway {
         transactionRef: String,
         note: String,
         proofImageBase64: String,
+        clientMutationId: String? = null,
     ): SettlementSubmitResponse
 
     suspend fun confirmOfflineMemberSettlement(
@@ -143,6 +150,7 @@ internal interface GroupSyncGateway {
         note: String,
         proofImageBase64: String,
         notifyEmail: String,
+        clientMutationId: String? = null,
     ): OfflineConfirmSettlementResponse
 
     suspend fun confirmSettlement(
@@ -178,6 +186,18 @@ internal interface GroupSyncGateway {
         currency: String,
         note: String,
     ): EmailNoticeResult
+
+    suspend fun getNotifications(
+        serverUrl: String,
+        token: String,
+        limit: Int = 30,
+    ): LinkedNotificationInbox = LinkedNotificationInbox()
+
+    suspend fun markNotificationsRead(
+        serverUrl: String,
+        token: String,
+        notificationIds: List<Long>? = null,
+    ): Int = 0
 }
 
 private class DefaultGroupSyncGateway(
@@ -185,6 +205,7 @@ private class DefaultGroupSyncGateway(
     private val api: GroupSyncApiClient,
     private val pushManager: AccountPushManager,
     private val settingsRepository: SettingsRepository,
+    private val authApi: AccountAuthApiClient? = null,
 ) : GroupSyncGateway {
     override val session: StateFlow<LinkedAccountSession> get() = sessionStore.session
     override val settings: Flow<UserSettings> get() = settingsRepository.observeSettings()
@@ -233,6 +254,7 @@ private class DefaultGroupSyncGateway(
         payerUserId: Long?,
         participantUserIds: List<Long>,
         note: String,
+        clientMutationId: String?,
     ): LinkedGroupDetail = api.addExpense(
         serverUrl = serverUrl,
         token = token,
@@ -242,6 +264,7 @@ private class DefaultGroupSyncGateway(
         payerUserId = payerUserId,
         participantUserIds = participantUserIds,
         note = note,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun submitSettlement(
@@ -254,6 +277,7 @@ private class DefaultGroupSyncGateway(
         transactionRef: String,
         note: String,
         proofImageBase64: String,
+        clientMutationId: String?,
     ): SettlementSubmitResponse = api.submitSettlement(
         serverUrl = serverUrl,
         token = token,
@@ -264,6 +288,7 @@ private class DefaultGroupSyncGateway(
         transactionRef = transactionRef,
         note = note,
         proofImageBase64 = proofImageBase64,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun confirmOfflineMemberSettlement(
@@ -278,6 +303,7 @@ private class DefaultGroupSyncGateway(
         note: String,
         proofImageBase64: String,
         notifyEmail: String,
+        clientMutationId: String?,
     ): OfflineConfirmSettlementResponse = api.confirmOfflineMemberSettlement(
         serverUrl = serverUrl,
         token = token,
@@ -290,6 +316,7 @@ private class DefaultGroupSyncGateway(
         note = note,
         proofImageBase64 = proofImageBase64,
         notifyEmail = notifyEmail,
+        clientMutationId = clientMutationId,
     )
 
     override suspend fun confirmSettlement(
@@ -351,6 +378,18 @@ private class DefaultGroupSyncGateway(
         currency = currency,
         note = note,
     )
+
+    override suspend fun getNotifications(
+        serverUrl: String,
+        token: String,
+        limit: Int,
+    ): LinkedNotificationInbox = authApi?.getNotifications(serverUrl, token, limit) ?: LinkedNotificationInbox()
+
+    override suspend fun markNotificationsRead(
+        serverUrl: String,
+        token: String,
+        notificationIds: List<Long>?,
+    ): Int = authApi?.markNotificationsRead(serverUrl, token, notificationIds) ?: 0
 }
 
 class GroupSyncViewModel internal constructor(
@@ -368,8 +407,9 @@ class GroupSyncViewModel internal constructor(
         outboxStore: LinkedOutboxStore? = null,
         scheduleOutboxDrain: () -> Unit = {},
         cancelOutboxDrain: () -> Unit = {},
+        authApi: AccountAuthApiClient? = null,
     ) : this(
-        gateway = DefaultGroupSyncGateway(sessionStore, api, pushManager, settingsRepository),
+        gateway = DefaultGroupSyncGateway(sessionStore, api, pushManager, settingsRepository, authApi),
         outboxStore = outboxStore,
         scheduleOutboxDrain = scheduleOutboxDrain,
         cancelOutboxDrain = cancelOutboxDrain,
@@ -391,6 +431,12 @@ class GroupSyncViewModel internal constructor(
         localState,
         outboxStore?.entries ?: MutableStateFlow(emptyList()),
     ) { session, settings, local, outboxEntries ->
+        val activeUserId = session.user?.id
+        val ownedOutbox = if (activeUserId != null && activeUserId > 0L) {
+            outboxEntries.filter { it.ownerUserId == activeUserId && it.serverUrl == session.serverUrl }
+        } else {
+            emptyList()
+        }
         GroupSyncUiState(
             session = session,
             currency = settings.currency,
@@ -399,8 +445,10 @@ class GroupSyncViewModel internal constructor(
             selectedDetail = local.selectedDetail,
             activeProof = local.activeProof,
             errorMessage = local.errorMessage,
-            pendingOutboxCount = outboxEntries.count { it.status != OutboxStatus.FAILED_TERMINAL },
-            terminalOutboxErrors = outboxEntries.filter { it.status == OutboxStatus.FAILED_TERMINAL },
+            pendingOutboxCount = ownedOutbox.count { it.status != OutboxStatus.FAILED_TERMINAL },
+            terminalOutboxErrors = ownedOutbox.filter { it.status == OutboxStatus.FAILED_TERMINAL },
+            notifications = local.notifications,
+            unreadNotificationCount = local.unreadNotificationCount,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -412,17 +460,27 @@ class GroupSyncViewModel internal constructor(
         // React seamlessly whenever the user signs in or out from Settings -> Account!
         viewModelScope.launch {
             gateway.session
-                .map { it.token to it.serverUrl }
+                .map { Triple(it.token, it.serverUrl, it.user?.id) }
                 .distinctUntilChanged()
-                .collect { (token, _) ->
+                .collect { (token, serverUrl, userId) ->
                     if (!token.isNullOrBlank()) {
                         outboxStore?.let { store ->
-                            val updated = store.update { LinkedMutationQueueReducer.resumeAfterAuth(it, System.currentTimeMillis()) }
+                            val scoped = if (userId != null && userId > 0L) {
+                                store.pruneEntriesNotOwnedBy(userId, serverUrl)
+                            } else {
+                                emptyList()
+                            }
+                            val updated = if (scoped.isNotEmpty()) {
+                                store.update { LinkedMutationQueueReducer.resumeAfterAuth(it, System.currentTimeMillis()) }
+                            } else {
+                                emptyList()
+                            }
                             if (updated.any { it.status == OutboxStatus.QUEUED || it.status == OutboxStatus.FAILED_RETRYABLE }) {
                                 scheduleOutboxDrain()
                             }
                         }
                         refreshGroups()
+                        refreshNotifications()
                         gateway.syncDevicePushToken()
                     } else {
                         cancelAllReadJobs()
@@ -434,6 +492,8 @@ class GroupSyncViewModel internal constructor(
                                 selectedDetail = null,
                                 activeProof = null,
                                 errorMessage = null,
+                                notifications = emptyList(),
+                                unreadNotificationCount = 0,
                             )
                         }
                     }
@@ -444,6 +504,7 @@ class GroupSyncViewModel internal constructor(
         viewModelScope.launch {
             AccountPushEventBus.events.collect { event ->
                 if (!gateway.session.value.isLoggedIn) return@collect
+                refreshNotifications()
                 val openGroupId = localState.value.selectedDetail?.group?.id
                 if (openGroupId != null && (event.groupId == openGroupId || event.groupId <= 0L)) {
                     openGroupDetail(openGroupId)
@@ -451,6 +512,83 @@ class GroupSyncViewModel internal constructor(
                     refreshGroups()
                 }
             }
+        }
+    }
+
+    fun refreshNotifications() {
+        val session = gateway.session.value
+        val token = session.token ?: return
+        viewModelScope.launch {
+            try {
+                val inbox = gateway.getNotifications(session.serverUrl, token, limit = 30)
+                if (gateway.session.value.token != token) return@launch
+                localState.update {
+                    it.copy(
+                        notifications = inbox.notifications,
+                        unreadNotificationCount = inbox.unreadCount,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep inbox errors silent so they don't disrupt the group hub.
+            }
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        val session = gateway.session.value
+        val token = session.token ?: return
+        val now = System.currentTimeMillis()
+        viewModelScope.launch {
+            try {
+                val remaining = gateway.markNotificationsRead(session.serverUrl, token, null)
+                if (gateway.session.value.token != token) return@launch
+                localState.update { state ->
+                    state.copy(
+                        notifications = state.notifications.map { n ->
+                            if (n.readAt == null) n.copy(readAt = now) else n
+                        },
+                        unreadNotificationCount = remaining,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep silent.
+            }
+        }
+    }
+
+    fun openNotification(item: LinkedNotificationItem) {
+        val session = gateway.session.value
+        val token = session.token ?: return
+        if (item.isUnread) {
+            val now = System.currentTimeMillis()
+            localState.update { state ->
+                state.copy(
+                    notifications = state.notifications.map { n ->
+                        if (n.id == item.id && n.readAt == null) n.copy(readAt = now) else n
+                    },
+                    unreadNotificationCount = (state.unreadNotificationCount - 1).coerceAtLeast(0),
+                )
+            }
+            viewModelScope.launch {
+                try {
+                    val remaining = gateway.markNotificationsRead(session.serverUrl, token, listOf(item.id))
+                    if (gateway.session.value.token == token) {
+                        localState.update { it.copy(unreadNotificationCount = remaining) }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Optimistic update stays; next refresh reconciles.
+                }
+            }
+        }
+        val groupId = item.groupId
+        if (groupId != null && groupId > 0L) {
+            openGroupDetail(groupId)
         }
     }
 
@@ -557,6 +695,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val detail = try {
                 gateway.addExpense(
@@ -568,25 +707,30 @@ class GroupSyncViewModel internal constructor(
                     payerUserId = payerUserId ?: session.user?.id,
                     participantUserIds = participantUserIds,
                     note = note,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val payload = JSONObject().apply {
                     put("title", title)
                     put("totalAmount", amount)
-                    val resolvedPayer = payerUserId ?: session.user?.id
-                    if (resolvedPayer != null) put("payerUserId", resolvedPayer)
+                    val resolvedPayer = payerUserId ?: ownerUserId
+                    put("payerUserId", resolvedPayer)
                     put("participantUserIds", JSONArray(participantUserIds))
                     put("note", note)
                 }
                 val entry = OutboxEntry(
-                    mutationId = UUID.randomUUID().toString(),
+                    mutationId = mutationId,
                     groupId = groupId,
                     kind = OutboxMutationKind.ADD_EXPENSE,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
@@ -616,6 +760,7 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         val currency = uiState.value.currency
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
                 gateway.confirmOfflineMemberSettlement(
@@ -630,12 +775,14 @@ class GroupSyncViewModel internal constructor(
                     note = note,
                     proofImageBase64 = proofImageBase64,
                     notifyEmail = notifyEmail,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
-                val mutationId = UUID.randomUUID().toString()
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
                     put("fromUserId", fromUserId)
@@ -653,6 +800,8 @@ class GroupSyncViewModel internal constructor(
                     kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
@@ -735,6 +884,7 @@ class GroupSyncViewModel internal constructor(
     ) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
                 gateway.submitSettlement(
@@ -747,12 +897,14 @@ class GroupSyncViewModel internal constructor(
                     transactionRef = transactionRef,
                     note = note,
                     proofImageBase64 = proofImageBase64,
+                    clientMutationId = mutationId,
                 )
             } catch (api: GroupSyncApiException) {
                 throw api
             } catch (_: IOException) {
                 val store = outboxStore ?: throw IOException("Không thể kết nối server.")
-                val mutationId = UUID.randomUUID().toString()
+                val ownerUserId = session.user?.id?.takeIf { it > 0L }
+                    ?: throw IOException("Không thể kết nối server.")
                 val proofFile = store.writeProofBase64(mutationId, proofImageBase64)
                 val payload = JSONObject().apply {
                     put("toUserId", toUserId)
@@ -768,6 +920,8 @@ class GroupSyncViewModel internal constructor(
                     kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
                     payloadJson = payload.toString(),
                     createdAtMillis = System.currentTimeMillis(),
+                    ownerUserId = ownerUserId,
+                    serverUrl = session.serverUrl,
                 )
                 store.update { LinkedMutationQueueReducer.enqueue(it, entry) }
                 scheduleOutboxDrain()
@@ -1077,6 +1231,8 @@ class GroupSyncViewModel internal constructor(
         val selectedDetail: LinkedGroupDetail? = null,
         val activeProof: LinkedSettlementProof? = null,
         val errorMessage: GroupSyncMessage? = null,
+        val notifications: List<LinkedNotificationItem> = emptyList(),
+        val unreadNotificationCount: Int = 0,
     ) {
         val isLoading: Boolean get() = activeRequests > 0
     }

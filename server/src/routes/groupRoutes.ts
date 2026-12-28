@@ -6,7 +6,6 @@ import { SlidingWindowRateLimiter } from "../rateLimit.js";
 import {
   createAuthMiddleware,
   generateInviteCode,
-  hashPassword,
   type AuthenticatedRequest,
 } from "../auth.js";
 import type { EmailService } from "../emailService.js";
@@ -15,6 +14,7 @@ import { createGroupQueries, type GroupSummaryRow } from "./groupQueries.js";
 import {
   addExpenseSchema,
   addGuestMemberSchema,
+  computeMutationFingerprint,
   createGroupSchema,
   extractClientMutationId,
   formatVnd,
@@ -22,6 +22,25 @@ import {
   normalizeInviteCode,
 } from "./groupSchemas.js";
 import { registerGroupSettlementRoutes } from "./groupSettlementRoutes.js";
+
+const MAX_GUESTS_PER_GROUP = 50;
+
+function dispatchPushWithTimeout(promise: Promise<unknown>, timeoutMs = 1500): Promise<void> {
+  const safePromise = promise.then(
+    () => undefined,
+    (err) => {
+      console.warn("[PUSH] Background dispatch failed:", err instanceof Error ? err.message : String(err));
+    },
+  );
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+    timer.unref?.();
+  });
+  return Promise.race([safePromise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
 
 export function createGroupRouter(
   db: WalletDb,
@@ -185,12 +204,14 @@ export function createGroupRouter(
     }
 
     if (joinNotice && joinNotice.existingMemberIds.length > 0) {
-      await pushService.sendToUsers(joinNotice.existingMemberIds, {
-        groupId,
-        eventType: "MEMBER_JOINED",
-        title: `${group.name} · Thành viên mới`,
-        body: `${joinNotice.displayName} vừa liên kết vào nhóm.`,
-      });
+      await dispatchPushWithTimeout(
+        pushService.sendToUsers(joinNotice.existingMemberIds, {
+          groupId,
+          eventType: "MEMBER_JOINED",
+          title: `${group.name} · Thành viên mới`,
+          body: `${joinNotice.displayName} vừa liên kết vào nhóm.`,
+        }),
+      );
     }
 
     res.json(queries.buildGroupDetail(groupId, userId));
@@ -211,9 +232,19 @@ export function createGroupRouter(
       return;
     }
 
+    const guestCount = db
+      .prepare(
+        "SELECT COUNT(*) AS cnt FROM linked_group_members WHERE group_id = ? AND role = 'OFFLINE_GUEST'",
+      )
+      .get(groupId) as { cnt: number };
+    if (Number(guestCount.cnt) >= MAX_GUESTS_PER_GROUP) {
+      res.status(400).json({ error: `Nhóm đã đạt giới hạn tối đa ${MAX_GUESTS_PER_GROUP} thành viên Offline.` });
+      return;
+    }
+
     const now = Date.now();
     const internalEmail = `guest.${groupId}.${crypto.randomBytes(8).toString("hex")}@offline.local`;
-    const unguessableHash = await hashPassword(crypto.randomBytes(24).toString("hex"));
+    const unguessableHash = `!disabled!${crypto.randomBytes(24).toString("hex")}`;
 
     runInTransaction(db, () => {
       const userRes = db
@@ -355,11 +386,34 @@ export function createGroupRouter(
       req.header("Idempotency-Key"),
       parsed.data.clientMutationId,
     );
+    const mutationFingerprint = clientMutationId
+      ? computeMutationFingerprint({
+          route: "ADD_EXPENSE",
+          actorUserId: userId,
+          title: parsed.data.title,
+          totalAmount: parsed.data.totalAmount,
+          payerId,
+          splitMode: parsed.data.splitMode,
+          finalSplits,
+          note: parsed.data.note,
+        })
+      : "";
     if (clientMutationId) {
       const existing = db
-        .prepare("SELECT id FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?")
-        .get(groupId, clientMutationId) as { id: number } | undefined;
+        .prepare(
+          "SELECT id, client_mutation_fingerprint FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?",
+        )
+        .get(groupId, clientMutationId) as
+        | { id: number; client_mutation_fingerprint: string }
+        | undefined;
       if (existing) {
+        if (
+          existing.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           ...queries.buildGroupDetail(groupId, userId),
           deduplicated: true,
@@ -374,8 +428,8 @@ export function createGroupRouter(
       expenseId = runInTransaction(db, () => {
         const expRes = db
           .prepare(
-            `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at, client_mutation_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at, client_mutation_id, client_mutation_fingerprint)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             groupId,
@@ -387,6 +441,7 @@ export function createGroupRouter(
             userId,
             now,
             clientMutationId,
+            mutationFingerprint,
           );
 
         const createdExpenseId = Number(expRes.lastInsertRowid);
@@ -408,6 +463,20 @@ export function createGroupRouter(
       });
     } catch (err) {
       if (clientMutationId && isSqliteUniqueConstraintError(err)) {
+        const existing = db
+          .prepare(
+            "SELECT id, client_mutation_fingerprint FROM linked_expenses WHERE group_id = ? AND client_mutation_id = ?",
+          )
+          .get(groupId, clientMutationId) as
+          | { id: number; client_mutation_fingerprint: string }
+          | undefined;
+        if (
+          existing?.client_mutation_fingerprint &&
+          existing.client_mutation_fingerprint !== mutationFingerprint
+        ) {
+          res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
+          return;
+        }
         res.status(200).json({
           ...queries.buildGroupDetail(groupId, userId),
           deduplicated: true,
@@ -438,13 +507,15 @@ export function createGroupRouter(
       .map((s) => s.userId)
       .filter((uid) => uid !== userId && onlineMemberIds.has(uid));
     if (notifyTargets.length > 0) {
-      await pushService.sendToUsers(notifyTargets, {
-        groupId,
-        eventType: "EXPENSE_ADDED",
-        title: `${groupInfo?.name || "Nhóm liên kết"} · Khoản chi mới`,
-        body: `${actor?.display_name || "Thành viên"} đã thêm "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}).`,
-        data: { expenseId: String(expenseId) },
-      });
+      await dispatchPushWithTimeout(
+        pushService.sendToUsers(notifyTargets, {
+          groupId,
+          eventType: "EXPENSE_ADDED",
+          title: `${groupInfo?.name || "Nhóm liên kết"} · Khoản chi mới`,
+          body: `${actor?.display_name || "Thành viên"} đã thêm "${parsed.data.title}" (${formatVnd(parsed.data.totalAmount)}).`,
+          data: { expenseId: String(expenseId) },
+        }),
+      );
     }
 
     res.status(201).json(queries.buildGroupDetail(groupId, userId));

@@ -3,6 +3,7 @@ package com.example.student_wallet.feature.security.widget
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -121,10 +122,22 @@ class QuickAddWidgetActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialLock = appLockManager.state.value
+        if (!initialLock.isInitialized || initialLock.isPinEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         appLockManager.enforceAutoLockIfExpired()
         val initialLanguage = AppLocaleManager.readSavedLanguage(this)
         setContent {
             val lockState by appLockManager.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(lockState.isInitialized, lockState.isPinEnabled) {
+                if (!lockState.isInitialized || lockState.isPinEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             LaunchedEffect(lockState.isInitialized, lockState.isLocked) {
                 if (lockState.isInitialized && lockState.isLocked) {

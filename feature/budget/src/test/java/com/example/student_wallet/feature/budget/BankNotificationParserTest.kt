@@ -114,4 +114,25 @@ class BankNotificationParserTest {
         assertFalse(Character.isHighSurrogate(truncated.last()))
         assertEquals("a".repeat(498) + emoji, ("a".repeat(498) + emoji + "b").takeSafeChars(500))
     }
+
+    @Test fun `memo amounts never spoof or suppress real transaction amounts`() {
+        val spoofed = parse("TK 1234 tang 1,000 VND. ND: +500,000 VND SW12AB34CD")!!
+        assertEquals(1_000L, spoofed.amount)
+        assertEquals(BankDirection.INCOME, spoofed.direction)
+        assertEquals("SW12AB34CD", spoofed.note)
+
+        val duplicateSigned = parse("TK 1234 +50,000 VND. Nội dung: tra no +50,000 VND")!!
+        assertEquals(50_000L, duplicateSigned.amount)
+        assertEquals(BankDirection.INCOME, duplicateSigned.direction)
+
+        val debitRef = parse("GD -25,000đ. Ref: mua 100,000đ tien an")!!
+        assertEquals(25_000L, debitRef.amount)
+        assertEquals(BankDirection.EXPENSE, debitRef.direction)
+
+        assertNull(parse("Thong bao giao dich. ND: +200,000 VND"))
+
+        val diacritic = parse("Số dư tài khoản vừa tăng 75.000 đ. Nội dung: chuyển +999.000 đ")!!
+        assertEquals(75_000L, diacritic.amount)
+        assertEquals(BankDirection.INCOME, diacritic.direction)
+    }
 }
