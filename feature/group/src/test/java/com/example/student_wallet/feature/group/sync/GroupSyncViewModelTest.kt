@@ -569,17 +569,21 @@ class GroupSyncViewModelTest {
         viewModel.openNotification(first)
         runCurrent()
         assertEquals(listOf(null), writes)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.first { it.id == second.id }.isUnread)
 
         val newRefresh = CompletableDeferred<LinkedNotificationInbox>()
         gateway.getNotificationsHandler = { newRefresh.await() }
         gateway.signIn(serverUrl = "https://other.example.test")
         runCurrent()
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
 
         oldAck.complete(0)
         runCurrent()
         assertEquals(listOf(null), writes)
-        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
-        assertTrue(viewModel.uiState.value.notifications.first { it.id == second.id }.isUnread)
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
 
         val newItem = inboxItem(201L)
         newRefresh.complete(LinkedNotificationInbox(listOf(newItem), unreadCount = 1))
