@@ -2763,3 +2763,237 @@ test("PushService.pruneOldNotifications deletes rows older than 90 days and reta
     db.close();
   }
 });
+
+test("Linked settlement contract keeps 1.2B suggested balance while capping each action at 999M", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "cap-creditor@student.edu.vn", "Creditor");
+    const userB = await registerUser(ctx.baseUrl, "cap-debtor@student.edu.vn", "Debtor");
+
+    const regPushB = await apiJson(ctx.baseUrl, "/api/auth/me/push-token", {
+      method: "POST",
+      token: userB.token,
+      body: { fcmToken: "fcm-cap-debtor-token", deviceLabel: "Pixel" },
+    });
+    assert.equal(regPushB.status, 200);
+
+    const groupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Large Debt Group", groupType: "GENERAL" },
+    });
+    assert.equal(groupRes.status, 201);
+    const groupId = groupRes.data.group.id as number;
+    const inviteCode = groupRes.data.group.inviteCode as string;
+
+    const joinRes = await apiJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: userB.token,
+      body: { inviteCode },
+    });
+    assert.equal(joinRes.status, 200);
+
+    // Two valid FIXED-split expenses each under 999M yielding a 1,200,000,000 debt (700M + 500M)
+    const exp1 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Deposit 1",
+        totalAmount: 800_000_000,
+        splitMode: "FIXED",
+        customSplits: [
+          { userId: userA.userId, shareAmount: 100_000_000 },
+          { userId: userB.userId, shareAmount: 700_000_000 },
+        ],
+      },
+    });
+    assert.equal(exp1.status, 201);
+
+    const exp2 = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Deposit 2",
+        totalAmount: 600_000_000,
+        splitMode: "FIXED",
+        customSplits: [
+          { userId: userA.userId, shareAmount: 100_000_000 },
+          { userId: userB.userId, shareAmount: 500_000_000 },
+        ],
+      },
+    });
+    assert.equal(exp2.status, 201);
+
+    const detail = await apiJson(ctx.baseUrl, `/api/groups/${groupId}`, { token: userB.token });
+    assert.equal(detail.status, 200);
+    const balances = (
+      detail.data.members as Array<{ userId: number; netBalance: number }>
+    ).map((m) => ({ userId: m.userId, netAmount: m.netBalance }));
+    assert.equal(balances.find((b) => b.userId === userA.userId)?.netAmount, 1_200_000_000);
+    assert.equal(balances.find((b) => b.userId === userB.userId)?.netAmount, -1_200_000_000);
+
+    const transfers = computeMinCashFlow(balances);
+    assert.deepEqual(transfers, [
+      { fromUserId: userB.userId, toUserId: userA.userId, amount: 1_200_000_000 },
+    ]);
+    assert.equal(detail.data.suggestedTransfers.length, 1);
+    assert.equal(detail.data.suggestedTransfers[0].fromUserId, userB.userId);
+    assert.equal(detail.data.suggestedTransfers[0].toUserId, userA.userId);
+    assert.equal(detail.data.suggestedTransfers[0].amount, 1_200_000_000);
+
+    // Remind endpoint enforces 999,000,000 action cap
+    const remindOverCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: userA.token,
+      body: { toUserId: userB.userId, amount: 999_000_001 },
+    });
+    assert.equal(remindOverCap.status, 400);
+
+    const remindAtCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/remind`, {
+      method: "POST",
+      token: userA.token,
+      body: { toUserId: userB.userId, amount: 999_000_000 },
+    });
+    assert.equal(remindAtCap.status, 200);
+    assert.equal(remindAtCap.data.ok, true);
+    assert.equal(remindAtCap.data.pushNotice.status, "SENT");
+    assert.equal(ctx.sentPushes[ctx.sentPushes.length - 1].data.amount, "999000000");
+
+    // Settlement submit rejects 999,000,001 and accepts 999,000,000
+    const submitOverCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 999_000_001 },
+    });
+    assert.equal(submitOverCap.status, 400);
+
+    const submitAtCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
+      method: "POST",
+      token: userB.token,
+      body: { toUserId: userA.userId, amount: 999_000_000 },
+    });
+    assert.equal(submitAtCap.status, 201);
+    const settlementId = submitAtCap.data.settlementId as number;
+
+    // Before confirmation, the full 1,200,000,000 debt remains unchanged
+    assert.equal(submitAtCap.data.detail.suggestedTransfers.length, 1);
+    assert.equal(submitAtCap.data.detail.suggestedTransfers[0].amount, 1_200_000_000);
+    assert.equal(
+      (submitAtCap.data.detail.members as Array<{ userId: number; netBalance: number }>).find(
+        (m) => m.userId === userB.userId,
+      )?.netBalance,
+      -1_200_000_000,
+    );
+    const pendingRow = (
+      submitAtCap.data.detail.settlements as Array<{ id: number; amount: number; status: string }>
+    ).find((s) => s.id === settlementId);
+    assert.ok(pendingRow);
+    assert.equal(pendingRow.amount, 999_000_000);
+    assert.equal(pendingRow.status, "PENDING_CONFIRMATION");
+
+    // After confirmation, remaining balance drops to 201,000,000
+    const confirmRes = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${settlementId}/confirm`,
+      {
+        method: "POST",
+        token: userA.token,
+      },
+    );
+    assert.equal(confirmRes.status, 200);
+    assert.equal(confirmRes.data.status, "CONFIRMED");
+    assert.equal(
+      (confirmRes.data.detail.members as Array<{ userId: number; netBalance: number }>).find(
+        (m) => m.userId === userA.userId,
+      )?.netBalance,
+      201_000_000,
+    );
+    assert.equal(
+      (confirmRes.data.detail.members as Array<{ userId: number; netBalance: number }>).find(
+        (m) => m.userId === userB.userId,
+      )?.netBalance,
+      -201_000_000,
+    );
+    assert.equal(confirmRes.data.detail.suggestedTransfers.length, 1);
+    assert.equal(confirmRes.data.detail.suggestedTransfers[0].fromUserId, userB.userId);
+    assert.equal(confirmRes.data.detail.suggestedTransfers[0].toUserId, userA.userId);
+    assert.equal(confirmRes.data.detail.suggestedTransfers[0].amount, 201_000_000);
+
+    // Offline-confirm endpoint enforces the same 999,000,000 cap and settles immediately
+    const guestGroupRes = await apiJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: userA.token,
+      body: { name: "Large Debt Guest Group", groupType: "GENERAL" },
+    });
+    assert.equal(guestGroupRes.status, 201);
+    const guestGroupId = guestGroupRes.data.group.id as number;
+
+    const addGuestRes = await apiJson(ctx.baseUrl, `/api/groups/${guestGroupId}/guests`, {
+      method: "POST",
+      token: userA.token,
+      body: { displayName: "Offline Debtor" },
+    });
+    assert.equal(addGuestRes.status, 201);
+    const guestId = (
+      addGuestRes.data.members as Array<{ userId: number; isGuest: boolean }>
+    ).find((m) => m.isGuest)!.userId;
+
+    const guestExp1 = await apiJson(ctx.baseUrl, `/api/groups/${guestGroupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Guest Deposit 1",
+        totalAmount: 700_000_000,
+        splitMode: "FIXED",
+        customSplits: [
+          { userId: userA.userId, shareAmount: 0 },
+          { userId: guestId, shareAmount: 700_000_000 },
+        ],
+      },
+    });
+    assert.equal(guestExp1.status, 201);
+
+    const guestExp2 = await apiJson(ctx.baseUrl, `/api/groups/${guestGroupId}/expenses`, {
+      method: "POST",
+      token: userA.token,
+      body: {
+        title: "Guest Deposit 2",
+        totalAmount: 500_000_000,
+        splitMode: "FIXED",
+        customSplits: [
+          { userId: userA.userId, shareAmount: 0 },
+          { userId: guestId, shareAmount: 500_000_000 },
+        ],
+      },
+    });
+    assert.equal(guestExp2.status, 201);
+    assert.equal(guestExp2.data.suggestedTransfers[0].amount, 1_200_000_000);
+
+    const offlineOverCap = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${guestGroupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userA.token,
+        body: { fromUserId: guestId, toUserId: userA.userId, amount: 999_000_001 },
+      },
+    );
+    assert.equal(offlineOverCap.status, 400);
+
+    const offlineAtCap = await apiJson(
+      ctx.baseUrl,
+      `/api/groups/${guestGroupId}/settlements/offline-confirm`,
+      {
+        method: "POST",
+        token: userA.token,
+        body: { fromUserId: guestId, toUserId: userA.userId, amount: 999_000_000 },
+      },
+    );
+    assert.equal(offlineAtCap.status, 201);
+    assert.equal(offlineAtCap.data.status, "CONFIRMED");
+    assert.equal(offlineAtCap.data.detail.suggestedTransfers.length, 1);
+    assert.equal(offlineAtCap.data.detail.suggestedTransfers[0].amount, 201_000_000);
+  } finally {
+    await ctx.close();
+  }
+});
