@@ -2863,7 +2863,18 @@ test("Linked settlement contract keeps 1.2B suggested balance while capping each
     assert.equal(remindAtCap.status, 200);
     assert.equal(remindAtCap.data.ok, true);
     assert.equal(remindAtCap.data.pushNotice.status, "SENT");
-    assert.equal(ctx.sentPushes[ctx.sentPushes.length - 1].data.amount, "999000000");
+    const lastPush = ctx.sentPushes[ctx.sentPushes.length - 1];
+    assert.equal(lastPush.data.eventType, "GROUP_ACTIVITY");
+    assert.equal(lastPush.data.amount, undefined);
+    const inboxAfterRemind = await apiJson(ctx.baseUrl, "/api/auth/me/notifications", {
+      token: userB.token,
+    });
+    assert.equal(inboxAfterRemind.status, 200);
+    const remindNotification = (
+      inboxAfterRemind.data.notifications as Array<{ eventType: string; body: string }>
+    ).find((n) => n.eventType === "PAYMENT_REMINDER");
+    assert.ok(remindNotification);
+    assert.match(remindNotification.body, /999[.,]000[.,]000/);
 
     // Settlement submit rejects 999,000,001 and accepts 999,000,000
     const submitOverCap = await apiJson(ctx.baseUrl, `/api/groups/${groupId}/settlements`, {
