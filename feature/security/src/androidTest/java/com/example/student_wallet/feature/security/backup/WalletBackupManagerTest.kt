@@ -773,7 +773,7 @@ class WalletBackupManagerTest {
         val port = RecordingRecurringPort(events, listOf(schedule("live-rent", categoryId, "Live rent")))
         val backupManager = manager(port = port, events = events)
         val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
-        assertEquals(RecurringRestorePreview.InvalidPayload, preview.recurringPreview)
+        assertEquals(RecurringRestorePreview.Retain, preview.recurringPreview)
         events.clear()
 
         backupManager.confirmStagedRestore()
@@ -962,8 +962,12 @@ class WalletBackupManagerTest {
         // Mutate live DB so its EXPENSE category IDs no longer include stagedExpenseId.
         val liveDb = requireNotNull(database).openHelper.writableDatabase
         liveDb.execSQL("DELETE FROM categories")
-        liveDb.execSQL("INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (100, 'LiveCatA', '🏠', '#FF0000', 'EXPENSE')")
-        liveDb.execSQL("INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (200, 'LiveCatB', '🍜', '#00FF00', 'EXPENSE')")
+        liveDb.execSQL(
+            "INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (100, 'LiveCatA', '🏠', ${0xFFFF0000L}, 'EXPENSE')",
+        )
+        liveDb.execSQL(
+            "INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (200, 'LiveCatB', '🍜', ${0xFF00FF00L}, 'EXPENSE')",
+        )
         val events = mutableListOf<String>()
         val port = RecordingRecurringPort(
             events,
@@ -1062,16 +1066,18 @@ class WalletBackupManagerTest {
         val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
         val encoded = RecurringScheduleBackupCodec.encode(listOf(schedule("legacy-bill", categoryId)))
 
-        val legacySchemaDb = File(context.cacheDir, "legacy-no-type-${System.nanoTime()}.db")
+        val legacyNoTypeDb = File(context.cacheDir, "legacy-no-type-${System.nanoTime()}.db")
+        val legacyNoCategoriesTableDb = File(context.cacheDir, "legacy-no-categories-${System.nanoTime()}.db")
         try {
-            SQLiteDatabase.openOrCreateDatabase(legacySchemaDb, null).use { db ->
+            // 1) Older schema with categories table lacking the `type` column -> Unavailable (never infers 0).
+            SQLiteDatabase.openOrCreateDatabase(legacyNoTypeDb, null).use { db ->
                 db.version = 1
                 db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY)")
                 db.execSQL("CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT)")
                 db.execSQL("INSERT INTO categories (id, name) VALUES ($categoryId, 'Food')")
             }
-            val backup = createArchiveBackupFromDbBytes(
-                dbBytes = legacySchemaDb.readBytes(),
+            val noTypeBackup = createArchiveBackupFromDbBytes(
+                dbBytes = legacyNoTypeDb.readBytes(),
                 dbVersion = 1,
                 recurringSchedulesJson = encoded,
             )
@@ -1082,10 +1088,28 @@ class WalletBackupManagerTest {
             )
             val backupManager = manager(port = port, events = events)
 
-            val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+            val noTypePreview = backupManager.inspectBackupFile(noTypeBackup.name, PASSPHRASE) {
+                noTypeBackup.inputStream()
+            }
+            assertEquals(RecurringRestorePreview.Unavailable, noTypePreview.recurringPreview)
+            assertFalse(noTypePreview.recurringPreview is RecurringRestorePreview.DestructiveZero)
+            assertTrue(events.isEmpty())
 
-            assertEquals(RecurringRestorePreview.Unavailable, preview.recurringPreview)
-            assertFalse(preview.recurringPreview is RecurringRestorePreview.DestructiveZero)
+            // 2) Older schema lacking the `categories` table entirely -> Unavailable, and confirm restores cleanly.
+            SQLiteDatabase.openOrCreateDatabase(legacyNoCategoriesTableDb, null).use { db ->
+                db.version = 1
+                db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY)")
+            }
+            val noCategoriesBackup = createArchiveBackupFromDbBytes(
+                dbBytes = legacyNoCategoriesTableDb.readBytes(),
+                dbVersion = 1,
+                recurringSchedulesJson = encoded,
+            )
+            val noCategoriesPreview = backupManager.inspectBackupFile(noCategoriesBackup.name, PASSPHRASE) {
+                noCategoriesBackup.inputStream()
+            }
+            assertEquals(RecurringRestorePreview.Unavailable, noCategoriesPreview.recurringPreview)
+            assertFalse(noCategoriesPreview.recurringPreview is RecurringRestorePreview.DestructiveZero)
             assertTrue(events.isEmpty())
 
             // After explicit user acknowledgment in UI, confirm restores cleanly.
@@ -1093,7 +1117,8 @@ class WalletBackupManagerTest {
             assertFalse(backupManager.hasPendingRecovery())
             assertTrue("resume" in events)
         } finally {
-            legacySchemaDb.delete()
+            legacyNoTypeDb.delete()
+            legacyNoCategoriesTableDb.delete()
         }
     }
 
