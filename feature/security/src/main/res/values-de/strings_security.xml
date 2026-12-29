@@ -334,4 +334,31 @@
     <string name="security_export_source_budget">Budget &amp; Sparen</string>
     <string name="security_export_budget_title">Budget- &amp; Sparbericht</string>
     <string name="security_export_budget_no_plan">Noch kein Budgetzeitraum. Export enthält Sparziele und alle Ausgaben.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Wiederkehrende Ausgaben · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Beibehalten</string>
+    <string name="security_backup_recurring_mode_replace">Ersetzen</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Geleert (0 Einträge)</string>
+    <string name="security_backup_recurring_mode_unavailable">Vorschau nicht verfügbar</string>
+    <string name="security_backup_recurring_mode_invalid">Ungültige Daten</string>
+    <string name="security_backup_recurring_retain_desc">In dieser Sicherung nicht enthalten. Ihre vorhandenen wiederkehrenden Ausgaben auf diesem Gerät bleiben erhalten.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="one">Ersetzt Ihre vorhandenen Zeitpläne durch %1$d wiederkehrende Ausgabe aus dieser Sicherung.</item>
+        <item quantity="other">Ersetzt Ihre vorhandenen Zeitpläne durch %1$d wiederkehrende Ausgaben aus dieser Sicherung.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="one">Ersetzt Ihre vorhandenen Zeitpläne durch %1$d wiederkehrende Ausgabe aus dieser Sicherung (%2$d wegen fehlender Ausgabenkategorie übersprungen).</item>
+        <item quantity="other">Ersetzt Ihre vorhandenen Zeitpläne durch %1$d wiederkehrende Ausgaben aus dieser Sicherung (%2$d wegen fehlender Ausgabenkategorie übersprungen).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">Diese Sicherung enthält 0 wiederkehrende Ausgaben. Durch das Wiederherstellen werden alle vorhandenen wiederkehrenden Ausgaben auf diesem Gerät gelöscht.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="one">Es können 0 gültige wiederkehrende Ausgaben wiederhergestellt werden (%1$d wegen fehlender Ausgabenkategorie übersprungen). Alle vorhandenen wiederkehrenden Ausgaben auf diesem Gerät werden gelöscht.</item>
+        <item quantity="other">Es können 0 gültige wiederkehrende Ausgaben wiederhergestellt werden (%1$d wegen fehlender Ausgabenkategorien übersprungen). Alle vorhandenen wiederkehrenden Ausgaben auf diesem Gerät werden gelöscht.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">Die Kompatibilität wiederkehrender Ausgaben konnte mit diesem älteren Sicherungsformat nicht geprüft werden.</string>
+    <string name="security_backup_recurring_invalid_desc">Die Daten der wiederkehrenden Ausgaben in dieser Sicherung sind ungültig und können nicht wiederhergestellt werden.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">Ich verstehe, dass dadurch alle vorhandenen wiederkehrenden Ausgaben auf diesem Gerät gelöscht werden.</string>
+    <string name="security_backup_recurring_ack_unavailable">Ich verstehe, dass wiederkehrende Ausgaben nicht in der Vorschau geprüft werden konnten, und möchte trotzdem wiederherstellen.</string>
+    <string name="security_backup_recurring_mismatch_warning">Das Wiederherstellungsergebnis stimmt nicht mehr mit der vorherigen Vorschau überein. Ihre vorhandenen Wallet-Daten blieben unverändert. Prüfen Sie die aktualisierten Zahlen, bevor Sie fortfahren.</string>
 </resources>

@@ -334,4 +334,31 @@
     <string name="security_export_source_budget">Budget &amp; savings</string>
     <string name="security_export_budget_title">Budget &amp; Savings Report</string>
     <string name="security_export_budget_no_plan">No budget period yet. Export will include saving goals and all expenses.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Recurring bills · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Kept</string>
+    <string name="security_backup_recurring_mode_replace">Replaced</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Cleared (0 bills)</string>
+    <string name="security_backup_recurring_mode_unavailable">Preview unavailable</string>
+    <string name="security_backup_recurring_mode_invalid">Invalid data</string>
+    <string name="security_backup_recurring_retain_desc">Not included in this backup. Your existing recurring bills on this device will be kept.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="one">Replaces your existing schedules with %1$d bill from this backup.</item>
+        <item quantity="other">Replaces your existing schedules with %1$d bills from this backup.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="one">Replaces your existing schedules with %1$d bill from this backup (%2$d skipped because the expense category is missing).</item>
+        <item quantity="other">Replaces your existing schedules with %1$d bills from this backup (%2$d skipped because the expense category is missing).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">This backup contains 0 recurring bills. Restoring will clear all existing recurring bills on this device.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="one">0 valid recurring bills can be restored (%1$d skipped because its expense category is missing). Restoring will clear all existing recurring bills on this device.</item>
+        <item quantity="other">0 valid recurring bills can be restored (%1$d skipped because their expense categories are missing). Restoring will clear all existing recurring bills on this device.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">Could not verify recurring bill compatibility with this older backup format.</string>
+    <string name="security_backup_recurring_invalid_desc">Recurring schedule data in this backup is invalid and cannot be restored.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">I understand this will clear all existing recurring bills on this device.</string>
+    <string name="security_backup_recurring_ack_unavailable">I understand recurring bills could not be previewed and want to restore anyway.</string>
+    <string name="security_backup_recurring_mismatch_warning">Restore result no longer matches the previous preview. Your existing wallet data was kept intact. Review the updated recurring bill counts before continuing.</string>
 </resources>

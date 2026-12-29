@@ -334,4 +334,34 @@
     <string name="security_export_source_budget">Presupuesto y ahorro</string>
     <string name="security_export_budget_title">Informe de presupuesto y ahorro</string>
     <string name="security_export_budget_no_plan">Aún no hay período de presupuesto. Se exportarán metas y todos los gastos.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Gastos recurrentes · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Se conservan</string>
+    <string name="security_backup_recurring_mode_replace">Se reemplazan</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Se borran (0 gastos)</string>
+    <string name="security_backup_recurring_mode_unavailable">Vista previa no disponible</string>
+    <string name="security_backup_recurring_mode_invalid">Datos no válidos</string>
+    <string name="security_backup_recurring_retain_desc">No incluidos en esta copia de seguridad. Se conservarán los gastos recurrentes actuales de este dispositivo.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="one">Reemplaza tus programaciones actuales con %1$d gasto recurrente de esta copia.</item>
+        <item quantity="many">Reemplaza tus programaciones actuales con %1$d gastos recurrentes de esta copia.</item>
+        <item quantity="other">Reemplaza tus programaciones actuales con %1$d gastos recurrentes de esta copia.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="one">Reemplaza tus programaciones actuales con %1$d gasto recurrente de esta copia (%2$d omitido por falta de categoría de gasto).</item>
+        <item quantity="many">Reemplaza tus programaciones actuales con %1$d gastos recurrentes de esta copia (%2$d omitidos por falta de categoría de gasto).</item>
+        <item quantity="other">Reemplaza tus programaciones actuales con %1$d gastos recurrentes de esta copia (%2$d omitidos por falta de categoría de gasto).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">Esta copia contiene 0 gastos recurrentes. Al restaurar se borrarán todos los gastos recurrentes existentes en este dispositivo.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="one">Se pueden restaurar 0 gastos recurrentes válidos (%1$d omitido por falta de categoría de gasto). Al restaurar se borrarán todos los gastos recurrentes existentes en este dispositivo.</item>
+        <item quantity="many">Se pueden restaurar 0 gastos recurrentes válidos (%1$d omitidos por falta de categoría de gasto). Al restaurar se borrarán todos los gastos recurrentes existentes en este dispositivo.</item>
+        <item quantity="other">Se pueden restaurar 0 gastos recurrentes válidos (%1$d omitidos por falta de categoría de gasto). Al restaurar se borrarán todos los gastos recurrentes existentes en este dispositivo.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">No se pudo verificar la compatibilidad de los gastos recurrentes con este formato de copia más antiguo.</string>
+    <string name="security_backup_recurring_invalid_desc">Los datos de gastos recurrentes en esta copia no son válidos y no se pueden restaurar.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">Entiendo que esto borrará todos los gastos recurrentes existentes en este dispositivo.</string>
+    <string name="security_backup_recurring_ack_unavailable">Entiendo que no se pudieron previsualizar los gastos recurrentes y quiero restaurar de todos modos.</string>
+    <string name="security_backup_recurring_mismatch_warning">El resultado de la restauración ya no coincide con la vista previa anterior. Tus datos actuales se mantuvieron intactos. Revisa los totales actualizados antes de continuar.</string>
 </resources>

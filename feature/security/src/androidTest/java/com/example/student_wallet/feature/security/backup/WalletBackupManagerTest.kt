@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.backup
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +12,7 @@ import com.example.student_wallet.core.data.local.entity.BankImportEntity
 import com.example.student_wallet.core.data.local.entity.toEntity
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.backup.RecurringBackupPort
+import com.example.student_wallet.core.domain.backup.RecurringRestorePreview
 import com.example.student_wallet.core.domain.backup.RecurringRestoreSession
 import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
 import com.example.student_wallet.core.domain.backup.RecurringScheduleSnapshot
@@ -770,7 +772,8 @@ class WalletBackupManagerTest {
         val events = mutableListOf<String>()
         val port = RecordingRecurringPort(events, listOf(schedule("live-rent", categoryId, "Live rent")))
         val backupManager = manager(port = port, events = events)
-        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        assertEquals(RecurringRestorePreview.InvalidPayload, preview.recurringPreview)
         events.clear()
 
         backupManager.confirmStagedRestore()
@@ -791,7 +794,8 @@ class WalletBackupManagerTest {
         val events = mutableListOf<String>()
         val port = RecordingRecurringPort(events, listOf(schedule("live-rent", categoryId, "Live rent")))
         val backupManager = manager(port = port, events = events)
-        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        assertEquals(RecurringRestorePreview.InvalidPayload, preview.recurringPreview)
         events.clear()
 
         val error = runCatching { backupManager.confirmStagedRestore() }.exceptionOrNull()
@@ -914,6 +918,263 @@ class WalletBackupManagerTest {
         assertEquals(listOf("CLEANUP"), events)
         assertEquals(listOf("backup-rent"), port.live.map { it.id })
     }
+
+    @Test
+    fun inspectPreviewDuplicateIdAndOrphanReportsPostDeduplicationCounts() = runBlocking {
+        openDatabase()
+        val expenseCategoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val raw = """
+            {
+              "schemaVersion": 1,
+              "schedules": [
+                {"id":"dup","name":"First","amount":10000,"dayOfMonth":5,"categoryId":$expenseCategoryId,"paymentMethod":"CASH","nextDueMonth":"2026-12"},
+                {"id":"dup","name":"Second","amount":20000,"dayOfMonth":6,"categoryId":$expenseCategoryId,"paymentMethod":"MOMO","nextDueMonth":"2027-01"},
+                {"id":"orphan","name":"Orphan","amount":30000,"dayOfMonth":7,"categoryId":999999,"paymentMethod":"BANK_TRANSFER","nextDueMonth":"2027-01"}
+              ]
+            }
+        """.trimIndent()
+        val backup = createArchiveBackup(recurringSchedulesJson = raw)
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", expenseCategoryId), schedule("live-2", expenseCategoryId)),
+        )
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        assertEquals(RecurringRestorePreview.Replace(validCount = 1, skippedCount = 1), preview.recurringPreview)
+        assertTrue("Inspection must not trigger side effects: $events", events.isEmpty())
+        assertFalse(backupManager.hasPendingRecovery())
+
+        backupManager.confirmStagedRestore()
+        assertEquals(listOf("dup"), port.live.map { it.id })
+        assertEquals("First", port.live.single().name)
+    }
+
+    @Test
+    fun inspectPreviewReconcilesAgainstStagedCategoriesNotLiveCategories() = runBlocking {
+        openDatabase()
+        val stagedExpenseId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(listOf(schedule("staged-rent", stagedExpenseId)))
+        val backup = createArchiveBackup(recurringSchedulesJson = encoded)
+
+        // Mutate live DB so its EXPENSE category IDs no longer include stagedExpenseId.
+        val liveDb = requireNotNull(database).openHelper.writableDatabase
+        liveDb.execSQL("DELETE FROM categories")
+        liveDb.execSQL("INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (100, 'LiveCatA', '🏠', '#FF0000', 'EXPENSE')")
+        liveDb.execSQL("INSERT INTO categories (id, name, emoji, colorHex, type) VALUES (200, 'LiveCatB', '🍜', '#00FF00', 'EXPENSE')")
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", 100L), schedule("live-2", 200L)),
+        )
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        assertEquals(RecurringRestorePreview.Replace(validCount = 1, skippedCount = 0), preview.recurringPreview)
+        assertTrue("Inspection must not touch worker or live state: $events", events.isEmpty())
+
+        backupManager.confirmStagedRestore()
+        assertEquals(listOf("staged-rent"), port.live.map { it.id })
+    }
+
+    @Test
+    fun inspectPreviewAbsentEntryReportsRetainWithZeroSideEffects() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val backup = createArchiveBackup(recurringSchedulesJson = null)
+        val events = mutableListOf<String>()
+        val liveSchedules = listOf(schedule("live-1", categoryId), schedule("live-2", categoryId))
+        val port = RecordingRecurringPort(events, liveSchedules)
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        assertEquals(RecurringRestorePreview.Retain, preview.recurringPreview)
+        assertTrue("Inspection must have zero side effects: $events", events.isEmpty())
+        assertEquals(liveSchedules, port.live)
+        assertFalse(backupManager.hasPendingRecovery())
+    }
+
+    @Test
+    fun inspectPreviewPresentEmptyReportsDestructiveZeroAndConfirmClearsSchedules() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val backup = createArchiveBackup(recurringSchedulesJson = """{"schemaVersion":1,"schedules":[]}""")
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", categoryId), schedule("live-2", categoryId)),
+        )
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        assertEquals(
+            RecurringRestorePreview.DestructiveZero(
+                reason = RecurringRestorePreview.DestructiveZero.Reason.PRESENT_EMPTY,
+                skippedCount = 0,
+            ),
+            preview.recurringPreview,
+        )
+        assertTrue(events.isEmpty())
+
+        backupManager.confirmStagedRestore()
+        assertTrue(port.live.isEmpty())
+        assertTrue("resume" in events)
+    }
+
+    @Test
+    fun inspectPreviewAllOrphanedReportsDestructiveZeroAndConfirmClearsSchedules() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(
+            listOf(schedule("orphan-1", 999_001L), schedule("orphan-2", 999_002L)),
+        )
+        val backup = createArchiveBackup(recurringSchedulesJson = encoded)
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", categoryId), schedule("live-2", categoryId)),
+        )
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        assertEquals(
+            RecurringRestorePreview.DestructiveZero(
+                reason = RecurringRestorePreview.DestructiveZero.Reason.ALL_ORPHANED,
+                skippedCount = 2,
+            ),
+            preview.recurringPreview,
+        )
+        assertTrue(events.isEmpty())
+
+        backupManager.confirmStagedRestore()
+        assertTrue(port.live.isEmpty())
+    }
+
+    @Test
+    fun inspectPreviewOlderSchemaLackingCategoriesTypeReportsUnavailableAndAllowsConfirm() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(listOf(schedule("legacy-bill", categoryId)))
+
+        val legacySchemaDb = File(context.cacheDir, "legacy-no-type-${System.nanoTime()}.db")
+        try {
+            SQLiteDatabase.openOrCreateDatabase(legacySchemaDb, null).use { db ->
+                db.version = 1
+                db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY)")
+                db.execSQL("CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT)")
+                db.execSQL("INSERT INTO categories (id, name) VALUES ($categoryId, 'Food')")
+            }
+            val backup = createArchiveBackupFromDbBytes(
+                dbBytes = legacySchemaDb.readBytes(),
+                dbVersion = 1,
+                recurringSchedulesJson = encoded,
+            )
+            val events = mutableListOf<String>()
+            val port = RecordingRecurringPort(
+                events,
+                listOf(schedule("live-1", categoryId), schedule("live-2", categoryId)),
+            )
+            val backupManager = manager(port = port, events = events)
+
+            val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+            assertEquals(RecurringRestorePreview.Unavailable, preview.recurringPreview)
+            assertFalse(preview.recurringPreview is RecurringRestorePreview.DestructiveZero)
+            assertTrue(events.isEmpty())
+
+            // After explicit user acknowledgment in UI, confirm restores cleanly.
+            backupManager.confirmStagedRestore()
+            assertFalse(backupManager.hasPendingRecovery())
+            assertTrue("resume" in events)
+        } finally {
+            legacySchemaDb.delete()
+        }
+    }
+
+    @Test
+    fun confirmStagedRestoreRollsBackOnPreviewMismatchAndRestagesUpdatedPreview() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(listOf(schedule("backup-rent", categoryId)))
+        val backup = createArchiveBackup(recurringSchedulesJson = encoded)
+        addCurrentTransaction(note = "Live tx before mismatch")
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", categoryId), schedule("live-2", categoryId)),
+        )
+        val backupManager = manager(
+            port = port,
+            events = events,
+            beforeStep = { step ->
+                if (step == WalletRestoreStep.REVALIDATE_SCHEDULES) {
+                    // Simulate live DB schema adaptation removing the matching EXPENSE category.
+                    requireNotNull(database).openHelper.writableDatabase.execSQL(
+                        "DELETE FROM categories WHERE id = $categoryId",
+                    )
+                }
+            },
+        )
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        assertEquals(RecurringRestorePreview.Replace(validCount = 1, skippedCount = 0), preview.recurringPreview)
+
+        val error = runCatching { backupManager.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue("Expected WalletBackupException, got $error", error is WalletBackupException)
+        val mismatch = error as WalletBackupException
+        assertEquals(WalletBackupErrorReason.PREVIEW_MISMATCH, mismatch.reason)
+        assertEquals(
+            RecurringRestorePreview.DestructiveZero(
+                reason = RecurringRestorePreview.DestructiveZero.Reason.ALL_ORPHANED,
+                skippedCount = 1,
+            ),
+            mismatch.updatedPreview?.recurringPreview,
+        )
+        assertFalse(backupManager.hasPendingRecovery())
+        assertEquals(listOf("live-1", "live-2"), port.live.map { it.id })
+        assertEquals(listOf("Live tx before mismatch"), repository.observeTransactions().first().map { it.note })
+        assertFalse("replace" in events)
+        assertTrue("resume" in events)
+
+        // Renewed review confirms the re-staged session with updated DestructiveZero preview.
+        backupManager.confirmStagedRestore()
+        assertTrue(port.live.isEmpty())
+        assertFalse(backupManager.hasPendingRecovery())
+    }
+
+    @Test
+    fun rollbackOnMidRestoreScheduleFailureRestoresTwoLiveSchedules() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val encoded = RecurringScheduleBackupCodec.encode(listOf(schedule("backup-rent", categoryId)))
+        val backup = createArchiveBackup(recurringSchedulesJson = encoded)
+        addCurrentTransaction(note = "Live tx before rollback")
+        val events = mutableListOf<String>()
+        val port = RecordingRecurringPort(
+            events,
+            listOf(schedule("live-1", categoryId, "Rent"), schedule("live-2", categoryId, "Wifi")),
+        )
+        port.failAfterReplace = true
+        val backupManager = manager(port = port, events = events)
+
+        val preview = backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        assertEquals(RecurringRestorePreview.Replace(validCount = 1, skippedCount = 0), preview.recurringPreview)
+
+        val error = runCatching { backupManager.confirmStagedRestore() }.exceptionOrNull()
+
+        assertTrue(error is WalletBackupException)
+        assertFalse(backupManager.hasPendingRecovery())
+        assertEquals(listOf("live-1", "live-2"), port.live.map { it.id })
+        assertEquals(listOf("Live tx before rollback"), repository.observeTransactions().first().map { it.note })
+        assertTrue(events.lastIndexOf("resume") > events.indexOf("ROLLBACK_SCHEDULES"))
+    }
     private fun openDatabase(deleteExisting: Boolean = true) {
         database?.close()
         if (deleteExisting) context.deleteDatabase(DATABASE_NAME)
@@ -953,10 +1214,21 @@ class WalletBackupManagerTest {
     private suspend fun createArchiveBackup(recurringSchedulesJson: String?): File {
         val db = requireNotNull(database).openHelper.writableDatabase
         db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-        val dbBytes = context.getDatabasePath(DATABASE_NAME).readBytes()
+        return createArchiveBackupFromDbBytes(
+            dbBytes = context.getDatabasePath(DATABASE_NAME).readBytes(),
+            dbVersion = db.version,
+            recurringSchedulesJson = recurringSchedulesJson,
+        )
+    }
+
+    private suspend fun createArchiveBackupFromDbBytes(
+        dbBytes: ByteArray,
+        dbVersion: Int,
+        recurringSchedulesJson: String?,
+    ): File {
         val zipBytes = WalletBackupArchive.packToZipBytes(
             dbBytes = dbBytes,
-            dbVersion = db.version,
+            dbVersion = dbVersion,
             createdAtEpochMillis = 1_700_000_000_000L,
             transactionCount = 0,
             categoryCount = repository.observeCategories().first().size,

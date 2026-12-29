@@ -4,6 +4,7 @@ package com.example.student_wallet.feature.security.backup
 internal enum class WalletRestoreStep {
     SNAPSHOT,
     APPLY_DATABASE_AND_RECEIPTS,
+    REVALIDATE_SCHEDULES,
     APPLY_SCHEDULES,
     ROLLBACK_DATABASE,
     ROLLBACK_RECEIPTS,

@@ -334,4 +334,28 @@
     <string name="security_export_source_budget">予算と貯蓄</string>
     <string name="security_export_budget_title">予算・貯蓄レポート</string>
     <string name="security_export_budget_no_plan">予算期間が未設定です。貯蓄目標と全支出を含めて出力します。</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">定期支出 · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">維持</string>
+    <string name="security_backup_recurring_mode_replace">置換</string>
+    <string name="security_backup_recurring_mode_destructive_zero">消去（0件）</string>
+    <string name="security_backup_recurring_mode_unavailable">プレビュー不可</string>
+    <string name="security_backup_recurring_mode_invalid">データが無効</string>
+    <string name="security_backup_recurring_retain_desc">このバックアップには含まれていません。この端末の既存の定期支出はそのまま維持されます。</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="other">既存の定期スケジュールをこのバックアップの %1$d 件で置き換えます。</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="other">既存の定期スケジュールをこのバックアップの %1$d 件で置き換えます（支出カテゴリ不足のため %2$d 件スキップ）。</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">このバックアップの定期支出は 0 件です。復元すると、この端末の既存の定期支出はすべて削除されます。</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="other">復元可能な有効な定期支出は 0 件です（支出カテゴリ不足のため %1$d 件スキップ）。復元すると、この端末の既存の定期支出はすべて削除されます。</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">この旧形式のバックアップでは定期支出の互換性を確認できませんでした。</string>
+    <string name="security_backup_recurring_invalid_desc">このバックアップの定期支出データは無効なため復元できません。</string>
+    <string name="security_backup_recurring_ack_destructive_zero">この端末の既存の定期支出がすべて削除されることを理解しました。</string>
+    <string name="security_backup_recurring_ack_unavailable">定期支出をプレビューできないことを理解したうえで復元を続行します。</string>
+    <string name="security_backup_recurring_mismatch_warning">復元結果が前回のプレビューと一致しなくなりました。現在のウォレットデータはそのまま維持されています。続行する前に更新後の件数を確認してください。</string>
 </resources>

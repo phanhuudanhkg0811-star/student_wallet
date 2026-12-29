@@ -334,4 +334,28 @@
     <string name="security_export_source_budget">Ngân sách &amp; tiết kiệm</string>
     <string name="security_export_budget_title">Báo cáo Ngân sách &amp; Tiết kiệm</string>
     <string name="security_export_budget_no_plan">Chưa có kỳ ngân sách nào. Báo cáo sẽ hiển thị hũ tiết kiệm và toàn bộ chi tiêu.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Chi tiêu định kỳ · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Giữ nguyên</string>
+    <string name="security_backup_recurring_mode_replace">Thay thế</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Xóa hết (0 khoản)</string>
+    <string name="security_backup_recurring_mode_unavailable">Không thể xem trước</string>
+    <string name="security_backup_recurring_mode_invalid">Dữ liệu không hợp lệ</string>
+    <string name="security_backup_recurring_retain_desc">Không có trong bản sao lưu này. Các khoản định kỳ hiện có trên thiết bị sẽ được giữ nguyên.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="other">Thay thế các lịch hiện có bằng %1$d khoản từ bản sao lưu này.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="other">Thay thế các lịch hiện có bằng %1$d khoản từ bản sao lưu này (bỏ qua %2$d khoản do thiếu danh mục chi).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">Bản sao lưu này có 0 khoản định kỳ. Khôi phục sẽ xóa toàn bộ các lịch định kỳ hiện có trên thiết bị.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="other">Có 0 khoản định kỳ hợp lệ có thể khôi phục (bỏ qua %1$d khoản do thiếu danh mục chi). Khôi phục sẽ xóa toàn bộ các lịch định kỳ hiện có trên thiết bị.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">Không thể kiểm tra tính tương thích của chi tiêu định kỳ với định dạng sao lưu cũ hơn này.</string>
+    <string name="security_backup_recurring_invalid_desc">Dữ liệu lịch chi tiêu định kỳ trong bản sao lưu này không hợp lệ và không thể khôi phục.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">Tôi hiểu thao tác này sẽ xóa toàn bộ lịch chi tiêu định kỳ hiện có trên thiết bị.</string>
+    <string name="security_backup_recurring_ack_unavailable">Tôi hiểu rằng không thể xem trước chi tiêu định kỳ và vẫn muốn tiếp tục khôi phục.</string>
+    <string name="security_backup_recurring_mismatch_warning">Kết quả khôi phục không còn khớp với bản xem trước vừa rồi. Dữ liệu ví hiện tại vẫn được giữ nguyên. Hãy xem lại số liệu chi tiêu định kỳ đã cập nhật trước khi tiếp tục.</string>
 </resources>

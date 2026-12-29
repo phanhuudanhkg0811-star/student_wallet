@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security
 
+import com.example.student_wallet.core.domain.backup.RecurringRestorePreview
 import com.example.student_wallet.core.domain.export.ExportFormat
 import com.example.student_wallet.core.domain.export.ExportSource
 import com.example.student_wallet.core.domain.export.ReportDocument
@@ -531,6 +532,198 @@ class SecurityViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `destructiveZero presentEmpty and allOrphaned require explicit acknowledgment before confirming`() =
+        runTest(testDispatcher) {
+            val cases = listOf(
+                RecurringRestorePreview.DestructiveZero(
+                    reason = RecurringRestorePreview.DestructiveZero.Reason.PRESENT_EMPTY,
+                    skippedCount = 0,
+                ),
+                RecurringRestorePreview.DestructiveZero(
+                    reason = RecurringRestorePreview.DestructiveZero.Reason.ALL_ORPHANED,
+                    skippedCount = 2,
+                ),
+            )
+            for (previewOutcome in cases) {
+                val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+                    nextRecurringPreview = previewOutcome
+                }
+                val viewModel = SecurityViewModel(
+                    FakeSettingsRepository(),
+                    FakeTransactionRepository(),
+                    FakeReportExporter(),
+                    createAppLockManager(),
+                    coordinator,
+                )
+                val collectJob = launch { viewModel.uiState.collect {} }
+                advanceUntilIdle()
+
+                viewModel.onIntent(
+                    SecurityIntent.BackupFilePicked("backup.wallet") {
+                        ByteArrayInputStream("encrypted".toByteArray())
+                    },
+                )
+                advanceUntilIdle()
+                viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+                advanceUntilIdle()
+
+                val beforeAck = viewModel.uiState.value.activeBackupDialog as BackupDialogState.RestoreFlow
+                assertEquals(previewOutcome, beforeAck.preview?.recurringPreview)
+                assertFalse(beforeAck.recurringRiskAcknowledged)
+                assertFalse(beforeAck.canConfirmRestore(isBusy = false))
+
+                // Confirm attempt while unchecked is blocked.
+                viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+                advanceUntilIdle()
+                assertEquals(0, coordinator.confirmCallCount)
+
+                // Acknowledging enables confirmation.
+                viewModel.onIntent(SecurityIntent.SetRestoreRiskAcknowledged(true))
+                advanceUntilIdle()
+                val afterAck = viewModel.uiState.value.activeBackupDialog as BackupDialogState.RestoreFlow
+                assertTrue(afterAck.canConfirmRestore(isBusy = false))
+
+                viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+                advanceUntilIdle()
+                assertEquals(1, coordinator.confirmCallCount)
+                assertTrue(coordinator.confirmedRestore)
+                assertNull(viewModel.uiState.value.activeBackupDialog)
+                collectJob.cancel()
+            }
+        }
+
+    @Test
+    fun `older schema Unavailable requires explicit acknowledgment before confirming`() = runTest(testDispatcher) {
+        val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+            nextRecurringPreview = RecurringRestorePreview.Unavailable
+        }
+        val viewModel = SecurityViewModel(
+            FakeSettingsRepository(),
+            FakeTransactionRepository(),
+            FakeReportExporter(),
+            createAppLockManager(),
+            coordinator,
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onIntent(
+            SecurityIntent.BackupFilePicked("legacy.wallet") { ByteArrayInputStream("encrypted".toByteArray()) },
+        )
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+        advanceUntilIdle()
+
+        val flow = viewModel.uiState.value.activeBackupDialog as BackupDialogState.RestoreFlow
+        assertEquals(RecurringRestorePreview.Unavailable, flow.preview?.recurringPreview)
+        assertFalse(flow.canConfirmRestore(isBusy = false))
+
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        advanceUntilIdle()
+        assertEquals(0, coordinator.confirmCallCount)
+
+        viewModel.onIntent(SecurityIntent.SetRestoreRiskAcknowledged(true))
+        advanceUntilIdle()
+        viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+        advanceUntilIdle()
+        assertEquals(1, coordinator.confirmCallCount)
+        assertTrue(coordinator.confirmedRestore)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `invalid recurring payload hard-blocks confirmation even if acknowledgment is toggled`() =
+        runTest(testDispatcher) {
+            val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+                nextRecurringPreview = RecurringRestorePreview.InvalidPayload
+            }
+            val viewModel = SecurityViewModel(
+                FakeSettingsRepository(),
+                FakeTransactionRepository(),
+                FakeReportExporter(),
+                createAppLockManager(),
+                coordinator,
+            )
+            val collectJob = launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.onIntent(
+                SecurityIntent.BackupFilePicked("corrupt.wallet") { ByteArrayInputStream("encrypted".toByteArray()) },
+            )
+            advanceUntilIdle()
+            viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+            advanceUntilIdle()
+
+            viewModel.onIntent(SecurityIntent.SetRestoreRiskAcknowledged(true))
+            advanceUntilIdle()
+            val flow = viewModel.uiState.value.activeBackupDialog as BackupDialogState.RestoreFlow
+            assertFalse(flow.canConfirmRestore(isBusy = false))
+
+            viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+            advanceUntilIdle()
+            assertEquals(0, coordinator.confirmCallCount)
+            assertFalse(coordinator.confirmedRestore)
+            collectJob.cancel()
+        }
+
+    @Test
+    fun `preview mismatch updates preview, resets acknowledgment, blocks until reviewed, and allows renewed confirm`() =
+        runTest(testDispatcher) {
+            val initialPreview = RecurringRestorePreview.Replace(validCount = 1, skippedCount = 0)
+            val mismatchedPreview = RecurringRestorePreview.DestructiveZero(
+                reason = RecurringRestorePreview.DestructiveZero.Reason.ALL_ORPHANED,
+                skippedCount = 1,
+            )
+            val coordinator = FakeWalletBackupCoordinator(expectedPassphrase = "Pass@999").apply {
+                nextRecurringPreview = initialPreview
+                confirmMismatchNext = mismatchedPreview
+            }
+            val viewModel = SecurityViewModel(
+                FakeSettingsRepository(),
+                FakeTransactionRepository(),
+                FakeReportExporter(),
+                createAppLockManager(),
+                coordinator,
+            )
+            val collectJob = launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.onIntent(
+                SecurityIntent.BackupFilePicked("backup.wallet") { ByteArrayInputStream("encrypted".toByteArray()) },
+            )
+            advanceUntilIdle()
+            viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase("Pass@999"))
+            advanceUntilIdle()
+
+            // First confirm detects mismatch and returns updated preview for renewed review.
+            viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+            advanceUntilIdle()
+            assertEquals(1, coordinator.confirmCallCount)
+            assertFalse(coordinator.confirmedRestore)
+
+            val updatedDialog = viewModel.uiState.value.activeBackupDialog as BackupDialogState.RestoreFlow
+            assertEquals(mismatchedPreview, updatedDialog.preview?.recurringPreview)
+            assertTrue(updatedDialog.previewMismatchDetected)
+            assertFalse(updatedDialog.recurringRiskAcknowledged)
+            assertFalse(updatedDialog.canConfirmRestore(isBusy = false))
+
+            // Blocked until user acknowledges updated DestructiveZero preview.
+            viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+            advanceUntilIdle()
+            assertEquals(1, coordinator.confirmCallCount)
+
+            viewModel.onIntent(SecurityIntent.SetRestoreRiskAcknowledged(true))
+            advanceUntilIdle()
+            viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup)
+            advanceUntilIdle()
+
+            assertEquals(2, coordinator.confirmCallCount)
+            assertTrue(coordinator.confirmedRestore)
+            assertNull(viewModel.uiState.value.activeBackupDialog)
+            collectJob.cancel()
+        }
+
     private class FakeSettingsRepository : SettingsRepository {
         private val flow = MutableStateFlow(UserSettings())
         override fun observeSettings(): Flow<UserSettings> = flow
@@ -620,10 +813,13 @@ class SecurityViewModelTest {
         var pendingRecovery = false
         var retryError = false
         var confirmThrowsRecoveryNeeded = false
+        var confirmMismatchNext: RecurringRestorePreview? = null
+        var nextRecurringPreview: RecurringRestorePreview = RecurringRestorePreview.Retain
         var confirmGate: CompletableDeferred<RestoreSummary>? = null
         var confirmCallCount = 0
         var discardCallCount = 0
         private var hasStaged = false
+        private var lastPreview: BackupPreviewInfo? = null
 
         override suspend fun getCurrentBackupStats(): BackupStats = BackupStats(18, 7, 2)
 
@@ -646,7 +842,7 @@ class SecurityViewModelTest {
                 )
             }
             hasStaged = true
-            return BackupPreviewInfo(
+            val preview = BackupPreviewInfo(
                 fileName = fileName,
                 createdAtEpochMillis = 1_764_000_000_000L,
                 dbVersion = 1,
@@ -655,7 +851,10 @@ class SecurityViewModelTest {
                 receiptCount = 2,
                 checksumShortHex = "abcdef123456",
                 settings = UserSettings(),
+                recurringPreview = nextRecurringPreview,
             )
+            lastPreview = preview
+            return preview
         }
 
         override suspend fun confirmStagedRestore(): RestoreSummary {
@@ -666,6 +865,16 @@ class SecurityViewModelTest {
                 confirmedRestore = true
                 hasStaged = false
                 return result
+            }
+            confirmMismatchNext?.let { updatedRecurring ->
+                confirmMismatchNext = null
+                val updatedPreview = requireNotNull(lastPreview).copy(recurringPreview = updatedRecurring)
+                lastPreview = updatedPreview
+                throw WalletBackupException(
+                    reason = WalletBackupErrorReason.PREVIEW_MISMATCH,
+                    message = "Preview mismatch",
+                    updatedPreview = updatedPreview,
+                )
             }
             if (confirmThrowsRecoveryNeeded) {
                 hasStaged = false

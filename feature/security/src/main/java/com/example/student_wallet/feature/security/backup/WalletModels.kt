@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.security.backup
 
 import com.example.student_wallet.core.data.local.RecoveryLedgerGate
+import com.example.student_wallet.core.domain.backup.RecurringRestorePreview
 import com.example.student_wallet.core.domain.model.UserSettings
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -15,12 +16,14 @@ enum class WalletBackupErrorReason {
     DATABASE_CORRUPTED,
     IO_FAILURE,
     RECOVERY_NEEDED,
+    PREVIEW_MISMATCH,
 }
 
 class WalletBackupException(
     val reason: WalletBackupErrorReason,
     override val message: String,
     cause: Throwable? = null,
+    val updatedPreview: BackupPreviewInfo? = null,
 ) : Exception(message, cause)
 
 enum class BackupDestination {
@@ -43,12 +46,14 @@ data class BackupPreviewInfo(
     val receiptCount: Int,
     val checksumShortHex: String,
     val settings: UserSettings,
+    val recurringPreview: RecurringRestorePreview = RecurringRestorePreview.Retain,
 )
 
 data class RestoreSummary(
     val transactionCount: Int,
     val categoryCount: Int,
     val receiptCount: Int,
+    val recurringPreview: RecurringRestorePreview = RecurringRestorePreview.Retain,
 )
 
 internal typealias WalletRecoveryOutcome = RecoveryLedgerGate.Outcome
