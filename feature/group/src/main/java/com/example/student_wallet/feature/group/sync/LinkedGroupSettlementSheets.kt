@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -101,7 +102,7 @@ internal fun AddLinkedExpenseSheet(
     currency: CurrencyOption,
     isBusy: Boolean,
     onDismiss: () -> Unit,
-    onSubmit: (title: String, amount: Long, payerUserId: Long?, participantIds: List<Long>, note: String) -> Unit,
+    onSubmit: (title: String, amount: Long, payerUserId: Long, participantIds: List<Long>, note: String) -> Unit,
 ) {
     val finColors = MaterialTheme.financeColors
     val reducedMotion = rememberReducedMotionEnabled()
@@ -110,30 +111,34 @@ internal fun AddLinkedExpenseSheet(
     var amountInput by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var noteExpanded by remember { mutableStateOf(false) }
-    var payerUserId by remember(members) {
-        mutableStateOf(members.firstOrNull { it.isCurrentUser }?.userId ?: members.firstOrNull()?.userId)
+    var selection by remember { mutableStateOf(LinkedExpenseSelection.initial(members)) }
+    val reconciled = remember(selection, members) { selection.reconcile(members) }
+    val payerUserId = reconciled.payerUserId
+    val selectedIds = reconciled.participantIds
+    SideEffect {
+        // Keep departures reconciled even if the same IDs rejoin while this draft is open.
+        if (selection != reconciled) selection = reconciled
     }
-    var selectedIds by remember(members) { mutableStateOf(members.map { it.userId }.toSet()) }
 
     val parsedAmount = amountInput.filter(Char::isDigit).toLongOrNull() ?: 0L
     val presetAmounts = remember(currency) { quickAmountPresetsFor(currency) }
 
-    val liveShares = remember(parsedAmount, selectedIds, members) {
-        val participants = members.filter { it.userId in selectedIds }
-        if (parsedAmount <= 0L || participants.isEmpty()) {
+    val liveShares = remember(parsedAmount, selectedIds) {
+        if (parsedAmount <= 0L || selectedIds.isEmpty()) {
             emptyMap()
         } else {
-            val base = parsedAmount / participants.size
-            var remainder = parsedAmount - base * participants.size
+            val base = parsedAmount / selectedIds.size
+            var remainder = parsedAmount - base * selectedIds.size
             buildMap {
-                participants.forEach { m ->
+                // Match the order sent to the server for remainder allocation.
+                selectedIds.forEach { userId ->
                     val extra = if (remainder > 0L) {
                         remainder--
                         1L
                     } else {
                         0L
                     }
-                    put(m.userId, base + extra)
+                    put(userId, base + extra)
                 }
             }
         }
@@ -360,7 +365,9 @@ internal fun AddLinkedExpenseSheet(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .pressScaleClickable(onClick = { payerUserId = member.userId }),
+                                    .pressScaleClickable(onClick = {
+                                        selection = selection.reconcile(members).copy(payerUserId = member.userId)
+                                    }),
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (isPayer) {
                                     MaterialTheme.colorScheme.primaryContainer
@@ -417,6 +424,9 @@ internal fun AddLinkedExpenseSheet(
                                     )
                                 }
                                 val checked = member.userId in selectedIds
+                                val changeParticipant = { included: Boolean ->
+                                    selection = selection.reconcile(members).withParticipant(member.userId, included)
+                                }
                                 val share = liveShares[member.userId] ?: 0L
                                 val avatar = remember(member.userId, member.displayName, member.isCurrentUser) {
                                     linkedMemberToGroupMember(member.userId, member.displayName, member.isCurrentUser)
@@ -424,26 +434,14 @@ internal fun AddLinkedExpenseSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            selectedIds = if (checked && selectedIds.size > 1) {
-                                                selectedIds - member.userId
-                                            } else {
-                                                selectedIds + member.userId
-                                            }
-                                        }
+                                        .clickable { changeParticipant(!checked) }
                                         .padding(horizontal = 10.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Checkbox(
                                         checked = checked,
-                                        onCheckedChange = { isChecked ->
-                                            selectedIds = if (!isChecked && selectedIds.size > 1) {
-                                                selectedIds - member.userId
-                                            } else {
-                                                selectedIds + member.userId
-                                            }
-                                        },
+                                        onCheckedChange = changeParticipant,
                                     )
                                     MemberAvatar(member = avatar, size = 34.dp)
                                     Column(modifier = Modifier.weight(1f)) {
@@ -521,9 +519,11 @@ internal fun AddLinkedExpenseSheet(
                 ) {
                     Button(
                         onClick = {
-                            onSubmit(title.trim(), parsedAmount, payerUserId, selectedIds.toList(), note.trim())
+                            if (payerUserId != null) {
+                                onSubmit(title.trim(), parsedAmount, payerUserId, selectedIds.toList(), note.trim())
+                            }
                         },
-                        enabled = !isBusy && title.isNotBlank() && parsedAmount > 0L && selectedIds.isNotEmpty(),
+                        enabled = !isBusy && title.isNotBlank() && parsedAmount > 0L && reconciled.canSubmit,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),

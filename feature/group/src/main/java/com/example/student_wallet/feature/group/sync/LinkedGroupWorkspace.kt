@@ -45,8 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,6 +109,9 @@ internal fun linkedMemberToGroupMember(
     isCurrentUser = isCurrentUser,
 )
 
+private val GroupSyncUiState.expenseDraftOwner: LinkedExpenseDraftOwner?
+    get() = LinkedExpenseDraftOwner.from(session, selectedDetail?.group?.id)
+
 @Composable
 internal fun LinkedGroupWorkspace(
     uiState: GroupSyncUiState,
@@ -122,10 +127,15 @@ internal fun LinkedGroupWorkspace(
     var showJoinDialog by remember { mutableStateOf(false) }
     var showInviteQr by remember { mutableStateOf(false) }
     var showAddGuestDialog by remember { mutableStateOf(false) }
-    var showAddExpenseSheet by remember { mutableStateOf(false) }
+    val expenseOwner = uiState.expenseDraftOwner
+    var expenseDraft by remember { mutableStateOf<LinkedExpenseDraft?>(null) }
     var showNotificationInbox by remember { mutableStateOf(false) }
     var activePayTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
     var activeOfflineSettleTransfer by remember { mutableStateOf<LinkedTransferSuggestion?>(null) }
+
+    DisposableEffect(expenseOwner) {
+        onDispose { if (expenseDraft?.owner == expenseOwner) expenseDraft = null }
+    }
 
     LaunchedEffect(uiState.selectedDetail?.group?.id, uiState.selectedDetailStale, uiState.session.isLoggedIn) {
         activePayTransfer = null
@@ -230,7 +240,11 @@ internal fun LinkedGroupWorkspace(
                     onRefresh = viewModel::refreshCurrentDetail,
                     onShowInviteQr = { showInviteQr = true },
                     onAddOfflineGuest = { showAddGuestDialog = true },
-                    onAddExpense = { showAddExpenseSheet = true },
+                    onAddExpense = {
+                        if (expenseOwner != null && expenseOwner == viewModel.uiState.value.expenseDraftOwner) {
+                            expenseDraft = LinkedExpenseDraft(expenseOwner)
+                        }
+                    },
                     onPayTransfer = { if (!uiState.selectedDetailStale) activePayTransfer = it },
                     onSettleOfflineTransfer = { if (!uiState.selectedDetailStale) activeOfflineSettleTransfer = it },
                     onRemindTransfer = { transfer ->
@@ -316,17 +330,24 @@ internal fun LinkedGroupWorkspace(
             )
         }
 
-        if (showAddExpenseSheet && detail != null) {
-            AddLinkedExpenseSheet(
-                members = detail.members,
-                currency = uiState.currency,
-                isBusy = uiState.isLoading,
-                onDismiss = { showAddExpenseSheet = false },
-                onSubmit = { title, amount, payerUserId, participantIds, note ->
-                    showAddExpenseSheet = false
-                    viewModel.addSharedExpense(detail.group.id, title, amount, payerUserId, participantIds, note)
-                },
-            )
+        val draft = expenseDraft?.forOwner(expenseOwner)
+        if (draft != null && detail != null) {
+            key(draft.owner, draft) {
+                AddLinkedExpenseSheet(
+                    members = detail.members,
+                    currency = uiState.currency,
+                    isBusy = uiState.isLoading,
+                    onDismiss = { if (expenseDraft === draft) expenseDraft = null },
+                    onSubmit = submit@{ title, amount, payerUserId, participantIds, note ->
+                        if (expenseDraft !== draft || draft.forOwner(viewModel.uiState.value.expenseDraftOwner) == null) {
+                            return@submit
+                        }
+                        if (viewModel.addSharedExpense(draft.owner, title, amount, payerUserId, participantIds, note)) {
+                            expenseDraft = null
+                        }
+                    },
+                )
+            }
         }
 
         val payTransfer = activePayTransfer

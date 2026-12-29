@@ -788,16 +788,23 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
-    fun addSharedExpense(
-        groupId: Long,
+    internal fun addSharedExpense(
+        owner: LinkedExpenseDraftOwner,
         title: String,
         amount: Long,
-        payerUserId: Long?,
+        payerUserId: Long,
         participantUserIds: List<Long>,
         note: String,
-    ) {
+    ): Boolean {
         val session = gateway.session.value
-        val token = session.token ?: return
+        val token = session.token ?: return false
+        val groupId = owner.groupId
+        val selectedDetail = localState.value.selectedDetail ?: return false
+        if (LinkedExpenseDraftOwner.from(session, selectedDetail.group.id) != owner) return false
+        if (pendingDetailGroupId?.let { it != groupId } == true) return false
+        val selection = LinkedExpenseSelection(payerUserId, participantUserIds.toSet())
+        if (!selection.canSubmit || selection.reconcile(selectedDetail.members) != selection) return false
+
         val mutationId = UUID.randomUUID().toString()
         runMutation {
             val detail = try {
@@ -807,7 +814,7 @@ class GroupSyncViewModel internal constructor(
                     groupId = groupId,
                     title = title,
                     totalAmount = amount,
-                    payerUserId = payerUserId ?: session.user?.id,
+                    payerUserId = payerUserId,
                     participantUserIds = participantUserIds,
                     note = note,
                     clientMutationId = mutationId,
@@ -821,8 +828,7 @@ class GroupSyncViewModel internal constructor(
                 val payload = JSONObject().apply {
                     put("title", title)
                     put("totalAmount", amount)
-                    val resolvedPayer = payerUserId ?: ownerUserId
-                    put("payerUserId", resolvedPayer)
+                    put("payerUserId", payerUserId)
                     put("participantUserIds", JSONArray(participantUserIds))
                     put("note", note)
                 }
@@ -840,10 +846,16 @@ class GroupSyncViewModel internal constructor(
                 _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
                 return@runMutation
             }
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail) }
+            val currentSession = gateway.session.value
+            if (currentSession.token != token || LinkedExpenseDraftOwner.from(currentSession, groupId) != owner) {
+                return@runMutation
+            }
+            localState.update { state ->
+                if (state.selectedDetail?.group?.id == groupId) state.copy(selectedDetail = detail) else state
+            }
             _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_expense_synced)))
         }
+        return true
     }
 
     fun confirmOfflineMemberSettlement(

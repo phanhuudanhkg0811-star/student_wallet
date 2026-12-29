@@ -334,9 +334,13 @@ class GroupSyncViewModelTest {
     fun remindDebtor_pushEventRefresh_andGroupSettlementMutations_workEndToEnd() = runTest {
         collectUiState()
         gateway.listGroupsHandler = { listOf(sampleSummary(1L)) }
-        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+        val joined = sampleDetail(6L).copy(members = (1L..3L).map { id ->
+            LinkedGroupMember(id, "", "Member $id", "MEMBER", id == 1L, 0L, BankProfile())
+        })
+        val refreshed = joined.copy(members = joined.members.map { it.copy(netBalance = it.userId * 1_000L) })
+        gateway.getGroupDetailHandler = { id -> if (id == 6L) joined else sampleDetail(id) }
         gateway.createGroupHandler = { name -> sampleDetail(5L).copy(group = sampleSummary(5L).copy(name = name)) }
-        gateway.joinGroupHandler = { sampleDetail(6L) }
+        gateway.joinGroupHandler = { joined }
         gateway.remindHandler = { PushNoticeResult(status = "SENT", targetedUsers = 1, deliveredTokens = 1, detail = "OK") }
         gateway.confirmSettlementHandler = { gid -> sampleDetail(gid) }
         gateway.rejectSettlementHandler = { gid -> sampleDetail(gid) }
@@ -366,9 +370,16 @@ class GroupSyncViewModelTest {
         assertEquals(1, gateway.remindCallCount)
 
         // Push event for open group refreshes detail; different group refreshes hub only
+        val membersBeforePush = checkNotNull(viewModel.uiState.value.selectedDetail).members
+        gateway.getGroupDetailHandler = { id -> if (id == 6L) refreshed else sampleDetail(id) }
         AccountPushEventBus.emit(AccountPushEvent(groupId = 6L, eventType = "EXPENSE_ADDED", title = "T", body = "B", pushId = "ev-detail-1"))
         advanceUntilIdle()
         assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
+        val membersAfterPush = checkNotNull(viewModel.uiState.value.selectedDetail).members
+        assertEquals(joined.members, membersBeforePush)
+        assertEquals(refreshed.members, membersAfterPush)
+        assertFalse(membersBeforePush == membersAfterPush)
+        assertEquals(membersBeforePush.map { it.userId }, membersAfterPush.map { it.userId })
 
         viewModel.confirmSettlement(6L, 10L)
         advanceUntilIdle()
@@ -400,6 +411,44 @@ class GroupSyncViewModelTest {
         viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
         advanceUntilIdle()
         assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun addSharedExpenseRejectsStaleOwnerBeforeUiStateUpdates() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_expense_owner").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            var scheduledCount = 0
+            val vm = GroupSyncViewModel(gateway, outboxStore = store, scheduleOutboxDrain = { scheduledCount++ })
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(
+                    members = listOf(LinkedGroupMember(1L, "", "Member 1", "MEMBER", true, 0L, BankProfile())),
+                )
+            }
+
+            for ((userId, serverUrl) in listOf(1L to "https://other.test", 2L to "https://example.test")) {
+                gateway.signIn()
+                runCurrent()
+                vm.openGroupDetail(7L)
+                runCurrent()
+                val oldState = vm.uiState.value
+                val owner = checkNotNull(LinkedExpenseDraftOwner.from(oldState.session, oldState.selectedDetail?.group?.id))
+                gateway.switchUser(userId, serverUrl, token = "token-1")
+                assertEquals(oldState, vm.uiState.value)
+                assertEquals(userId, gateway.session.value.user?.id)
+                assertEquals(serverUrl, gateway.session.value.serverUrl)
+
+                assertFalse(vm.addSharedExpense(owner, "Draft", 101L, 1L, listOf(1L), ""))
+                runCurrent()
+
+                assertEquals(0, gateway.addExpenseCallCount)
+                assertTrue(store.entries.value.isEmpty())
+                assertEquals(0, scheduledCount)
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test
@@ -1212,6 +1261,7 @@ class GroupSyncViewModelTest {
         var lastMarkedNotificationIds: List<Long>? = emptyList()
         var listGroupsCallCount = 0
         var getGroupDetailCallCount = 0
+        var addExpenseCallCount = 0
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
@@ -1294,7 +1344,10 @@ class GroupSyncViewModelTest {
             participantUserIds: List<Long>,
             note: String,
             clientMutationId: String?,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail {
+            addExpenseCallCount++
+            throw java.io.IOException("Fixture has no network")
+        }
 
         override suspend fun sendPaymentReminder(
             serverUrl: String,
