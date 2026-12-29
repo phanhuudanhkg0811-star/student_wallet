@@ -426,11 +426,11 @@ class DebtViewModel internal constructor(
         if (name.isEmpty() || intent.amount !in 0..VietQrBuilder.MAX_AMOUNT) return@change
         var appliedOld: RepaymentRequest? = null
         var made = emptyList<RepaymentRequest>()
-        store.update { data ->
-            val current = data.requests.firstOrNull { it.id == intent.id && !it.isPaid } ?: return@update data
+        var cashRow: RepaymentRequest? = null
+        fun prepare(data: DebtData, current: RepaymentRequest) {
             val less = current.amount - intent.amount
             val cash = if (intent.cash) less.coerceAtLeast(0) else 0
-            if (intent.amount == 0L && cash == 0L) return@update data
+            if (intent.amount == 0L && cash == 0L) return
             appliedOld = current
             made = if (less == 0L) listOf(current.copy(debtorName = name)) else data.withCodes(
                 listOfNotNull(
@@ -444,10 +444,39 @@ class DebtViewModel internal constructor(
                     ),
                 ),
             )
-            data.replace(current.id, made)
+            if (cash > 0) cashRow = made.last()
+        }
+        val snapshot = if (intent.cash) store.data.first() else null
+        val original = snapshot?.requests?.firstOrNull { it.id == intent.id && !it.isPaid }
+        if (snapshot != null && original != null && intent.amount < original.amount) {
+            prepare(snapshot, original)
+        } else {
+            store.update { data ->
+                val current = data.requests.firstOrNull { it.id == intent.id && !it.isPaid } ?: return@update data
+                prepare(data, current)
+                if (appliedOld == null || cashRow != null) data else data.replace(current.id, made)
+            }
         }
         val old = appliedOld ?: return@change
-        made.filter { it.byCash }.forEach { recordCash(it) }
+        val cash = cashRow
+        if (cash != null) {
+            val saved = try {
+                payments.editForCash(old, made.dropLast(1).singleOrNull(), cash, now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: CashEditCompensationFailed) {
+                false
+            } catch (_: Exception) {
+                showMessage("Chưa cập nhật xong. Hãy kiểm tra Ví và thử lại.")
+                return@change
+            }
+            if (!saved) {
+                showMessage("Thông tin đã thay đổi. Hãy kiểm tra lại khoản thu.")
+                return@change
+            }
+        } else {
+            made.filter { it.byCash }.forEach { recordCash(it) }
+        }
         val next = made.firstOrNull { !it.byCash }?.id
         moveTo(old.id, next)
         offerUndo("Đã sửa khoản của $name.") {
@@ -463,9 +492,6 @@ class DebtViewModel internal constructor(
             }
         }
     }
-
-    private fun DebtData.replace(id: String, by: List<RepaymentRequest>) =
-        copy(requests = requests.flatMap { if (it.id == id) by else listOf(it) })
 
     /** Keeps the open page on a request whose id changed. */
     private fun moveTo(old: String, new: String?) = localState.update {

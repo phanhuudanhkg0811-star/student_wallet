@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.common.image.StoredReceipt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -729,7 +730,7 @@ class DebtViewModelTest {
 
     @Test
     fun aChangedAmountGetsANewCodeAndHasToBeSentAgain() = runTest(dispatcher) {
-        val sent = coded.copy(groupId = "g", askedAtEpochMillis = 5L, askedVia = "Zalo")
+        val sent = coded.copy(groupId = "g", askedAtEpochMillis = 5L, askedVia = "Zalo", receiptPath = "old.webp")
         store.state.value = DebtData(account, listOf(sent, coded.copy(id = "2", groupId = "g", paymentCode = "SW12AB34CE")))
         val vm = createViewModel()
         send(vm, DebtIntent.OpenRequest("r"))
@@ -739,6 +740,10 @@ class DebtViewModelTest {
         assertEquals(30_000L to 20_000L, rest.amount to cash.amount)
         assertTrue(rest.changed && rest.paymentCode != "SW12AB34CD" && rest.id != "r" && rest.askedVia == null)
         assertTrue(cash.byCash && cash.isPaid)
+        assertEquals(sent.receiptPath, rest.receiptPath)
+        assertNull(cash.receiptPath)
+        assertEquals(wallet.row.value?.id, cash.walletTransactionId)
+        assertEquals(20_000L, wallet.row.value?.amount)
         assertEquals("2", other.id)
         assertEquals(rest.id, vm.uiState.value.selected?.id)
         send(vm, DebtIntent.Asked(rest.id, "Zalo"))
@@ -760,10 +765,167 @@ class DebtViewModelTest {
         assertEquals(50_000L, store.state.value.requests.single().amount)
         send(vm, DebtIntent.Edit("r", "Bình", 0, cash = true))
         assertTrue(store.state.value.requests.single().let { it.byCash && it.isPaid && it.amount == 50_000L })
+        assertEquals(50_000L, wallet.row.value?.amount)
         assertTrue(vm.uiState.value.openGroups.isEmpty())
         send(vm, DebtIntent.UndoLast)
-        assertEquals("r", store.state.value.requests.single().id)
+        assertEquals(coded.copy(debtorName = "Bình Tân"), store.state.value.requests.single())
         assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun failedPartialCashEditPreservesDebt() = runTest(dispatcher) {
+        assertFailedCashEditPreservesDebt(30_000)
+    }
+
+    @Test
+    fun failedFullCashEditPreservesDebt() = runTest(dispatcher) {
+        assertFailedCashEditPreservesDebt(0)
+    }
+
+    private fun TestScope.assertFailedCashEditPreservesDebt(remaining: Long) {
+        val original = coded.copy(groupId = "g", askedAtEpochMillis = 5L, askedVia = "Zalo", receiptPath = "old.webp")
+        val before = coded.copy(id = "1", groupId = "g", paymentCode = "SW12AB34CE")
+        val after = coded.copy(id = "2", groupId = "g", paymentCode = "SW12AB34CF")
+        val rows = listOf(before, original, after)
+        store.state.value = DebtData(account, rows)
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest(original.id))
+        val selection = vm.uiState.value.selected
+        val messageCount = messages.size
+        val undoCount = undoable.size
+        wallet.failing = true
+
+        send(vm, DebtIntent.Edit(original.id, "Bình", remaining, cash = true))
+
+        assertEquals(original, store.state.value.requests.firstOrNull { it.id == original.id })
+        assertEquals(rows, store.state.value.requests)
+        assertEquals(selection, vm.uiState.value.selected)
+        assertEquals(messageCount + 1, messages.size)
+        assertEquals(undoCount, undoable.size)
+        assertTrue(received.isEmpty())
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun cashEditCommitFailureRestoresTheOriginalAndCanBeRetried() = runTest(dispatcher) {
+        val original = coded.copy(groupId = "g", askedAtEpochMillis = 5L, askedVia = "Zalo", receiptPath = "old.webp")
+        val before = coded.copy(id = "1", groupId = "g", paymentCode = "SW12AB34CE")
+        val after = coded.copy(id = "2", groupId = "g", paymentCode = "SW12AB34CF")
+        val updatedAfter = after.copy(debtorName = "Lan")
+        val unrelated = coded.copy(id = "3", paymentCode = "SW12AB34C3")
+        store.state.value = DebtData(account, listOf(before, original, after))
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest(original.id))
+        val edit = DebtIntent.Edit(original.id, "Bình", 30_000, cash = true)
+        wallet.afterLink = {
+            store.state.value = store.state.value.updateRequest(after.id) { updatedAfter }.let {
+                it.copy(requests = listOf(unrelated) + it.requests)
+            }
+            throw IOException("room commit failed")
+        }
+
+        send(vm, edit)
+
+        val restored = listOf(unrelated, before, original, updatedAfter)
+        assertEquals(restored, store.state.value.requests)
+        assertEquals(original, vm.uiState.value.selected)
+        assertEquals(listOf("Chưa cập nhật xong. Hãy kiểm tra Ví và thử lại."), messages)
+        assertTrue(undoable.isEmpty())
+        assertTrue(received.isEmpty())
+        assertNull(wallet.row.value)
+
+        wallet.afterLink = {}
+        send(vm, edit)
+
+        val cash = store.state.value.requests.single { it.byCash }
+        assertEquals(20_000L, wallet.row.value?.amount)
+        assertEquals(wallet.row.value?.id, cash.walletTransactionId)
+        assertEquals(1, wallet.count)
+        assertEquals(1, undoable.size)
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(restored, store.state.value.requests)
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun cancelledFullCashEditRestoresTheOriginalAndPropagatesCancellation() = runTest(dispatcher) {
+        val original = coded.copy(groupId = "g", receiptPath = "old.webp")
+        val other = coded.copy(id = "other", groupId = "g", paymentCode = "SW12AB34CE")
+        val rows = listOf(original, other)
+        val cash = coded.copy(id = "cash", byCash = true, groupId = "g", paymentCode = "SW12AB34CF")
+        store.state.value = DebtData(account, rows)
+        val cancellation = CancellationException("cancelled after linking")
+        wallet.afterLink = { throw cancellation }
+
+        val error = runCatching { payments.editForCash(original, null, cash, at = clock) }.exceptionOrNull()
+
+        assertTrue(error is CancellationException)
+        assertEquals(cancellation.message, error?.message)
+        assertEquals(rows, store.state.value.requests)
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun aCashEditReportsWhenRollbackWouldOverwriteANewerPayment() = runTest(dispatcher) {
+        val original = coded.copy(receiptPath = "old.webp")
+        val remainder = original.copy(id = "rest", amount = 30_000, paymentCode = "SW12AB34CE")
+        val cash = original.copy(
+            id = "cash", amount = 20_000, byCash = true, paymentCode = "SW12AB34CF", receiptPath = null,
+        )
+        val paidRemainder = remainder.copy(paidAtEpochMillis = clock + 1)
+        store.state.value = DebtData(account, listOf(original))
+        wallet.afterLink = {
+            store.state.value = store.state.value.updateRequest(remainder.id) { paidRemainder }
+            throw IOException("room commit failed")
+        }
+
+        val result = runCatching { payments.editForCash(original, remainder, cash, at = clock) }
+
+        assertTrue(result.exceptionOrNull() is CashEditCompensationFailed)
+        assertEquals(paidRemainder, store.state.value.requests.first())
+        assertTrue(store.state.value.requests.none { it.id == original.id })
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun aCashEditDoesNotOverwriteAnOriginalPaidDuringPosting() = runTest(dispatcher) {
+        val original = coded.copy(groupId = "g", receiptPath = "old.webp")
+        val paid = original.copy(paidAtEpochMillis = 99)
+        store.state.value = DebtData(account, listOf(original))
+        val vm = createViewModel()
+        send(vm, DebtIntent.OpenRequest(original.id))
+        wallet.beforeLink = { store.state.value = DebtData(account, listOf(paid)) }
+
+        send(vm, DebtIntent.Edit(original.id, "Bình", 30_000, cash = true))
+
+        assertEquals(listOf(paid), store.state.value.requests)
+        assertEquals(paid, vm.uiState.value.selected)
+        assertEquals(listOf("Thông tin đã thay đổi. Hãy kiểm tra lại khoản thu."), messages)
+        assertTrue(undoable.isEmpty())
+        assertTrue(received.isEmpty())
+        assertNull(wallet.row.value)
+    }
+
+    @Test
+    fun aCashEditWithoutWalletRecordingStillMarksCashPaid() = runTest(dispatcher) {
+        val original = coded.copy(recordInWallet = false, receiptPath = "old.webp")
+        store.state.value = DebtData(account, listOf(original))
+        val vm = createViewModel()
+        wallet.failing = true
+
+        send(vm, DebtIntent.Edit(original.id, "Bình", 30_000, cash = true))
+
+        val (rest, cash) = store.state.value.requests
+        assertEquals(30_000L, rest.amount)
+        assertEquals(original.receiptPath, rest.receiptPath)
+        assertEquals(20_000L, cash.amount)
+        assertTrue(cash.byCash && cash.isPaid)
+        assertNull(cash.receiptPath)
+        assertNull(cash.walletTransactionId)
+        assertNull(wallet.row.value)
+        assertTrue(messages.isEmpty())
+        send(vm, DebtIntent.UndoLast)
+        assertEquals(listOf(original), store.state.value.requests)
     }
 
     @Test
@@ -1225,13 +1387,18 @@ private class FakeWallet : DebtWallet {
     val row = MutableStateFlow<Transaction?>(null)
     var count = 0
     var failing = false
+    var beforeLink: () -> Unit = {}
+    var afterLink: () -> Unit = {}
 
     override fun observe(id: Long) = row
 
     override suspend fun post(request: RepaymentRequest, at: Long, link: suspend (Long) -> Unit) {
         if (failing) throw IOException("room")
-        val id = (++count).toLong()
+        val id = count + 1L
+        beforeLink()
         link(id)
+        afterLink()
+        count++
         row.value = request.income(at, 8, "↩️").copy(id = id)
     }
 

@@ -233,4 +233,52 @@ class DebtWalletTest {
             db.close()
         }
     }
+
+    @Test fun failedCashEditLinkRollsBackRoomAndKeepsTheOriginalDebt() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val original = request.copy(groupId = "g", paymentCode = "SW12345678", receiptPath = "old.webp")
+            val other = request.copy(id = "other", groupId = "g", paymentCode = "SW12345679")
+            val initial = DebtData(account, listOf(other, original))
+            val remainder = original.copy(id = "remainder", amount = 100_000, paymentCode = "SW1234567A")
+            val cash = original.copy(
+                id = "cash", amount = 20_000, paymentCode = "SW1234567B", byCash = true, receiptPath = null,
+            )
+            val store = object : DebtStore {
+                override val data = MutableStateFlow(initial)
+                var refuseLink = true
+                var attemptedLink: Long? = null
+
+                override suspend fun update(transform: (DebtData) -> DebtData) {
+                    val next = transform(data.value)
+                    if (refuseLink) {
+                        attemptedLink = next.requests.single { it.id == cash.id }.walletTransactionId
+                        throw IOException("cash edit link failed")
+                    }
+                    data.value = next
+                }
+            }
+            val payments = DebtPayments(store, RoomDebtWallet(db))
+
+            val failure = runCatching { payments.editForCash(original, remainder, cash, at = 100) }
+
+            assertEquals("cash edit link failed", failure.exceptionOrNull()?.message)
+            assertTrue(requireNotNull(store.attemptedLink) > 0)
+            assertEquals(initial, store.data.value)
+            assertTrue(db.transactionDao().observeAll().first().isEmpty())
+            assertTrue(db.categoryDao().observeAll().first().isEmpty())
+
+            store.refuseLink = false
+            assertTrue(payments.editForCash(original, remainder, cash, at = 110))
+            val income = db.transactionDao().observeAll().first().single()
+            assertEquals(cash.amount, income.amount)
+            assertEquals(
+                listOf(other, remainder, cash.copy(paidAtEpochMillis = 110, walletTransactionId = income.id)),
+                store.data.value.requests,
+            )
+        } finally {
+            db.close()
+        }
+    }
 }
