@@ -354,7 +354,7 @@ test("Settlement reject flow and 409 double-processing conflicts", async () => {
     assert.equal(ctx.sentPushes.length, pushCountBeforeReject + 1);
     const rejectPush = ctx.sentPushes[ctx.sentPushes.length - 1];
     assert.deepEqual(rejectPush.tokens, ["fcm-bob-token-123"]);
-    assert.equal(rejectPush.data.eventType, "SETTLEMENT_REJECTED");
+    assert.equal(rejectPush.data.eventType, "GROUP_ACTIVITY");
     assert.equal(validReject.data.detail.suggestedTransfers.length, 1);
     assert.equal(validReject.data.detail.suggestedTransfers[0].fromUserId, userB.userId);
     assert.equal(validReject.data.detail.suggestedTransfers[0].toUserId, userA.userId);
@@ -649,6 +649,81 @@ test("PushService handles LOGGED_ONLY, NO_TOKENS, and invalid FCM token pruning"
         .all(userId1) as Array<{ fcm_token: string }>
     ).map((r) => r.fcm_token);
     assert.deepEqual(remainingTokens, ["good-token-1"]);
+  } finally {
+    db.close();
+  }
+});
+
+test("FCM envelope excludes financial details", async () => {
+  const db = openDatabase(":memory:");
+  try {
+    const config = readConfig({
+      dbPath: ":memory:",
+      jwtSecret: "test-jwt-secret-key-at-least-32-chars!",
+      firebaseServiceAccountPath: "",
+      firebaseServiceAccountJson: "",
+    });
+    const userId = Number(
+      db.prepare("INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)")
+        .run("private-push@student.edu.vn", "hash", "Private Push User", Date.now()).lastInsertRowid,
+    );
+    const sentPushes: SentPushRecord[] = [];
+    const pushService = new PushService(config, db, {
+      async sendEachForMulticast(params) {
+        sentPushes.push(JSON.parse(JSON.stringify(params)) as SentPushRecord);
+        const invalidTokens = params.tokens.filter((token) => token === "invalid-token");
+        return {
+          successCount: params.tokens.length - invalidTokens.length,
+          invalidTokens,
+          errorSummary: invalidTokens.length > 0 ? "not registered" : "",
+        };
+      },
+    });
+    // A device whose owner logged out offline can still have a registered token.
+    pushService.registerToken(userId, "offline-logout-token", "android", "Offline device");
+    pushService.registerToken(userId, "invalid-token", "android", "Invalid device");
+    const otherTokens = Array.from({ length: 499 }, (_, index) => `other-token-${index}`);
+    for (const token of otherTokens) {
+      pushService.registerToken(userId, token, "android", "Other device");
+    }
+
+    const payload = {
+      groupId: 731,
+      eventType: "SETTLEMENT_SUBMITTED",
+      title: "Synthetic Lake Trip",
+      body: "Synthetic Alex paid 123,456 VND",
+      data: { paymentReference: "synthetic-payment-812", amount: "123456" },
+    };
+    const result = await pushService.sendToUsers([userId], payload);
+    assert.equal(result.status, "SENT");
+    assert.equal(result.deliveredTokens, 500);
+    assert.deepEqual(sentPushes.map(({ tokens }) => tokens.length), [500, 1]);
+    assert.deepEqual(
+      new Set(sentPushes.flatMap(({ tokens }) => tokens)),
+      new Set(["offline-logout-token", "invalid-token", ...otherTokens]),
+    );
+    const inboxRows = db.prepare(
+      "SELECT group_id, event_type, title, body FROM push_notifications WHERE user_id = ?",
+    ).all(userId).map((row) => ({ ...row }));
+    assert.deepEqual(inboxRows, [{
+      group_id: payload.groupId,
+      event_type: payload.eventType,
+      title: payload.title,
+      body: payload.body,
+    }]);
+    assert.deepEqual(
+      sentPushes.map(({ tokens: _tokens, ...envelope }) => envelope),
+      sentPushes.map(() => ({
+        title: "Student Wallet",
+        body: "There is new group activity.",
+        data: {
+          pushId: result.pushId,
+          eventType: "GROUP_ACTIVITY",
+          title: "Student Wallet",
+          body: "There is new group activity.",
+        },
+      })),
+    );
   } finally {
     db.close();
   }

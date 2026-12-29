@@ -43,6 +43,8 @@ export const FCM_MULTICAST_MAX_TOKENS = 500;
 export const MAX_STREAMS_PER_USER = 5;
 export const MAX_TOTAL_STREAMS = 500;
 const HEARTBEAT_INTERVAL_MS = 25_000;
+const FCM_ACTIVITY_TITLE = "Student Wallet";
+const FCM_ACTIVITY_BODY = "There is new group activity.";
 
 export interface SubscribeStreamOptions {
   /** Explicitly pass false for non-FCM devices so they still receive system banners via SSE. */
@@ -339,6 +341,17 @@ export class PushService {
       ...(payload.data || {}),
     };
 
+    const fcmEnvelope = {
+      title: FCM_ACTIVITY_TITLE,
+      body: FCM_ACTIVITY_BODY,
+      data: {
+        pushId,
+        eventType: "GROUP_ACTIVITY",
+        title: FCM_ACTIVITY_TITLE,
+        body: FCM_ACTIVITY_BODY,
+      },
+    };
+
     const placeholders = uniqueUserIds.map(() => "?").join(",");
     const tokenRows = this.db
       .prepare(
@@ -369,9 +382,7 @@ export class PushService {
         try {
           const chunkResult = await this.sender.sendEachForMulticast({
             tokens: chunk,
-            title: payload.title,
-            body: payload.body,
-            data: dataMap,
+            ...fcmEnvelope,
           });
           fcmSuccessCount += chunkResult.successCount;
           allInvalidTokens.push(...chunkResult.invalidTokens);

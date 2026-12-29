@@ -6,7 +6,7 @@ Server đồng bộ nhóm liên kết (tùy chọn, **không phá vỡ chế đ�
 - **Liên kết tài khoản vào nhóm** bằng **Mã mời 6 ký tự (`SW-XXXXXX`)** hoặc **mã QR (`studentwallet://join?code=SW-XXXXXX`)**.
 - **Hồ sơ ngân hàng VietQR** của từng thành viên (`bankBin`, `bankName`, `accountNumber`, `accountName`) để tự sinh mã QR thanh toán đúng ngân hàng, số tài khoản, số tiền và nội dung chuyển khoản.
 - **Min-Cash Flow + đối soát 2 chiều + lịch sử kiểm chứng bất biến (SHA-256)** kèm ảnh biên lai chuyển khoản.
-- **Remote Push Notification (FCM — Firebase Cloud Messaging)** bắn thông báo đẩy ngay tới điện thoại thành viên kia khi có thành viên vào nhóm, khoản chi mới, báo chuyển tiền, xác nhận hoặc từ chối biên lai.
+- **Remote Push Notification (FCM — Firebase Cloud Messaging)** gửi thông báo chung khi nhóm liên kết có hoạt động mới. Hộp thư thông báo sau khi đăng nhập vẫn hiển thị chi tiết và cho phép mở nhóm tương ứng.
 - **Thông báo Gmail tùy chọn dành riêng cho tất toán tại chỗ (Offline / chưa liên kết tài khoản)** (`POST /api/notifications/settlement-email`, kèm cơ chế fallback mở ứng dụng Gmail trên máy khi không có mạng).
 
 ---
@@ -59,6 +59,10 @@ Ngoài `JWT_SECRET` bắt buộc ở bước 2, các tích hợp Google OIDC, Fi
    *(Hoặc khi deploy lên Render/Railway, dán nội dung JSON 1 dòng vào biến `FIREBASE_SERVICE_ACCOUNT_JSON`.)*
 
 > Nếu chưa điền key Firebase Admin, server vẫn chạy bình thường và ghi lại mọi sự kiện push ở trạng thái `LOGGED_ONLY` trong bảng `push_notifications` của SQLite.
+
+Chạm vào thông báo chung khi ứng dụng chạy nền có thể mở màn hình chính. Khi ứng dụng đang mở và đã đăng nhập, thông báo của ứng dụng dẫn đến tab Nhóm liên kết. Thiết bị đăng xuất khi không có mạng vẫn có thể nhận thông báo chung nếu mã thiết bị còn đăng ký.
+
+Khi triển khai thay đổi này, cập nhật server trước rồi mới phát hành bản Android. Server đã cập nhật chỉ gửi nội dung chung, kể cả tới các thiết bị còn mã đăng ký cũ. Các thông báo đã gửi trước khi cập nhật và các thông báo từ server chưa cập nhật vẫn có thể chứa chi tiết.
 
 ### C. (Tùy chọn) Bật **Gmail SMTP** cho tất toán Offline không liên kết
 Điền `SMTP_USER` và `SMTP_PASS` (Google App Password 16 ký tự) trong `.env`. Nếu để trống, app vẫn fallback mở ứng dụng Gmail soạn sẵn biên nhận khi offline.
