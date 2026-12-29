@@ -2,7 +2,9 @@ package com.example.student_wallet.feature.transaction.statement
 
 import com.example.student_wallet.core.domain.model.*
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -110,6 +112,50 @@ class StatementTest {
         val rows = file.check()
         assertTrue(rows.all { it.issue == null && it.transaction?.amount == 15000L })
         assertTrue(file.check(rows.map { it.transaction!! }).all { it.issue == Issue.DUPLICATE })
+    }
+
+    @Test fun springGapReplayIsDuplicate() {
+        val ny = ZoneId.of("America/New_York")
+        val file = parse("Date;Amount;Note\n2026-03-08 02:30;-15000;Cafe")
+        val map = file.mapping(categories)
+        val first = file.preview(map, categories, emptyList(), ny).single()
+        assertNull(first.issue)
+        val tx = first.transaction!!
+        assertEquals(LocalDateTime.of(2026, 3, 8, 3, 30), Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(ny).toLocalDateTime())
+        val replay = file.preview(map, categories, listOf(tx), ny).single()
+        assertEquals(Issue.DUPLICATE, replay.issue)
+    }
+
+    @Test fun gapAndResolvedTimeCollideInOneFile() {
+        val ny = ZoneId.of("America/New_York")
+        val file = parse("Date;Amount;Note\n2026-03-08 02:30;-15000;Cafe\n2026-03-08 03:30;-15000;Cafe")
+        val rows = file.preview(file.mapping(categories), categories, emptyList(), ny)
+        assertEquals(listOf(null, Issue.DUPLICATE), rows.map { it.issue })
+        assertEquals(rows[0].transaction!!.timestampEpochMillis, rows[1].transaction!!.timestampEpochMillis)
+    }
+
+    @Test fun fallOverlapReplaysOnce() {
+        val ny = ZoneId.of("America/New_York")
+        val file = parse("Date;Amount;Note\n2026-11-01 01:30;-15000;Cafe")
+        val map = file.mapping(categories)
+        val first = file.preview(map, categories, emptyList(), ny).single()
+        assertNull(first.issue)
+        val tx = first.transaction!!
+        assertEquals(LocalDateTime.of(2026, 11, 1, 1, 30), Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(ny).toLocalDateTime())
+        assertEquals(Issue.DUPLICATE, file.preview(map, categories, listOf(tx), ny).single().issue)
+    }
+
+    @Test fun normalZoneKeepsDistinctTimes() {
+        val hcm = ZoneId.of("Asia/Ho_Chi_Minh")
+        val file = parse("Date;Amount;Note\n2026-03-08 02:30;-15000;Cafe\n2026-03-08 03:30;-15000;Cafe")
+        val map = file.mapping(categories)
+        val rows = file.preview(map, categories, emptyList(), hcm)
+        assertEquals(listOf(null, null), rows.map { it.issue })
+        assertNotEquals(rows[0].transaction!!.timestampEpochMillis, rows[1].transaction!!.timestampEpochMillis)
+        assertEquals(
+            listOf(Issue.DUPLICATE, Issue.DUPLICATE),
+            file.preview(map, categories, rows.map { it.transaction!! }, hcm).map { it.issue },
+        )
     }
 
     @Test fun rejectsInvalidTimesAndOversizedNotes() {

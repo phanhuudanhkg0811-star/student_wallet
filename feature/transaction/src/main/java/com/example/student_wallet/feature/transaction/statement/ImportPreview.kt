@@ -172,10 +172,11 @@ internal fun Statement.preview(
             "MoMo" -> PaymentMethod.MOMO
             else -> PaymentMethod.OTHER
         }
+        val zonedDate = date.atZone(zone)
         val mappedTransaction = Transaction(
             type = type, categoryId = category.id, categoryName = category.name, categoryEmoji = category.emoji,
             note = note, amount = kotlin.math.abs(signed), paymentMethod = payment,
-            timestampEpochMillis = date.atZone(zone).toInstant().toEpochMilli(),
+            timestampEpochMillis = zonedDate.toInstant().toEpochMilli(),
         )
         val overrideId = categoryOverrides[number]
         val effectiveCategory = if (overrideId == null) category else categories.find { it.id == overrideId && it.type == type }
@@ -186,6 +187,6 @@ internal fun Statement.preview(
             categoryEmoji = effectiveCategory.emoji,
         )
         val timed = ':' in rawDate || (excel && date.toLocalTime() != LocalTime.MIDNIGHT)
-        PreviewRow(number, tx, if (duplicate(date, tx, timed)) Issue.DUPLICATE else null)
+        PreviewRow(number, tx, if (duplicate(zonedDate.toLocalDateTime(), tx, timed)) Issue.DUPLICATE else null)
     }
 }
