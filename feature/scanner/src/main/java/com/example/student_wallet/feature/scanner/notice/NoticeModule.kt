@@ -35,12 +35,12 @@ private fun Context.tell(done: AutoRecorded) {
     val texts = AppLocaleManager.wrapContext(this)
     val manager = getSystemService(NotificationManager::class.java) ?: return
     manager.createNotificationChannel(
-        NotificationChannel(CHANNEL, texts.getString(R.string.scanner_notice_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(AUTO_RECORD_CHANNEL_ID, texts.getString(R.string.scanner_notice_channel), NotificationManager.IMPORTANCE_DEFAULT),
     )
     val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
         PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
-    val notification = NotificationCompat.Builder(this, CHANNEL)
+    val notification = NotificationCompat.Builder(this, AUTO_RECORD_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle(texts.getString(if (done.income) R.string.scanner_notice_got else R.string.scanner_notice_spent, done.amount))
         .setContentText(done.who)
@@ -51,4 +51,4 @@ private fun Context.tell(done: AutoRecorded) {
     manager.notify("${done.who}/${done.amount}/${System.currentTimeMillis()}", 0, notification)
 }
 
-private const val CHANNEL = "payment_auto_record"
+internal const val AUTO_RECORD_CHANNEL_ID = "payment_auto_record"

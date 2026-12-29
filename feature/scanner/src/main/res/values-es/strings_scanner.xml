@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Ingreso de %1$s registrado</string>
     <string name="scanner_notice_spent">Gasto de %1$s registrado</string>
     <string name="scanner_pay_source_notice_auto">La notificación coincidió, registro automático</string>
+    <string name="scanner_notice_auto_denied">El registro automático sigue desactivado porque las notificaciones están desactivadas. Abre los ajustes de la app abajo para activarlas.</string>
+    <string name="scanner_notice_auto_muted">Las notificaciones están desactivadas. Los movimientos que coincidan pueden seguir registrándose sin aviso. Desactiva Registrar automáticamente o vuelve a activar las notificaciones abajo.</string>
 </resources>

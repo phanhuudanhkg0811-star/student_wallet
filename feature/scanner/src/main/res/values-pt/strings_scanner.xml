@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Receita de %1$s registrada</string>
     <string name="scanner_notice_spent">Despesa de %1$s registrada</string>
     <string name="scanner_pay_source_notice_auto">Notificação conferiu, registro automático</string>
+    <string name="scanner_notice_auto_denied">O registro automático continua desativado porque as notificações estão desativadas. Abra as configurações do app abaixo para ativá-las.</string>
+    <string name="scanner_notice_auto_muted">As notificações estão desativadas. Transações correspondentes ainda podem ser registradas sem aviso. Desative Registrar automaticamente ou reative as notificações abaixo.</string>
 </resources>

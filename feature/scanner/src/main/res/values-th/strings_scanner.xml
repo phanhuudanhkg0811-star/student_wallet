@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">บันทึกรายรับ %1$s แล้ว</string>
     <string name="scanner_notice_spent">บันทึกรายจ่าย %1$s แล้ว</string>
     <string name="scanner_pay_source_notice_auto">ตรงกับแจ้งเตือนธนาคาร บันทึกอัตโนมัติ</string>
+    <string name="scanner_notice_auto_denied">บันทึกอัตโนมัติยังปิดอยู่เพราะการแจ้งเตือนถูกปิด เปิดการตั้งค่าแอปด้านล่างเพื่อเปิดใช้งาน</string>
+    <string name="scanner_notice_auto_muted">การแจ้งเตือนถูกปิด รายการที่ตรงกันอาจยังถูกบันทึกโดยไม่มีแจ้งเตือน ปิดบันทึกอัตโนมัติหรือเปิดการแจ้งเตือนด้านล่างอีกครั้ง</string>
 </resources>

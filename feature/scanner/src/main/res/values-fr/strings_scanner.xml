@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Revenu de %1$s enregistré</string>
     <string name="scanner_notice_spent">Dépense de %1$s enregistrée</string>
     <string name="scanner_pay_source_notice_auto">Notification concordante, enregistrement automatique</string>
+    <string name="scanner_notice_auto_denied">L’enregistrement automatique reste désactivé car les notifications sont coupées. Ouvrez les réglages de l’app ci-dessous pour les activer.</string>
+    <string name="scanner_notice_auto_muted">Les notifications sont coupées. Les opérations correspondantes peuvent encore être enregistrées sans alerte. Désactivez Enregistrer automatiquement ou réactivez les notifications ci-dessous.</string>
 </resources>
