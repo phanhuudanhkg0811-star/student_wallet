@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.account.AccountApiException
 import com.example.student_wallet.core.account.AccountAuthApiClient
 import com.example.student_wallet.core.account.AccountPushEventBus
 import com.example.student_wallet.core.account.AccountPushManager
@@ -51,6 +52,10 @@ data class GroupSyncUiState(
     val terminalOutboxErrors: List<OutboxEntry> = emptyList(),
     val notifications: List<LinkedNotificationItem> = emptyList(),
     val unreadNotificationCount: Int = 0,
+    val notificationsNextCursor: String? = null,
+    val isLoadingOlderNotifications: Boolean = false,
+    val loadOlderNotificationsError: GroupSyncMessage? = null,
+    val hasLoadedOlderNotifications: Boolean = false,
     /** True while the open detail may predate a just-acknowledged outbox replay (payments disabled). */
     val selectedDetailStale: Boolean = false,
     /** Unresolved settlement pairs from owned outbox entries (including terminal) and pending server rows/flags. */
@@ -207,6 +212,7 @@ internal interface GroupSyncGateway {
         serverUrl: String,
         token: String,
         limit: Int = 30,
+        cursor: String? = null,
     ): LinkedNotificationInbox = LinkedNotificationInbox()
 
     suspend fun markNotificationsRead(
@@ -415,7 +421,8 @@ private class DefaultGroupSyncGateway(
         serverUrl: String,
         token: String,
         limit: Int,
-    ): LinkedNotificationInbox = authApi?.getNotifications(serverUrl, token, limit) ?: LinkedNotificationInbox()
+        cursor: String?,
+    ): LinkedNotificationInbox = authApi?.getNotifications(serverUrl, token, limit, cursor) ?: LinkedNotificationInbox()
 
     override suspend fun markNotificationsRead(
         serverUrl: String,
@@ -454,7 +461,11 @@ class GroupSyncViewModel internal constructor(
     private val mutationMutex = Mutex()
     private val inboxMutex = Mutex()
     private var refreshNotificationsJob: Job? = null
+    private var loadOlderNotificationsJob: Job? = null
+    private var inboxGeneration = 0L
+    private var loadOlderRequestSeq = 0L
     private var latestInboxWrite = 0L
+    private val locallyReadNotificationIds = mutableSetOf<Long>()
     private var refreshGroupsJob: Job? = null
     private var openDetailJob: Job? = null
     private var loadProofJob: Job? = null
@@ -491,6 +502,10 @@ class GroupSyncViewModel internal constructor(
             terminalOutboxErrors = ownedOutbox.filter { it.status == OutboxStatus.FAILED_TERMINAL },
             notifications = local.notifications,
             unreadNotificationCount = local.unreadNotificationCount,
+            notificationsNextCursor = local.notificationsNextCursor,
+            isLoadingOlderNotifications = local.isLoadingOlderNotifications,
+            loadOlderNotificationsError = local.loadOlderNotificationsError,
+            hasLoadedOlderNotifications = local.hasLoadedOlderNotifications,
             selectedDetailStale = local.selectedDetail?.group?.id?.let { it in local.staleDetailGroupIds } == true,
             blockedSettlementPairs = deriveBlockedSettlementPairs(ownedOutbox, local.selectedDetail),
             loadingHistoryCollections = local.loadingHistoryCollections,
@@ -525,6 +540,10 @@ class GroupSyncViewModel internal constructor(
                                     errorMessage = null,
                                     notifications = emptyList(),
                                     unreadNotificationCount = 0,
+                                    notificationsNextCursor = null,
+                                    isLoadingOlderNotifications = false,
+                                    loadOlderNotificationsError = null,
+                                    hasLoadedOlderNotifications = false,
                                     staleDetailGroupIds = emptySet(),
                                     loadingHistoryCollections = emptySet(),
                                     failedHistoryCollections = emptyMap(),
@@ -562,6 +581,10 @@ class GroupSyncViewModel internal constructor(
                                 errorMessage = null,
                                 notifications = emptyList(),
                                 unreadNotificationCount = 0,
+                                notificationsNextCursor = null,
+                                isLoadingOlderNotifications = false,
+                                loadOlderNotificationsError = null,
+                                hasLoadedOlderNotifications = false,
                                 staleDetailGroupIds = emptySet(),
                                 loadingHistoryCollections = emptySet(),
                                 failedHistoryCollections = emptyMap(),
@@ -597,17 +620,32 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         refreshNotificationsJob?.cancel()
+        loadOlderNotificationsJob?.cancel()
+        loadOlderNotificationsJob = null
+        val generation = ++inboxGeneration
+        loadOlderRequestSeq++
+        localState.update {
+            it.copy(
+                isLoadingOlderNotifications = false,
+                loadOlderNotificationsError = null,
+            )
+        }
         refreshNotificationsJob = viewModelScope.launch {
             try {
                 inboxMutex.withLock {
-                    if (!isCurrentInboxSession(session)) return@withLock
+                    if (!isCurrentInboxSession(session) || generation != inboxGeneration) return@withLock
                     val inbox = gateway.getNotifications(session.serverUrl, token, limit = 30)
                     coroutineContext.ensureActive()
-                    if (!isCurrentInboxSession(session)) return@withLock
+                    if (!isCurrentInboxSession(session) || generation != inboxGeneration) return@withLock
+                    locallyReadNotificationIds.clear()
                     localState.update {
                         it.copy(
                             notifications = inbox.notifications,
                             unreadNotificationCount = inbox.unreadCount,
+                            notificationsNextCursor = inbox.nextCursor,
+                            isLoadingOlderNotifications = false,
+                            loadOlderNotificationsError = null,
+                            hasLoadedOlderNotifications = false,
                         )
                     }
                 }
@@ -619,13 +657,139 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
+    fun loadOlderNotifications() {
+        val session = gateway.session.value
+        val token = session.token ?: return
+        val snapshot = localState.value
+        val cursor = snapshot.notificationsNextCursor ?: return
+        if (snapshot.isLoadingOlderNotifications || loadOlderNotificationsJob?.isActive == true) return
+
+        val generation = inboxGeneration
+        val requestSeq = ++loadOlderRequestSeq
+        localState.update {
+            it.copy(
+                isLoadingOlderNotifications = true,
+                loadOlderNotificationsError = null,
+            )
+        }
+        loadOlderNotificationsJob = viewModelScope.launch {
+            try {
+                var writeAtStart = 0L
+                var canProceed = false
+                inboxMutex.withLock {
+                    if (
+                        isCurrentInboxSession(session) &&
+                        generation == inboxGeneration &&
+                        localState.value.notificationsNextCursor == cursor
+                    ) {
+                        writeAtStart = latestInboxWrite
+                        canProceed = true
+                    }
+                }
+                if (!canProceed) return@launch
+
+                val page = gateway.getNotifications(
+                    serverUrl = session.serverUrl,
+                    token = token,
+                    limit = 30,
+                    cursor = cursor,
+                )
+                coroutineContext.ensureActive()
+
+                inboxMutex.withLock {
+                    if (
+                        !isCurrentInboxSession(session) ||
+                        generation != inboxGeneration ||
+                        localState.value.notificationsNextCursor != cursor
+                    ) {
+                        return@withLock
+                    }
+                    val now = System.currentTimeMillis()
+                    localState.update { state ->
+                        val existingIds = state.notifications.mapTo(HashSet(state.notifications.size)) { it.id }
+                        val appended = page.notifications
+                            .asSequence()
+                            .filter { it.id !in existingIds }
+                            .map { item ->
+                                if (item.id in locallyReadNotificationIds && item.readAt == null) {
+                                    item.copy(readAt = now)
+                                } else {
+                                    item
+                                }
+                            }
+                            .toList()
+                        val merged = (state.notifications + appended)
+                            .sortedWith(
+                                compareByDescending<LinkedNotificationItem> { it.createdAt }
+                                    .thenByDescending { it.id },
+                            )
+                        state.copy(
+                            notifications = merged,
+                            unreadNotificationCount = if (writeAtStart == latestInboxWrite) {
+                                page.unreadCount
+                            } else {
+                                state.unreadNotificationCount
+                            },
+                            notificationsNextCursor = page.nextCursor,
+                            isLoadingOlderNotifications = false,
+                            loadOlderNotificationsError = null,
+                            hasLoadedOlderNotifications = true,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (
+                    isCurrentInboxSession(session) &&
+                    generation == inboxGeneration &&
+                    localState.value.notificationsNextCursor == cursor
+                ) {
+                    val msg = if (e is AccountApiException && e.message.isNotBlank()) {
+                        GroupSyncMessage.Raw(e.message)
+                    } else {
+                        GroupSyncMessage.Res(R.string.group_sync_inbox_load_older_failed)
+                    }
+                    localState.update {
+                        it.copy(
+                            isLoadingOlderNotifications = false,
+                            loadOlderNotificationsError = msg,
+                        )
+                    }
+                }
+            } finally {
+                if (loadOlderRequestSeq == requestSeq) {
+                    loadOlderNotificationsJob = null
+                    localState.update { it.copy(isLoadingOlderNotifications = false) }
+                }
+            }
+        }
+    }
+
+    fun retryLoadOlderNotifications() {
+        loadOlderNotifications()
+    }
+
     fun markAllNotificationsRead() {
         markNotificationsRead(gateway.session.value, ids = null)
     }
 
     private fun markNotificationsRead(session: LinkedAccountSession, ids: List<Long>?) {
         val token = session.token ?: return
+        if (ids != null && ids.isEmpty()) return
         refreshNotificationsJob?.cancel()
+        if (ids == null) {
+            loadOlderNotificationsJob?.cancel()
+            loadOlderNotificationsJob = null
+            inboxGeneration++
+            loadOlderRequestSeq++
+            localState.update {
+                it.copy(
+                    isLoadingOlderNotifications = false,
+                    loadOlderNotificationsError = null,
+                )
+            }
+        }
         val write = ++latestInboxWrite
         val now = System.currentTimeMillis()
         viewModelScope.launch {
@@ -635,6 +799,9 @@ class GroupSyncViewModel internal constructor(
                     val remaining = gateway.markNotificationsRead(session.serverUrl, token, ids)
                     coroutineContext.ensureActive()
                     if (!isCurrentInboxSession(session)) return@withLock
+                    if (ids == null) {
+                        locallyReadNotificationIds.clear()
+                    }
                     localState.update { state ->
                         state.copy(
                             notifications = if (ids == null) {
@@ -673,6 +840,7 @@ class GroupSyncViewModel internal constructor(
         if (session.token == null) return
         if (localState.value.notifications.any { it.id == item.id && it.isUnread }) {
             val now = System.currentTimeMillis()
+            locallyReadNotificationIds.add(item.id)
             localState.update { state ->
                 state.copy(
                     notifications = state.notifications.map { n ->
@@ -1547,6 +1715,11 @@ class GroupSyncViewModel internal constructor(
     private fun cancelAllReadJobs() {
         refreshNotificationsJob?.cancel()
         refreshNotificationsJob = null
+        loadOlderNotificationsJob?.cancel()
+        loadOlderNotificationsJob = null
+        inboxGeneration++
+        loadOlderRequestSeq++
+        locallyReadNotificationIds.clear()
         refreshGroupsJob?.cancel()
         refreshGroupsJob = null
         groupsRequestSeq++
@@ -1672,6 +1845,10 @@ class GroupSyncViewModel internal constructor(
         val errorMessage: GroupSyncMessage? = null,
         val notifications: List<LinkedNotificationItem> = emptyList(),
         val unreadNotificationCount: Int = 0,
+        val notificationsNextCursor: String? = null,
+        val isLoadingOlderNotifications: Boolean = false,
+        val loadOlderNotificationsError: GroupSyncMessage? = null,
+        val hasLoadedOlderNotifications: Boolean = false,
         val staleDetailGroupIds: Set<Long> = emptySet(),
         val loadingHistoryCollections: Set<LinkedHistoryCollection> = emptySet(),
         val failedHistoryCollections: Map<LinkedHistoryCollection, GroupSyncMessage> = emptyMap(),

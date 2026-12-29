@@ -1,6 +1,6 @@
 # ADR 011: Access to older unread linked notifications
 
-- **Status**: Proposed
+- **Status**: Accepted & Implemented
 - **Date**: 2026-12-29
 - **Scope**: Linked notification inbox contract and client pagination (`server/`, `:core`, `:feature:group`)
 - **Related**: [ADR-006](006-linked-notification-inbox-and-cooldown.md) (`docs/adr/006-linked-notification-inbox-and-cooldown.md`), `server/src/db.ts`, `server/src/index.ts`, `server/src/routes/authRoutes.ts`, `AccountAuthApiClient.kt`, `GroupSyncViewModel.kt`, `LinkedNotificationInboxSheet.kt`

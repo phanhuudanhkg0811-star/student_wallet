@@ -96,6 +96,7 @@ data class LinkedNotificationItem(
 data class LinkedNotificationInbox(
     val notifications: List<LinkedNotificationItem> = emptyList(),
     val unreadCount: Int = 0,
+    val nextCursor: String? = null,
 )
 
 /**

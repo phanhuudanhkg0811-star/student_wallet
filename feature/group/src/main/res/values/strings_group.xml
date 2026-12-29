@@ -510,4 +510,16 @@
     <string name="group_sync_loading_more">Đang tải thêm…</string>
     <string name="group_sync_retry_load_more">Thử tải lại</string>
     <string name="group_sync_load_more_failed">Không thể tải thêm dữ liệu.</string>
+    <string name="group_sync_inbox_load_older">Tải thêm thông báo cũ</string>
+    <string name="group_sync_inbox_loading_older">Đang tải thông báo cũ…</string>
+    <string name="group_sync_inbox_retry_load_older">Thử lại</string>
+    <string name="group_sync_inbox_load_older_failed">Không thể tải thêm thông báo cũ. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="group_sync_inbox_no_older">Không còn thông báo cũ hơn</string>
+    <string name="group_sync_inbox_loaded_older_announcement">Đã tải thêm %1$d thông báo cũ</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">Đánh dấu đã đọc tất cả thông báo?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">Thao tác này sẽ đánh dấu đã đọc toàn bộ %1$d thông báo chưa đọc, bao gồm %2$d thông báo cũ chưa tải.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">Đánh dấu tất cả</string>
+    <string name="group_sync_inbox_mark_all_cancel">Hủy</string>
+    <string name="group_sync_inbox_unread_state">Chưa đọc</string>
+    <string name="group_sync_inbox_read_state">Đã đọc</string>
 </resources>

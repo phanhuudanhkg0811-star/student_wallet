@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">불러오는 중…</string>
     <string name="group_sync_retry_load_more">다시 불러오기</string>
     <string name="group_sync_load_more_failed">항목을 더 불러오지 못했습니다.</string>
+    <string name="group_sync_inbox_load_older">이전 알림 더 불러오기</string>
+    <string name="group_sync_inbox_loading_older">이전 알림을 불러오는 중…</string>
+    <string name="group_sync_inbox_retry_load_older">다시 시도</string>
+    <string name="group_sync_inbox_load_older_failed">이전 알림을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="group_sync_inbox_no_older">더 이상 이전 알림이 없습니다</string>
+    <string name="group_sync_inbox_loaded_older_announcement">이전 알림 %1$d개를 불러왔습니다</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">모든 알림을 읽음 처리할까요?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">아직 불러오지 않은 이전 알림 %2$d개를 포함해 읽지 않은 알림 총 %1$d개를 모두 읽음 처리합니다.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">모두 읽음 처리</string>
+    <string name="group_sync_inbox_mark_all_cancel">취소</string>
+    <string name="group_sync_inbox_unread_state">읽지 않음</string>
+    <string name="group_sync_inbox_read_state">읽음</string>
 </resources>

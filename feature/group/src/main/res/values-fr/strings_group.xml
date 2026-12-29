@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">Chargement…</string>
     <string name="group_sync_retry_load_more">Réessayer le chargement</string>
     <string name="group_sync_load_more_failed">Impossible de charger plus d\'éléments.</string>
+    <string name="group_sync_inbox_load_older">Charger les notifications plus anciennes</string>
+    <string name="group_sync_inbox_loading_older">Chargement des notifications plus anciennes…</string>
+    <string name="group_sync_inbox_retry_load_older">Réessayer</string>
+    <string name="group_sync_inbox_load_older_failed">Impossible de charger les notifications plus anciennes. Vérifiez votre connexion et réessayez.</string>
+    <string name="group_sync_inbox_no_older">Aucune notification plus ancienne</string>
+    <string name="group_sync_inbox_loaded_older_announcement">%1$d notifications plus anciennes chargées</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">Tout marquer comme lu ?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">Cela marquera comme lues les %1$d notifications non lues, y compris %2$d notifications plus anciennes non encore chargées.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">Tout marquer comme lu</string>
+    <string name="group_sync_inbox_mark_all_cancel">Annuler</string>
+    <string name="group_sync_inbox_unread_state">Non lue</string>
+    <string name="group_sync_inbox_read_state">Lue</string>
 </resources>

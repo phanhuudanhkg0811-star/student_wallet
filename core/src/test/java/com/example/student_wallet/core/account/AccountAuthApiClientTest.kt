@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -137,6 +138,72 @@ class AccountAuthApiClientTest {
                 assertEquals(400, e.statusCode)
                 assertFalse(e.message.isBlank())
             }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `getNotifications sends cursor, parses nextCursor, handles legacy server omission, and propagates 400`() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val port = server.address.port
+        val seenQueries = mutableListOf<String>()
+
+        server.createContext("/api/auth/me/notifications") { ex ->
+            val query = ex.requestURI.rawQuery.orEmpty()
+            seenQueries += query
+            val (code, json) = when {
+                query.contains("cursor=bad-cursor") ->
+                    400 to """{"error":"Con trỏ thông báo không hợp lệ."}"""
+                query.contains("cursor=cursor-page-2") ->
+                    200 to """{"notifications":[{"id":1,"groupId":10,"eventType":"REMINDER","title":"Oldest","body":"Pay","deliveryStatus":"SENT","createdAt":1000,"readAt":null}],"unreadCount":1,"nextCursor":null}"""
+                query.contains("limit=15") ->
+                    // Legacy server omitting nextCursor field completely
+                    200 to """{"notifications":[{"id":2,"groupId":10,"eventType":"REMINDER","title":"Legacy","body":"Hi","deliveryStatus":"SENT","createdAt":2000,"readAt":2100}],"unreadCount":1}"""
+                else ->
+                    200 to """{"notifications":[{"id":2,"groupId":10,"eventType":"REMINDER","title":"Head","body":"Hi","deliveryStatus":"SENT","createdAt":2000,"readAt":2100}],"unreadCount":1,"nextCursor":"cursor-page-2"}"""
+            }
+            val bytes = json.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(code, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:$port"
+            val api = AccountAuthApiClient(allowCleartext = true)
+
+            val page1 = api.getNotifications(base, "jwt-token", limit = 30)
+            assertEquals(1, page1.notifications.size)
+            assertEquals(1, page1.unreadCount)
+            assertEquals("cursor-page-2", page1.nextCursor)
+
+            val page2 = api.getNotifications(base, "jwt-token", limit = 30, cursor = page1.nextCursor)
+            assertEquals(listOf(1L), page2.notifications.map { it.id })
+            assertEquals(1, page2.unreadCount)
+            assertNull(page2.nextCursor)
+
+            val legacy = api.getNotifications(base, "jwt-token", limit = 15)
+            assertEquals(listOf(2L), legacy.notifications.map { it.id })
+            assertNull(legacy.nextCursor)
+
+            try {
+                api.getNotifications(base, "jwt-token", limit = 30, cursor = "bad-cursor")
+                fail("Expected AccountApiException(400)")
+            } catch (e: AccountApiException) {
+                assertEquals(400, e.statusCode)
+                assertEquals("Con trỏ thông báo không hợp lệ.", e.message)
+            }
+
+            assertEquals(
+                listOf(
+                    "limit=30",
+                    "limit=30&cursor=cursor-page-2",
+                    "limit=15",
+                    "limit=30&cursor=bad-cursor",
+                ),
+                seenQueries,
+            )
         } finally {
             server.stop(0)
         }

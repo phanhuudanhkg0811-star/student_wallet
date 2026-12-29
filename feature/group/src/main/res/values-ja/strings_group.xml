@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">読み込み中…</string>
     <string name="group_sync_retry_load_more">再読み込み</string>
     <string name="group_sync_load_more_failed">追加の項目を読み込めませんでした。</string>
+    <string name="group_sync_inbox_load_older">以前の通知を読み込む</string>
+    <string name="group_sync_inbox_loading_older">以前の通知を読み込み中…</string>
+    <string name="group_sync_inbox_retry_load_older">再試行</string>
+    <string name="group_sync_inbox_load_older_failed">以前の通知を読み込めませんでした。接続を確認して再試行してください。</string>
+    <string name="group_sync_inbox_no_older">これ以上古い通知はありません</string>
+    <string name="group_sync_inbox_loaded_older_announcement">以前の通知を%1$d件読み込みました</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">すべての通知を既読にしますか？</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">まだ読み込まれていない古い通知%2$d件を含む、未読の通知全%1$d件を既読にします。</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">すべて既読にする</string>
+    <string name="group_sync_inbox_mark_all_cancel">キャンセル</string>
+    <string name="group_sync_inbox_unread_state">未読</string>
+    <string name="group_sync_inbox_read_state">既読</string>
 </resources>

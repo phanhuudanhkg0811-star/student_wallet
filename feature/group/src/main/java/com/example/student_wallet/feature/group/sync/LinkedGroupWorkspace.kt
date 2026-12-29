@@ -504,9 +504,15 @@ internal fun LinkedGroupWorkspace(
             LinkedNotificationInboxSheet(
                 notifications = uiState.notifications,
                 unreadCount = uiState.unreadNotificationCount,
+                nextCursor = uiState.notificationsNextCursor,
+                isLoadingOlder = uiState.isLoadingOlderNotifications,
+                loadOlderError = uiState.loadOlderNotificationsError,
+                hasLoadedOlderPages = uiState.hasLoadedOlderNotifications,
                 onDismiss = { showNotificationInbox = false },
                 onMarkAllRead = viewModel::markAllNotificationsRead,
                 onClickItem = viewModel::openNotification,
+                onLoadOlder = viewModel::loadOlderNotifications,
+                onRetryLoadOlder = viewModel::retryLoadOlderNotifications,
             )
         }
     }

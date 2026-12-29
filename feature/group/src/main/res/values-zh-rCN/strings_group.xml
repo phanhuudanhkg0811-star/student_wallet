@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">正在加载更多…</string>
     <string name="group_sync_retry_load_more">重新加载</string>
     <string name="group_sync_load_more_failed">无法加载更多内容。</string>
+    <string name="group_sync_inbox_load_older">加载更早的通知</string>
+    <string name="group_sync_inbox_loading_older">正在加载更早的通知…</string>
+    <string name="group_sync_inbox_retry_load_older">重试</string>
+    <string name="group_sync_inbox_load_older_failed">无法加载更早的通知，请检查网络连接后重试。</string>
+    <string name="group_sync_inbox_no_older">没有更早的通知了</string>
+    <string name="group_sync_inbox_loaded_older_announcement">已加载 %1$d 条更早的通知</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">将所有通知标为已读？</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">此操作会将全部 %1$d 条未读通知标为已读，其中包括尚未加载的 %2$d 条更早通知。</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">全部标为已读</string>
+    <string name="group_sync_inbox_mark_all_cancel">取消</string>
+    <string name="group_sync_inbox_unread_state">未读</string>
+    <string name="group_sync_inbox_read_state">已读</string>
 </resources>
