@@ -87,6 +87,7 @@ internal fun LinkedGroupDetailContent(
     currency: CurrencyOption,
     isLoading: Boolean,
     isStale: Boolean = false,
+    blockedSettlementPairs: Set<LinkedSettlementPairKey> = emptySet(),
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowInviteQr: () -> Unit,
@@ -593,6 +594,9 @@ internal fun LinkedGroupDetailContent(
                                         isCurrentUser = transfer.isCurrentUserCreditor,
                                     )
                                 }
+                                val isBlocked = transfer.pairKey(detail.group.id) in blockedSettlementPairs
+                                val paymentAmount = transfer.nextPaymentAmount
+                                val canAct = paymentAmount > 0L && !isStale && !isBlocked
                                 FinoraCard(
                                     cornerRadius = 22.dp,
                                     contentPadding = PaddingValues(16.dp),
@@ -604,6 +608,29 @@ internal fun LinkedGroupDetailContent(
                                             amount = transfer.amount,
                                             currency = currency,
                                         )
+
+                                        if (transfer.isCappedInstallment) {
+                                            InstallmentBreakdownCard(
+                                                transfer = transfer,
+                                                currency = currency,
+                                            )
+                                        }
+
+                                        if (isBlocked) {
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = finColors.budgetWarn.copy(alpha = 0.12f),
+                                                border = BorderStroke(1.dp, finColors.budgetWarn.copy(alpha = 0.4f)),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.group_sync_installment_pending_blocked),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
 
                                         if (transfer.recipientBankProfile.isConfigured) {
                                             Surface(
@@ -638,7 +665,7 @@ internal fun LinkedGroupDetailContent(
                                             canCurrentUserConfirmOfflineTransfer(transfer, isCurrentUserAdmin) -> {
                                                 Button(
                                                     onClick = { onSettleOfflineTransfer(transfer) },
-                                                    enabled = !isStale,
+                                                    enabled = canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -646,14 +673,23 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_offline_settle_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_offline_settle_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_offline_settle_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 
                                             transfer.isCurrentUserDebtor -> {
                                                 Button(
                                                     onClick = { onPayTransfer(transfer) },
-                                                    enabled = !isStale,
+                                                    enabled = canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -661,14 +697,23 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_pay_vietqr_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_pay_vietqr_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 
                                             transfer.isCurrentUserCreditor -> {
                                                 OutlinedButton(
                                                     onClick = { onRemindTransfer(transfer) },
-                                                    enabled = !isLoading && !isStale,
+                                                    enabled = !isLoading && canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -676,7 +721,16 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_remind_payment_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_remind_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_remind_payment_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 

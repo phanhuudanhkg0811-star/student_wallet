@@ -478,4 +478,12 @@
     <string name="group_sync_inbox_mark_all_read">ทำเครื่องหมายว่าอ่านแล้วทั้งหมด</string>
     <string name="group_sync_inbox_empty_title">ยังไม่มีการแจ้งเตือน</string>
     <string name="group_sync_inbox_empty_body">การแจ้งเตือนการชำระเงินและคำขอยืนยันสลิปจะแสดงที่นี่</string>
+    <string name="group_sync_installment_notice">ชำระเป็นงวด (สูงสุด %1$s ต่อครั้ง)</string>
+    <string name="group_sync_installment_full_balance">ยอดค้างชำระทั้งหมด: %1$s</string>
+    <string name="group_sync_installment_next_payment">ยอดชำระงวดนี้: %1$s</string>
+    <string name="group_sync_installment_remaining_after">คงเหลือหลังยืนยัน: %1$s</string>
+    <string name="group_sync_installment_pending_blocked">กำลังรอการยืนยันหรือซิงค์การชำระเงินก่อนหน้าสำหรับคู่นี้</string>
+    <string name="group_sync_pay_vietqr_installment_btn">จ่ายด้วย VietQR · %1$s</string>
+    <string name="group_sync_offline_settle_installment_btn">แสดง QR · %1$s</string>
+    <string name="group_sync_remind_installment_btn">เตือนการชำระเงิน · %1$s</string>
 </resources>

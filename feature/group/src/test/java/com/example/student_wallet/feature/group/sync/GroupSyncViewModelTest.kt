@@ -7,6 +7,7 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.LinkedNotificationInbox
 import com.example.student_wallet.core.account.LinkedNotificationItem
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.UserSettings
 import java.io.IOException
 import java.nio.file.Files
@@ -365,9 +366,47 @@ class GroupSyncViewModelTest {
         advanceUntilIdle()
         assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
 
-        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        val cappedTransfer = LinkedTransferSuggestion(
+            fromUserId = 2L,
+            fromDisplayName = "Binh",
+            toUserId = 1L,
+            toDisplayName = "Test User 1",
+            amount = 1_200_000_000L,
+            suggestedMemo = "SW CAP",
+            recipientBankProfile = BankProfile(),
+            isCurrentUserDebtor = false,
+            isCurrentUserCreditor = true,
+        )
+        viewModel.remindDebtor(
+            groupId = 6L,
+            toUserId = cappedTransfer.fromUserId,
+            toDisplayName = cappedTransfer.fromDisplayName,
+            amount = cappedTransfer.nextPaymentAmount,
+        )
         advanceUntilIdle()
         assertEquals(1, gateway.remindCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastRemindAmount)
+
+        gateway.submitSettlementHandler = {
+            SettlementSubmitResponse(
+                settlementId = 88L,
+                verificationHash = "h88",
+                pushNotice = null,
+                detail = sampleDetail(6L),
+            )
+        }
+        viewModel.submitSettlement(
+            groupId = 6L,
+            toUserId = 2L,
+            amount = cappedTransfer.nextPaymentAmount,
+            transferMemo = cappedTransfer.suggestedMemo,
+            transactionRef = "REF88",
+            note = "",
+            proofImageBase64 = "",
+        )
+        advanceUntilIdle()
+        assertEquals(1, gateway.submitSettlementCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastSubmittedAmount)
 
         // Push event for open group refreshes detail; different group refreshes hub only
         val membersBeforePush = checkNotNull(viewModel.uiState.value.selectedDetail).members
@@ -389,14 +428,15 @@ class GroupSyncViewModelTest {
         advanceUntilIdle()
         assertEquals(1, gateway.rejectCallCount)
 
+        val cappedGuestTransfer = cappedTransfer.copy(fromUserId = 3L, fromDisplayName = "Guest", fromIsGuest = true)
         viewModel.confirmOfflineMemberSettlement(
             groupId = 6L,
             groupName = "Trip",
-            fromUserId = 3L,
-            fromName = "Guest",
-            toUserId = 1L,
-            toName = "Me",
-            amount = 20_000L,
+            fromUserId = cappedGuestTransfer.fromUserId,
+            fromName = cappedGuestTransfer.fromDisplayName,
+            toUserId = cappedGuestTransfer.toUserId,
+            toName = cappedGuestTransfer.toDisplayName,
+            amount = cappedGuestTransfer.nextPaymentAmount,
             transferMemo = "SW",
             transactionRef = "REF",
             note = "",
@@ -405,10 +445,11 @@ class GroupSyncViewModelTest {
         )
         advanceUntilIdle()
         assertEquals(1, gateway.offlineConfirmCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastOfflineConfirmAmount)
 
         // Error propagation on remindDebtor
         gateway.remindHandler = { throw GroupSyncApiException(400, "No debt") }
-        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = cappedTransfer.nextPaymentAmount)
         advanceUntilIdle()
         assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
     }
@@ -446,6 +487,164 @@ class GroupSyncViewModelTest {
                 assertTrue(store.entries.value.isEmpty())
                 assertEquals(0, scheduledCount)
             }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun blockedSettlementPairs_blocksOutboxTerminalAndServerPending_untilConfirmedOrRejected() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_blocked_pairs").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.signIn()
+            advanceUntilIdle()
+
+            // Terminal outbox entries for both settlement kinds stay blocked until dismissed/retried.
+            store.update {
+                listOf(
+                    OutboxEntry(
+                        mutationId = "term-submit",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 6L,
+                        kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                        payloadJson = """{"toUserId":2,"amount":999000000}""",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        createdAtMillis = 1L,
+                        lastError = "409 Conflict",
+                    ),
+                    OutboxEntry(
+                        mutationId = "term-offline",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 6L,
+                        kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
+                        payloadJson = """{"fromUserId":5,"toUserId":1,"amount":999000000}""",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        createdAtMillis = 2L,
+                        lastError = "409 Conflict",
+                    ),
+                )
+            }
+            advanceUntilIdle()
+
+            val payerKey = LinkedSettlementPairKey(6L, 1L, 2L)
+            val guestKey = LinkedSettlementPairKey(6L, 5L, 1L)
+            assertEquals(setOf(payerKey, guestKey), vm.uiState.value.blockedSettlementPairs)
+
+            // Blocked pairs cannot submit another installment.
+            vm.submitSettlement(6L, 2L, AmountPolicy.MAX_AMOUNT, "SW", "", "", "")
+            vm.confirmOfflineMemberSettlement(6L, "Trip", 5L, "Guest", 1L, "Me", AmountPolicy.MAX_AMOUNT, "SW", "", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.submitSettlementCallCount)
+            assertEquals(0, gateway.offlineConfirmCallCount)
+
+            // Dismissing clears outbox blocks.
+            vm.dismissOutboxEntry("term-submit")
+            vm.dismissOutboxEntry("term-offline")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.blockedSettlementPairs.isEmpty())
+
+            // Server pending confirmation blocks pair until confirmed or rejected.
+            val pendingRow = LinkedSettlement(
+                id = 55L,
+                fromUserId = 1L,
+                fromDisplayName = "Test User 1",
+                toUserId = 2L,
+                toDisplayName = "Binh",
+                amount = AmountPolicy.MAX_AMOUNT,
+                transferMemo = "SW",
+                transactionRef = "REF",
+                note = "",
+                hasProofImage = false,
+                status = LinkedSettlementStatus.PENDING_CONFIRMATION,
+                submittedAt = 1L,
+                confirmedAt = null,
+                rejectedAt = null,
+                rejectReason = "",
+                verificationHash = "h55",
+                notifyEmail = "",
+                canConfirm = false,
+            )
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow))
+            }
+            vm.openGroupDetail(6L)
+            advanceUntilIdle()
+            assertEquals(setOf(payerKey), vm.uiState.value.blockedSettlementPairs)
+            vm.submitSettlement(6L, 2L, 201_000_000L, "SW", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.submitSettlementCallCount)
+
+            // Confirming unblocks the pair and allows the next installment.
+            gateway.confirmSettlementHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow.copy(status = LinkedSettlementStatus.CONFIRMED)))
+            }
+            gateway.submitSettlementHandler = {
+                SettlementSubmitResponse(56L, "h56", null, sampleDetail(6L))
+            }
+            vm.confirmSettlement(6L, 55L)
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.blockedSettlementPairs.isEmpty())
+            vm.submitSettlement(6L, 2L, 201_000_000L, "SW", "", "", "")
+            advanceUntilIdle()
+            assertEquals(1, gateway.submitSettlementCallCount)
+            assertEquals(201_000_000L, gateway.lastSubmittedAmount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun offlineQueuePersistsNextPaymentAmount_andRequeuesOnlyAfterAckRefreshGap() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_capped_amount").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            val capped = LinkedTransferSuggestion(
+                fromUserId = 1L,
+                fromDisplayName = "Test User 1",
+                toUserId = 2L,
+                toDisplayName = "Binh",
+                amount = 1_200_000_000L,
+                suggestedMemo = "SW CAP",
+                recipientBankProfile = BankProfile(),
+                isCurrentUserDebtor = true,
+                isCurrentUserCreditor = false,
+            )
+            gateway.submitSettlementHandler = { throw IOException("offline") }
+            vm.submitSettlement(1L, 2L, capped.nextPaymentAmount, capped.suggestedMemo, "", "", "")
+            advanceUntilIdle()
+
+            val entry = store.snapshot().single()
+            assertEquals(OutboxMutationKind.SUBMIT_SETTLEMENT, entry.kind)
+            assertTrue(entry.payloadJson.contains("\"amount\":999000000"))
+            assertEquals(setOf(LinkedSettlementPairKey(1L, 1L, 2L)), vm.uiState.value.blockedSettlementPairs)
+
+            // Gap between ACK removal and refreshed detail keeps group stale & blocks duplicate submit.
+            val reload = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { reload.await() }
+            store.update { emptyList() }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            assertTrue(vm.uiState.value.selectedDetailStale)
+            vm.submitSettlement(1L, 2L, 201_000_000L, capped.suggestedMemo, "", "", "")
+            runCurrent()
+            assertEquals(1, gateway.submitSettlementCallCount)
+
+            reload.complete(sampleDetail(1L))
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.selectedDetailStale)
         } finally {
             tempDir.deleteRecursively()
         }
@@ -1327,6 +1526,9 @@ class GroupSyncViewModelTest {
         var confirmCallCount = 0
         var rejectCallCount = 0
         var offlineConfirmCallCount = 0
+        var lastRemindAmount: Long? = null
+        var lastSubmittedAmount: Long? = null
+        var lastOfflineConfirmAmount: Long? = null
 
         fun signIn(serverUrl: String = "https://example.test") {
             switchUser(1L, serverUrl = serverUrl)
@@ -1418,6 +1620,7 @@ class GroupSyncViewModelTest {
             message: String,
         ): PushNoticeResult {
             remindCallCount++
+            lastRemindAmount = amount
             return remindHandler()
         }
 
@@ -1434,6 +1637,7 @@ class GroupSyncViewModelTest {
             clientMutationId: String?,
         ): SettlementSubmitResponse {
             submitSettlementCallCount++
+            lastSubmittedAmount = amount
             return submitSettlementHandler()
         }
 
@@ -1452,6 +1656,7 @@ class GroupSyncViewModelTest {
             clientMutationId: String?,
         ): OfflineConfirmSettlementResponse {
             offlineConfirmCallCount++
+            lastOfflineConfirmAmount = amount
             return offlineConfirmHandler(groupId)
         }
 

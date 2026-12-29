@@ -112,6 +112,25 @@ internal fun linkedMemberToGroupMember(
 private val GroupSyncUiState.expenseDraftOwner: LinkedExpenseDraftOwner?
     get() = LinkedExpenseDraftOwner.from(session, selectedDetail?.group?.id)
 
+internal fun revalidateActiveTransferSheet(
+    active: LinkedTransferSuggestion?,
+    detail: LinkedGroupDetail?,
+    isStale: Boolean,
+    isLoggedIn: Boolean,
+    blockedPairs: Set<LinkedSettlementPairKey>,
+): LinkedTransferSuggestion? {
+    if (active == null || detail == null || isStale || !isLoggedIn) return null
+    val matching = detail.suggestedTransfers.firstOrNull {
+        it.fromUserId == active.fromUserId && it.toUserId == active.toUserId
+    } ?: return null
+    if (matching.pairKey(detail.group.id) in blockedPairs) return null
+    if (matching.nextPaymentAmount <= 0L) return null
+    if (matching.amount != active.amount || matching.nextPaymentAmount != active.nextPaymentAmount) {
+        return null
+    }
+    return active
+}
+
 @Composable
 internal fun LinkedGroupWorkspace(
     uiState: GroupSyncUiState,
@@ -137,9 +156,26 @@ internal fun LinkedGroupWorkspace(
         onDispose { if (expenseDraft?.owner == expenseOwner) expenseDraft = null }
     }
 
-    LaunchedEffect(uiState.selectedDetail?.group?.id, uiState.selectedDetailStale, uiState.session.isLoggedIn) {
-        activePayTransfer = null
-        activeOfflineSettleTransfer = null
+    LaunchedEffect(
+        uiState.selectedDetail,
+        uiState.selectedDetailStale,
+        uiState.session.isLoggedIn,
+        uiState.blockedSettlementPairs,
+    ) {
+        activePayTransfer = revalidateActiveTransferSheet(
+            active = activePayTransfer,
+            detail = uiState.selectedDetail,
+            isStale = uiState.selectedDetailStale,
+            isLoggedIn = uiState.session.isLoggedIn,
+            blockedPairs = uiState.blockedSettlementPairs,
+        )
+        activeOfflineSettleTransfer = revalidateActiveTransferSheet(
+            active = activeOfflineSettleTransfer,
+            detail = uiState.selectedDetail,
+            isStale = uiState.selectedDetailStale,
+            isLoggedIn = uiState.session.isLoggedIn,
+            blockedPairs = uiState.blockedSettlementPairs,
+        )
     }
 
     Column(
@@ -240,6 +276,7 @@ internal fun LinkedGroupWorkspace(
                     currency = uiState.currency,
                     isLoading = uiState.isLoading,
                     isStale = uiState.selectedDetailStale,
+                    blockedSettlementPairs = uiState.blockedSettlementPairs,
                     onBack = viewModel::closeGroupDetail,
                     onRefresh = viewModel::refreshCurrentDetail,
                     onShowInviteQr = { showInviteQr = true },
@@ -249,15 +286,37 @@ internal fun LinkedGroupWorkspace(
                             expenseDraft = LinkedExpenseDraft(expenseOwner)
                         }
                     },
-                    onPayTransfer = { if (!uiState.selectedDetailStale) activePayTransfer = it },
-                    onSettleOfflineTransfer = { if (!uiState.selectedDetailStale) activeOfflineSettleTransfer = it },
+                    onPayTransfer = { transfer ->
+                        if (
+                            !uiState.selectedDetailStale &&
+                            transfer.nextPaymentAmount > 0L &&
+                            transfer.pairKey(detail.group.id) !in uiState.blockedSettlementPairs
+                        ) {
+                            activePayTransfer = transfer
+                        }
+                    },
+                    onSettleOfflineTransfer = { transfer ->
+                        if (
+                            !uiState.selectedDetailStale &&
+                            transfer.nextPaymentAmount > 0L &&
+                            transfer.pairKey(detail.group.id) !in uiState.blockedSettlementPairs
+                        ) {
+                            activeOfflineSettleTransfer = transfer
+                        }
+                    },
                     onRemindTransfer = { transfer ->
-                        viewModel.remindDebtor(
-                            groupId = detail.group.id,
-                            toUserId = transfer.fromUserId,
-                            toDisplayName = transfer.fromDisplayName,
-                            amount = transfer.amount,
-                        )
+                        if (
+                            !uiState.selectedDetailStale &&
+                            transfer.nextPaymentAmount > 0L &&
+                            transfer.pairKey(detail.group.id) !in uiState.blockedSettlementPairs
+                        ) {
+                            viewModel.remindDebtor(
+                                groupId = detail.group.id,
+                                toUserId = transfer.fromUserId,
+                                toDisplayName = transfer.fromDisplayName,
+                                amount = transfer.nextPaymentAmount,
+                            )
+                        }
                     },
                     onInspectSettlement = { settlement ->
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
@@ -355,7 +414,13 @@ internal fun LinkedGroupWorkspace(
         }
 
         val payTransfer = activePayTransfer
-        if (payTransfer != null && detail != null && !uiState.selectedDetailStale) {
+        if (
+            payTransfer != null &&
+            detail != null &&
+            !uiState.selectedDetailStale &&
+            payTransfer.nextPaymentAmount > 0L &&
+            payTransfer.pairKey(detail.group.id) !in uiState.blockedSettlementPairs
+        ) {
             LinkedVietQrPaySheet(
                 transfer = payTransfer,
                 currency = uiState.currency,
@@ -366,7 +431,7 @@ internal fun LinkedGroupWorkspace(
                     viewModel.submitSettlement(
                         groupId = detail.group.id,
                         toUserId = payTransfer.toUserId,
-                        amount = payTransfer.amount,
+                        amount = payTransfer.nextPaymentAmount,
                         transferMemo = memo,
                         transactionRef = ref,
                         note = note,
@@ -377,7 +442,13 @@ internal fun LinkedGroupWorkspace(
         }
 
         val offlineTransfer = activeOfflineSettleTransfer
-        if (offlineTransfer != null && detail != null && !uiState.selectedDetailStale) {
+        if (
+            offlineTransfer != null &&
+            detail != null &&
+            !uiState.selectedDetailStale &&
+            offlineTransfer.nextPaymentAmount > 0L &&
+            offlineTransfer.pairKey(detail.group.id) !in uiState.blockedSettlementPairs
+        ) {
             OfflineMemberSettleSheet(
                 transfer = offlineTransfer,
                 currency = uiState.currency,
@@ -392,7 +463,7 @@ internal fun LinkedGroupWorkspace(
                         fromName = offlineTransfer.fromDisplayName,
                         toUserId = offlineTransfer.toUserId,
                         toName = offlineTransfer.toDisplayName,
-                        amount = offlineTransfer.amount,
+                        amount = offlineTransfer.nextPaymentAmount,
                         transferMemo = memo,
                         transactionRef = ref,
                         note = note,

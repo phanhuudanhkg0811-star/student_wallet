@@ -53,6 +53,8 @@ data class GroupSyncUiState(
     val unreadNotificationCount: Int = 0,
     /** True while the open detail may predate a just-acknowledged outbox replay (payments disabled). */
     val selectedDetailStale: Boolean = false,
+    /** Unresolved settlement pairs from owned outbox entries (including terminal) and pending server rows. */
+    val blockedSettlementPairs: Set<LinkedSettlementPairKey> = emptySet(),
 )
 
 sealed interface GroupSyncMessage {
@@ -459,6 +461,7 @@ class GroupSyncViewModel internal constructor(
             notifications = local.notifications,
             unreadNotificationCount = local.unreadNotificationCount,
             selectedDetailStale = local.selectedDetail?.group?.id?.let { it in local.staleDetailGroupIds } == true,
+            blockedSettlementPairs = deriveBlockedSettlementPairs(ownedOutbox, local.selectedDetail),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -875,6 +878,7 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         if (groupId in localState.value.staleDetailGroupIds) return
+        if (isSettlementPairBlocked(session, groupId, fromUserId, toUserId)) return
         val currency = uiState.value.currency
         val mutationId = UUID.randomUUID().toString()
         runMutation {
@@ -1001,6 +1005,8 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         if (groupId in localState.value.staleDetailGroupIds) return
+        val senderUserId = session.user?.id?.takeIf { it > 0L }
+        if (senderUserId != null && isSettlementPairBlocked(session, groupId, senderUserId, toUserId)) return
         val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
@@ -1361,6 +1367,23 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
+    private fun isSettlementPairBlocked(
+        session: LinkedAccountSession,
+        groupId: Long,
+        fromUserId: Long,
+        toUserId: Long,
+    ): Boolean {
+        val activeUserId = session.user?.id
+        val ownedOutbox = if (activeUserId != null && activeUserId > 0L) {
+            outboxStore?.entries?.value.orEmpty()
+                .filter { it.ownerUserId == activeUserId && it.serverUrl == session.serverUrl }
+        } else {
+            emptyList()
+        }
+        val key = LinkedSettlementPairKey(groupId, fromUserId, toUserId)
+        return key in deriveBlockedSettlementPairs(ownedOutbox, localState.value.selectedDetail)
+    }
+
     private data class LocalSyncState(
         val activeRequests: Int = 0,
         val groups: List<LinkedGroupSummary> = emptyList(),
@@ -1373,4 +1396,45 @@ class GroupSyncViewModel internal constructor(
     ) {
         val isLoading: Boolean get() = activeRequests > 0
     }
+}
+
+internal fun deriveBlockedSettlementPairs(
+    ownedOutbox: List<OutboxEntry>,
+    selectedDetail: LinkedGroupDetail?,
+): Set<LinkedSettlementPairKey> = buildSet {
+    ownedOutbox.forEach { entry ->
+        outboxSettlementPairKey(entry)?.let(this::add)
+    }
+    selectedDetail?.let { detail ->
+        detail.settlements.forEach { settlement ->
+            if (settlement.status == LinkedSettlementStatus.PENDING_CONFIRMATION) {
+                add(
+                    LinkedSettlementPairKey(
+                        groupId = detail.group.id,
+                        fromUserId = settlement.fromUserId,
+                        toUserId = settlement.toUserId,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private fun outboxSettlementPairKey(entry: OutboxEntry): LinkedSettlementPairKey? {
+    val payload = runCatching { JSONObject(entry.payloadJson) }.getOrNull() ?: return null
+    val (fromUserId, toUserId) = when (entry.kind) {
+        OutboxMutationKind.SUBMIT_SETTLEMENT -> {
+            entry.ownerUserId to payload.optLong("toUserId", 0L)
+        }
+        OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT -> {
+            payload.optLong("fromUserId", 0L) to payload.optLong("toUserId", 0L)
+        }
+        OutboxMutationKind.ADD_EXPENSE -> return null
+    }
+    if (entry.groupId <= 0L || fromUserId <= 0L || toUserId <= 0L) return null
+    return LinkedSettlementPairKey(
+        groupId = entry.groupId,
+        fromUserId = fromUserId,
+        toUserId = toUserId,
+    )
 }

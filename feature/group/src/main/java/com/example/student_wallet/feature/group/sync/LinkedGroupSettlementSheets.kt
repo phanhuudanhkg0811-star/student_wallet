@@ -74,6 +74,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
 import com.example.student_wallet.core.domain.payment.VietQrRequest
@@ -540,6 +541,79 @@ internal fun AddLinkedExpenseSheet(
     }
 }
 
+internal fun buildLinkedTransferQrPayload(transfer: LinkedTransferSuggestion): String? {
+    val bank = transfer.recipientBankProfile
+    val paymentAmount = transfer.nextPaymentAmount
+    if (!bank.isConfigured || paymentAmount <= 0L) return null
+    return runCatching {
+        VietQrBuilder.build(
+            VietQrRequest(
+                bankBin = bank.bankBin,
+                accountNumber = bank.accountNumber,
+                amount = paymentAmount,
+                content = transfer.suggestedMemo,
+                accountName = bank.accountName,
+            ),
+        )
+    }.getOrNull()
+}
+
+@Composable
+internal fun InstallmentBreakdownCard(
+    transfer: LinkedTransferSuggestion,
+    currency: CurrencyOption,
+    modifier: Modifier = Modifier,
+) {
+    val finColors = MaterialTheme.financeColors
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = finColors.budgetWarn.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, finColors.budgetWarn.copy(alpha = 0.35f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.group_sync_installment_notice,
+                    formatNonBreakingMoney(AmountPolicy.MAX_AMOUNT, currency),
+                ),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(
+                    R.string.group_sync_installment_full_balance,
+                    formatNonBreakingMoney(transfer.amount, currency),
+                ),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(
+                    R.string.group_sync_installment_next_payment,
+                    formatNonBreakingMoney(transfer.nextPaymentAmount, currency),
+                ),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(
+                    R.string.group_sync_installment_remaining_after,
+                    formatNonBreakingMoney(transfer.remainingAfterNextPayment, currency),
+                ),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LinkedVietQrPaySheet(
@@ -579,22 +653,9 @@ internal fun LinkedVietQrPaySheet(
     }
 
     val bank = transfer.recipientBankProfile
-    val qrPayload = remember(bank, transfer.amount, transfer.suggestedMemo) {
-        if (!bank.isConfigured) {
-            null
-        } else {
-            runCatching {
-                VietQrBuilder.build(
-                    VietQrRequest(
-                        bankBin = bank.bankBin,
-                        accountNumber = bank.accountNumber,
-                        amount = transfer.amount,
-                        content = transfer.suggestedMemo,
-                        accountName = bank.accountName,
-                    ),
-                )
-            }.getOrNull()
-        }
+    val paymentAmount = transfer.nextPaymentAmount
+    val qrPayload = remember(bank, paymentAmount, transfer.suggestedMemo) {
+        buildLinkedTransferQrPayload(transfer)
     }
 
     ModalBottomSheet(
@@ -620,7 +681,7 @@ internal fun LinkedVietQrPaySheet(
                 text = stringResource(
                     R.string.group_sync_pay_vietqr_subtitle,
                     transfer.toDisplayName,
-                    formatNonBreakingMoney(transfer.amount, currency),
+                    formatNonBreakingMoney(paymentAmount, currency),
                 ),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.SemiBold,
@@ -628,6 +689,12 @@ internal fun LinkedVietQrPaySheet(
                 ),
                 color = MaterialTheme.colorScheme.primary,
             )
+            if (transfer.isCappedInstallment) {
+                InstallmentBreakdownCard(
+                    transfer = transfer,
+                    currency = currency,
+                )
+            }
 
             if (qrPayload != null) {
                 Surface(
@@ -780,7 +847,7 @@ internal fun LinkedVietQrPaySheet(
                         proofBase64,
                     )
                 },
-                enabled = !isBusy,
+                enabled = !isBusy && paymentAmount > 0L,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -837,22 +904,9 @@ internal fun OfflineMemberSettleSheet(
     }
 
     val bank = transfer.recipientBankProfile
-    val qrPayload = remember(bank, transfer.amount, transfer.suggestedMemo) {
-        if (!bank.isConfigured) {
-            null
-        } else {
-            runCatching {
-                VietQrBuilder.build(
-                    VietQrRequest(
-                        bankBin = bank.bankBin,
-                        accountNumber = bank.accountNumber,
-                        amount = transfer.amount,
-                        content = transfer.suggestedMemo,
-                        accountName = bank.accountName,
-                    ),
-                )
-            }.getOrNull()
-        }
+    val paymentAmount = transfer.nextPaymentAmount
+    val qrPayload = remember(bank, paymentAmount, transfer.suggestedMemo) {
+        buildLinkedTransferQrPayload(transfer)
     }
 
     ModalBottomSheet(
@@ -875,13 +929,19 @@ internal fun OfflineMemberSettleSheet(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
             Text(
-                text = "${transfer.fromDisplayName} → ${transfer.toDisplayName} · ${formatNonBreakingMoney(transfer.amount, currency)}",
+                text = "${transfer.fromDisplayName} → ${transfer.toDisplayName} · ${formatNonBreakingMoney(paymentAmount, currency)}",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum",
                 ),
                 color = MaterialTheme.colorScheme.primary,
             )
+            if (transfer.isCappedInstallment) {
+                InstallmentBreakdownCard(
+                    transfer = transfer,
+                    currency = currency,
+                )
+            }
             Text(
                 text = stringResource(R.string.group_sync_offline_settle_desc),
                 style = MaterialTheme.typography.bodySmall,
@@ -1038,7 +1098,7 @@ internal fun OfflineMemberSettleSheet(
                         notifyEmail.trim(),
                     )
                 },
-                enabled = !isBusy,
+                enabled = !isBusy && paymentAmount > 0L,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),

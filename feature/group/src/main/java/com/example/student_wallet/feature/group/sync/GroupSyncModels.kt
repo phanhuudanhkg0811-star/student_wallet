@@ -1,6 +1,13 @@
 package com.example.student_wallet.feature.group.sync
 
 import com.example.student_wallet.core.account.BankProfile
+import com.example.student_wallet.core.domain.model.AmountPolicy
+
+data class LinkedSettlementPairKey(
+    val groupId: Long,
+    val fromUserId: Long,
+    val toUserId: Long,
+)
 
 data class PushNoticeResult(
     val status: String,
@@ -69,6 +76,21 @@ data class LinkedTransferSuggestion(
     val guestContactEmail: String = "",
 ) {
     val involvesOfflineMember: Boolean get() = fromIsGuest || toIsGuest
+
+    val nextPaymentAmount: Long
+        get() = if (amount > 0L) minOf(amount, AmountPolicy.MAX_AMOUNT) else 0L
+
+    val isCappedInstallment: Boolean
+        get() = amount > AmountPolicy.MAX_AMOUNT
+
+    val remainingAfterNextPayment: Long
+        get() = (amount - nextPaymentAmount).coerceAtLeast(0L)
+
+    fun pairKey(groupId: Long): LinkedSettlementPairKey = LinkedSettlementPairKey(
+        groupId = groupId,
+        fromUserId = fromUserId,
+        toUserId = toUserId,
+    )
 }
 
 enum class LinkedSettlementStatus {

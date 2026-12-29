@@ -478,4 +478,12 @@
     <string name="group_sync_inbox_mark_all_read">Alle als gelesen markieren</string>
     <string name="group_sync_inbox_empty_title">Noch keine Benachrichtigungen</string>
     <string name="group_sync_inbox_empty_body">Zahlungserinnerungen und Belegbestätigungen erscheinen hier.</string>
+    <string name="group_sync_installment_notice">Zahlung in Raten (max. %1$s pro Überweisung)</string>
+    <string name="group_sync_installment_full_balance">Gesamter offener Betrag: %1$s</string>
+    <string name="group_sync_installment_next_payment">Nächste Zahlung: %1$s</string>
+    <string name="group_sync_installment_remaining_after">Restbetrag nach Bestätigung: %1$s</string>
+    <string name="group_sync_installment_pending_blocked">Warten auf Bestätigung oder Synchronisierung der vorherigen Zahlung für dieses Paar.</string>
+    <string name="group_sync_pay_vietqr_installment_btn">Per VietQR zahlen · %1$s</string>
+    <string name="group_sync_offline_settle_installment_btn">QR anzeigen · %1$s</string>
+    <string name="group_sync_remind_installment_btn">Zahlungserinnerung · %1$s</string>
 </resources>
