@@ -1,9 +1,16 @@
 package com.example.student_wallet.feature.group.sync
 
 import com.example.student_wallet.core.account.AccountAuthApiClient
+import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.network.WalletHttpClient
 import com.example.student_wallet.core.network.WalletHttpException
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,7 +20,15 @@ import org.json.JSONObject
 class GroupSyncApiException(
     val statusCode: Int,
     override val message: String,
-) : IOException(message)
+    val code: String? = null,
+) : IOException(message) {
+    val isHistoryRevisionChanged: Boolean
+        get() = statusCode == 409 && code == HISTORY_REVISION_CHANGED_CODE
+
+    companion object {
+        const val HISTORY_REVISION_CHANGED_CODE = "HISTORY_REVISION_CHANGED"
+    }
+}
 
 /**
  * Lightweight zero-dependency REST client for Linked Groups, Hybrid Offline Guest members,
@@ -47,7 +62,7 @@ class GroupSyncApiClient(
             put("groupType", groupType)
             put("description", description.trim())
         }
-        val obj = requestJson(serverUrl, "POST", "/api/groups", token = token, body = body)
+        val obj = requestJson(serverUrl, "POST", withHistoryPaged("/api/groups"), token = token, body = body)
         parseGroupDetail(obj)
     }
 
@@ -59,7 +74,7 @@ class GroupSyncApiClient(
         val body = JSONObject().apply {
             put("inviteCode", parseInviteCode(inviteCodeOrQr))
         }
-        val obj = requestJson(serverUrl, "POST", "/api/groups/join", token = token, body = body)
+        val obj = requestJson(serverUrl, "POST", withHistoryPaged("/api/groups/join"), token = token, body = body)
         parseGroupDetail(obj)
     }
 
@@ -74,7 +89,13 @@ class GroupSyncApiClient(
             put("displayName", displayName.trim())
             put("contactEmail", contactEmail.trim())
         }
-        val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/guests", token = token, body = body)
+        val obj = requestJson(
+            serverUrl,
+            "POST",
+            withHistoryPaged("/api/groups/$groupId/guests"),
+            token = token,
+            body = body,
+        )
         parseGroupDetail(obj)
     }
 
@@ -83,8 +104,26 @@ class GroupSyncApiClient(
         token: String,
         groupId: Long,
     ): LinkedGroupDetail = withContext(ioDispatcher) {
-        val obj = requestJson(serverUrl, "GET", "/api/groups/$groupId", token = token)
+        val obj = requestJson(serverUrl, "GET", withHistoryPaged("/api/groups/$groupId"), token = token)
         parseGroupDetail(obj)
+    }
+
+    suspend fun getGroupDetailPage(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        collection: LinkedHistoryCollection,
+        cursor: String,
+        revision: String,
+    ): LinkedGroupDetail = withContext(ioDispatcher) {
+        val encodedCursor = URLEncoder.encode(cursor, StandardCharsets.UTF_8.name())
+        val encodedRevision = URLEncoder.encode(revision, StandardCharsets.UTF_8.name())
+        val path = "/api/groups/$groupId?history=paged&collection=${collection.wireName}" +
+            "&cursor=$encodedCursor&revision=$encodedRevision"
+        val obj = requestJsonWithCode(serverUrl, "GET", path, token = token)
+        val detail = parseGroupDetail(obj)
+        requireNotNull(detail.historyPaging) { "Missing historyPaging metadata for paged history request" }
+        detail
     }
 
     suspend fun addExpense(
@@ -109,7 +148,13 @@ class GroupSyncApiClient(
             put("note", note.trim())
             if (!clientMutationId.isNullOrBlank()) put("clientMutationId", clientMutationId.trim())
         }
-        val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/expenses", token = token, body = body)
+        val obj = requestJson(
+            serverUrl,
+            "POST",
+            withHistoryPaged("/api/groups/$groupId/expenses"),
+            token = token,
+            body = body,
+        )
         parseGroupDetail(obj)
     }
 
@@ -157,7 +202,13 @@ class GroupSyncApiClient(
             put("proofImageBase64", proofImageBase64)
             if (!clientMutationId.isNullOrBlank()) put("clientMutationId", clientMutationId.trim())
         }
-        val obj = requestJson(serverUrl, "POST", "/api/groups/$groupId/settlements", token = token, body = body)
+        val obj = requestJson(
+            serverUrl,
+            "POST",
+            withHistoryPaged("/api/groups/$groupId/settlements"),
+            token = token,
+            body = body,
+        )
         SettlementSubmitResponse(
             settlementId = obj.getLong("settlementId"),
             verificationHash = obj.optString("verificationHash"),
@@ -194,7 +245,7 @@ class GroupSyncApiClient(
         val obj = requestJson(
             serverUrl,
             "POST",
-            "/api/groups/$groupId/settlements/offline-confirm",
+            withHistoryPaged("/api/groups/$groupId/settlements/offline-confirm"),
             token = token,
             body = body,
         )
@@ -216,7 +267,7 @@ class GroupSyncApiClient(
         val obj = requestJson(
             serverUrl,
             "POST",
-            "/api/groups/$groupId/settlements/$settlementId/confirm",
+            withHistoryPaged("/api/groups/$groupId/settlements/$settlementId/confirm"),
             token = token,
             body = JSONObject(),
         )
@@ -234,7 +285,7 @@ class GroupSyncApiClient(
         val obj = requestJson(
             serverUrl,
             "POST",
-            "/api/groups/$groupId/settlements/$settlementId/reject",
+            withHistoryPaged("/api/groups/$groupId/settlements/$settlementId/reject"),
             token = token,
             body = body,
         )
@@ -312,8 +363,74 @@ class GroupSyncApiClient(
         throw GroupSyncApiException(e.statusCode, e.message ?: "Server error")
     }
 
+    /**
+     * Same hardening as [WalletHttpClient] (no redirects, 8 MiB response cap), while preserving
+     * the server JSON error `code` field needed to detect `HISTORY_REVISION_CHANGED` on HTTP 409.
+     */
+    private fun requestJsonWithCode(
+        serverUrl: String,
+        method: String,
+        path: String,
+        token: String? = null,
+    ): JSONObject {
+        val base = try {
+            AccountSessionStore.requireAllowedServerUrl(serverUrl, allowCleartext)
+        } catch (e: IllegalArgumentException) {
+            throw GroupSyncApiException(0, e.message ?: "HTTPS required")
+        }
+        val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = WalletHttpClient.DEFAULT_CONNECT_TIMEOUT_MS
+            readTimeout = WalletHttpClient.DEFAULT_READ_TIMEOUT_MS
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Accept", "application/json")
+            if (!token.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+        }
+        try {
+            val code = connection.responseCode
+            if (code in 300..399) {
+                throw GroupSyncApiException(code, "Unexpected redirect ($code)")
+            }
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.use { readBoundedUtf8(it, code) }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (code !in 200..299) {
+                val msg = json?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?: "Server error ($code)"
+                val errorCode = json?.optString("code")?.takeIf { it.isNotBlank() }
+                throw GroupSyncApiException(code, msg, code = errorCode)
+            }
+            return json ?: JSONObject()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun readBoundedUtf8(stream: InputStream, statusCode: Int): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > WalletHttpClient.DEFAULT_MAX_RESPONSE_BYTES) {
+                throw GroupSyncApiException(statusCode, "Response too large")
+            }
+            out.write(buffer, 0, read)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
+    }
+
     companion object {
+        private const val MAX_HISTORY_PAGE_SIZE = 50L
         private val inviteUriRegex = Regex("""[?&]code=([A-Za-z0-9-]+)""", RegexOption.IGNORE_CASE)
+
+        private fun withHistoryPaged(path: String): String =
+            if (path.contains('?')) "$path&history=paged" else "$path?history=paged"
 
         fun parseInviteCode(raw: String): String {
             val trimmed = raw.trim()
@@ -341,6 +458,11 @@ class GroupSyncApiClient(
             expenseCount = obj.optInt("expenseCount"),
             pendingConfirmationsForMe = obj.optInt("pendingConfirmationsForMe"),
             suggestedTransferCount = obj.optInt("suggestedTransferCount"),
+            confirmedSettlementTotal = if (obj.has("confirmedSettlementTotal") && !obj.isNull("confirmedSettlementTotal")) {
+                obj.getLong("confirmedSettlementTotal")
+            } else {
+                null
+            },
         )
 
         internal fun parseGroupDetail(obj: JSONObject): LinkedGroupDetail {
@@ -400,31 +522,52 @@ class GroupSyncApiClient(
                     fromIsGuest = t.optBoolean("fromIsGuest"),
                     toIsGuest = t.optBoolean("toIsGuest"),
                     guestContactEmail = t.optString("guestContactEmail"),
+                    hasPendingSettlement = t.optBoolean("hasPendingSettlement", false),
                 )
             }
             val settlementsArr = obj.optJSONArray("settlements") ?: JSONArray()
             val settlements = List(settlementsArr.length()) { i ->
-                val s = settlementsArr.getJSONObject(i)
-                LinkedSettlement(
-                    id = s.getLong("id"),
-                    fromUserId = s.getLong("fromUserId"),
-                    fromDisplayName = s.optString("fromDisplayName"),
-                    toUserId = s.getLong("toUserId"),
-                    toDisplayName = s.optString("toDisplayName"),
-                    amount = s.getLong("amount"),
-                    transferMemo = s.optString("transferMemo"),
-                    transactionRef = s.optString("transactionRef"),
-                    note = s.optString("note"),
-                    hasProofImage = s.optBoolean("hasProofImage"),
-                    status = LinkedSettlementStatus.parse(s.optString("status")),
-                    submittedAt = s.optLong("submittedAt"),
-                    confirmedAt = if (s.isNull("confirmedAt")) null else s.optLong("confirmedAt"),
-                    rejectedAt = if (s.isNull("rejectedAt")) null else s.optLong("rejectedAt"),
-                    rejectReason = s.optString("rejectReason"),
-                    verificationHash = s.optString("verificationHash"),
-                    notifyEmail = s.optString("notifyEmail"),
-                    canConfirm = s.optBoolean("canConfirm"),
-                )
+                parseSettlement(settlementsArr.getJSONObject(i))
+            }
+            val historyPaging = if (obj.has("historyPaging") && !obj.isNull("historyPaging")) {
+                val pagingObj = obj.optJSONObject("historyPaging")
+                    ?: throw IllegalArgumentException("Invalid historyPaging object")
+                parseValidatedHistoryPaging(pagingObj)
+            } else {
+                null
+            }
+            val pendingSettlementsForMe = if (historyPaging != null) {
+                require(obj.has("pendingSettlementsForMe") && !obj.isNull("pendingSettlementsForMe")) {
+                    "Missing pendingSettlementsForMe for paged history response"
+                }
+                val pendingArr = obj.optJSONArray("pendingSettlementsForMe")
+                    ?: throw IllegalArgumentException("Invalid pendingSettlementsForMe array")
+                List(pendingArr.length()) { i ->
+                    parseSettlement(pendingArr.getJSONObject(i))
+                }
+            } else {
+                val explicitPending = obj.optJSONArray("pendingSettlementsForMe")
+                if (explicitPending != null) {
+                    List(explicitPending.length()) { i ->
+                        parseSettlement(explicitPending.getJSONObject(i))
+                    }
+                } else {
+                    settlements.filter {
+                        it.canConfirm && it.status == LinkedSettlementStatus.PENDING_CONFIRMATION
+                    }
+                }
+            }
+            val expenseCount = if (historyPaging != null) {
+                val rawCount = parseRequiredNonNegativeLong(gObj, "expenseCount")
+                require(rawCount <= Int.MAX_VALUE.toLong()) { "expenseCount overflow: $rawCount" }
+                rawCount.toInt()
+            } else {
+                expenses.size
+            }
+            val confirmedSettlementTotal = if (historyPaging != null) {
+                parseRequiredNonNegativeLong(gObj, "confirmedSettlementTotal")
+            } else {
+                null
             }
             val auditArr = obj.optJSONArray("auditLogs") ?: JSONArray()
             val auditLogs = List(auditArr.length()) { i ->
@@ -448,9 +591,10 @@ class GroupSyncApiClient(
                 totalSpend = gObj.optLong("totalSpend"),
                 currentUserNetBalance = gObj.optLong("currentUserNetBalance"),
                 memberCount = members.size,
-                expenseCount = expenses.size,
+                expenseCount = expenseCount,
                 pendingConfirmationsForMe = gObj.optInt("pendingConfirmationsForMe"),
                 suggestedTransferCount = transfers.size,
+                confirmedSettlementTotal = confirmedSettlementTotal,
             )
             return LinkedGroupDetail(
                 group = summary,
@@ -459,7 +603,70 @@ class GroupSyncApiClient(
                 suggestedTransfers = transfers,
                 settlements = settlements,
                 auditLogs = auditLogs,
+                pendingSettlementsForMe = pendingSettlementsForMe,
+                historyPaging = historyPaging,
             )
+        }
+
+        private fun parseSettlement(s: JSONObject): LinkedSettlement = LinkedSettlement(
+            id = s.getLong("id"),
+            fromUserId = s.getLong("fromUserId"),
+            fromDisplayName = s.optString("fromDisplayName"),
+            toUserId = s.getLong("toUserId"),
+            toDisplayName = s.optString("toDisplayName"),
+            amount = s.getLong("amount"),
+            transferMemo = s.optString("transferMemo"),
+            transactionRef = s.optString("transactionRef"),
+            note = s.optString("note"),
+            hasProofImage = s.optBoolean("hasProofImage"),
+            status = LinkedSettlementStatus.parse(s.optString("status")),
+            submittedAt = s.optLong("submittedAt"),
+            confirmedAt = if (s.isNull("confirmedAt")) null else s.optLong("confirmedAt"),
+            rejectedAt = if (s.isNull("rejectedAt")) null else s.optLong("rejectedAt"),
+            rejectReason = s.optString("rejectReason"),
+            verificationHash = s.optString("verificationHash"),
+            notifyEmail = s.optString("notifyEmail"),
+            canConfirm = s.optBoolean("canConfirm"),
+        )
+
+        private fun parseValidatedHistoryPaging(pagingObj: JSONObject): LinkedHistoryPaging {
+            require(pagingObj.has("mode") && !pagingObj.isNull("mode")) { "Missing historyPaging.mode" }
+            val mode = pagingObj.get("mode")
+            require(mode == "paged") { "Unsupported historyPaging.mode: $mode" }
+
+            require(pagingObj.has("revision") && !pagingObj.isNull("revision")) { "Missing historyPaging.revision" }
+            val revision = pagingObj.get("revision")
+            require(revision is String && revision.isNotBlank()) { "Invalid historyPaging.revision" }
+
+            val pageSizeLong = parseRequiredNonNegativeLong(pagingObj, "pageSize")
+            require(pageSizeLong in 1L..MAX_HISTORY_PAGE_SIZE) { "Invalid historyPaging.pageSize: $pageSizeLong" }
+
+            return LinkedHistoryPaging(
+                revision = revision,
+                pageSize = pageSizeLong.toInt(),
+                expensesNextCursor = parseRequiredCursor(pagingObj, "expensesNextCursor"),
+                settlementsNextCursor = parseRequiredCursor(pagingObj, "settlementsNextCursor"),
+                pendingForMeNextCursor = parseRequiredCursor(pagingObj, "pendingForMeNextCursor"),
+            )
+        }
+
+        private fun parseRequiredNonNegativeLong(obj: JSONObject, key: String): Long {
+            require(obj.has(key) && !obj.isNull(key)) { "Missing required paged field: $key" }
+            val value = when (val raw = obj.get(key)) {
+                is Int -> raw.toLong()
+                is Long -> raw
+                else -> throw IllegalArgumentException("Invalid integer field: $key")
+            }
+            require(value >= 0L) { "Negative value for field: $key" }
+            return value
+        }
+
+        private fun parseRequiredCursor(obj: JSONObject, key: String): String? {
+            require(obj.has(key)) { "Missing required cursor field: $key" }
+            if (obj.isNull(key)) return null
+            val raw = obj.get(key)
+            require(raw is String && raw.isNotBlank()) { "Invalid cursor field: $key" }
+            return raw
         }
 
         private fun parseEmailNotice(obj: JSONObject, hash: String = ""): EmailNoticeResult =

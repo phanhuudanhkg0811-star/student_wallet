@@ -504,4 +504,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">Mở VietQR · Đợt này %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">Hiện QR · Đợt này %1$s</string>
     <string name="group_sync_remind_installment_btn">Nhắc thanh toán · %1$s</string>
+    <string name="group_sync_load_more_expenses">Tải thêm khoản chi cũ</string>
+    <string name="group_sync_load_more_settlements">Tải thêm giao dịch cũ</string>
+    <string name="group_sync_load_more_pending">Tải thêm khoản chờ duyệt</string>
+    <string name="group_sync_loading_more">Đang tải thêm…</string>
+    <string name="group_sync_retry_load_more">Thử tải lại</string>
+    <string name="group_sync_load_more_failed">Không thể tải thêm dữ liệu.</string>
 </resources>

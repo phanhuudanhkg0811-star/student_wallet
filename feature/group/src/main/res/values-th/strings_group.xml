@@ -486,4 +486,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">จ่ายด้วย VietQR · %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">แสดง QR · %1$s</string>
     <string name="group_sync_remind_installment_btn">เตือนการชำระเงิน · %1$s</string>
+    <string name="group_sync_load_more_expenses">โหลดรายจ่ายเก่าเพิ่มเติม</string>
+    <string name="group_sync_load_more_settlements">โหลดรายการชำระเก่าเพิ่มเติม</string>
+    <string name="group_sync_load_more_pending">โหลดรายการรอยืนยันเพิ่มเติม</string>
+    <string name="group_sync_loading_more">กำลังโหลดเพิ่ม…</string>
+    <string name="group_sync_retry_load_more">ลองโหลดอีกครั้ง</string>
+    <string name="group_sync_load_more_failed">ไม่สามารถโหลดรายการเพิ่มเติมได้</string>
 </resources>

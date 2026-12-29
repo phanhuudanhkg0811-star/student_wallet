@@ -486,4 +486,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">Pagar com VietQR · %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">Mostrar QR · %1$s</string>
     <string name="group_sync_remind_installment_btn">Lembrar pagamento · %1$s</string>
+    <string name="group_sync_load_more_expenses">Carregar despesas anteriores</string>
+    <string name="group_sync_load_more_settlements">Carregar acertos anteriores</string>
+    <string name="group_sync_load_more_pending">Carregar mais confirmações pendentes</string>
+    <string name="group_sync_loading_more">Carregando mais…</string>
+    <string name="group_sync_retry_load_more">Tentar carregar novamente</string>
+    <string name="group_sync_load_more_failed">Não foi possível carregar mais itens.</string>
 </resources>

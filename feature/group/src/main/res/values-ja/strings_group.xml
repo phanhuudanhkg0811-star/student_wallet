@@ -486,4 +486,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">VietQRで支払う · %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">QRを表示 · %1$s</string>
     <string name="group_sync_remind_installment_btn">支払いをリマインド · %1$s</string>
+    <string name="group_sync_load_more_expenses">以前の支出を読み込む</string>
+    <string name="group_sync_load_more_settlements">以前の精算を読み込む</string>
+    <string name="group_sync_load_more_pending">承認待ちをさらに読み込む</string>
+    <string name="group_sync_loading_more">読み込み中…</string>
+    <string name="group_sync_retry_load_more">再読み込み</string>
+    <string name="group_sync_load_more_failed">追加の項目を読み込めませんでした。</string>
 </resources>

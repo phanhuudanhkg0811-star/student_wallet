@@ -486,4 +486,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">VietQR로 결제 · %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">QR 표시 · %1$s</string>
     <string name="group_sync_remind_installment_btn">결제 알림 · %1$s</string>
+    <string name="group_sync_load_more_expenses">이전 지출 더 보기</string>
+    <string name="group_sync_load_more_settlements">이전 정산 더 보기</string>
+    <string name="group_sync_load_more_pending">확인 대기 항목 더 보기</string>
+    <string name="group_sync_loading_more">불러오는 중…</string>
+    <string name="group_sync_retry_load_more">다시 불러오기</string>
+    <string name="group_sync_load_more_failed">항목을 더 불러오지 못했습니다.</string>
 </resources>

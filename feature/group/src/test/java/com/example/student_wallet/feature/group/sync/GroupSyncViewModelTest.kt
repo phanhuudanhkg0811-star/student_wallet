@@ -338,7 +338,13 @@ class GroupSyncViewModelTest {
         val joined = sampleDetail(6L).copy(members = (1L..3L).map { id ->
             LinkedGroupMember(id, "", "Member $id", "MEMBER", id == 1L, 0L, BankProfile())
         })
-        val refreshed = joined.copy(members = joined.members.map { it.copy(netBalance = it.userId * 1_000L) })
+        val refreshed = joined.copy(
+            members = joined.members.map { it.copy(netBalance = it.userId * 1_000L) },
+            settlements = listOf(
+                sampleSettlement(id = 10L, fromUserId = 2L, toUserId = 1L, canConfirm = true),
+                sampleSettlement(id = 11L, fromUserId = 2L, toUserId = 1L, canConfirm = true),
+            ),
+        )
         gateway.getGroupDetailHandler = { id -> if (id == 6L) joined else sampleDetail(id) }
         gateway.createGroupHandler = { name -> sampleDetail(5L).copy(group = sampleSummary(5L).copy(name = name)) }
         gateway.joinGroupHandler = { joined }
@@ -392,7 +398,7 @@ class GroupSyncViewModelTest {
                 settlementId = 88L,
                 verificationHash = "h88",
                 pushNotice = null,
-                detail = sampleDetail(6L),
+                detail = joined,
             )
         }
         viewModel.submitSettlement(
@@ -424,6 +430,13 @@ class GroupSyncViewModelTest {
         advanceUntilIdle()
         assertEquals(1, gateway.confirmCallCount)
 
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                settlements = listOf(sampleSettlement(id = 11L, fromUserId = 2L, toUserId = 1L, canConfirm = true)),
+            )
+        }
+        viewModel.openGroupDetail(6L)
+        advanceUntilIdle()
         viewModel.rejectSettlement(6L, 11L, "Not received")
         advanceUntilIdle()
         assertEquals(1, gateway.rejectCallCount)
@@ -579,7 +592,12 @@ class GroupSyncViewModelTest {
             runCurrent()
             assertEquals(0, gateway.submitSettlementCallCount)
 
-            // Confirming unblocks the pair and allows the next installment.
+            // Confirming unblocks the pair once an authorized pending row is loaded.
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow.copy(canConfirm = true)))
+            }
+            vm.openGroupDetail(6L)
+            advanceUntilIdle()
             gateway.confirmSettlementHandler = { id ->
                 sampleDetail(id).copy(settlements = listOf(pendingRow.copy(status = LinkedSettlementStatus.CONFIRMED)))
             }
@@ -1425,6 +1443,282 @@ class GroupSyncViewModelTest {
         }
     }
 
+    @Test
+    fun olderPendingProofRemainsActionable() = runTest {
+        collectUiState()
+        val olderPending = sampleSettlement(id = 1L, fromUserId = 2L, toUserId = 1L, canConfirm = true)
+        val fiftyNewerConfirmed = (52L downTo 3L).map { id ->
+            sampleSettlement(
+                id = id,
+                fromUserId = 3L,
+                toUserId = 1L,
+                status = LinkedSettlementStatus.CONFIRMED,
+                canConfirm = false,
+                amount = 10_000L,
+            )
+        }
+        val transferWithServerPending = sampleTransfer().copy(
+            fromUserId = 2L,
+            toUserId = 1L,
+            hasPendingSettlement = true,
+            fromIsGuest = false,
+        )
+        val paging = LinkedHistoryPaging(
+            revision = "rev-1",
+            pageSize = 50,
+            expensesNextCursor = "exp-c1",
+            settlementsNextCursor = "st-c1",
+            pendingForMeNextCursor = "pfm-c1",
+        )
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id, listOf(transferWithServerPending)).copy(
+                group = sampleSummary(id).copy(
+                    expenseCount = 120,
+                    confirmedSettlementTotal = 5_000_000L,
+                    pendingConfirmationsForMe = 2,
+                ),
+                settlements = fiftyNewerConfirmed,
+                pendingSettlementsForMe = listOf(olderPending),
+                historyPaging = paging,
+            )
+        }
+        gateway.getSettlementProofHandler = { sampleProof(it) }
+        gateway.confirmSettlementHandler = { id ->
+            sampleDetail(id).copy(
+                group = sampleSummary(id).copy(
+                    expenseCount = 120,
+                    confirmedSettlementTotal = 5_050_000L,
+                    pendingConfirmationsForMe = 1,
+                ),
+                settlements = fiftyNewerConfirmed,
+                pendingSettlementsForMe = emptyList(),
+                historyPaging = paging.copy(revision = "rev-2", pendingForMeNextCursor = null),
+            )
+        }
+
+        gateway.signIn()
+        advanceUntilIdle()
+        viewModel.openGroupDetail(10L)
+        advanceUntilIdle()
+
+        val detail = viewModel.uiState.value.selectedDetail!!
+        assertEquals(120, detail.effectiveExpenseCount)
+        assertEquals(5_000_000L, detail.effectiveConfirmedSettlementTotal)
+        assertEquals(2, detail.effectivePendingCountForMe)
+        assertEquals(olderPending, detail.findSettlementById(1L))
+        assertTrue(LinkedSettlementPairKey(10L, 2L, 1L) in viewModel.uiState.value.blockedSettlementPairs)
+
+        // Loading and confirming the older pending proof (absent from page 1 of settlements) works.
+        viewModel.loadSettlementProof(10L, 1L)
+        advanceUntilIdle()
+        assertEquals(1L, viewModel.uiState.value.activeProof?.id)
+
+        viewModel.confirmSettlement(10L, 1L)
+        advanceUntilIdle()
+        assertEquals(1, gateway.confirmCallCount)
+        assertNull(viewModel.uiState.value.activeProof)
+        assertEquals(5_050_000L, viewModel.uiState.value.selectedDetail?.effectiveConfirmedSettlementTotal)
+    }
+
+    @Test
+    fun latePageCannotReplaceNewGroup() = runTest {
+        collectUiState()
+        val pagingA = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null)
+        val pagingB = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null)
+        gateway.getGroupDetailHandler = { id ->
+            when (id) {
+                1L -> sampleDetail(1L).copy(expenses = listOf(sampleExpense(101L, "A1")), historyPaging = pagingA)
+                2L -> sampleDetail(2L).copy(expenses = listOf(sampleExpense(201L, "B1")), historyPaging = pagingB)
+                else -> sampleDetail(id).copy(expenses = listOf(sampleExpense(901L, "ServerB")), historyPaging = pagingA)
+            }
+        }
+        gateway.signIn(serverUrl = "https://server-a.test")
+        advanceUntilIdle()
+        viewModel.openGroupDetail(1L)
+        advanceUntilIdle()
+
+        // (a) Switch to group 2 while group 1's page request is in flight.
+        val latePageA = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> latePageA.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+        assertTrue(LinkedHistoryCollection.EXPENSES in viewModel.uiState.value.loadingHistoryCollections)
+
+        viewModel.openGroupDetail(2L)
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertTrue(viewModel.uiState.value.loadingHistoryCollections.isEmpty())
+
+        latePageA.complete(
+            sampleDetail(1L).copy(
+                expenses = listOf(sampleExpense(102L, "A2")),
+                historyPaging = pagingA.copy(expensesNextCursor = null),
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(201L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c1", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // (b) Server switch with equal user ID (1L), group ID (2L), revision ("rev-1"), cursor ("exp-c1").
+        val lateServerAPage = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> lateServerAPage.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(expenses = listOf(sampleExpense(501L, "ServerB-Exp")), historyPaging = pagingB)
+        }
+        gateway.signIn(serverUrl = "https://server-b.test")
+        advanceUntilIdle()
+        viewModel.openGroupDetail(2L)
+        advanceUntilIdle()
+
+        lateServerAPage.complete(
+            sampleDetail(2L).copy(
+                expenses = listOf(sampleExpense(999L, "ServerA-Leak")),
+                historyPaging = pagingB.copy(expensesNextCursor = null),
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(501L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c1", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // (c) Sign-out discards in-flight page load.
+        val preLogoutPage = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> preLogoutPage.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+        gateway.signOut()
+        runCurrent()
+        preLogoutPage.complete(
+            sampleDetail(2L).copy(expenses = listOf(sampleExpense(888L, "PostLogout")), historyPaging = pagingB),
+        )
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertTrue(viewModel.uiState.value.loadingHistoryCollections.isEmpty())
+    }
+
+    @Test
+    fun refreshInvalidatesOldConfirmation() = runTest {
+        collectUiState()
+        val pendingRow = sampleSettlement(id = 10L, fromUserId = 2L, toUserId = 1L, canConfirm = true)
+        val confirmedRow = pendingRow.copy(status = LinkedSettlementStatus.CONFIRMED, canConfirm = false)
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                settlements = listOf(pendingRow),
+                pendingSettlementsForMe = listOf(pendingRow),
+                historyPaging = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null),
+            )
+        }
+        gateway.getSettlementProofHandler = { sampleProof(it) }
+        gateway.signIn()
+        advanceUntilIdle()
+        viewModel.openGroupDetail(1L)
+        advanceUntilIdle()
+
+        viewModel.loadSettlementProof(1L, 10L)
+        advanceUntilIdle()
+        assertEquals(10L, viewModel.uiState.value.activeProof?.id)
+
+        // Refresh invalidates active proof and updated status blocks confirm/reject.
+        val refreshDeferred = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailHandler = { refreshDeferred.await() }
+        viewModel.refreshCurrentDetail()
+        runCurrent()
+        assertNull(viewModel.uiState.value.activeProof)
+
+        refreshDeferred.complete(
+            sampleDetail(1L).copy(
+                settlements = listOf(confirmedRow),
+                pendingSettlementsForMe = emptyList(),
+                historyPaging = LinkedHistoryPaging("rev-2", 50, "exp-c1", null, null),
+            ),
+        )
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.activeProof)
+
+        viewModel.confirmSettlement(1L, 10L)
+        viewModel.rejectSettlement(1L, 10L, "stale")
+        advanceUntilIdle()
+        assertEquals(0, gateway.confirmCallCount)
+        assertEquals(0, gateway.rejectCallCount)
+
+        // Failed page load exposes explicit retry, then merges by stable ID without duplicates.
+        gateway.getGroupDetailPageHandler = { _, _, _ -> throw IOException("network blip") }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.failedHistoryCollections[LinkedHistoryCollection.EXPENSES])
+
+        gateway.getGroupDetailPageHandler = { _, _, _ ->
+            sampleDetail(1L).copy(
+                expenses = listOf(sampleExpense(1L, "E1"), sampleExpense(1L, "E1-dup"), sampleExpense(2L, "E2")),
+                historyPaging = LinkedHistoryPaging("rev-2", 50, "exp-c2", null, null),
+            )
+        }
+        viewModel.retryHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.failedHistoryCollections[LinkedHistoryCollection.EXPENSES])
+        assertEquals(listOf(1L, 2L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c2", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // HTTP 409 HISTORY_REVISION_CHANGED resets cleanly from page 1 instead of merging stale pages.
+        val callsBefore409 = gateway.getGroupDetailCallCount
+        gateway.getGroupDetailPageHandler = { _, _, _ ->
+            throw GroupSyncApiException(409, "History changed", code = GroupSyncApiException.HISTORY_REVISION_CHANGED_CODE)
+        }
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                expenses = listOf(sampleExpense(99L, "Fresh")),
+                historyPaging = LinkedHistoryPaging("rev-3", 50, null, null, null),
+            )
+        }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertEquals(callsBefore409 + 1, gateway.getGroupDetailCallCount)
+        assertEquals("rev-3", viewModel.uiState.value.selectedDetail?.historyPaging?.revision)
+        assertEquals(listOf(99L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+    }
+
+    private fun sampleExpense(id: Long, title: String) = LinkedExpense(
+        id = id,
+        title = title,
+        payerUserId = 1L,
+        payerName = "Test User 1",
+        totalAmount = 50_000L,
+        splitMode = "EQUAL",
+        note = "",
+        createdAt = 1000L + id,
+        splits = emptyList(),
+    )
+
+    private fun sampleSettlement(
+        id: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        status: LinkedSettlementStatus = LinkedSettlementStatus.PENDING_CONFIRMATION,
+        canConfirm: Boolean = true,
+        amount: Long = 50_000L,
+    ) = LinkedSettlement(
+        id = id,
+        fromUserId = fromUserId,
+        fromDisplayName = "User $fromUserId",
+        toUserId = toUserId,
+        toDisplayName = "User $toUserId",
+        amount = amount,
+        transferMemo = "MEMO$id",
+        transactionRef = "REF$id",
+        note = "",
+        hasProofImage = true,
+        status = status,
+        submittedAt = 1000L + id,
+        confirmedAt = if (status == LinkedSettlementStatus.CONFIRMED) 2000L + id else null,
+        rejectedAt = null,
+        rejectReason = "",
+        verificationHash = "hash$id",
+        notifyEmail = "",
+        canConfirm = canConfirm,
+    )
+
     private fun sampleTransfer(): LinkedTransferSuggestion = LinkedTransferSuggestion(
         fromUserId = 5L,
         fromDisplayName = "Guest",
@@ -1507,6 +1801,7 @@ class GroupSyncViewModelTest {
 
         var listGroupsHandler: suspend () -> List<LinkedGroupSummary> = { emptyList() }
         var getGroupDetailHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
+        var getGroupDetailPageHandler: suspend (Long, LinkedHistoryCollection, String) -> LinkedGroupDetail = { _, _, _ -> error("Unused") }
         var getSettlementProofHandler: suspend (Long) -> LinkedSettlementProof = { error("Unused") }
         var submitSettlementHandler: suspend () -> SettlementSubmitResponse = { error("Unused") }
         var createGroupHandler: suspend (String) -> LinkedGroupDetail = { error("Unused") }
@@ -1521,6 +1816,7 @@ class GroupSyncViewModelTest {
         var listGroupsCallCount = 0
         var getGroupDetailCallCount = 0
         var addExpenseCallCount = 0
+        var getGroupDetailPageCallCount = 0
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
@@ -1594,6 +1890,18 @@ class GroupSyncViewModelTest {
         ): LinkedGroupDetail {
             getGroupDetailCallCount++
             return getGroupDetailHandler(groupId)
+        }
+
+        override suspend fun getGroupDetailPage(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            collection: LinkedHistoryCollection,
+            cursor: String,
+            revision: String,
+        ): LinkedGroupDetail {
+            getGroupDetailPageCallCount++
+            return getGroupDetailPageHandler(groupId, collection, cursor)
         }
 
         override suspend fun addExpense(

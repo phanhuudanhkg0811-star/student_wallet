@@ -486,4 +486,10 @@
     <string name="group_sync_pay_vietqr_installment_btn">使用 VietQR 支付 · %1$s</string>
     <string name="group_sync_offline_settle_installment_btn">显示二维码 · %1$s</string>
     <string name="group_sync_remind_installment_btn">提醒付款 · %1$s</string>
+    <string name="group_sync_load_more_expenses">加载更早的支出</string>
+    <string name="group_sync_load_more_settlements">加载更早的结算</string>
+    <string name="group_sync_load_more_pending">加载更多待确认项</string>
+    <string name="group_sync_loading_more">正在加载更多…</string>
+    <string name="group_sync_retry_load_more">重新加载</string>
+    <string name="group_sync_load_more_failed">无法加载更多内容。</string>
 </resources>

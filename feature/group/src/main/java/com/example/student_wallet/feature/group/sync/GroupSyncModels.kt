@@ -16,6 +16,32 @@ data class PushNoticeResult(
     val detail: String,
 )
 
+enum class LinkedHistoryCollection(val wireName: String) {
+    EXPENSES("expenses"),
+    SETTLEMENTS("settlements"),
+    PENDING_FOR_ME("pendingForMe"),
+}
+
+data class LinkedHistoryPaging(
+    val revision: String,
+    val pageSize: Int,
+    val expensesNextCursor: String?,
+    val settlementsNextCursor: String?,
+    val pendingForMeNextCursor: String?,
+) {
+    fun nextCursorFor(collection: LinkedHistoryCollection): String? = when (collection) {
+        LinkedHistoryCollection.EXPENSES -> expensesNextCursor
+        LinkedHistoryCollection.SETTLEMENTS -> settlementsNextCursor
+        LinkedHistoryCollection.PENDING_FOR_ME -> pendingForMeNextCursor
+    }
+
+    fun withNextCursor(collection: LinkedHistoryCollection, cursor: String?): LinkedHistoryPaging = when (collection) {
+        LinkedHistoryCollection.EXPENSES -> copy(expensesNextCursor = cursor)
+        LinkedHistoryCollection.SETTLEMENTS -> copy(settlementsNextCursor = cursor)
+        LinkedHistoryCollection.PENDING_FOR_ME -> copy(pendingForMeNextCursor = cursor)
+    }
+}
+
 data class LinkedGroupSummary(
     val id: Long,
     val name: String,
@@ -29,6 +55,7 @@ data class LinkedGroupSummary(
     val expenseCount: Int,
     val pendingConfirmationsForMe: Int,
     val suggestedTransferCount: Int,
+    val confirmedSettlementTotal: Long? = null,
 )
 
 data class LinkedGroupMember(
@@ -74,6 +101,7 @@ data class LinkedTransferSuggestion(
     val fromIsGuest: Boolean = false,
     val toIsGuest: Boolean = false,
     val guestContactEmail: String = "",
+    val hasPendingSettlement: Boolean = false,
 ) {
     val involvesOfflineMember: Boolean get() = fromIsGuest || toIsGuest
 
@@ -157,7 +185,55 @@ data class LinkedGroupDetail(
     val suggestedTransfers: List<LinkedTransferSuggestion>,
     val settlements: List<LinkedSettlement>,
     val auditLogs: List<LinkedAuditItem>,
-)
+    val pendingSettlementsForMe: List<LinkedSettlement> = emptyList(),
+    val historyPaging: LinkedHistoryPaging? = null,
+) {
+    /** Pending settlements requiring current user action (works for paged and legacy payloads). */
+    val effectivePendingSettlementsForMe: List<LinkedSettlement>
+        get() = if (historyPaging != null) {
+            pendingSettlementsForMe.filter {
+                it.canConfirm && it.status == LinkedSettlementStatus.PENDING_CONFIRMATION
+            }
+        } else {
+            val combined = LinkedHashMap<Long, LinkedSettlement>()
+            settlements.forEach {
+                if (it.canConfirm && it.status == LinkedSettlementStatus.PENDING_CONFIRMATION) {
+                    combined[it.id] = it
+                }
+            }
+            pendingSettlementsForMe.forEach {
+                if (it.canConfirm && it.status == LinkedSettlementStatus.PENDING_CONFIRMATION) {
+                    combined[it.id] = it
+                }
+            }
+            combined.values.toList()
+        }
+
+    val effectiveConfirmedSettlementTotal: Long
+        get() = group.confirmedSettlementTotal
+            ?: settlements.filter { it.status == LinkedSettlementStatus.CONFIRMED }.sumOf { it.amount }
+
+    val effectiveExpenseCount: Int
+        get() = if (historyPaging != null) group.expenseCount else expenses.size
+
+    val effectivePendingCountForMe: Int
+        get() = if (historyPaging != null) {
+            group.pendingConfirmationsForMe
+        } else {
+            effectivePendingSettlementsForMe.size
+        }
+
+    /** Resolves a settlement across both loaded collections, preferring terminal rows over stale pending copies. */
+    fun findSettlementById(settlementId: Long): LinkedSettlement? {
+        val fromMain = settlements.firstOrNull { it.id == settlementId }
+        val fromPending = pendingSettlementsForMe.firstOrNull { it.id == settlementId }
+        return when {
+            fromMain != null && fromMain.status != LinkedSettlementStatus.PENDING_CONFIRMATION -> fromMain
+            fromPending != null -> fromPending
+            else -> fromMain
+        }
+    }
+}
 
 data class EmailNoticeResult(
     val status: String,

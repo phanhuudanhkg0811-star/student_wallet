@@ -277,6 +277,8 @@ internal fun LinkedGroupWorkspace(
                     isLoading = uiState.isLoading,
                     isStale = uiState.selectedDetailStale,
                     blockedSettlementPairs = uiState.blockedSettlementPairs,
+                    loadingHistoryCollections = uiState.loadingHistoryCollections,
+                    failedHistoryCollections = uiState.failedHistoryCollections,
                     onBack = viewModel::closeGroupDetail,
                     onRefresh = viewModel::refreshCurrentDetail,
                     onShowInviteQr = { showInviteQr = true },
@@ -321,6 +323,8 @@ internal fun LinkedGroupWorkspace(
                     onInspectSettlement = { settlement ->
                         viewModel.loadSettlementProof(detail.group.id, settlement.id)
                     },
+                    onLoadMoreHistory = viewModel::loadNextHistoryPage,
+                    onRetryHistory = viewModel::retryHistoryPage,
                 )
             }
 
@@ -476,15 +480,22 @@ internal fun LinkedGroupWorkspace(
 
         val proof = uiState.activeProof
         if (proof != null && detail != null) {
-            val matchingSettlement = detail.settlements.firstOrNull { it.id == proof.id }
+            val matchingSettlement = detail.findSettlementById(proof.id)
+            val canConfirmProof = !uiState.selectedDetailStale &&
+                matchingSettlement?.canConfirm == true &&
+                matchingSettlement.status == LinkedSettlementStatus.PENDING_CONFIRMATION &&
+                proof.status == LinkedSettlementStatus.PENDING_CONFIRMATION
             ProofVerificationDialog(
                 proof = proof,
-                canConfirm = matchingSettlement?.canConfirm == true &&
-                    proof.status == LinkedSettlementStatus.PENDING_CONFIRMATION,
+                canConfirm = canConfirmProof,
                 currency = uiState.currency,
                 isBusy = uiState.isLoading,
-                onConfirm = { viewModel.confirmSettlement(detail.group.id, proof.id) },
-                onReject = { reason -> viewModel.rejectSettlement(detail.group.id, proof.id, reason) },
+                onConfirm = {
+                    if (canConfirmProof) viewModel.confirmSettlement(detail.group.id, proof.id)
+                },
+                onReject = { reason ->
+                    if (canConfirmProof) viewModel.rejectSettlement(detail.group.id, proof.id, reason)
+                },
                 onDismiss = { viewModel.dismissProof() },
             )
         }
