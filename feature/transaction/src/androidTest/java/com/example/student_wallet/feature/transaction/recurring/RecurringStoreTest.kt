@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.transaction.recurring
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -21,6 +23,7 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -45,7 +50,14 @@ class RecurringStoreTest {
     private val repository = OfflineTransactionRepository(db.transactionDao(), db.categoryDao())
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val file = File(context.cacheDir, "${UUID.randomUUID()}.preferences_pb")
-    private val data = PreferenceDataStoreFactory.create(scope = scope) { file }
+    private val preferences = PreferenceDataStoreFactory.create(scope = scope) { file }
+    private val failNextRead = AtomicBoolean(false)
+    private val data = object : DataStore<Preferences> by preferences {
+        override val data = flow {
+            if (failNextRead.getAndSet(false)) throw IOException("Injected recurring read failure")
+            emitAll(preferences.data)
+        }
+    }
     private var scheduled = false
     private val scheduler = object : ExpenseScheduler {
         override suspend fun ensure(now: ZonedDateTime) { scheduled = true }
@@ -60,6 +72,50 @@ class RecurringStoreTest {
         db.close()
         scope.cancel()
         file.delete()
+    }
+
+    @Test fun failedReadKeepsWorkerScheduled() = runBlocking {
+        store.add(rent, january)
+        val original = store.schedules.first().single()
+        val now = january.plusMonths(1)
+        assertTrue(scheduled)
+        failNextRead.set(true)
+
+        try {
+            store.postDue(now)
+            fail("Expected IOException from posting")
+        } catch (_: IOException) {
+            // Expected
+        }
+        assertTrue(scheduled)
+        assertTrue(repository.observeTransactions().first().isEmpty())
+        assertEquals(original.month, store.schedules.first().single().month)
+
+        assertEquals(1, store.postDue(now))
+        assertEquals(0, store.postDue(now))
+        assertEquals(1, repository.observeTransactions().first().size)
+    }
+
+    @Test fun failedExportReadPropagates() = runBlocking {
+        store.add(rent, january)
+        val original = store.schedules.first().single()
+        failNextRead.set(true)
+
+        try {
+            store.exportAll()
+            fail("Expected IOException from export")
+        } catch (_: IOException) {
+            // Expected
+        }
+        assertEquals(listOf(original), store.exportAll())
+    }
+
+    @Test fun emptyStoreStillCancels() = runBlocking {
+        scheduler.ensure(january)
+        assertTrue(scheduled)
+
+        assertEquals(0, store.postDue(january))
+        assertFalse(scheduled)
     }
 
     @Test fun lateAndConcurrentRunsPostEachMonthOnceAndRespectDeletion() = runBlocking {
