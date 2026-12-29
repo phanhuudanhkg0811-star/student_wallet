@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">Thông báo ngân hàng khớp, Ví tự ghi</string>
     <string name="scanner_notice_auto_denied">Chưa bật tự ghi vì thông báo đang bị tắt. Mở cài đặt ứng dụng bên dưới để bật thông báo.</string>
     <string name="scanner_notice_auto_muted">Thông báo đang bị tắt. Giao dịch khớp vẫn có thể tự ghi mà không hiện báo. Tắt Tự ghi vào Ví hoặc bật lại thông báo bên dưới.</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">Bạn muốn nhận tiền vào tài khoản nào?</string>
+    <string name="scanner_debt_source_scanner">Tài khoản trong trình quét</string>
+    <string name="scanner_debt_source_settings">Tài khoản trong Cài đặt</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, kết thúc bằng %3$s</string>
+    <string name="scanner_debt_confirm_single_note">Chọn tài khoản sẽ nhận tiền cho yêu cầu này. Lựa chọn không làm thay đổi tài khoản mặc định trừ khi bạn chọn thay tài khoản đã lưu.</string>
+    <string name="scanner_debt_confirm_batch_note">Áp dụng cho cả %1$d yêu cầu QR trong đợt này. “Chỉ dùng cho yêu cầu này” chỉ áp dụng cho đợt này.</string>
+    <string name="scanner_debt_confirm_refreshed_notice">Thông tin tài khoản đã thay đổi. Hãy kiểm tra lại và chọn lại trước khi tiếp tục.</string>
+    <string name="scanner_debt_confirm_replace_consequence">Thay tài khoản đã lưu trong trình quét sẽ lưu tài khoản Cài đặt làm mặc định cho các yêu cầu sau. Yêu cầu đã tạo vẫn giữ tài khoản cũ, và hồ sơ Cài đặt không bị thay đổi.</string>
+    <string name="scanner_debt_confirm_use_once">Chỉ dùng cho yêu cầu này</string>
+    <string name="scanner_debt_confirm_replace_scanner">Thay tài khoản đã lưu trong trình quét</string>
+    <string name="scanner_debt_review_checking_profile">Đang kiểm tra tài khoản ngân hàng trong Cài đặt…</string>
+    <string name="scanner_debt_review_profile_failed">Không đọc được tài khoản ngân hàng trong Cài đặt. Bạn có thể thử lại hoặc tự thiết lập tài khoản nhận tiền.</string>
+    <string name="scanner_debt_review_setup_required">Chưa có tài khoản nhận tiền hợp lệ. Hãy thiết lập tài khoản trong trình quét trước khi tạo mã QR.</string>
+    <string name="scanner_debt_review_settings_active">Nhận vào %1$s · %2$s · %3$s · %4$s. Không làm thay đổi tài khoản mặc định trong trình quét.</string>
+    <string name="scanner_debt_review_mismatch_hint">Tài khoản trong trình quét và tài khoản trong Cài đặt đang khác nhau. Bạn sẽ chọn tài khoản nhận khi tạo mã QR.</string>
+    <string name="scanner_debt_review_setup_scanner_action">Thiết lập tài khoản trong trình quét</string>
+    <string name="scanner_debt_review_invalid_scanner">Tài khoản đã lưu trong trình quét chưa hợp lệ và cần kiểm tra lại.</string>
+    <string name="scanner_debt_review_invalid_settings">Tài khoản ngân hàng trong Cài đặt chưa hợp lệ và cần kiểm tra lại.</string>
 </resources>

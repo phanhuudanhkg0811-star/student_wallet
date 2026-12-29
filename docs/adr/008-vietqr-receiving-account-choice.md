@@ -1,6 +1,6 @@
 # ADR-008: Confirm the receiving account for new VietQR requests
 
-- **Status**: Proposed
+- **Status**: Accepted & Implemented (2026-12-29 — implemented in `:feature:scanner` with `ReceivingAccountResolver`, `DebtViewModel` QR-01..QR-08 resolution & stale-choice invalidation, accessible `ReceivingAccountConfirmationDialog`, 10-locale strings, and unit tests)
 - **Date**: 2026-12-28
 - **Related**: [ADR-005: Unified VietQR bank profile and F22 handoff](005-unified-vietqr-bank-profile-and-f22-handoff.md), Plan 083
 

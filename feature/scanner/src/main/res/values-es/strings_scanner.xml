@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">La notificación coincidió, registro automático</string>
     <string name="scanner_notice_auto_denied">El registro automático sigue desactivado porque las notificaciones están desactivadas. Abre los ajustes de la app abajo para activarlas.</string>
     <string name="scanner_notice_auto_muted">Las notificaciones están desactivadas. Los movimientos que coincidan pueden seguir registrándose sin aviso. Desactiva Registrar automáticamente o vuelve a activar las notificaciones abajo.</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">¿Qué cuenta debe recibir este pago?</string>
+    <string name="scanner_debt_source_scanner">Cuenta del escáner</string>
+    <string name="scanner_debt_source_settings">Cuenta de Ajustes</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, terminada en %3$s</string>
+    <string name="scanner_debt_confirm_single_note">Elige qué cuenta recibirá este pago. Ninguna cuenta predeterminada cambiará salvo que reemplaces explícitamente la cuenta guardada del escáner.</string>
+    <string name="scanner_debt_confirm_batch_note">Se aplica a las %1$d solicitudes QR de este lote. «Usar solo para esta solicitud» cubre únicamente este lote.</string>
+    <string name="scanner_debt_confirm_refreshed_notice">Los datos de la cuenta cambiaron. Revísalos y vuelve a elegir antes de continuar.</string>
+    <string name="scanner_debt_confirm_replace_consequence">Reemplazar la cuenta guardada del escáner guardará esta cuenta de Ajustes también para futuras solicitudes. Las solicitudes anteriores conservan su cuenta original y tu perfil de Ajustes nunca se modifica.</string>
+    <string name="scanner_debt_confirm_use_once">Usar solo para esta solicitud</string>
+    <string name="scanner_debt_confirm_replace_scanner">Reemplazar cuenta guardada del escáner</string>
+    <string name="scanner_debt_review_checking_profile">Comprobando tu perfil bancario de Ajustes…</string>
+    <string name="scanner_debt_review_profile_failed">No se pudo leer tu perfil bancario de Ajustes. Reintenta o configura una cuenta del escáner manualmente.</string>
+    <string name="scanner_debt_review_setup_required">Aún no hay una cuenta receptora válida. Configura una cuenta del escáner antes de crear un código QR.</string>
+    <string name="scanner_debt_review_settings_active">Recibiendo en %1$s · %2$s · %3$s · %4$s. No rellena la cuenta predeterminada del escáner.</string>
+    <string name="scanner_debt_review_mismatch_hint">Tu cuenta del escáner y tu cuenta de Ajustes son distintas. Elegirás qué cuenta recibe el pago al crear el QR.</string>
+    <string name="scanner_debt_review_setup_scanner_action">Configurar cuenta del escáner</string>
+    <string name="scanner_debt_review_invalid_scanner">Los datos guardados de la cuenta del escáner requieren revisión y no se usarán.</string>
+    <string name="scanner_debt_review_invalid_settings">Los datos guardados del perfil bancario de Ajustes requieren revisión y no se usarán.</string>
 </resources>

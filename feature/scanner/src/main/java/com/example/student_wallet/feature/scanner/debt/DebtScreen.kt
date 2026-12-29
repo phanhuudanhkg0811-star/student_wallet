@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -161,6 +162,14 @@ private fun DebtPaymentContent(
     var addingTo by rememberSaveable { mutableStateOf<String?>(null) }
     var personMenu by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val draftSubmitFocus = remember { FocusRequester() }
+    var wasConfirmingAccount by remember { mutableStateOf(false) }
+    LaunchedEffect(state.accountConfirmation, state.requestForm != null) {
+        if (wasConfirmingAccount && state.accountConfirmation == null && state.requestForm != null) {
+            runCatching { draftSubmitFocus.requestFocus() }
+        }
+        wasConfirmingAccount = state.accountConfirmation != null
+    }
     BackHandler(enabled = page != DebtPage.LIST, onBack = exit)
 
     ScannerScaffold(
@@ -228,6 +237,8 @@ private fun DebtPaymentContent(
                 error = state.requestError,
                 isSaving = state.isSaving,
                 recent = state.recentNames,
+                accountReview = state.requestAccountReview,
+                submitFocusRequester = draftSubmitFocus,
                 onIntent = onIntent,
                 modifier = modifier,
             )
@@ -312,6 +323,15 @@ private fun DebtPaymentContent(
         )
     }
 
+    state.accountConfirmation?.let { confirmation ->
+        ReceivingAccountConfirmationDialog(
+            confirmation = confirmation,
+            isSaving = state.isSaving,
+            onSelect = { onIntent(DebtIntent.SelectConfirmationAccount(it)) },
+            onConfirm = { onIntent(DebtIntent.ConfirmReceivingAccount(it)) },
+            onCancel = { onIntent(DebtIntent.CancelReceivingAccountConfirmation) },
+        )
+    }
     state.pendingReceive?.let { request ->
         ReceiveDialog(request, state.receiveRecords, { onIntent(DebtIntent.ConfirmReceive(it)) }) { onIntent(DebtIntent.DismissDialog) }
     }

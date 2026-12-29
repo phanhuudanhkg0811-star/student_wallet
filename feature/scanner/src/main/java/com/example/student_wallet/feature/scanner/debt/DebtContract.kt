@@ -51,6 +51,8 @@ data class DebtUiState(
     val profileAccount: ReceivingAccount? = null,
     val requestForm: RequestForm? = null,
     val requestError: RequestError? = null,
+    val requestAccountReview: RequestAccountReview? = null,
+    val accountConfirmation: AccountConfirmation? = null,
     /** What the form was opened with from another screen, until it is created or left. */
     val prefill: RequestForm? = null,
     /** The form before the user touched it. */
@@ -80,11 +82,17 @@ data class DebtUiState(
 
     /** Back leaves to the screen that asked for this form instead of the list, which the user never opened. */
     val leavesOnBack: Boolean
-        get() = page == DebtPage.LIST || prefill != null && page != DebtPage.DETAIL && !innerAccountStep
+        get() = page == DebtPage.LIST ||
+            prefill != null && page != DebtPage.DETAIL && !innerAccountStep && !(page == DebtPage.ACCOUNT_FORM && requestForm != null)
 
     /** Back returns to the ways of entering an account first. */
     private val innerAccountStep get() = accountForm != null && accountStep != firstAccountStep
-    val firstAccountStep: AccountStep get() = if (account == null) AccountStep.CHOOSE else AccountStep.FORM
+    val firstAccountStep: AccountStep
+        get() = if (ReceivingAccountResolver.evaluate(account) !is SavedAccountStatus.Valid) {
+            AccountStep.CHOOSE
+        } else {
+            AccountStep.FORM
+        }
 
     val groups: List<DebtGroup> by lazy {
         val place = order.withIndex().associate { (index, id) -> id to index }
@@ -125,6 +133,10 @@ sealed interface DebtIntent {
     data class StartRequest(val form: RequestForm) : DebtIntent
     data class ChangeRequestForm(val form: RequestForm) : DebtIntent
     data object CreateRequest : DebtIntent
+    data object RetryProfileLookup : DebtIntent
+    data class SelectConfirmationAccount(val source: ReceivingAccountSource) : DebtIntent
+    data class ConfirmReceivingAccount(val action: AccountConfirmationAction) : DebtIntent
+    data object CancelReceivingAccountConfirmation : DebtIntent
 
     /** Opens the form with the people and amounts of an earlier collection. */
     data class Repeat(val groupKey: String) : DebtIntent

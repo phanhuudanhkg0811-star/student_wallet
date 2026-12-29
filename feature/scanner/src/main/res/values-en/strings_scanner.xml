@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">Bank notification matched, recorded automatically</string>
     <string name="scanner_notice_auto_denied">Automatic recording stays off because notifications are turned off. Open app settings below to turn them on.</string>
     <string name="scanner_notice_auto_muted">Notifications are turned off. Matching transactions can still record without alerts. Turn off Record automatically or re-enable notifications below.</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">Which account should receive this payment?</string>
+    <string name="scanner_debt_source_scanner">Scanner account</string>
+    <string name="scanner_debt_source_settings">Settings account</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, ending in %3$s</string>
+    <string name="scanner_debt_confirm_single_note">Choose which account receives this payment. Neither default changes unless you explicitly replace the saved scanner account.</string>
+    <string name="scanner_debt_confirm_batch_note">Applies to all %1$d QR requests in this batch. “Use for this request only” covers this batch only.</string>
+    <string name="scanner_debt_confirm_refreshed_notice">Account details changed. Please review and choose again before continuing.</string>
+    <string name="scanner_debt_confirm_replace_consequence">Replacing the saved scanner account saves this Settings account for future requests too. Earlier requests keep their original account, and your Settings profile is never changed.</string>
+    <string name="scanner_debt_confirm_use_once">Use for this request only</string>
+    <string name="scanner_debt_confirm_replace_scanner">Replace saved scanner account</string>
+    <string name="scanner_debt_review_checking_profile">Checking your Settings bank profile…</string>
+    <string name="scanner_debt_review_profile_failed">Could not read your Settings bank profile. Retry or set up a scanner account manually.</string>
+    <string name="scanner_debt_review_setup_required">No usable receiving account yet. Set up a scanner account before creating a QR code.</string>
+    <string name="scanner_debt_review_settings_active">Receiving into %1$s · %2$s · %3$s · %4$s. Does not populate the saved scanner default.</string>
+    <string name="scanner_debt_review_mismatch_hint">Your scanner account and Settings account differ. You will choose which account receives payment when creating the QR.</string>
+    <string name="scanner_debt_review_setup_scanner_action">Set up scanner account</string>
+    <string name="scanner_debt_review_invalid_scanner">Saved scanner account details need attention and will not be used.</string>
+    <string name="scanner_debt_review_invalid_settings">Saved Settings bank profile details need attention and will not be used.</string>
 </resources>

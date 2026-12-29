@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">ตรงกับแจ้งเตือนธนาคาร บันทึกอัตโนมัติ</string>
     <string name="scanner_notice_auto_denied">บันทึกอัตโนมัติยังปิดอยู่เพราะการแจ้งเตือนถูกปิด เปิดการตั้งค่าแอปด้านล่างเพื่อเปิดใช้งาน</string>
     <string name="scanner_notice_auto_muted">การแจ้งเตือนถูกปิด รายการที่ตรงกันอาจยังถูกบันทึกโดยไม่มีแจ้งเตือน ปิดบันทึกอัตโนมัติหรือเปิดการแจ้งเตือนด้านล่างอีกครั้ง</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">ต้องการรับเงินเข้าบัญชีใด?</string>
+    <string name="scanner_debt_source_scanner">บัญชีในตัวสแกน</string>
+    <string name="scanner_debt_source_settings">บัญชีในการตั้งค่า</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, ลงท้ายด้วย %3$s</string>
+    <string name="scanner_debt_confirm_single_note">เลือกบัญชีที่จะรับเงินสำหรับคำขอนี้ บัญชีเริ่มต้นจะไม่เปลี่ยน เว้นแต่คุณจะเลือกแทนที่บัญชีที่บันทึกไว้ในตัวสแกนโดยตรง</string>
+    <string name="scanner_debt_confirm_batch_note">ใช้กับคำขอ QR ทั้งหมด %1$d รายการในชุดนี้ “ใช้เฉพาะคำขอนี้” จะใช้กับชุดนี้เท่านั้น</string>
+    <string name="scanner_debt_confirm_refreshed_notice">ข้อมูลบัญชีมีการเปลี่ยนแปลง โปรดตรวจสอบและเลือกใหม่อีกครั้งก่อนดำเนินการต่อ</string>
+    <string name="scanner_debt_confirm_replace_consequence">การแทนที่บัญชีที่บันทึกไว้ในตัวสแกนจะบันทึกบัญชีในการตั้งค่านี้ไว้ใช้กับคำขอในอนาคตด้วย คำขอเดิมจะยังคงใช้บัญชีเดิม และโปรไฟล์ในการตั้งค่าจะไม่ถูกแก้ไข</string>
+    <string name="scanner_debt_confirm_use_once">ใช้เฉพาะคำขอนี้</string>
+    <string name="scanner_debt_confirm_replace_scanner">แทนที่บัญชีที่บันทึกไว้ในตัวสแกน</string>
+    <string name="scanner_debt_review_checking_profile">กำลังตรวจสอบโปรไฟล์ธนาคารในการตั้งค่า…</string>
+    <string name="scanner_debt_review_profile_failed">ไม่สามารถอ่านโปรไฟล์ธนาคารในการตั้งค่าได้ ลองอีกครั้งหรือตั้งค่าบัญชีในตัวสแกนด้วยตนเอง</string>
+    <string name="scanner_debt_review_setup_required">ยังไม่มีบัญชีรับเงินที่ใช้งานได้ โปรดตั้งค่าบัญชีในตัวสแกนก่อนสร้างคิวอาร์โค้ด</string>
+    <string name="scanner_debt_review_settings_active">รับเงินเข้า %1$s · %2$s · %3$s · %4$s โดยไม่เปลี่ยนบัญชีเริ่มต้นในตัวสแกน</string>
+    <string name="scanner_debt_review_mismatch_hint">บัญชีในตัวสแกนและบัญชีในการตั้งค่าต่างกัน คุณจะเลือกบัญชีรับเงินเมื่อสร้างคิวอาร์โค้ด</string>
+    <string name="scanner_debt_review_setup_scanner_action">ตั้งค่าบัญชีในตัวสแกน</string>
+    <string name="scanner_debt_review_invalid_scanner">ข้อมูลบัญชีที่บันทึกไว้ในตัวสแกนต้องได้รับการตรวจสอบและจะไม่ถูกนำไปใช้</string>
+    <string name="scanner_debt_review_invalid_settings">ข้อมูลโปรไฟล์ธนาคารในการตั้งค่าต้องได้รับการตรวจสอบและจะไม่ถูกนำไปใช้</string>
 </resources>

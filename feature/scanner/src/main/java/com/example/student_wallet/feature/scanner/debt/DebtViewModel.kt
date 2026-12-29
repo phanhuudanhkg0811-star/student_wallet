@@ -2,8 +2,10 @@ package com.example.student_wallet.feature.scanner.debt
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.domain.format.MoneyFormatter
 import com.example.student_wallet.core.domain.payment.VietQrBuilder
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
 import com.example.student_wallet.feature.scanner.common.form.TransactionDrafts
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.qr.QrDecodeException
@@ -15,11 +17,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
@@ -40,13 +44,20 @@ class DebtViewModel internal constructor(
     private val readPicture: suspend (uri: String) -> List<String> = { emptyList() },
     /** The bank account saved in the personal profile, if any. */
     private val profileAccount: suspend () -> ReceivingAccount? = { null },
-    private val localBankProfile: com.example.student_wallet.core.domain.repository.LocalBankProfileRepository? = null,
+    private val localBankProfile: LocalBankProfileRepository? = null,
+    private val observeSettingsProfile: (() -> Flow<BankProfile>)? =
+        localBankProfile?.let { repo -> { repo.observeBankProfile() } },
+    private val readSettingsProfile: (suspend () -> BankProfile)? =
+        localBankProfile?.let { repo -> { repo.getBankProfile() } },
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(LocalDebtState())
     private var profileLookup: Job? = null
+    private var requestProfileLookupJob: Job? = null
+    private val profileReload = MutableStateFlow(0)
+    private val latestSettingsProfile = MutableStateFlow<ProfileAccountLookup>(ProfileAccountLookup.Pending)
 
     private val _effects = Channel<DebtEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
@@ -58,6 +69,36 @@ class DebtViewModel internal constructor(
         store.data.map<DebtData, DebtData?> { it }.catch { e ->
             if (e !is IOException) throw e
             emit(null)
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val observedSettingsProfile: Flow<ProfileAccountLookup> =
+        if (observeSettingsProfile == null) {
+            localState.map { it.legacyProfileLookup }.distinctUntilChanged()
+        } else {
+            profileReload.flatMapLatest {
+                flow {
+                    emit(ProfileAccountLookup.Pending)
+                    observeSettingsProfile.invoke()
+                        .map { ProfileAccountLookup.Ready(ReceivingAccountResolver.evaluate(it)) }
+                        .collect { emit(it) }
+                }.catch { e ->
+                    if (e is CancellationException) throw e
+                    emit(ProfileAccountLookup.Failed)
+                }
+            }
+        }
+
+    init {
+        viewModelScope.launch {
+            combine(snapshots, observedSettingsProfile, ::Pair).collect { (data, profileState) ->
+                latestSettingsProfile.value = profileState
+                if (data != null) {
+                    reconcileOpenConfirmation(data.account, profileState)
+                    resolvePendingInitialForm(data.account, profileState)
+                }
+            }
         }
     }
 
@@ -84,11 +125,17 @@ class DebtViewModel internal constructor(
     }
 
     private val requests = combine(
-        snapshots, localState, payments.inbox.state, server.host, serverCheck,
-    ) { data, local, inbox, host, check ->
+        snapshots,
+        combine(localState, observedSettingsProfile, ::Pair),
+        payments.inbox.state,
+        server.host,
+        serverCheck,
+    ) { data, localAndProfile, inbox, host, check ->
+        val (local, profileState) = localAndProfile
         if (data == null) return@combine DebtUiState(isLoading = false, loadFailed = true)
         fun find(id: String?) = data.requests.firstOrNull { it.id == id }
         val (paid, unpaid) = data.requests.partition { it.isPaid }
+        val scannerStatus = ReceivingAccountResolver.evaluate(data.account)
         DebtUiState(
             isLoading = false,
             inbox = inbox,
@@ -109,6 +156,10 @@ class DebtViewModel internal constructor(
             profileAccount = local.profile,
             requestForm = local.requestForm,
             requestError = local.requestError,
+            requestAccountReview = if (local.requestForm != null) {
+                ReceivingAccountResolver.review(scannerStatus, profileState)
+            } else null,
+            accountConfirmation = local.accountConfirmation,
             prefill = local.prefill,
             formStart = local.formStart,
             isSaving = local.isSaving,
@@ -159,9 +210,24 @@ class DebtViewModel internal constructor(
             is DebtIntent.AddPeople -> addPeople(intent)
             is DebtIntent.Edit -> edit(intent)
             is DebtIntent.ChangeRequestForm -> localState.update {
-                if (it.requestForm == null) it else it.copy(requestForm = intent.form, requestError = null)
+                if (it.requestForm == null) it
+                else it.copy(
+                    requestForm = intent.form,
+                    requestError = null,
+                    accountConfirmation = null,
+                    awaitingInitialProfileForForm = false,
+                )
             }
             DebtIntent.CreateRequest -> createRequest()
+            DebtIntent.RetryProfileLookup -> retryProfileLookup()
+            is DebtIntent.SelectConfirmationAccount -> localState.update { state ->
+                val conf = state.accountConfirmation ?: return@update state
+                state.copy(accountConfirmation = conf.copy(selected = intent.source, refreshedNotice = false))
+            }
+            is DebtIntent.ConfirmReceivingAccount -> confirmReceivingAccount(intent.action)
+            DebtIntent.CancelReceivingAccountConfirmation -> localState.update {
+                it.copy(accountConfirmation = null)
+            }
             is DebtIntent.OpenRequest -> localState.update { it.copy(selectedId = intent.id) }
             DebtIntent.Close -> closePage()
             is DebtIntent.SetPaid -> setPaid(intent)
@@ -190,7 +256,13 @@ class DebtViewModel internal constructor(
             is DebtIntent.AskDeleteGroup -> localState.update { it.copy(pendingGroupKey = intent.key) }
             DebtIntent.ConfirmDelete -> deleteRequest()
             DebtIntent.DismissDialog -> localState.update {
-                it.copy(pendingDeleteId = null, pendingGroupKey = null, pendingReceive = null, pendingReceiptRemovalId = null)
+                it.copy(
+                    pendingDeleteId = null,
+                    pendingGroupKey = null,
+                    pendingReceive = null,
+                    pendingReceiptRemovalId = null,
+                    accountConfirmation = null,
+                )
             }
         }
     }
@@ -200,16 +272,29 @@ class DebtViewModel internal constructor(
     private fun openAccountForm() {
         profileLookup?.cancel()
         val account = uiState.value.account
+        val validScanner = (ReceivingAccountResolver.evaluate(account) as? SavedAccountStatus.Valid)?.account
         localState.update {
             it.copy(
-                accountForm = account?.let(DebtForms::toForm) ?: AccountForm(), accountError = null, accountNote = null,
-                accountStep = if (account == null) AccountStep.CHOOSE else AccountStep.FORM, profile = null,
+                accountForm = validScanner?.let(DebtForms::toForm) ?: AccountForm(),
+                accountError = null,
+                accountNote = null,
+                accountStep = if (validScanner == null) AccountStep.CHOOSE else AccountStep.FORM,
+                profile = null,
+                accountConfirmation = null,
+                awaitingInitialProfileForForm = false,
             )
         }
         profileLookup = viewModelScope.launch {
-            val profile = profileAccount()
+            val raw = try {
+                profileAccount()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val validProfile = (ReceivingAccountResolver.evaluate(raw) as? SavedAccountStatus.Valid)?.account
             ensureActive()
-            localState.update { if (it.accountForm == null) it else it.copy(profile = profile) }
+            localState.update { if (it.accountForm == null) it else it.copy(profile = validProfile) }
         }
     }
 
@@ -242,17 +327,153 @@ class DebtViewModel internal constructor(
     }
 
     private fun openRequestForm(form: RequestForm, prefilled: Boolean = false) {
-        localState.update { it.copy(prefill = form.takeIf { prefilled }, formStart = form) }
-        if (uiState.value.account == null) {
-            openAccountForm()
-            showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
+        val scannerStatus = ReceivingAccountResolver.evaluate(uiState.value.account)
+        val profileState = latestSettingsProfile.value
+        localState.update {
+            it.copy(
+                prefill = form.takeIf { prefilled },
+                formStart = form,
+                accountConfirmation = null,
+            )
+        }
+        if (observeSettingsProfile == null) {
+            localState.update {
+                it.copy(
+                    requestForm = form,
+                    requestError = null,
+                    awaitingInitialProfileForForm = scannerStatus !is SavedAccountStatus.Valid,
+                )
+            }
+            refreshLegacyProfileForForm()
             return
         }
-        localState.update { it.copy(requestForm = form, requestError = null) }
+        when (profileState) {
+            is ProfileAccountLookup.Ready -> {
+                val resolution = ReceivingAccountResolver.resolve(scannerStatus, profileState)
+                if (resolution is AccountResolution.SetupRequired) {
+                    openAccountForm()
+                    showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
+                    return
+                }
+                localState.update {
+                    it.copy(
+                        requestForm = form,
+                        requestError = null,
+                        awaitingInitialProfileForForm = false,
+                    )
+                }
+            }
+            ProfileAccountLookup.Pending -> {
+                localState.update {
+                    it.copy(
+                        requestForm = form,
+                        requestError = null,
+                        awaitingInitialProfileForForm = scannerStatus !is SavedAccountStatus.Valid,
+                    )
+                }
+            }
+            ProfileAccountLookup.Failed -> {
+                // Distinguish lookup failure from an absent profile: retain the draft for retry or manual setup.
+                localState.update {
+                    it.copy(
+                        requestForm = form,
+                        requestError = null,
+                        awaitingInitialProfileForForm = false,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshLegacyProfileForForm() {
+        requestProfileLookupJob?.cancel()
+        localState.update { it.copy(legacyProfileLookup = ProfileAccountLookup.Pending) }
+        requestProfileLookupJob = viewModelScope.launch {
+            fetchCurrentSettingsProfile()
+        }
+    }
+
+    private fun retryProfileLookup() {
+        if (observeSettingsProfile == null) {
+            refreshLegacyProfileForForm()
+        } else {
+            profileReload.update { it + 1 }
+        }
+    }
+
+    private fun resolvePendingInitialForm(scannerRaw: ReceivingAccount?, profileState: ProfileAccountLookup) {
+        val local = localState.value
+        if (!local.awaitingInitialProfileForForm) return
+        if (profileState is ProfileAccountLookup.Pending) return
+        localState.update { it.copy(awaitingInitialProfileForForm = false) }
+        if (profileState !is ProfileAccountLookup.Ready) return
+        val scannerStatus = ReceivingAccountResolver.evaluate(scannerRaw)
+        val resolution = ReceivingAccountResolver.resolve(scannerStatus, profileState)
+        if (
+            resolution is AccountResolution.SetupRequired &&
+            local.requestForm != null &&
+            local.requestForm == local.formStart
+        ) {
+            localState.update { it.copy(requestForm = null, requestError = null) }
+            openAccountForm()
+            showMessage("Hãy lưu tài khoản nhận tiền trước khi tạo yêu cầu.")
+        }
+    }
+
+    private fun reconcileOpenConfirmation(scannerRaw: ReceivingAccount?, profileState: ProfileAccountLookup) {
+        val current = localState.value.accountConfirmation ?: return
+        val scannerStatus = ReceivingAccountResolver.evaluate(scannerRaw)
+        val resolution = ReceivingAccountResolver.resolve(scannerStatus, profileState)
+        if (resolution is AccountResolution.NeedsConfirmation) {
+            if (
+                resolution.scannerAccount == current.scannerAccount &&
+                resolution.settingsAccount == current.settingsAccount
+            ) {
+                return
+            }
+            localState.update { state ->
+                val active = state.accountConfirmation ?: return@update state
+                state.copy(
+                    accountConfirmation = active.copy(
+                        scannerAccount = resolution.scannerAccount,
+                        settingsAccount = resolution.settingsAccount,
+                        selected = null,
+                        refreshedNotice = true,
+                    ),
+                )
+            }
+        } else {
+            localState.update { it.copy(accountConfirmation = null) }
+            showMessage("Thông tin tài khoản nhận đã thay đổi. Hãy kiểm tra lại rồi gửi lại yêu cầu.")
+        }
+    }
+
+    private suspend fun fetchCurrentSettingsProfile(): ProfileAccountLookup {
+        val status = try {
+            if (readSettingsProfile != null) {
+                ReceivingAccountResolver.evaluate(readSettingsProfile.invoke())
+            } else {
+                ReceivingAccountResolver.evaluate(profileAccount())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (observeSettingsProfile == null) {
+                localState.update { it.copy(legacyProfileLookup = ProfileAccountLookup.Failed) }
+            }
+            latestSettingsProfile.value = ProfileAccountLookup.Failed
+            return ProfileAccountLookup.Failed
+        }
+        val ready = ProfileAccountLookup.Ready(status)
+        if (observeSettingsProfile == null) {
+            localState.update { it.copy(legacyProfileLookup = ready) }
+        }
+        latestSettingsProfile.value = ready
+        return ready
     }
 
     private fun openMyCode() {
-        if (uiState.value.account == null) {
+        if (ReceivingAccountResolver.evaluate(uiState.value.account) !is SavedAccountStatus.Valid) {
             openAccountForm()
             showMessage("Hãy lưu tài khoản nhận tiền trước.")
         } else {
@@ -261,19 +482,30 @@ class DebtViewModel internal constructor(
     }
 
     private fun closePage() {
-        val account = uiState.value.account
-        val first = if (account == null) AccountStep.CHOOSE else AccountStep.FORM
+        val validScanner = (ReceivingAccountResolver.evaluate(uiState.value.account) as? SavedAccountStatus.Valid)?.account
+        val first = if (validScanner == null) AccountStep.CHOOSE else AccountStep.FORM
         val local = localState.value
         if (local.accountForm != null && local.accountStep == first) profileLookup?.cancel()
 
         localState.update {
             when {
                 it.accountForm != null && it.accountStep != first -> it.copy(
-                    accountForm = account?.let(DebtForms::toForm) ?: AccountForm(), accountFill = it.accountFill + 1,
+                    accountForm = validScanner?.let(DebtForms::toForm) ?: AccountForm(), accountFill = it.accountFill + 1,
                     accountError = null, accountNote = null, accountStep = first,
                 )
-                it.accountForm != null -> it.copy(accountForm = null, accountError = null, profile = null, prefill = null)
-                it.requestForm != null -> it.copy(requestForm = null, requestError = null, prefill = null)
+                it.accountForm != null -> it.copy(
+                    accountForm = null,
+                    accountError = null,
+                    profile = null,
+                    prefill = if (it.requestForm != null) it.prefill else null,
+                )
+                it.requestForm != null -> it.copy(
+                    requestForm = null,
+                    requestError = null,
+                    prefill = null,
+                    accountConfirmation = null,
+                    awaitingInitialProfileForForm = false,
+                )
                 it.myCode != null -> it.copy(myCode = null)
                 it.selectedId != null -> it.copy(selectedId = null)
                 else -> it.copy(batch = emptyList())
@@ -294,17 +526,18 @@ class DebtViewModel internal constructor(
         viewModelScope.launch {
             try {
                 store.update { it.copy(account = account) }
-                localBankProfile?.saveBankProfile(
-                    com.example.student_wallet.core.account.BankProfile(
-                        bankBin = account.bankBin,
-                        bankName = account.bankName,
-                        accountNumber = account.accountNumber,
-                        accountName = account.holderName,
-                    ),
-                )
                 profileLookup?.cancel()
-                // The request that was waiting for an account comes next.
-                localState.update { it.copy(accountForm = null, accountError = null, profile = null, requestForm = it.prefill) }
+                // Strict ADR-008: never write the Settings bank profile from scanner setup.
+                localState.update {
+                    it.copy(
+                        accountForm = null,
+                        accountError = null,
+                        profile = null,
+                        accountConfirmation = null,
+                        awaitingInitialProfileForForm = false,
+                        requestForm = it.requestForm ?: it.prefill,
+                    )
+                }
                 showMessage("Đã lưu tài khoản nhận tiền.")
             } catch (e: IOException) {
                 showMessage("Không lưu được tài khoản. Vui lòng thử lại.")
@@ -323,35 +556,56 @@ class DebtViewModel internal constructor(
             localState.update { it.copy(requestError = error) }
             return
         }
-        localState.update { it.copy(isSaving = true) }
+        val currentProfile = latestSettingsProfile.value
+        if (currentProfile is ProfileAccountLookup.Pending && (observeSettingsProfile != null || requestProfileLookupJob?.isActive == true)) {
+            showMessage("Đang kiểm tra tài khoản trong Cài đặt. Vui lòng đợi hoặc thiết lập tài khoản thủ công.")
+            return
+        }
+        if (currentProfile is ProfileAccountLookup.Failed) {
+            showMessage("Không đọc được tài khoản trong Cài đặt. Hãy thử lại hoặc thiết lập tài khoản thủ công.")
+            return
+        }
+        localState.update { it.copy(isSaving = true, accountConfirmation = null) }
         viewModelScope.launch {
             try {
-                var created = emptyList<RepaymentRequest>()
-                val time = now()
-                store.update { data ->
-                    val made = data.account?.let { DebtForms.toRequests(form, it, time, newId) }.orEmpty()
-                    created = data.withCodes(made)
-                    data.copy(requests = data.requests + created)
-                }
-                if (created.isEmpty()) {
-                    showMessage("Chưa có tài khoản nhận tiền.")
-                    return@launch
-                }
-                created.filter { it.byCash }.forEach { recordCash(it) }
-                // The next step is always sending the code, so it is put on screen right away.
-                val coded = created.filterNot { it.byCash }.map { it.id }
-                val single = coded.singleOrNull()
-                localState.update {
-                    it.copy(
-                        requestForm = null, requestError = null, prefill = null,
-                        tab = if (coded.isEmpty()) DebtTab.PAID else DebtTab.UNPAID,
-                        selectedId = single, batch = if (single == null) coded else emptyList(),
-                    )
-                }
-                if (single != null) _effects.send(DebtEffect.OpenSend(single))
-                offerUndo(if (coded.isEmpty()) "Đã ghi tiền mặt vào Ví." else "Đã tạo ${coded.size} mã.") {
-                    if (withdraw(created.map { it.id })) localState.update {
-                        it.copy(requestForm = form, prefill = local.prefill, selectedId = null, batch = emptyList())
+                val settingsLookup = fetchCurrentSettingsProfile()
+                val latestData = store.data.first()
+                val scannerStatus = ReceivingAccountResolver.evaluate(latestData.account)
+                when (val resolution = ReceivingAccountResolver.resolve(scannerStatus, settingsLookup)) {
+                    AccountResolution.Pending -> {
+                        showMessage("Đang kiểm tra tài khoản trong Cài đặt. Vui lòng đợi hoặc thiết lập tài khoản thủ công.")
+                    }
+                    AccountResolution.LookupFailed -> {
+                        showMessage("Không đọc được tài khoản trong Cài đặt. Hãy thử lại hoặc thiết lập tài khoản thủ công.")
+                    }
+                    is AccountResolution.SetupRequired -> {
+                        openAccountForm()
+                        showMessage("Chưa có tài khoản nhận tiền.")
+                    }
+                    is AccountResolution.NeedsConfirmation -> {
+                        val qrCount = DebtForms.shares(form).rows.count { it.amount > 0 }
+                            .takeIf { it > 0 } ?: DebtForms.shares(form).rows.size
+                        localState.update {
+                            it.copy(
+                                accountConfirmation = AccountConfirmation(
+                                    submission = PendingRequestSubmission.FromForm(form, qrCount),
+                                    scannerAccount = resolution.scannerAccount,
+                                    settingsAccount = resolution.settingsAccount,
+                                    selected = null,
+                                    refreshedNotice = false,
+                                ),
+                            )
+                        }
+                    }
+                    is AccountResolution.UseAccount -> {
+                        persistFormRequests(
+                            form = form,
+                            prefill = local.prefill,
+                            chosenAccount = resolution.account,
+                            settingsLookup = settingsLookup,
+                            expectedConfirmation = null,
+                            replaceScannerAccount = false,
+                        )
                     }
                 }
             } catch (e: IOException) {
@@ -359,6 +613,145 @@ class DebtViewModel internal constructor(
             } finally {
                 localState.update { it.copy(isSaving = false) }
             }
+        }
+    }
+
+    private fun confirmReceivingAccount(action: AccountConfirmationAction) {
+        val local = localState.value
+        val confirmation = local.accountConfirmation ?: return
+        if (local.isSaving) return
+        val selected = confirmation.selected ?: return
+        if (action == AccountConfirmationAction.REPLACE_SCANNER_ACCOUNT && selected != ReceivingAccountSource.SETTINGS) {
+            return
+        }
+        val submission = confirmation.submission
+        if (submission is PendingRequestSubmission.FromForm && local.requestForm != submission.form) {
+            localState.update { it.copy(accountConfirmation = null) }
+            return
+        }
+        val chosenAccount = when (selected) {
+            ReceivingAccountSource.SCANNER -> confirmation.scannerAccount
+            ReceivingAccountSource.SETTINGS -> confirmation.settingsAccount
+        }
+        val replaceScanner = action == AccountConfirmationAction.REPLACE_SCANNER_ACCOUNT
+        localState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            try {
+                val settingsLookup = fetchCurrentSettingsProfile()
+                when (submission) {
+                    is PendingRequestSubmission.FromForm -> persistFormRequests(
+                        form = submission.form,
+                        prefill = local.prefill,
+                        chosenAccount = chosenAccount,
+                        settingsLookup = settingsLookup,
+                        expectedConfirmation = confirmation,
+                        replaceScannerAccount = replaceScanner,
+                    )
+                    is PendingRequestSubmission.AddToGroup -> persistAddPeople(
+                        submission = submission,
+                        chosenAccount = chosenAccount,
+                        settingsLookup = settingsLookup,
+                        expectedConfirmation = confirmation,
+                        replaceScannerAccount = replaceScanner,
+                    )
+                }
+            } catch (e: IOException) {
+                showMessage("Không lưu được yêu cầu. Vui lòng thử lại.")
+            } finally {
+                localState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private suspend fun persistFormRequests(
+        form: RequestForm,
+        prefill: RequestForm?,
+        chosenAccount: ReceivingAccount,
+        settingsLookup: ProfileAccountLookup,
+        expectedConfirmation: AccountConfirmation?,
+        replaceScannerAccount: Boolean,
+    ) {
+        var staleResolution: AccountResolution? = null
+        var created = emptyList<RepaymentRequest>()
+        val time = now()
+        store.update { data ->
+            val latestScanner = ReceivingAccountResolver.evaluate(data.account)
+            val latestResolution = ReceivingAccountResolver.resolve(latestScanner, settingsLookup)
+            val validToWrite = if (expectedConfirmation != null) {
+                latestResolution is AccountResolution.NeedsConfirmation &&
+                    latestResolution.scannerAccount == expectedConfirmation.scannerAccount &&
+                    latestResolution.settingsAccount == expectedConfirmation.settingsAccount
+            } else {
+                latestResolution is AccountResolution.UseAccount &&
+                    latestResolution.account == chosenAccount
+            }
+            if (!validToWrite) {
+                staleResolution = latestResolution
+                return@update data
+            }
+            val made = DebtForms.toRequests(form, chosenAccount, time, newId)
+            if (made.isEmpty()) return@update data
+            created = data.withCodes(made)
+            val nextScanner = if (replaceScannerAccount && created.isNotEmpty()) chosenAccount else data.account
+            data.copy(account = nextScanner, requests = data.requests + created)
+        }
+        val stale = staleResolution
+        if (stale != null) {
+            handleStaleSubmission(
+                submission = expectedConfirmation?.submission
+                    ?: PendingRequestSubmission.FromForm(
+                        form,
+                        DebtForms.shares(form).rows.count { it.amount > 0 }.takeIf { it > 0 } ?: DebtForms.shares(form).rows.size,
+                    ),
+                refreshedResolution = stale,
+                hadConfirmation = expectedConfirmation != null,
+            )
+            return
+        }
+        if (created.isEmpty()) {
+            showMessage("Chưa có tài khoản nhận tiền.")
+            return
+        }
+        created.filter { it.byCash }.forEach { recordCash(it) }
+        // The next step is always sending the code, so it is put on screen right away.
+        val coded = created.filterNot { it.byCash }.map { it.id }
+        val single = coded.singleOrNull()
+        localState.update {
+            it.copy(
+                requestForm = null, requestError = null, prefill = null,
+                accountConfirmation = null, awaitingInitialProfileForForm = false,
+                tab = if (coded.isEmpty()) DebtTab.PAID else DebtTab.UNPAID,
+                selectedId = single, batch = if (single == null) coded else emptyList(),
+            )
+        }
+        if (single != null) _effects.send(DebtEffect.OpenSend(single))
+        offerUndo(if (coded.isEmpty()) "Đã ghi tiền mặt vào Ví." else "Đã tạo ${coded.size} mã.") {
+            if (withdraw(created.map { it.id })) localState.update {
+                it.copy(requestForm = form, prefill = prefill, selectedId = null, batch = emptyList())
+            }
+        }
+    }
+
+    private fun handleStaleSubmission(
+        submission: PendingRequestSubmission,
+        refreshedResolution: AccountResolution,
+        hadConfirmation: Boolean,
+    ) {
+        if (refreshedResolution is AccountResolution.NeedsConfirmation) {
+            localState.update {
+                it.copy(
+                    accountConfirmation = AccountConfirmation(
+                        submission = submission,
+                        scannerAccount = refreshedResolution.scannerAccount,
+                        settingsAccount = refreshedResolution.settingsAccount,
+                        selected = null,
+                        refreshedNotice = hadConfirmation,
+                    ),
+                )
+            }
+        } else {
+            localState.update { it.copy(accountConfirmation = null) }
+            showMessage("Thông tin tài khoản nhận đã thay đổi. Hãy kiểm tra lại rồi gửi lại yêu cầu.")
         }
     }
 
@@ -398,20 +791,122 @@ class DebtViewModel internal constructor(
         val group = group(intent.groupKey) ?: return@change
         val known = group.requests.mapTo(mutableSetOf()) { it.debtorName.lowercase() }
         val names = DebtForms.splitNames(intent.names).distinctBy { it.lowercase() }.filter { it.lowercase() !in known }
+        if (names.isEmpty()) {
+            showMessage("Những người này đã có trong đợt.")
+            return@change
+        }
         val form = RequestForm(
             intent.amount.toString(), group.title, names.map { Payer(it) }, recordInWallet = group.requests.first().recordInWallet,
         )
+        if (DebtForms.validate(form) != null) {
+            showMessage("Hãy kiểm tra lại số tiền.")
+            return@change
+        }
+        val currentProfile = latestSettingsProfile.value
+        if (currentProfile is ProfileAccountLookup.Pending && observeSettingsProfile != null) {
+            showMessage("Đang kiểm tra tài khoản trong Cài đặt. Vui lòng đợi hoặc thiết lập tài khoản thủ công.")
+            return@change
+        }
+        if (currentProfile is ProfileAccountLookup.Failed) {
+            showMessage("Không đọc được tài khoản trong Cài đặt. Hãy thử lại hoặc thiết lập tài khoản thủ công.")
+            return@change
+        }
+        val settingsLookup = fetchCurrentSettingsProfile()
+        val latestData = store.data.first()
+        val scannerStatus = ReceivingAccountResolver.evaluate(latestData.account)
+        val submission = PendingRequestSubmission.AddToGroup(intent.groupKey, intent.names, intent.amount, names.size)
+        when (val resolution = ReceivingAccountResolver.resolve(scannerStatus, settingsLookup)) {
+            AccountResolution.Pending -> {
+                showMessage("Đang kiểm tra tài khoản trong Cài đặt. Vui lòng đợi hoặc thiết lập tài khoản thủ công.")
+            }
+            AccountResolution.LookupFailed -> {
+                showMessage("Không đọc được tài khoản trong Cài đặt. Hãy thử lại hoặc thiết lập tài khoản thủ công.")
+            }
+            is AccountResolution.SetupRequired -> {
+                openAccountForm()
+                showMessage("Chưa có tài khoản nhận tiền.")
+            }
+            is AccountResolution.NeedsConfirmation -> {
+                localState.update {
+                    it.copy(
+                        accountConfirmation = AccountConfirmation(
+                            submission = submission,
+                            scannerAccount = resolution.scannerAccount,
+                            settingsAccount = resolution.settingsAccount,
+                            selected = null,
+                            refreshedNotice = false,
+                        ),
+                    )
+                }
+            }
+            is AccountResolution.UseAccount -> {
+                persistAddPeople(
+                    submission = submission,
+                    chosenAccount = resolution.account,
+                    settingsLookup = settingsLookup,
+                    expectedConfirmation = null,
+                    replaceScannerAccount = false,
+                )
+            }
+        }
+    }
+
+    private suspend fun persistAddPeople(
+        submission: PendingRequestSubmission.AddToGroup,
+        chosenAccount: ReceivingAccount,
+        settingsLookup: ProfileAccountLookup,
+        expectedConfirmation: AccountConfirmation?,
+        replaceScannerAccount: Boolean,
+    ) {
+        val group = group(submission.groupKey) ?: run {
+            localState.update { it.copy(accountConfirmation = null) }
+            return
+        }
+        val known = group.requests.mapTo(mutableSetOf()) { it.debtorName.lowercase() }
+        val names = DebtForms.splitNames(submission.names).distinctBy { it.lowercase() }.filter { it.lowercase() !in known }
+        val form = RequestForm(
+            submission.amount.toString(),
+            group.title,
+            names.map { Payer(it) },
+            recordInWallet = group.requests.first().recordInWallet,
+        )
+        var staleResolution: AccountResolution? = null
         var created = emptyList<RepaymentRequest>()
         store.update { data ->
-            val made = data.account?.let { DebtForms.toRequests(form, it, now(), newId) }.orEmpty()
+            val latestScanner = ReceivingAccountResolver.evaluate(data.account)
+            val latestResolution = ReceivingAccountResolver.resolve(latestScanner, settingsLookup)
+            val validToWrite = if (expectedConfirmation != null) {
+                latestResolution is AccountResolution.NeedsConfirmation &&
+                    latestResolution.scannerAccount == expectedConfirmation.scannerAccount &&
+                    latestResolution.settingsAccount == expectedConfirmation.settingsAccount
+            } else {
+                latestResolution is AccountResolution.UseAccount &&
+                    latestResolution.account == chosenAccount
+            }
+            if (!validToWrite) {
+                staleResolution = latestResolution
+                return@update data
+            }
+            val made = DebtForms.toRequests(form, chosenAccount, now(), newId)
+            if (made.isEmpty()) return@update data
             val shared = group.requests.firstNotNullOfOrNull { it.groupId } ?: made.firstOrNull()?.groupId
             created = data.withCodes(made.map { it.copy(groupId = shared) })
             val members = group.requests.mapTo(mutableSetOf()) { it.id }
-            data.copy(requests = data.requests.map { if (it.id in members && it.paymentCode != null) it.copy(groupId = shared) else it } + created)
+            val nextScanner = if (replaceScannerAccount && created.isNotEmpty()) chosenAccount else data.account
+            data.copy(
+                account = nextScanner,
+                requests = data.requests.map { if (it.id in members && it.paymentCode != null) it.copy(groupId = shared) else it } + created,
+            )
         }
+        val stale = staleResolution
+        if (stale != null) {
+            handleStaleSubmission(submission, stale, hadConfirmation = expectedConfirmation != null)
+            return
+        }
+        localState.update { it.copy(accountConfirmation = null) }
         if (created.isEmpty()) {
             showMessage(if (names.isEmpty()) "Những người này đã có trong đợt." else "Hãy kiểm tra lại số tiền.")
-            return@change
+            return
         }
         val ids = created.map { it.id }
         localState.update { if (it.batch.isEmpty()) it else it.copy(batch = it.batch + ids) }
@@ -840,8 +1335,11 @@ class DebtViewModel internal constructor(
         val accountNote: AccountNote? = null,
         val accountFill: Int = 0,
         val profile: ReceivingAccount? = null,
+        val legacyProfileLookup: ProfileAccountLookup = ProfileAccountLookup.Pending,
+        val awaitingInitialProfileForForm: Boolean = false,
         val requestForm: RequestForm? = null,
         val requestError: RequestError? = null,
+        val accountConfirmation: AccountConfirmation? = null,
         val prefill: RequestForm? = null,
         val formStart: RequestForm = RequestForm(),
         val isSaving: Boolean = false,
