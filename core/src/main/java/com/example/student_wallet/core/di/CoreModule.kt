@@ -44,6 +44,7 @@ val coreModule = module {
             .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .addCallback(DatabaseSeedCallback())
             .build()
+            .bindLedgerRecovery(androidContext())
     }
 
     single { RoomBudgetRepository(get()) }

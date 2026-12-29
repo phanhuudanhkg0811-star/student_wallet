@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Wiederherstellen</string>
     <string name="security_recovery_required_title">Wallet-Wiederherstellung nötig</string>
     <string name="security_recovery_required_message">Die letzte Wiederherstellung wurde nicht abgeschlossen. Deine bisherigen Wallet-Daten sind weiterhin sicher auf dem Gerät gespeichert.</string>
+    <string name="security_recovery_ledger_restricted">Transaktionen bleiben lesbar, aber Hinzufügen, Bearbeiten oder Löschen ist bis zum Abschluss der Wiederherstellung vorübergehend gesperrt.</string>
     <string name="security_recovery_retry">Altes Wallet wiederherstellen</string>
     <string name="security_setting_theme">Design</string>
     <string name="security_setting_currency">Währung</string>

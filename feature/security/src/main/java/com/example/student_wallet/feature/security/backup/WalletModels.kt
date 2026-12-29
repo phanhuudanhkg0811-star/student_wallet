@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.backup
 
+import com.example.student_wallet.core.data.local.RecoveryLedgerGate
 import com.example.student_wallet.core.domain.model.UserSettings
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -50,7 +51,7 @@ data class RestoreSummary(
     val receiptCount: Int,
 )
 
-internal enum class WalletRecoveryOutcome { PENDING, COMPLETE }
+internal typealias WalletRecoveryOutcome = RecoveryLedgerGate.Outcome
 
 /** File-backed recovery state. A missing or unreadable outcome is conservatively pending. */
 internal data class WalletRecoveryCopy(val recoveryDirectory: File) {
@@ -76,9 +77,7 @@ internal data class WalletRecoveryCopy(val recoveryDirectory: File) {
     val recurringSnapshot: File get() = File(recoveryDirectory, RECURRING_SNAPSHOT)
 
     val recoveryOutcome: WalletRecoveryOutcome
-        get() = runCatching {
-            WalletRecoveryOutcome.valueOf(File(recoveryDirectory, OUTCOME_MARKER).readText())
-        }.getOrDefault(WalletRecoveryOutcome.PENDING)
+        get() = RecoveryLedgerGate.readOutcome(recoveryDirectory)
 
     fun updateOutcome(outcome: WalletRecoveryOutcome) {
         val temp = File(recoveryDirectory, "$OUTCOME_MARKER.tmp")
@@ -107,7 +106,7 @@ internal data class WalletRecoveryCopy(val recoveryDirectory: File) {
         const val RECURRING_SNAPSHOT = "recurring_state.json"
         const val SNAPSHOT_COMPLETE_MARKER = "snapshot.complete"
         const val SNAPSHOT_V2_COMPLETE_MARKER = "snapshot_v2.complete"
-        const val OUTCOME_MARKER = "recovery.outcome"
+        const val OUTCOME_MARKER = RecoveryLedgerGate.OUTCOME_MARKER
     }
 }
 

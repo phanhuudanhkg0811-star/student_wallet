@@ -11,6 +11,7 @@
     <string name="security_backup_restore">復元</string>
     <string name="security_recovery_required_title">ウォレットの復元が必要です</string>
     <string name="security_recovery_required_message">前回の復元が完了しませんでした。以前のウォレットデータは端末に安全に保管されています。</string>
+    <string name="security_recovery_ledger_restricted">取引は閲覧できますが、復元が完了するまで追加・編集・削除は一時的に無効になります。</string>
     <string name="security_recovery_retry">以前のウォレットを復元</string>
     <string name="security_setting_theme">テーマ</string>
     <string name="security_setting_currency">通貨</string>

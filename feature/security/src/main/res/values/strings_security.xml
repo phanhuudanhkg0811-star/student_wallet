@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Khôi phục</string>
     <string name="security_recovery_required_title">Ví cần được khôi phục</string>
     <string name="security_recovery_required_message">Lần khôi phục trước chưa hoàn tất. Dữ liệu ví cũ vẫn được giữ an toàn trên thiết bị.</string>
+    <string name="security_recovery_ledger_restricted">Giao dịch vẫn xem được, nhưng việc thêm, sửa hoặc xóa tạm thời bị khóa cho đến khi khôi phục xong.</string>
     <string name="security_recovery_retry">Khôi phục ví cũ</string>
     <string name="security_setting_theme">giao diện</string>
     <string name="security_setting_currency">tiền tệ</string>

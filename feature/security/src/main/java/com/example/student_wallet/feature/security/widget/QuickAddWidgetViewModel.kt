@@ -2,6 +2,9 @@ package com.example.student_wallet.feature.security.widget
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.data.local.LedgerRecoveryPendingException
+import com.example.student_wallet.core.data.locale.AppLocaleRuntime
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
@@ -129,6 +132,13 @@ class QuickAddWidgetViewModel(
             try {
                 transactionRepository.addTransaction(tx)
                 onSaved(validAmount, state.currency)
+            } catch (_: LedgerRecoveryPendingException) {
+                localState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = recoveryBlockedMessage(AppLocaleRuntime.currentLanguage),
+                    )
+                }
             } catch (e: Exception) {
                 localState.update {
                     it.copy(
@@ -149,4 +159,27 @@ class QuickAddWidgetViewModel(
         val isSaving: Boolean = false,
         val errorMessage: String? = null,
     )
+}
+
+private fun recoveryBlockedMessage(language: AppLanguage): String = when (language) {
+    AppLanguage.SYSTEM, AppLanguage.VI ->
+        "Không thể lưu giao dịch vì ví đang chờ khôi phục. Bản nháp vẫn được giữ; hãy vào Cài đặt → Sao lưu & Khôi phục để khôi phục ví trước."
+    AppLanguage.EN ->
+        "Couldn't save this transaction because the wallet is waiting for recovery. Your draft is kept; go to Settings → Backup to recover the wallet first."
+    AppLanguage.JA ->
+        "ウォレットの復元待ちのため取引を保存できません。入力内容は保持されています。先に「設定 → バックアップ」からウォレットを復元してください。"
+    AppLanguage.KO ->
+        "지갑 복원이 필요해 거래를 저장할 수 없습니다. 입력한 내용은 유지됩니다. 먼저 설정 → 백업에서 지갑을 복원하세요."
+    AppLanguage.ZH_CN ->
+        "钱包等待恢复，暂时无法保存交易。已保留输入内容；请先前往“设置 → 备份”恢复钱包。"
+    AppLanguage.TH ->
+        "ไม่สามารถบันทึกธุรกรรมได้เนื่องจากกระเป๋ากำลังรอการกู้คืน ข้อมูลที่กรอกยังถูกเก็บไว้ โปรดไปที่ การตั้งค่า → สำรองข้อมูล เพื่อกู้คืนกระเป๋าก่อน"
+    AppLanguage.FR ->
+        "Impossible d'enregistrer cette transaction car le portefeuille attend une restauration. Ton brouillon est conservé ; va dans Paramètres → Sauvegarde pour restaurer le portefeuille d'abord."
+    AppLanguage.DE ->
+        "Die Transaktion konnte nicht gespeichert werden, weil das Wallet auf eine Wiederherstellung wartet. Dein Entwurf bleibt erhalten; gehe zuerst zu Einstellungen → Backup, um das Wallet wiederherzustellen."
+    AppLanguage.ES ->
+        "No se pudo guardar la transacción porque la billetera está esperando una recuperación. Tu borrador se conserva; ve a Ajustes → Copia de seguridad para recuperar la billetera primero."
+    AppLanguage.PT ->
+        "Não foi possível salvar a transação porque a carteira está aguardando uma recuperação. O rascunho foi mantido; acesse Ajustes → Backup para recuperar a carteira primeiro."
 }

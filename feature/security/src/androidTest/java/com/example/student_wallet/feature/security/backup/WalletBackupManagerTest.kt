@@ -1,9 +1,14 @@
 package com.example.student_wallet.feature.security.backup
 
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.DatabaseSeedCallback
+import com.example.student_wallet.core.data.local.LedgerRecoveryPendingException
+import com.example.student_wallet.core.data.local.RecoveryLedgerGate
+import com.example.student_wallet.core.data.local.entity.BankImportEntity
+import com.example.student_wallet.core.data.local.entity.toEntity
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.backup.RecurringBackupPort
 import com.example.student_wallet.core.domain.backup.RecurringRestoreSession
@@ -22,6 +27,11 @@ import java.io.File
 import java.io.IOException
 import java.time.YearMonth
 import java.util.Properties
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,16 +52,15 @@ class WalletBackupManagerTest {
     private var database: AppDatabase? = null
     private val settings = FakeSettingsRepository()
     private val backupStagingDir = File(context.cacheDir, "backup_staging")
-    private val repository by lazy {
-        OfflineTransactionRepository(requireNotNull(database).transactionDao(), requireNotNull(database).categoryDao())
-    }
+    private val repository
+        get() = OfflineTransactionRepository(requireNotNull(database).transactionDao(), requireNotNull(database).categoryDao())
 
     @After
     fun cleanup() {
         database?.close()
         database = null
         context.deleteDatabase(DATABASE_NAME)
-        File(context.filesDir, RECOVERY_DIR).deleteRecursively()
+        RecoveryLedgerGate.recoveryRoot(context).deleteRecursively()
         File(context.filesDir, RECEIPTS_DIR).deleteRecursively()
         File(context.cacheDir, "exports").deleteRecursively()
         File(context.cacheDir, "restore_staging").deleteRecursively()
@@ -73,6 +82,11 @@ class WalletBackupManagerTest {
         assertEquals(WalletBackupErrorReason.IO_FAILURE, (error as WalletBackupException).reason)
         assertEquals(beforeCount, repository.observeTransactions().first().size)
         assertFalse(manager.hasPendingRecovery())
+        addCurrentTransaction(note = "Expense after failed snapshot")
+        assertEquals(
+            setOf("Recovery fixture", "Expense after failed snapshot"),
+            repository.observeTransactions().first().map { it.note }.toSet(),
+        )
     }
 
     @Test
@@ -101,6 +115,190 @@ class WalletBackupManagerTest {
 
         assertFalse(recoveredManager.hasPendingRecovery())
         assertEquals(1, repository.observeTransactions().first().size)
+    }
+
+    @Test
+    fun pendingRecoveryRejectsInterveningInsert() = runBlocking {
+        openDatabase()
+        val backup = createEmptyBackup(manager())
+        addCurrentTransaction()
+        val failingManager = manager(
+            failAt = setOf(WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS, WalletRestoreStep.ROLLBACK_DATABASE),
+        )
+        failingManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val failure = runCatching { failingManager.confirmStagedRestore() }.exceptionOrNull()
+        assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (failure as WalletBackupException).reason)
+
+        val insert = runCatching { addCurrentTransaction(note = "Intervening expense") }
+        manager().retryPendingRecovery()
+
+        val notes = repository.observeTransactions().first().map { it.note }
+        assertTrue(
+            "Recovery accepted an intervening insert; remaining entries: $notes",
+            insert.exceptionOrNull() is LedgerRecoveryPendingException,
+        )
+        assertEquals(listOf("Recovery fixture"), notes)
+        addCurrentTransaction(note = "Expense after recovery")
+        assertEquals(
+            setOf("Recovery fixture", "Expense after recovery"),
+            repository.observeTransactions().first().map { it.note }.toSet(),
+        )
+    }
+
+    @Test
+    fun reopenStillBlocksWrites() = runBlocking {
+        openDatabase()
+        val backup = createEmptyBackup(manager())
+        addCurrentTransaction()
+        val failingManager = manager(
+            failAt = setOf(WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS, WalletRestoreStep.ROLLBACK_DATABASE),
+        )
+        failingManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        val failure = runCatching { failingManager.confirmStagedRestore() }.exceptionOrNull()
+        assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (failure as WalletBackupException).reason)
+
+        openDatabase(deleteExisting = false)
+        val insert = runCatching { addCurrentTransaction(note = "Expense after reopening") }
+        manager().retryPendingRecovery()
+
+        val notes = repository.observeTransactions().first().map { it.note }
+        assertTrue(
+            "Reopened database accepted an intervening insert; remaining entries: $notes",
+            insert.exceptionOrNull() is LedgerRecoveryPendingException,
+        )
+        assertEquals(listOf("Recovery fixture"), notes)
+    }
+
+    @Test
+    fun unreadableOrMissingOutcomeBlocksWrites() = runBlocking {
+        openDatabase()
+        val pending = RecoveryLedgerGate.pendingDirectory(context)
+        assertTrue(pending.mkdirs())
+        val marker = File(pending, RecoveryLedgerGate.OUTCOME_MARKER)
+        assertTrue(marker.mkdir())
+        assertWriteBlocked { addCurrentTransaction() }
+        assertTrue(marker.delete())
+        assertWriteBlocked { addCurrentTransaction() }
+        assertTrue(repository.observeTransactions().first().isEmpty())
+    }
+
+    @Test
+    fun claimRollsBackOnRecovery() = runBlocking {
+        openDatabase()
+        val db = requireNotNull(database)
+        val pending = RecoveryLedgerGate.pendingDirectory(context)
+        assertTrue(pending.mkdirs())
+
+        assertWriteBlocked {
+            db.withTransaction {
+                assertTrue(db.budgetDao().claimBankImport(BankImportEntity("fixture-claim")) != -1L)
+                addCurrentTransaction()
+            }
+        }
+
+        assertTrue(db.budgetDao().bankImportsAll().isEmpty())
+        assertTrue(repository.observeTransactions().first().isEmpty())
+    }
+
+    @Test
+    fun pendingRecoveryRejectsBatchEditsDeletesAndReceiptChanges() = runBlocking {
+        openDatabase()
+        val dao = requireNotNull(database).transactionDao()
+        val tx = currentTransaction().toEntity().copy(receiptImagePath = "receipt.jpg")
+        val id = dao.insert(tx)
+        val deletedId = dao.insert(tx.copy(receiptImagePath = null))
+        assertEquals(1, dao.softDelete(deletedId))
+        assertTrue(RecoveryLedgerGate.pendingDirectory(context).mkdirs())
+
+        assertWriteBlocked { dao.insertAll(listOf(tx)) }
+        assertWriteBlocked {
+            dao.updateActive(
+                id, 50_000, tx.type, tx.categoryId, tx.categoryName, tx.categoryEmoji,
+                "Edit", tx.paymentMethod, tx.timestampEpochMillis,
+            )
+        }
+        assertWriteBlocked { dao.softDelete(id) }
+        assertWriteBlocked { dao.restore(deletedId) }
+        assertWriteBlocked { dao.deleteIfDeleted(deletedId) }
+        assertWriteBlocked { dao.detachReceipt("receipt.jpg") }
+        assertWriteBlocked { dao.clearReceipt("receipt.jpg") }
+        assertWriteBlocked { dao.restoreReceipt("receipt.jpg", listOf(deletedId)) }
+
+        assertEquals(tx.copy(id = id), dao.findById(id))
+        assertEquals(tx.copy(id = deletedId, receiptImagePath = null, isDeleted = true), dao.findById(deletedId))
+    }
+
+    @Test
+    fun writerWaitsForSnapshotBoundary() = runBlocking {
+        openDatabase()
+        val db = requireNotNull(database)
+        val backup = createEmptyBackup(manager())
+        val writerEntered = CompletableDeferred<Unit>()
+        val releaseWriter = CompletableDeferred<Unit>()
+        val snapshotEntered = CompletableDeferred<Unit>()
+        val releaseSnapshot = CompletableDeferred<Unit>()
+        val failingManager = manager(
+            failAt = setOf(WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS),
+            beforeStep = { step ->
+                if (step == WalletRestoreStep.SNAPSHOT) {
+                    snapshotEntered.complete(Unit)
+                    releaseSnapshot.await()
+                }
+            },
+        )
+        failingManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        withTimeout(30_000) {
+            val priorWriter = async {
+                db.withTransaction {
+                    addCurrentTransaction(note = "Expense before snapshot")
+                    writerEntered.complete(Unit)
+                    releaseWriter.await()
+                }
+            }
+            writerEntered.await()
+            val restore = async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching { failingManager.confirmStagedRestore() }
+            }
+            assertFalse("Snapshot began while the earlier write was uncommitted", snapshotEntered.isCompleted)
+            releaseWriter.complete(Unit)
+            priorWriter.await()
+            snapshotEntered.await()
+
+            assertFalse(RecoveryLedgerGate.pendingDirectory(context).exists())
+            assertWriteBlocked { addCurrentTransaction(note = "Expense during snapshot") }
+            releaseSnapshot.complete(Unit)
+            val error = restore.await().exceptionOrNull() as WalletBackupException
+            assertEquals(WalletBackupErrorReason.IO_FAILURE, error.reason)
+        }
+
+        assertEquals(listOf("Expense before snapshot"), repository.observeTransactions().first().map { it.note })
+        addCurrentTransaction(note = "Expense after rollback")
+    }
+
+    @Test
+    fun cancellationBeforePublishingRecoveryAllowsWrites() = runBlocking {
+        openDatabase()
+        val backup = createEmptyBackup(manager())
+        val snapshotEntered = CompletableDeferred<Unit>()
+        val restoreManager = manager(beforeStep = { step ->
+            if (step == WalletRestoreStep.SNAPSHOT) {
+                snapshotEntered.complete(Unit)
+                awaitCancellation()
+            }
+        })
+        restoreManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+
+        withTimeout(30_000) {
+            val restore = async { restoreManager.confirmStagedRestore() }
+            snapshotEntered.await()
+            assertWriteBlocked { addCurrentTransaction() }
+            restore.cancelAndJoin()
+        }
+
+        assertFalse(restoreManager.hasPendingRecovery())
+        addCurrentTransaction()
+        assertEquals(listOf("Recovery fixture"), repository.observeTransactions().first().map { it.note })
     }
 
     @Test
@@ -144,12 +342,13 @@ class WalletBackupManagerTest {
         assertTrue(retryFailure is WalletBackupException)
         assertEquals(WalletBackupErrorReason.RECOVERY_NEEDED, (retryFailure as WalletBackupException).reason)
         assertTrue(manager().hasPendingRecovery())
+        assertWriteBlocked { addCurrentTransaction(note = "Expense after failed retry") }
         manager().retryPendingRecovery()
         assertFalse(manager().hasPendingRecovery())
     }
 
     @Test
-    fun completedRestoreWithFailedCleanupRetriesCleanupWithoutRestoringOldWallet() = runBlocking {
+    fun completedCleanupAllowsWrites() = runBlocking {
         openDatabase()
         val backup = createEmptyBackup(manager())
         addCurrentTransaction()
@@ -160,9 +359,11 @@ class WalletBackupManagerTest {
 
         assertTrue(repository.observeTransactions().first().isEmpty())
         assertTrue(managerWithCleanupFailure.hasPendingRecovery())
+        openDatabase(deleteExisting = false)
+        addCurrentTransaction(note = "Expense after completed restore")
         manager().retryPendingRecovery()
         assertFalse(manager().hasPendingRecovery())
-        assertTrue(repository.observeTransactions().first().isEmpty())
+        assertEquals(listOf("Expense after completed restore"), repository.observeTransactions().first().map { it.note })
     }
 
     @Test
@@ -657,7 +858,7 @@ class WalletBackupManagerTest {
         openDatabase()
         val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
         addCurrentTransaction()
-        val pendingDir = File(context.filesDir, "$RECOVERY_DIR/pending").apply { mkdirs() }
+        val pendingDir = RecoveryLedgerGate.pendingDirectory(context).apply { mkdirs() }
         val db = requireNotNull(database).openHelper.writableDatabase
         db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
         context.getDatabasePath(DATABASE_NAME).copyTo(File(pendingDir, WalletRecoveryCopy.DATABASE_SNAPSHOT), overwrite = true)
@@ -713,28 +914,37 @@ class WalletBackupManagerTest {
         assertEquals(listOf("CLEANUP"), events)
         assertEquals(listOf("backup-rent"), port.live.map { it.id })
     }
-    private fun openDatabase() {
-        context.deleteDatabase(DATABASE_NAME)
+    private fun openDatabase(deleteExisting: Boolean = true) {
+        database?.close()
+        if (deleteExisting) context.deleteDatabase(DATABASE_NAME)
         database = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
             .addCallback(DatabaseSeedCallback())
             .build()
+            .bindLedgerRecovery(context)
         database!!.openHelper.writableDatabase
     }
 
-    private suspend fun addCurrentTransaction() {
+    private suspend fun addCurrentTransaction(note: String = "Recovery fixture") {
+        repository.addTransaction(currentTransaction(note))
+    }
+
+    private suspend fun currentTransaction(note: String = "Recovery fixture"): Transaction {
         val category = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }
-        repository.addTransaction(
-            Transaction(
-                amount = 25_000,
-                type = TransactionType.EXPENSE,
-                categoryId = category.id,
-                categoryName = category.name,
-                categoryEmoji = category.emoji,
-                note = "Recovery fixture",
-                paymentMethod = PaymentMethod.CASH,
-                timestampEpochMillis = 1_700_000_000_000L,
-            ),
+        return Transaction(
+            amount = 25_000,
+            type = TransactionType.EXPENSE,
+            categoryId = category.id,
+            categoryName = category.name,
+            categoryEmoji = category.emoji,
+            note = note,
+            paymentMethod = PaymentMethod.CASH,
+            timestampEpochMillis = 1_700_000_000_000L,
         )
+    }
+
+    private suspend fun assertWriteBlocked(write: suspend () -> Unit) {
+        val error = runCatching { write() }.exceptionOrNull()
+        assertTrue("Expected ledger write rejection, got $error", error is LedgerRecoveryPendingException)
     }
 
     private suspend fun createEmptyBackup(manager: AndroidWalletBackupManager): File =
@@ -765,6 +975,7 @@ class WalletBackupManagerTest {
         maxWalletFileBytes: Long = WalletCrypto.MAX_WALLET_FILE_BYTES,
         port: RecurringBackupPort = RecurringBackupPort.NoOp,
         events: MutableList<String>? = null,
+        beforeStep: suspend (WalletRestoreStep) -> Unit = {},
     ) = AndroidWalletBackupManager(
         context = context,
         appDatabase = requireNotNull(database),
@@ -775,6 +986,7 @@ class WalletBackupManagerTest {
         restoreOperations = object : WalletRestoreOperations {
             override suspend fun run(step: WalletRestoreStep, operation: suspend () -> Unit) {
                 events?.add(step.name)
+                beforeStep(step)
                 if (step == WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS && step in failAt) {
                     operation()
                     throw IOException("Injected failure after staged data was applied")
@@ -882,7 +1094,6 @@ class WalletBackupManagerTest {
 
     private companion object {
         const val DATABASE_NAME = "student_wallet.db"
-        const val RECOVERY_DIR = "restore_recovery"
         const val RECEIPTS_DIR = "receipts"
         const val PASSPHRASE = "recovery-passphrase"
     }

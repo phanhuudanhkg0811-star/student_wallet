@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Restaurar</string>
     <string name="security_recovery_required_title">Recuperação da carteira necessária</string>
     <string name="security_recovery_required_message">A restauração anterior não foi concluída. Os dados anteriores continuam seguros no dispositivo.</string>
+    <string name="security_recovery_ledger_restricted">As transações continuam visíveis, mas adicionar, editar ou excluir fica temporariamente bloqueado até a recuperação terminar.</string>
     <string name="security_recovery_retry">Recuperar carteira anterior</string>
     <string name="security_setting_theme">o tema</string>
     <string name="security_setting_currency">a moeda</string>
