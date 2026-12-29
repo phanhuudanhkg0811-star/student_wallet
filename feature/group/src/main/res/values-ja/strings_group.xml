@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">オフラインのため待機列に保存しました。接続後に自動同期します。</string>
     <string name="group_sync_outbox_retry">再試行</string>
     <string name="group_sync_outbox_dismiss">破棄</string>
+    <string name="group_sync_outbox_missing_proof">添付した領収書を利用できません。精算を作り直す前に、グループ内で精算の状況を確認してください。</string>
     <string name="group_sync_inbox_title">グループ通知</string>
     <string name="group_sync_inbox_open_cd">通知を開く</string>
     <string name="group_sync_inbox_mark_all_read">すべて既読にする</string>

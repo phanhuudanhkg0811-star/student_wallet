@@ -780,6 +780,58 @@ class GroupSyncViewModelTest {
     }
 
     @Test
+    fun retryOutboxEntry_revalidatesMissingSettlementProofAndLogoutCleansUp() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_retry_missing_proof").toFile()
+        try {
+            val outbox = tempDir.resolve("outbox.json")
+            val proofs = tempDir.resolve("proofs")
+            val store = LinkedOutboxStore(outbox, proofs, testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store, scheduleOutboxDrain = {})
+            gateway.signIn()
+            advanceUntilIdle()
+
+            val missing = queuedEntry("missing", groupId = 1L).copy(
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"missing.b64"}""",
+                status = OutboxStatus.FAILED_TERMINAL,
+                lastError = OUTBOX_ERROR_MISSING_PROOF,
+            )
+            val retainedProof = store.writeProofBase64("retained", "cmVjZWlwdA==")
+            val retained = missing.copy(
+                mutationId = "retained",
+                payloadJson = """{"proofFile":"$retainedProof"}""",
+                status = OutboxStatus.QUEUED,
+                lastError = null,
+            )
+            store.update { listOf(missing, retained) }
+
+            vm.retryOutboxEntry(missing.mutationId)
+            advanceUntilIdle()
+            val retried = store.snapshot().first()
+            assertEquals(missing.mutationId, retried.mutationId)
+            assertEquals(OutboxStatus.QUEUED, retried.status)
+            val dispatched = mutableListOf<String>()
+            drainOutbox(store, missing.ownerUserId, missing.serverUrl, nowProvider = { retried.nextAttemptAtMillis }) { entry, _, _ ->
+                dispatched += entry.mutationId
+            }
+            assertTrue(dispatched.isEmpty())
+            assertEquals(
+                listOf(retried.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF), retained),
+                store.snapshot(),
+            )
+            assertTrue(proofs.resolve(retainedProof).isFile)
+
+            gateway.signOut()
+            advanceUntilIdle()
+            assertTrue(store.snapshot().isEmpty())
+            assertFalse(outbox.exists())
+            assertFalse(proofs.resolve(retainedProof).exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun dismissOutboxEntry_schedulesReadyTailOnce() = runTest {
         val tempDir = Files.createTempDirectory("outbox_dismiss_test").toFile()
         try {
@@ -796,17 +848,24 @@ class GroupSyncViewModelTest {
             )
             gateway.signIn()
             advanceUntilIdle()
+            val proofRef = store.writeProofBase64("head", "cmVjZWlwdA==")
             val head = OutboxEntry(
                 mutationId = "head",
                 ownerUserId = 1L,
                 serverUrl = "https://example.test",
                 groupId = 10L,
-                kind = OutboxMutationKind.ADD_EXPENSE,
-                payloadJson = "{}",
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"$proofRef"}""",
                 status = OutboxStatus.FAILED_TERMINAL,
                 createdAtMillis = 1L,
             )
-            val tail = head.copy(mutationId = "tail", status = OutboxStatus.QUEUED, createdAtMillis = 2L)
+            val tail = head.copy(
+                mutationId = "tail",
+                kind = OutboxMutationKind.ADD_EXPENSE,
+                payloadJson = "{}",
+                status = OutboxStatus.QUEUED,
+                createdAtMillis = 2L,
+            )
             store.update { listOf(head, tail) }
 
             val beforeDismiss = scheduledCount
@@ -815,8 +874,9 @@ class GroupSyncViewModelTest {
 
             assertEquals(beforeDismiss + 1, scheduledCount)
             assertEquals(listOf(tail), store.snapshot())
+            assertNull(store.readProofBase64(proofRef))
             val dispatched = mutableListOf<String>()
-            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, head.serverUrl) { entry, _ ->
+            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, head.serverUrl) { entry, _, _ ->
                 dispatched += entry.mutationId
             })
             assertEquals(listOf(tail.mutationId), dispatched)
@@ -860,9 +920,9 @@ class GroupSyncViewModelTest {
             gateway.getGroupDetailHandler = { sampleDetail(1L) }
             gateway.offlineConfirmHandler = { sampleOfflineResponse(it) }
             store.update { listOf(queuedEntry("m-1", groupId = 1L)) }
-            drainOutbox(store, 1L, "https://example.test") { entry, _ ->
+            drainOutbox(store, 1L, "https://example.test") { entry, _, proofBase64 ->
                 gateway.confirmOfflineMemberSettlement(
-                    "https://example.test", "token-123", entry.groupId, 5L, 1L, 50_000L, "", "", "", "", "", entry.mutationId,
+                    "https://example.test", "token-123", entry.groupId, 5L, 1L, 50_000L, "", "", "", proofBase64, "", entry.mutationId,
                 )
             }
             advanceUntilIdle()

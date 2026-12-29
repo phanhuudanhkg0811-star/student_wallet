@@ -183,7 +183,11 @@ internal fun LinkedGroupWorkspace(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = entry.lastError.orEmpty().ifBlank { stringResource(R.string.group_sync_connect_error) },
+                        text = if (entry.lastError == OUTBOX_ERROR_MISSING_PROOF) {
+                            stringResource(R.string.group_sync_outbox_missing_proof)
+                        } else {
+                            entry.lastError.orEmpty().ifBlank { stringResource(R.string.group_sync_connect_error) }
+                        },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,

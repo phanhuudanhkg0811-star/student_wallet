@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">ออฟไลน์ — บันทึกในคิวแล้ว จะซิงค์อัตโนมัติเมื่อมีอินเทอร์เน็ต</string>
     <string name="group_sync_outbox_retry">ลองใหม่</string>
     <string name="group_sync_outbox_dismiss">ละทิ้ง</string>
+    <string name="group_sync_outbox_missing_proof">ไม่สามารถใช้ใบเสร็จที่แนบไว้ได้ โปรดตรวจสอบรายการชำระเงินในกลุ่มก่อนสร้างรายการใหม่</string>
     <string name="group_sync_inbox_title">การแจ้งเตือนกลุ่ม</string>
     <string name="group_sync_inbox_open_cd">เปิดการแจ้งเตือน</string>
     <string name="group_sync_inbox_mark_all_read">ทำเครื่องหมายว่าอ่านแล้วทั้งหมด</string>

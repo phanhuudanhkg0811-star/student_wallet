@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">Offline — saved to queue and will sync automatically when online.</string>
     <string name="group_sync_outbox_retry">Retry</string>
     <string name="group_sync_outbox_dismiss">Dismiss</string>
+    <string name="group_sync_outbox_missing_proof">The attached receipt is unavailable. Check the settlement in the group before recreating it.</string>
     <string name="group_sync_inbox_title">Group notifications</string>
     <string name="group_sync_inbox_open_cd">Open notifications</string>
     <string name="group_sync_inbox_mark_all_read">Mark all read</string>

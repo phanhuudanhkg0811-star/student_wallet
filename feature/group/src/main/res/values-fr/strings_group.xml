@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">Hors ligne — enregistré en file d\'attente pour synchronisation auto.</string>
     <string name="group_sync_outbox_retry">Réessayer</string>
     <string name="group_sync_outbox_dismiss">Ignorer</string>
+    <string name="group_sync_outbox_missing_proof">Le justificatif joint est indisponible. Vérifiez le règlement dans le groupe avant de le recréer.</string>
     <string name="group_sync_inbox_title">Notifications de groupe</string>
     <string name="group_sync_inbox_open_cd">Ouvrir les notifications</string>
     <string name="group_sync_inbox_mark_all_read">Tout marquer comme lu</string>

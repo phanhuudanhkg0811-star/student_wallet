@@ -118,10 +118,19 @@ internal class LinkedOutboxStore(
         return safeName
     }
 
-    fun readProofBase64(fileName: String): String {
+    // An empty string means no proof was requested; null means the referenced proof is unavailable.
+    suspend fun readProofBase64(fileName: String): String? {
         if (fileName.isBlank()) return ""
-        val file = File(proofCacheDir, File(fileName).name)
-        return if (file.isFile) runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("") else ""
+        return withContext(ioDispatcher) {
+            val file = File(proofCacheDir, File(fileName).name)
+            try {
+                if (file.isFile) file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() } else null
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        }
     }
 
     fun deleteProofFile(fileName: String) {

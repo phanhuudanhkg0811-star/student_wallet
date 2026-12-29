@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">Sin conexión — guardado en cola para sincronizar automáticamente.</string>
     <string name="group_sync_outbox_retry">Reintentar</string>
     <string name="group_sync_outbox_dismiss">Descartar</string>
+    <string name="group_sync_outbox_missing_proof">El comprobante adjunto no está disponible. Revisa el pago en el grupo antes de volver a crearlo.</string>
     <string name="group_sync_inbox_title">Notificaciones de grupo</string>
     <string name="group_sync_inbox_open_cd">Abrir notificaciones</string>
     <string name="group_sync_inbox_mark_all_read">Marcar todo como leído</string>

@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">Offline — salvo na fila para sincronizar automaticamente.</string>
     <string name="group_sync_outbox_retry">Tentar novamente</string>
     <string name="group_sync_outbox_dismiss">Ignorar</string>
+    <string name="group_sync_outbox_missing_proof">O comprovante anexado não está disponível. Confira o pagamento no grupo antes de registrá-lo novamente.</string>
     <string name="group_sync_inbox_title">Notificações do grupo</string>
     <string name="group_sync_inbox_open_cd">Abrir notificações</string>
     <string name="group_sync_inbox_mark_all_read">Marcar tudo como lido</string>

@@ -472,6 +472,7 @@
     <string name="group_sync_outbox_queued">Offline — in Warteschlange gespeichert, wird automatisch synchronisiert.</string>
     <string name="group_sync_outbox_retry">Wiederholen</string>
     <string name="group_sync_outbox_dismiss">Verwerfen</string>
+    <string name="group_sync_outbox_missing_proof">Der angehängte Beleg ist nicht verfügbar. Prüfe die Ausgleichszahlung in der Gruppe, bevor du sie erneut erstellst.</string>
     <string name="group_sync_inbox_title">Gruppenbenachrichtigungen</string>
     <string name="group_sync_inbox_open_cd">Benachrichtigungen öffnen</string>
     <string name="group_sync_inbox_mark_all_read">Alle als gelesen markieren</string>
