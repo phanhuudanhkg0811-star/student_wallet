@@ -12,6 +12,7 @@ import com.example.student_wallet.feature.assistant.data.rules.RuleBasedIntentPa
 import com.example.student_wallet.feature.assistant.domain.IntentRouter
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
 import com.example.student_wallet.feature.assistant.domain.answer.LocalAnswerEngine
+import com.example.student_wallet.feature.assistant.ui.AndroidAllowanceStrings
 import com.example.student_wallet.feature.assistant.ui.AssistantViewModel
 import com.google.firebase.FirebaseApp
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -61,6 +62,7 @@ val assistantModule = module {
             limits = { get<AssistantRemoteConfig>().settings.limits },
             cloudConfigured = { get<AssistantRemoteConfig>().settings.enabled },
             online = { isNetworkAvailable(androidContext()) },
+            allowanceStrings = AndroidAllowanceStrings(androidContext()),
         )
     }
 }

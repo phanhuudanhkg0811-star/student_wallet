@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Gemini に送られるもの</string>
     <string name="assistant_manage_history">チャット</string>
     <string name="assistant_manage_history_desc">一時的に保持され、アプリを閉じると消えます。</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">%1$sの期間では、未計上のすべての定期支出（%3$s）を差し引くと1日あたり%2$s使えます。記録済みの支出のみで計算すると1日あたり%4$sです。比較するには予算画面で%1$sを選択してください。</string>
+    <string name="assistant_allowance_after_bills_overcommitted">%1$sの期間では、定期支出（%3$s）が利用可能な予算を%4$s上回るため、未計上のすべての定期支出を差し引いた1日あたりの予算は%2$sです。記録済みの支出のみで計算すると1日あたり%5$sです。比較するには予算画面で%1$sを選択してください。</string>
+    <string name="assistant_allowance_after_bills_none_pending">%1$sの期間に未計上の定期支出はありません。1日あたりの予算は%2$sです。比較するには予算画面で%1$sを選択してください。</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">%1$sの期間に未計上の定期支出はありません。この期間の予算はすでに使い切っているため、1日あたりの予算は%2$sです。比較するには予算画面で%1$sを選択してください。</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">%1$sの定期支出を確認できませんでした。記録済みの支出に基づく1日あたりの予算は%2$sです。比較するには予算画面で%1$sを選択してください。</string>
+    <string name="assistant_allowance_after_bills_unavailable">定期支出を確認できませんでした。記録済みの支出に基づく1日あたりの予算は%1$sです。</string>
+    <string name="assistant_allowance_after_bills_no_budget">今日に適用できる予算が見つかりません。</string>
+    <string name="assistant_allowance_after_bills_today_included">今日の記録済み支出（%1$s）はすでに含まれています。</string>
+    <string name="assistant_allowance_after_bills_error">現在、定期支出を差し引いた1日あたりの予算を確認できませんでした。もう一度お試しください。</string>
 </resources>

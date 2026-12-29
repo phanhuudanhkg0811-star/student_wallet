@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">O que o Gemini recebe?</string>
     <string name="assistant_manage_history">Conversa</string>
     <string name="assistant_manage_history_desc">Fica só na memória e some ao fechar o app.</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">Para %1$s, você tem %2$s por dia após reservar %3$s para todas as contas recorrentes ainda não lançadas. Considerando apenas os gastos registrados, seu orçamento diário é de %4$s por dia. Selecione %1$s em Orçamento para comparar.</string>
+    <string name="assistant_allowance_after_bills_overcommitted">Para %1$s, você tem %2$s por dia após todas as contas recorrentes ainda não lançadas porque as contas recorrentes (%3$s) excedem seu orçamento disponível em %4$s. Considerando apenas os gastos registrados, seu orçamento diário é de %5$s por dia. Selecione %1$s em Orçamento para comparar.</string>
+    <string name="assistant_allowance_after_bills_none_pending">Para %1$s, não há contas recorrentes não lançadas neste período. Seu orçamento diário é de %2$s por dia. Selecione %1$s em Orçamento para comparar.</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">Para %1$s, não há contas recorrentes não lançadas neste período. Seu orçamento deste período já foi usado, portanto seu orçamento diário é de %2$s por dia. Selecione %1$s em Orçamento para comparar.</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">Para %1$s, não consegui verificar as contas recorrentes. Seu orçamento diário com base nos gastos registrados é de %2$s por dia. Selecione %1$s em Orçamento para comparar.</string>
+    <string name="assistant_allowance_after_bills_unavailable">Não consegui verificar as contas recorrentes. Seu orçamento diário com base nos gastos registrados é de %1$s por dia.</string>
+    <string name="assistant_allowance_after_bills_no_budget">Não tenho um orçamento utilizável para hoje.</string>
+    <string name="assistant_allowance_after_bills_today_included">Os gastos registrados de hoje (%1$s) já estão incluídos.</string>
+    <string name="assistant_allowance_after_bills_error">Não consegui verificar seu orçamento diário após contas recorrentes agora. Tente novamente.</string>
 </resources>

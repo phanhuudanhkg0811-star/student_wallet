@@ -2,7 +2,9 @@ package com.example.student_wallet.feature.assistant.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.data.locale.AppLocaleRuntime
 import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.LedgerOperations
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -11,6 +13,7 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.AppDestination
 import com.example.student_wallet.feature.assistant.AppPlace
 import com.example.student_wallet.feature.assistant.AssistantHost
+import com.example.student_wallet.feature.assistant.R
 import com.example.student_wallet.feature.assistant.data.AssistantPreferences
 import com.example.student_wallet.feature.assistant.data.ReportedMessage
 import com.example.student_wallet.feature.assistant.data.rules.CategoryKeywordMatcher
@@ -21,6 +24,7 @@ import com.example.student_wallet.feature.assistant.domain.ActionRequests
 import com.example.student_wallet.feature.assistant.domain.AdviceMemory
 import com.example.student_wallet.feature.assistant.domain.AdvicePlan
 import com.example.student_wallet.feature.assistant.domain.AdviceTool
+import com.example.student_wallet.feature.assistant.domain.AfterBillsAllowanceParser
 import com.example.student_wallet.feature.assistant.domain.AnalysisKind
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerEngine
@@ -79,13 +83,14 @@ class AssistantViewModel(
     cloudConfigured: () -> Boolean = { true },
     online: () -> Boolean = { true },
     computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val allowanceStrings: AllowanceStrings = DefaultAllowanceStrings,
 ) : ViewModel() {
     /** Shared by the parts below. Everything a user can do comes in through [onIntent] and is handed to one of them. */
     internal val session = ChatSession(settingsRepository, transactionRepository, viewModelScope, clock, zoneId, hasInsights = insights != null, computeDispatcher = computeDispatcher)
     private val usage = GeminiUsage(session, preferences, limits, cloudConfigured, online)
     private val drafts = DraftActions(session, transactionRepository, settingsRepository, ledger, insights)
     private val editor = DraftEditor(session, drafts, transactionRepository, transactionEditor, ledger)
-    private val turns = TurnReplies(session, drafts, editor, transactionRepository, settingsRepository, router, answerEngine, ledger, insights)
+    private val turns = TurnReplies(session, drafts, editor, transactionRepository, settingsRepository, router, answerEngine, ledger, insights, allowanceStrings)
     private val advice = AdviceReplies(session, usage, turns, settingsRepository, router, ledger, insights)
     private val ledgerQuestion = LedgerQuestion(session, usage, transactionRepository, settingsRepository, router, insights)
 
@@ -96,6 +101,7 @@ class AssistantViewModel(
     internal fun connect(host: AssistantHost) {
         session.places = host.places
         session.dailySafe = host.dailySafe
+        session.dailySafeAfterBills = host.dailySafeAfterBills
         session.scope.launch { usage.refresh() }
     }
 
@@ -233,10 +239,12 @@ class AssistantViewModel(
             (frame.finance || frame.periods.isNotEmpty() || CloudInputGuard.isFinanceRequest(asked, names ?: CategoryKeywordMatcher.STANDARD) || SemanticRequest.mayBeAboutMoney(asked, frame)) }
         // "Ba triệu", "thôi bỏ đi": an answer to this conversation is never a request for help or a transfer.
         val inContext = names != null && ConversationResolver.contextual(asked, session.conversation.copy(now = session.clock(), zone = session.zoneId), session.categoriesState.value.orEmpty(), session.pendingRows()) != null
-        val helpReply = if (inContext) null else (if (names == null) ActionRequests.answer(asked) else ActionRequests.answer(asked, names))?.let { session.chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE).copy(status = ReplyStatus.NOT_SUPPORTED, trace = "${session.reasoning} -> action") }
+        val afterBillsAllowance = !inContext && AfterBillsAllowanceParser.isAfterBillsAllowanceQuestion(asked)
+        if (afterBillsAllowance) session.question = null
+        val helpReply = if (inContext || afterBillsAllowance) null else (if (names == null) ActionRequests.answer(asked) else ActionRequests.answer(asked, names))?.let { session.chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE).copy(status = ReplyStatus.NOT_SUPPORTED, trace = "${session.reasoning} -> action") }
             ?: (if (names == null) LocalAssistantHelp.answer(asked) else LocalAssistantHelp.answer(asked, names, session.clock(), session.zoneId))
                 ?.takeUnless { session.conversation.planning }?.let { session.chatMessage(ChatRole.ASSISTANT, it, IntentSource.ON_DEVICE).copy(trace = "${session.reasoning} -> help") }
-        val safeToSpend = session.dailySafe != null && !inContext && DAILY_SAFE.containsMatchIn(FoldedText.fold(asked))
+        val safeToSpend = !afterBillsAllowance && session.dailySafe != null && !inContext && DAILY_SAFE.containsMatchIn(FoldedText.fold(asked))
         val shownHelp = helpReply.takeUnless { safeToSpend }?.let { led(asked, it) }
         session.state.update {
             it.copy(
@@ -246,7 +254,34 @@ class AssistantViewModel(
             )
         }
         shownHelp?.second?.let { session.effects.trySend(AssistantEffect.Open(it)) }
-        if (safeToSpend) {
+        if (afterBillsAllowance) {
+            session.reasoning += " -> daily safe after bills"
+            session.scope.launch {
+                try {
+                    turns.handle(
+                        Turn.Analysis(AnalysisKind.ALLOWANCE, Period.Today, afterRecurringBills = true),
+                        session.categoriesState.value.orEmpty(),
+                        session.clock(),
+                        said = asked,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    val language = runCatching { settingsRepository.observeSettings().first().language }
+                        .getOrDefault(AppLanguage.SYSTEM)
+                        .let { if (it == AppLanguage.SYSTEM) AppLocaleRuntime.currentLanguage else it }
+                    session.append(
+                        AssistantAnswer(
+                            allowanceStrings.format(language, R.string.assistant_allowance_after_bills_error),
+                            status = ReplyStatus.FAILED,
+                        ),
+                        RouteResult(AssistantIntent.Help, IntentSource.ON_DEVICE),
+                    )
+                } finally {
+                    session.state.update { it.copy(isThinking = false) }
+                }
+            }
+        } else if (safeToSpend) {
             session.reasoning += " -> daily safe"
             session.scope.launch {
                 try {

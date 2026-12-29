@@ -27,6 +27,8 @@ internal val Context.expenseSchedules by preferencesDataStore("monthly_expenses"
 
 internal interface RecurringScheduleStore {
     val schedules: Flow<List<ExpenseSchedule>>
+    /** Strict read flow that propagates DataStore and corrupt-entry errors without returning empty. */
+    val strictSchedules: Flow<List<ExpenseSchedule>> get() = schedules
     suspend fun add(expense: MonthlyExpense, now: ZonedDateTime = ZonedDateTime.now())
     suspend fun remove(id: String)
 }
@@ -43,29 +45,41 @@ internal class RecurringStore(
         .map { it.toSchedules() }
         .catch { emit(emptyList()) }
 
+    override val strictSchedules: Flow<List<ExpenseSchedule>> = data.data
+        .map { it.toSchedulesStrict() }
+
+    private fun parseScheduleEntry(keyName: String, raw: String): ExpenseSchedule {
+        val json = JSONObject(raw)
+        val pending = if (json.has("pending") && !json.isNull("pending")) {
+            json.optLong("pending").takeIf { it > 0L }
+        } else {
+            null
+        }
+        return ExpenseSchedule(
+            keyName,
+            MonthlyExpense(
+                json.getString("name"),
+                json.getLong("amount"),
+                json.getInt("day"),
+                json.getLong("category"),
+                PaymentMethod.valueOf(json.getString("payment")),
+            ),
+            YearMonth.parse(json.getString("month")),
+            pending,
+        )
+    }
+
     private fun Preferences.toSchedules(): List<ExpenseSchedule> =
         asMap().mapNotNull { (key, value) ->
             val raw = value as? String ?: return@mapNotNull null
-            runCatching {
-                val json = JSONObject(raw)
-                val pending = if (json.has("pending") && !json.isNull("pending")) {
-                    json.optLong("pending").takeIf { it > 0L }
-                } else {
-                    null
-                }
-                ExpenseSchedule(
-                    key.name,
-                    MonthlyExpense(
-                        json.getString("name"),
-                        json.getLong("amount"),
-                        json.getInt("day"),
-                        json.getLong("category"),
-                        PaymentMethod.valueOf(json.getString("payment")),
-                    ),
-                    YearMonth.parse(json.getString("month")),
-                    pending,
-                )
-            }.getOrNull()
+            runCatching { parseScheduleEntry(key.name, raw) }.getOrNull()
+        }.sortedBy { it.date }
+
+    private fun Preferences.toSchedulesStrict(): List<ExpenseSchedule> =
+        asMap().map { (key, value) ->
+            val raw = value as? String
+                ?: throw IllegalStateException("Non-string recurring entry for key ${key.name}")
+            parseScheduleEntry(key.name, raw)
         }.sortedBy { it.date }
 
     private suspend fun save(plan: ExpenseSchedule) {

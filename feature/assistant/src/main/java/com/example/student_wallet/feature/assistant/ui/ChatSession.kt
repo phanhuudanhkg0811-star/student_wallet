@@ -6,6 +6,7 @@ import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.assistant.AppDestination
 import com.example.student_wallet.feature.assistant.AppPlace
+import com.example.student_wallet.feature.assistant.DailyAllowanceAfterBills
 import com.example.student_wallet.feature.assistant.DailySafe
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.AssistantAnswer
@@ -46,6 +47,7 @@ internal class ChatSession(
     /** Messages of chats the user threw away. Their drafts cannot be opened any more, not even by a tap that was already on its way. */
     val cleared = mutableSetOf<String>()
     var dailySafe: (suspend () -> DailySafe?)? = null
+    var dailySafeAfterBills: (suspend () -> DailyAllowanceAfterBills?)? = null
 
     /** The whole memory of the conversation. It lives and dies with this screen. [remember] keeps it in step with the draft cards. */
     var conversation = ConversationContext()

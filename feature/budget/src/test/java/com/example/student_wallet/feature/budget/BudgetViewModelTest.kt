@@ -1,18 +1,32 @@
 package com.example.student_wallet.feature.budget
 
+import com.example.student_wallet.core.domain.budget.BudgetAllowanceSnapshot
+import com.example.student_wallet.core.domain.budget.CommitmentForecastResult
+import com.example.student_wallet.core.domain.budget.RecurringCommitment
+import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
+import com.example.student_wallet.core.domain.budget.RecurringCommitmentSnapshot
+import com.example.student_wallet.core.domain.model.Category
+import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.Transaction
+import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetMove
 import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
+import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -174,6 +188,81 @@ class BudgetViewModelTest {
 
         assertTrue(repo.limits.value.isEmpty())
         assertTrue(viewModel.state.value.message?.isNotBlank() == true)
+    }
+
+    @Test
+    fun forecastMatchesSharedSnapshotAndAvoidsDoubleDeductionDuringPhasedPosting() = runTest(dispatcher) {
+        val zone = ZoneId.of("Asia/Ho_Chi_Minh")
+        val today = LocalDate.of(2026, 4, 11)
+        val aprilPlan = BudgetPlan(LocalDate.of(2026, 4, 11), LocalDate.of(2026, 4, 30), income = 6_000_000L)
+        val repo = FakeBudgetRepository().apply {
+            plans.value = listOf(aprilPlan)
+            limits.value = listOf(
+                BudgetLimit(aprilPlan.key, 1L, "Ăn uống", 3_000_000L),
+                BudgetLimit(aprilPlan.key, 2L, "Tiền trọ", 3_000_000L),
+            )
+        }
+        val baseSpend = Transaction(
+            id = 1L, amount = 1_000_000L, type = TransactionType.EXPENSE,
+            categoryId = 1L, categoryName = "Ăn uống", categoryEmoji = "", note = "food",
+            paymentMethod = PaymentMethod.CASH,
+            timestampEpochMillis = ZonedDateTime.parse("2026-04-11T09:00:00+07:00").toInstant().toEpochMilli(),
+        )
+        val postedRent = Transaction(
+            id = 42L, amount = 3_000_000L, type = TransactionType.EXPENSE,
+            categoryId = 2L, categoryName = "Tiền trọ", categoryEmoji = "", note = "rent",
+            paymentMethod = PaymentMethod.BANK_TRANSFER,
+            timestampEpochMillis = ZonedDateTime.parse("2026-04-11T00:01:00+07:00").toInstant().toEpochMilli(),
+        )
+        val rent = RecurringCommitment(
+            id = "rent", name = "Tiền trọ", amount = 3_000_000L, dayOfMonth = 11,
+            categoryId = 2L, nextDueMonth = YearMonth.of(2026, 4),
+        )
+        val txFlow = MutableStateFlow(listOf(baseSpend))
+        val commitmentFlow = MutableStateFlow<RecurringCommitmentSnapshot>(RecurringCommitmentSnapshot.Verified(listOf(rent)))
+        val vm = BudgetViewModel(
+            budgets = repo,
+            savings = FakeSavingGoalRepository(),
+            commitments = object : RecurringCommitmentObserver {
+                override fun observeCommitments(): Flow<List<RecurringCommitment>> = flowOf(emptyList())
+                override fun observeCommitmentSnapshot(): Flow<RecurringCommitmentSnapshot> = commitmentFlow
+            },
+            transactions = object : TransactionRepository {
+                override fun observeTransactions(): Flow<List<Transaction>> = txFlow
+                override fun observeCategories(): Flow<List<Category>> = flowOf(emptyList())
+                override suspend fun addTransaction(transaction: Transaction): Long = 1L
+            },
+        ).apply {
+            monotonicTime = { 0L }
+            currentDate = { today }
+            currentZone = { zone }
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        runCurrent()
+
+        // CF-01: unposted rent -> agrees with shared snapshot
+        val expectedUnposted = BudgetAllowanceSnapshot.evaluatePeriod(
+            aprilPlan.key, aprilPlan.start, aprilPlan.end, 6_000_000L,
+            txFlow.value, commitmentFlow.value, today, zone,
+        )
+        val cf01Forecast = vm.state.value.cashflowForecast!!
+        assertEquals((expectedUnposted.commitmentForecast as CommitmentForecastResult.Available).forecast, cf01Forecast)
+        assertEquals(3_000_000L, cf01Forecast.committedUpcoming)
+        assertEquals(100_000L, cf01Forecast.discretionaryDailySafe)
+
+        // CF-02 mid-posting: Room committed id=42 before schedule advanced nextDueMonth
+        txFlow.value = listOf(baseSpend, postedRent)
+        commitmentFlow.value = RecurringCommitmentSnapshot.Verified(listOf(rent.copy(pendingTransactionId = 42L)))
+        runCurrent()
+
+        val cf02MidForecast = vm.state.value.cashflowForecast!!
+        assertEquals(0L, cf02MidForecast.committedUpcoming)
+        assertEquals(100_000L, cf02MidForecast.discretionaryDailySafe)
+
+        // CF-07: unavailable commitments suppresses forecast
+        commitmentFlow.value = RecurringCommitmentSnapshot.Unavailable
+        runCurrent()
+        assertNull(vm.state.value.cashflowForecast)
     }
 
     private fun viewModel(repo: FakeBudgetRepository) = BudgetViewModel(repo, FakeSavingGoalRepository()).apply {

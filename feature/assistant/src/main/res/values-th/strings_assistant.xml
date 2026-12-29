@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Gemini ได้รับอะไรบ้าง</string>
     <string name="assistant_manage_history">แชท</string>
     <string name="assistant_manage_history_desc">อยู่ในหน่วยความจำชั่วคราวและหายไปเมื่อปิดแอป</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">สำหรับช่วง %1$s คุณใช้ได้ %2$s ต่อวันหลังกันเงิน %3$s ไว้สำหรับค่าใช้จ่ายประจำที่ยังไม่ลงบัญชีทั้งหมด หากคิดเฉพาะรายจ่ายที่บันทึกแล้ว งบรายวันคือ %4$s ต่อวัน เลือกช่วง %1$s ในหน้า งบประมาณ เพื่อเปรียบเทียบ</string>
+    <string name="assistant_allowance_after_bills_overcommitted">สำหรับช่วง %1$s คุณใช้ได้ %2$s ต่อวันหลังหักค่าใช้จ่ายประจำที่ยังไม่ลงบัญชีทั้งหมด เนื่องจากค่าใช้จ่ายประจำ (%3$s) เกินงบที่เหลืออยู่ %4$s หากคิดเฉพาะรายจ่ายที่บันทึกแล้ว งบรายวันคือ %5$s ต่อวัน เลือกช่วง %1$s ในหน้า งบประมาณ เพื่อเปรียบเทียบ</string>
+    <string name="assistant_allowance_after_bills_none_pending">สำหรับช่วง %1$s ไม่มีค่าใช้จ่ายประจำที่ยังไม่ลงบัญชีในรอบนี้ งบรายวันของคุณคือ %2$s ต่อวัน เลือกช่วง %1$s ในหน้า งบประมาณ เพื่อเปรียบเทียบ</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">สำหรับช่วง %1$s ไม่มีค่าใช้จ่ายประจำที่ยังไม่ลงบัญชีในรอบนี้ งบประมาณของรอบนี้ใช้หมดแล้ว ดังนั้นงบรายวันคือ %2$s ต่อวัน เลือกช่วง %1$s ในหน้า งบประมาณ เพื่อเปรียบเทียบ</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">สำหรับช่วง %1$s ฉันไม่สามารถตรวจสอบค่าใช้จ่ายประจำได้ งบรายวันตามรายจ่ายที่บันทึกแล้วคือ %2$s ต่อวัน เลือกช่วง %1$s ในหน้า งบประมาณ เพื่อเปรียบเทียบ</string>
+    <string name="assistant_allowance_after_bills_unavailable">ฉันไม่สามารถตรวจสอบค่าใช้จ่ายประจำได้ งบรายวันตามรายจ่ายที่บันทึกแล้วคือ %1$s ต่อวัน</string>
+    <string name="assistant_allowance_after_bills_no_budget">ฉันยังไม่มีงบประมาณที่ใช้ได้สำหรับวันนี้</string>
+    <string name="assistant_allowance_after_bills_today_included">รายจ่ายที่บันทึกวันนี้ (%1$s) รวมอยู่ในยอดนี้แล้ว</string>
+    <string name="assistant_allowance_after_bills_error">ยังไม่สามารถตรวจสอบงบรายวันหลังหักค่าใช้จ่ายประจำได้ในขณะนี้ กรุณาลองอีกครั้ง</string>
 </resources>

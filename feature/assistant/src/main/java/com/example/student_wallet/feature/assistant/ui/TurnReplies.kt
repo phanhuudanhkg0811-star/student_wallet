@@ -39,9 +39,10 @@ internal class TurnReplies(
     answerEngine: AnswerEngine,
     private val ledger: LedgerOperations?,
     private val insights: FinancialInsightEngine?,
+    allowanceStrings: AllowanceStrings = DefaultAllowanceStrings,
 ) {
     private val ledgerRunner = AssistantLedgerAnswerRunner(
-        transactionRepository, settingsRepository, answerEngine, ledger, insights, session.zoneId,
+        transactionRepository, settingsRepository, answerEngine, ledger, insights, session.zoneId, allowanceStrings,
     )
 
     /** The days without an entry are pointed out once in a chat, not under every figure. */
@@ -184,7 +185,14 @@ internal class TurnReplies(
             }
             is Turn.Analysis, is Turn.Plan, Turn.Recurring, is Turn.Scenario -> {
                 session.remember(session.conversation.after(turn))
-                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) ledgerRunner.allowance(turn, now, money, session.places, session.dailySafe)?.let { return it }
+                if (turn is Turn.Analysis && turn.kind == AnalysisKind.ALLOWANCE && turn.category == null) {
+                    val handled = if (turn.afterRecurringBills) {
+                        ledgerRunner.allowanceAfterBills(now, money, session.places, session.dailySafe, session.dailySafeAfterBills)
+                    } else {
+                        ledgerRunner.allowance(turn, now, money, session.places, session.dailySafe)
+                    }
+                    handled?.let { return it }
+                }
                 kotlinx.coroutines.withContext(session.computeDispatcher) {
                     requireNotNull(insights).answer(turn, categories, now, session.zoneId, money)
                 }
