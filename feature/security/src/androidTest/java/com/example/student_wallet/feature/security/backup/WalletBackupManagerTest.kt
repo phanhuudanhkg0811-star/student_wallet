@@ -25,11 +25,15 @@ import java.util.Properties
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +41,7 @@ class WalletBackupManagerTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var database: AppDatabase? = null
     private val settings = FakeSettingsRepository()
+    private val backupStagingDir = File(context.cacheDir, "backup_staging")
     private val repository by lazy {
         OfflineTransactionRepository(requireNotNull(database).transactionDao(), requireNotNull(database).categoryDao())
     }
@@ -50,6 +55,7 @@ class WalletBackupManagerTest {
         File(context.filesDir, RECEIPTS_DIR).deleteRecursively()
         File(context.cacheDir, "exports").deleteRecursively()
         File(context.cacheDir, "restore_staging").deleteRecursively()
+        backupStagingDir.deleteRecursively()
     }
 
     @Test
@@ -354,6 +360,120 @@ class WalletBackupManagerTest {
         assertEquals(ThemeMode.DARK, restoredSettings.themeMode)
         assertEquals(CurrencyOption.USD, restoredSettings.currency)
         assertTrue(restoredSettings.dynamicColor)
+    }
+
+    @Test
+    fun archiveNeverSkipsDueOccurrence() = runBlocking {
+        assertArchiveKeepsDueOccurrence { backupManager ->
+            val backup = createEmptyBackup(backupManager)
+            backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        }
+    }
+
+    @Test
+    fun streamArchiveNeverSkipsDueOccurrence() = runBlocking {
+        assertArchiveKeepsDueOccurrence { backupManager ->
+            val output = ByteArrayOutputStream()
+            backupManager.createBackupToStream(PASSPHRASE, output)
+            val backup = output.toByteArray()
+            backupManager.inspectBackupFile("recurring.wallet", PASSPHRASE) { backup.inputStream() }
+        }
+    }
+
+    private suspend fun assertArchiveKeepsDueOccurrence(
+        exportAndInspect: suspend (AndroidWalletBackupManager) -> Unit,
+    ) {
+        openDatabase()
+        val category = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }
+        val rent = schedule("rent", category.id)
+        val postedRent = rent.copy(nextDueMonth = rent.nextDueMonth.plusMonths(1))
+        val port = RecordingRecurringPort(mutableListOf(), listOf(rent))
+        port.onUnlockedExport = {
+            repository.addTransaction(
+                Transaction(
+                    amount = rent.amount,
+                    type = TransactionType.EXPENSE,
+                    categoryId = category.id,
+                    categoryName = category.name,
+                    categoryEmoji = category.emoji,
+                    note = rent.name,
+                    paymentMethod = rent.paymentMethod,
+                    timestampEpochMillis = 1_893_801_600_000L,
+                ),
+            )
+            port.live = listOf(postedRent)
+        }
+        val backupManager = manager(port = port)
+
+        exportAndInspect(backupManager)
+        backupManager.confirmStagedRestore()
+
+        val count = repository.observeTransactions().first().size
+        val nextDueMonth = port.live.single().nextDueMonth
+        assertEquals(
+            "Mixed recurring snapshot: restored transaction count=$count, next due month=$nextDueMonth",
+            0,
+            count,
+        )
+        assertEquals(
+            "Mixed recurring snapshot: restored transaction count=$count, next due month=$nextDueMonth",
+            rent.nextDueMonth,
+            nextDueMonth,
+        )
+    }
+
+    @Test
+    fun exportWithoutSchedulesRetainsLiveSchedulesOnRestore() = runBlocking {
+        openDatabase()
+        val categoryId = repository.observeCategories().first().first { it.type == TransactionType.EXPENSE }.id
+        val port = RecordingRecurringPort(mutableListOf(), emptyList())
+        val backupManager = manager(port = port)
+        val backup = createEmptyBackup(backupManager)
+        val liveSchedules = listOf(schedule("live-rent", categoryId))
+        port.live = liveSchedules
+
+        backupManager.inspectBackupFile(backup.name, PASSPHRASE) { backup.inputStream() }
+        backupManager.confirmStagedRestore()
+
+        assertEquals(liveSchedules, port.live)
+    }
+
+    @Test
+    fun recurringReadFailureDiscardsCacheExportAndAllowsRetry() = runBlocking {
+        openDatabase()
+        val port = RecordingRecurringPort(mutableListOf(), emptyList())
+        val backupManager = manager(port = port)
+        val readFailure = IOException("Injected recurring export read failure")
+        port.onLockedExport = { throw readFailure }
+
+        val error = runCatching { createEmptyBackup(backupManager) }.exceptionOrNull()
+
+        assertSame(readFailure, error)
+        assertTrue(backupStagingDir.list().orEmpty().isEmpty())
+        assertTrue(File(context.cacheDir, "exports").list().orEmpty().isEmpty())
+        port.onLockedExport = null
+        assertTrue(withTimeout(10_000) { createEmptyBackup(backupManager) }.isFile)
+    }
+
+    @Test
+    fun databaseCopyFailureDiscardsCacheExportAndAllowsRetry() = runBlocking {
+        openDatabase()
+        val port = RecordingRecurringPort(mutableListOf(), emptyList())
+        val backupManager = manager(port = port)
+        // A file in place of the staging directory makes the SQLite snapshot copy fail.
+        assertTrue(backupStagingDir.createNewFile())
+        var readSchedules = false
+        port.onLockedExport = { readSchedules = true }
+
+        val error = runCatching { createEmptyBackup(backupManager) }.exceptionOrNull()
+
+        assertTrue("Expected database copy failure, got $error", error is IOException)
+        assertFalse(readSchedules)
+        assertTrue(File(context.cacheDir, "exports").list().orEmpty().isEmpty())
+        assertTrue(backupStagingDir.delete())
+        assertTrue(withTimeout(10_000) { createEmptyBackup(backupManager) }.isFile)
+        assertTrue(readSchedules)
+        assertTrue(backupStagingDir.list().orEmpty().isEmpty())
     }
 
     @Test
@@ -682,8 +802,16 @@ class WalletBackupManagerTest {
         var failAfterReplace = false
         var failPause = false
         var failResume = false
+        var onUnlockedExport: (suspend () -> Unit)? = null
+        var onLockedExport: (suspend () -> Unit)? = null
+        private val mutex = Mutex()
 
         private val session = object : RecurringRestoreSession {
+            override suspend fun exportSnapshotLocked(): List<RecurringScheduleSnapshot> {
+                onLockedExport?.invoke()
+                return live
+            }
+
             override suspend fun captureLocalState(): String {
                 events += "captureLocalState"
                 return """{"ids":${live.joinToString(",", "[", "]") { "\"${it.id}:${it.categoryId}:${it.name}\"" }}}"""
@@ -727,8 +855,12 @@ class WalletBackupManagerTest {
             }
         }
 
-        override suspend fun exportSnapshot() = live
-        override suspend fun <T> withRestoreLock(block: suspend (RecurringRestoreSession) -> T): T = block(session)
+        override suspend fun exportSnapshot(): List<RecurringScheduleSnapshot> {
+            onUnlockedExport?.invoke()
+            return live
+        }
+        override suspend fun <T> withRestoreLock(block: suspend (RecurringRestoreSession) -> T): T =
+            mutex.withLock { block(session) }
         override suspend fun pauseWorker() = session.pauseWorker()
         override suspend fun replaceFromSnapshot(schedules: List<RecurringScheduleSnapshot>) =
             session.replaceFromSnapshot(schedules)

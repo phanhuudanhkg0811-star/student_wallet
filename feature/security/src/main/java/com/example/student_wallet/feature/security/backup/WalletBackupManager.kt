@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteStatement
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.domain.backup.RecurringBackupPort
 import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
+import com.example.student_wallet.core.domain.backup.RecurringScheduleSnapshot
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.security.widget.WalletWidgetUpdater
@@ -584,31 +585,41 @@ internal class AndroidWalletBackupManager(
     private suspend fun writeEncryptedWalletToStream(passphrase: String, outputStream: OutputStream) {
         val settings = settingsRepository.observeSettings().first()
         withContext(ioDispatcher) {
-            val writableDb = appDatabase.openHelper.writableDatabase
-            writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-
-            val dbFile = context.getDatabasePath(DATABASE_NAME)
-            if (!dbFile.isFile) {
-                throw WalletBackupException(
-                    WalletBackupErrorReason.IO_FAILURE,
-                    "Không tìm thấy tệp cơ sở dữ liệu để sao lưu.",
-                )
-            }
-
-            val txCount = queryTableRowCount(writableDb, TABLE_TRANSACTIONS)
-            val catCount = queryTableRowCount(writableDb, TABLE_CATEGORIES)
-            val receiptEntries = collectReceiptBackupEntries(writableDb)
-
             val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
                 mkdirs()
             }
             try {
                 val snapshotDbFile = File(tempDir, DATABASE_NAME)
-                copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
+                // Match restore's lock order so recurring posting cannot span the two reads.
+                val snapshot = restoreMutex.withLock {
+                    recurringBackupPort.withRestoreLock { recurring ->
+                        val writableDb = appDatabase.openHelper.writableDatabase
+                        writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
 
-                val recurringSchedules = recurringBackupPort.exportSnapshot()
-                val recurringJson = if (recurringSchedules.isNotEmpty()) {
-                    RecurringScheduleBackupCodec.encode(recurringSchedules)
+                        val dbFile = context.getDatabasePath(DATABASE_NAME)
+                        if (!dbFile.isFile) {
+                            throw WalletBackupException(
+                                WalletBackupErrorReason.IO_FAILURE,
+                                "Không tìm thấy tệp cơ sở dữ liệu để sao lưu.",
+                            )
+                        }
+
+                        val txCount = queryTableRowCount(writableDb, TABLE_TRANSACTIONS)
+                        val catCount = queryTableRowCount(writableDb, TABLE_CATEGORIES)
+                        val receiptEntries = collectReceiptBackupEntries(writableDb)
+                        copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
+
+                        BackupSnapshotMetadata(
+                            dbVersion = writableDb.version,
+                            transactionCount = txCount,
+                            categoryCount = catCount,
+                            receiptEntries = receiptEntries,
+                            recurringSchedules = recurring.exportSnapshotLocked(),
+                        )
+                    }
+                }
+                val recurringJson = if (snapshot.recurringSchedules.isNotEmpty()) {
+                    RecurringScheduleBackupCodec.encode(snapshot.recurringSchedules)
                 } else {
                     null
                 }
@@ -616,12 +627,12 @@ internal class AndroidWalletBackupManager(
                 FileOutputStream(tempZipFile).buffered().use { zipOut ->
                     WalletBackupArchive.packToStream(
                         dbFile = snapshotDbFile,
-                        dbVersion = writableDb.version,
+                        dbVersion = snapshot.dbVersion,
                         createdAtEpochMillis = System.currentTimeMillis(),
-                        transactionCount = txCount,
-                        categoryCount = catCount,
+                        transactionCount = snapshot.transactionCount,
+                        categoryCount = snapshot.categoryCount,
                         settings = settings,
-                        receiptEntries = receiptEntries,
+                        receiptEntries = snapshot.receiptEntries,
                         output = zipOut,
                         recurringSchedulesJson = recurringJson,
                     )
@@ -637,6 +648,14 @@ internal class AndroidWalletBackupManager(
             }
         }
     }
+
+    private data class BackupSnapshotMetadata(
+        val dbVersion: Int,
+        val transactionCount: Int,
+        val categoryCount: Int,
+        val receiptEntries: List<ReceiptBackupEntry>,
+        val recurringSchedules: List<RecurringScheduleSnapshot>,
+    )
 
     private fun copyCleanDatabaseSnapshot(liveDbFile: File, targetFile: File) {
         val walFile = File("${liveDbFile.path}-wal")

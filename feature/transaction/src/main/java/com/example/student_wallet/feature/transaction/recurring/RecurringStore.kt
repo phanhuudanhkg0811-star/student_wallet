@@ -43,9 +43,6 @@ internal class RecurringStore(
         .map { it.toSchedules() }
         .catch { emit(emptyList()) }
 
-    private suspend fun readSchedulesLocked(): List<ExpenseSchedule> =
-        data.data.first().toSchedules()
-
     private fun Preferences.toSchedules(): List<ExpenseSchedule> =
         asMap().mapNotNull { (key, value) ->
             val raw = value as? String ?: return@mapNotNull null
@@ -95,7 +92,7 @@ internal class RecurringStore(
 
     suspend fun postDue(now: ZonedDateTime): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val plans = readSchedulesLocked()
+            val plans = exportAllLocked()
             if (plans.isEmpty()) {
                 scheduler.cancel()
                 return@withLock 0
@@ -140,7 +137,7 @@ internal class RecurringStore(
     }
 
     suspend fun exportAll(): List<ExpenseSchedule> = mutex.withLock {
-        readSchedulesLocked()
+        exportAllLocked()
     }
 
     suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock { replaceAllLocked(next) }
@@ -157,11 +154,14 @@ internal class RecurringStore(
      */
     suspend fun <T> locked(block: suspend () -> T): T = mutex.withLock { block() }
 
+    /** Reads schedules under the existing lock without suppressing DataStore read errors. */
+    suspend fun exportAllLocked(): List<ExpenseSchedule> = data.data.first().toSchedules()
+
     suspend fun pauseSchedulingLocked() = scheduler.cancel()
 
     /** Re-reads the real store (a read error throws instead of looking empty) and matches the worker to it. */
     suspend fun resumeSchedulingLocked(now: ZonedDateTime = ZonedDateTime.now()) {
-        if (readSchedulesLocked().isNotEmpty()) {
+        if (exportAllLocked().isNotEmpty()) {
             scheduler.reschedule(now)
         } else {
             scheduler.cancel()
