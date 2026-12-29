@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">เปิด</string>
     <string name="group_sync_push_auto_hint">ระบบจะส่ง Remote Push ไปยังมือถือของ %1$s ทันทีเพื่อตรวจสอบสลิป</string>
     <string name="group_sync_push_channel_name">กลุ่มเชื่อมต่อและการเคลียร์ยอด</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">มีกิจกรรมใหม่ในกลุ่ม</string>
     <string name="group_sync_push_channel_desc">การแจ้งเตือน Remote Push สำหรับค่าใช้จ่ายใหม่ คำขอตรวจสลิป และการยืนยันยอด</string>
     <string name="group_sync_add_guest_short">สมาชิกออฟไลน์</string>
     <string name="group_sync_add_guest_title">เพิ่มสมาชิกออฟไลน์</string>

@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">Aktivieren</string>
     <string name="group_sync_push_auto_hint">Eine Push-Nachricht wird direkt an das Smartphone von %1$s zur Belegprüfung gesendet.</string>
     <string name="group_sync_push_channel_name">Verknüpfte Gruppen &amp; Ausgleich</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">Es gibt neue Aktivitäten in einer Gruppe.</string>
     <string name="group_sync_push_channel_desc">Push-Benachrichtigungen bei neuen Ausgaben, Belegprüfungen und Zahlungsbestätigungen.</string>
     <string name="group_sync_add_guest_short">Offline-Gast</string>
     <string name="group_sync_add_guest_title">Offline-Mitglied hinzufügen</string>

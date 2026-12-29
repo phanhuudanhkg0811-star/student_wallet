@@ -447,6 +447,8 @@
     <string name="group_sync_enable_short">Bật</string>
     <string name="group_sync_push_auto_hint">Hệ thống sẽ gửi Remote Push ngay tới điện thoại của %1$s để duyệt biên lai.</string>
     <string name="group_sync_push_channel_name">Nhóm liên kết &amp; Tất toán</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">Có hoạt động mới trong nhóm.</string>
     <string name="group_sync_push_channel_desc">Thông báo đẩy khi có khoản chi mới, yêu cầu duyệt biên lai hoặc xác nhận tất toán.</string>
     <string name="group_sync_add_guest_short">Khách Offline</string>
     <string name="group_sync_add_guest_title">Thêm thành viên Offline</string>

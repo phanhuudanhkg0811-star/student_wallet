@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">开启</string>
     <string name="group_sync_push_auto_hint">系统将立即向 %1$s 的手机发送远程推送通知以核验回执。</string>
     <string name="group_sync_push_channel_name">互联群组与结算通知</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">群组有新动态。</string>
     <string name="group_sync_push_channel_desc">新支出、回执核验请求及结算确认的远程推送通知。</string>
     <string name="group_sync_add_guest_short">离线成员</string>
     <string name="group_sync_add_guest_title">添加离线成员</string>

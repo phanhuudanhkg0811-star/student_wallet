@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">有効化</string>
     <string name="group_sync_push_auto_hint">%1$sの端末にリモートプッシュ通知が送信され、領収書を確認できます。</string>
     <string name="group_sync_push_channel_name">連携グループ・精算通知</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">グループに新しいアクティビティがあります。</string>
     <string name="group_sync_push_channel_desc">共有支出、領収書の確認依頼、精算完了のリモートプッシュ通知。</string>
     <string name="group_sync_add_guest_short">オフライン参加</string>
     <string name="group_sync_add_guest_title">オフラインメンバーを追加</string>

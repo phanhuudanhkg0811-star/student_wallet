@@ -30,36 +30,23 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val sessionStore = resolveSessionStore()
-        if (sessionStore == null || !sessionStore.session.value.isLoggedIn) return
-        val data = message.data
-        val title = message.notification?.title
-            ?: data["title"]
-            ?: "Student Wallet"
-        val body = message.notification?.body
-            ?: data["body"]
-            ?: return
-        val groupId = data["groupId"]?.toLongOrNull() ?: -1L
-        val eventType = data["eventType"].orEmpty()
-        val pushId = data["pushId"].orEmpty()
+        val event = presentGroupPush(
+            isLoggedIn = resolveSessionStore()?.session?.value?.isLoggedIn == true,
+            data = message.data,
+            title = getString(R.string.group_sync_push_activity_title),
+            body = getString(R.string.group_sync_push_activity_body),
+            receivedAt = System.currentTimeMillis(),
+        ) ?: return
 
         resolvePushManager()?.showSystemNotification(
-            title = title,
-            body = body,
-            groupId = groupId,
-            pushId = pushId,
+            title = event.title,
+            body = event.body,
+            groupId = event.groupId,
+            pushId = event.pushId,
             channelName = getString(R.string.group_sync_push_channel_name),
             channelDescription = getString(R.string.group_sync_push_channel_desc),
         )
-        AccountPushEventBus.emit(
-            AccountPushEvent(
-                groupId = groupId,
-                eventType = eventType,
-                title = title,
-                body = body,
-                pushId = pushId,
-            ),
-        )
+        AccountPushEventBus.emit(event)
     }
 
     private fun resolvePushManager(): AccountPushManager? = runCatching {
@@ -73,4 +60,24 @@ class GroupSyncFirebaseMessagingService : FirebaseMessagingService() {
     private companion object {
         const val TOKEN_SYNC_TIMEOUT_MS = 10_000L
     }
+}
+
+internal fun presentGroupPush(
+    isLoggedIn: Boolean,
+    data: Map<String, String>,
+    title: String,
+    body: String,
+    receivedAt: Long,
+): AccountPushEvent? {
+    if (!isLoggedIn) return null
+
+    // A legacy payload may belong to a different account on this device.
+    return AccountPushEvent(
+        groupId = -1L,
+        eventType = "GROUP_ACTIVITY",
+        title = title,
+        body = body,
+        pushId = data["pushId"].orEmpty(),
+        receivedAt = receivedAt,
+    )
 }

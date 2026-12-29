@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">Enable</string>
     <string name="group_sync_push_auto_hint">A Remote Push notification will be sent straight to %1$s\'s phone to verify your receipt.</string>
     <string name="group_sync_push_channel_name">Linked Groups &amp; Settlements</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">There is new group activity.</string>
     <string name="group_sync_push_channel_desc">Remote Push notifications for shared expenses, receipt verification requests, and settlement confirmations.</string>
     <string name="group_sync_add_guest_short">Offline Guest</string>
     <string name="group_sync_add_guest_title">Add Offline Member</string>

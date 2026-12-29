@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">켜기</string>
     <string name="group_sync_push_auto_hint">영수증 확인을 위해 %1$s님의 기기로 원격 푸시 알림이 즉시 전송됩니다.</string>
     <string name="group_sync_push_channel_name">연동 그룹 및 정산 알림</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">그룹에 새로운 활동이 있습니다.</string>
     <string name="group_sync_push_channel_desc">공유 지출, 영수증 확인 요청 및 정산 완료에 대한 원격 푸시 알림.</string>
     <string name="group_sync_add_guest_short">오프라인 게스트</string>
     <string name="group_sync_add_guest_title">오프라인 멤버 추가</string>

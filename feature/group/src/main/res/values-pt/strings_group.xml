@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">Ativar</string>
     <string name="group_sync_push_auto_hint">Uma notificação push será enviada direto ao celular de %1$s para validar o comprovante.</string>
     <string name="group_sync_push_channel_name">Grupos vinculados &amp; Quitações</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">Há nova atividade em um grupo.</string>
     <string name="group_sync_push_channel_desc">Notificações push remotas para novas despesas, revisão de comprovantes e confirmações.</string>
     <string name="group_sync_add_guest_short">Convidado offline</string>
     <string name="group_sync_add_guest_title">Adicionar membro offline</string>

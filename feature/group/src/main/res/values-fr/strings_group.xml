@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">Activer</string>
     <string name="group_sync_push_auto_hint">Une notification push sera envoyée directement sur le téléphone de %1$s pour vérifier le reçu.</string>
     <string name="group_sync_push_channel_name">Groupes liés &amp; Règlements</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">Il y a du nouveau dans un groupe.</string>
     <string name="group_sync_push_channel_desc">Notifications push pour les dépenses partagées, justificatifs à valider et confirmations.</string>
     <string name="group_sync_add_guest_short">Invité hors ligne</string>
     <string name="group_sync_add_guest_title">Ajouter un membre hors ligne</string>

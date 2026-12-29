@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">Activar</string>
     <string name="group_sync_push_auto_hint">Se enviará una notificación push inmediata al teléfono de %1$s para revisar el recibo.</string>
     <string name="group_sync_push_channel_name">Grupos vinculados y liquidaciones</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">Hay actividad nueva en un grupo.</string>
     <string name="group_sync_push_channel_desc">Notificaciones push remotas para nuevos gastos, revisión de comprobantes y confirmaciones.</string>
     <string name="group_sync_add_guest_short">Invitado offline</string>
     <string name="group_sync_add_guest_title">Agregar miembro offline</string>
