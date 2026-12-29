@@ -15,6 +15,12 @@ import {
 } from "../src/pushService.js";
 import { GoogleOidcService } from "../src/googleOidc.js";
 import { EmailService } from "../src/emailService.js";
+import {
+  createGroupQueries,
+  encodeHistoryCursor,
+  PAGED_RESPONSE_MAX_BYTES,
+  PagedResponseTooLargeError,
+} from "../src/routes/groupQueries.js";
 
 interface SentPushRecord {
   tokens: string[];
@@ -2993,6 +2999,711 @@ test("Linked settlement contract keeps 1.2B suggested balance while capping each
     assert.equal(offlineAtCap.data.status, "CONFIRMED");
     assert.equal(offlineAtCap.data.detail.suggestedTransfers.length, 1);
     assert.equal(offlineAtCap.data.detail.suggestedTransfers[0].amount, 201_000_000);
+  } finally {
+    await ctx.close();
+  }
+});
+
+async function apiRawJson(
+  baseUrl: string,
+  path: string,
+  options: { method?: string; token?: string; body?: unknown } = {},
+): Promise<{ status: number; bytes: number; data: any }> {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const text = await res.text();
+  return {
+    status: res.status,
+    bytes: Buffer.byteLength(text, "utf8"),
+    data: text ? JSON.parse(text) : null,
+  };
+}
+
+test("paged detail stays bounded across mutations and replays", async () => {
+  const ctx = await startTestServer();
+  try {
+    const alice = await registerUser(ctx.baseUrl, "paged-large-a@student.edu.vn", "Nguyễn An");
+    const bob = await registerUser(ctx.baseUrl, "paged-large-b@student.edu.vn", "Trần Bình");
+
+    const createRes = await apiRawJson(ctx.baseUrl, "/api/groups?history=paged", {
+      method: "POST",
+      token: alice.token,
+      body: { name: "Large History Group", groupType: "TRAVEL" },
+    });
+    assert.equal(createRes.status, 201);
+    assert.equal(createRes.data.historyPaging?.mode, "paged");
+    const groupId = Number(createRes.data.group.id);
+    const inviteCode = String(createRes.data.group.inviteCode);
+
+    const joinRes = await apiRawJson(ctx.baseUrl, "/api/groups/join?history=paged", {
+      method: "POST",
+      token: bob.token,
+      body: { inviteCode },
+    });
+    assert.equal(joinRes.status, 200);
+    assert.equal(joinRes.data.historyPaging?.mode, "paged");
+
+    const guestRes = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/guests?history=paged`, {
+      method: "POST",
+      token: alice.token,
+      body: { displayName: "Khách Offline" },
+    });
+    assert.equal(guestRes.status, 201);
+    assert.equal(guestRes.data.historyPaging?.mode, "paged");
+    const guestId = (guestRes.data.members as Array<{ userId: number; isGuest: boolean }>).find(
+      (m) => m.isGuest,
+    )!.userId;
+
+    // Seed synthetic expenses with valid multibyte titles/notes & real splits so legacy detail exceeds 8 MiB.
+    const EXPENSE_COUNT = 7_000;
+    const CONFIRMED_SETTLEMENT_COUNT = 60;
+    const EXPENSE_AMOUNT = 90_000;
+    const SPLIT_SHARE = 30_000;
+    const CONFIRMED_AMOUNT = 10_000;
+    const OLD_PENDING_AMOUNT = 12_345;
+    const baseTs = 1_700_000_000_000;
+    const multibyteTitle = "Ăn tối liên hoan nhóm ".repeat(5).slice(0, 110); // <= 120 chars, multibyte UTF-8
+    const multibyteNote = "ễ".repeat(240); // 240 chars = 720 UTF-8 bytes
+
+    let olderPendingId = 0;
+    runInTransaction(ctx.db, () => {
+      const insertExp = ctx.db.prepare(
+        `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at)
+         VALUES (?, ?, ?, ?, 'EQUAL', ?, ?, ?)`,
+      );
+      const insertSplit = ctx.db.prepare(
+        `INSERT INTO linked_expense_splits (expense_id, user_id, share_amount)
+         VALUES (?, ?, ?)`,
+      );
+      for (let i = 0; i < EXPENSE_COUNT; i++) {
+        const expRes = insertExp.run(
+          groupId,
+          `${multibyteTitle} #${i}`,
+          alice.userId,
+          EXPENSE_AMOUNT,
+          multibyteNote,
+          alice.userId,
+          baseTs + i,
+        );
+        const expId = Number(expRes.lastInsertRowid);
+        insertSplit.run(expId, alice.userId, SPLIT_SHARE);
+        insertSplit.run(expId, bob.userId, SPLIT_SHARE);
+        insertSplit.run(expId, guestId, SPLIT_SHARE);
+      }
+
+      const insertSettlement = ctx.db.prepare(
+        `INSERT INTO linked_settlements
+         (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+          proof_image_base64, has_proof, status, submitted_at, confirmed_at, verification_hash, notify_email)
+         VALUES (?, ?, ?, ?, ?, '', ?, '', 0, ?, ?, ?, ?, '')`,
+      );
+      // Older pending payment submitted BEFORE the 60 confirmed settlements.
+      const pendingRes = insertSettlement.run(
+        groupId,
+        bob.userId,
+        alice.userId,
+        OLD_PENDING_AMOUNT,
+        `SW G${groupId} OLD`,
+        "Chờ xác nhận cũ",
+        "PENDING_CONFIRMATION",
+        baseTs,
+        null,
+        "hash-old-pending",
+      );
+      olderPendingId = Number(pendingRes.lastInsertRowid);
+
+      for (let i = 1; i <= CONFIRMED_SETTLEMENT_COUNT; i++) {
+        insertSettlement.run(
+          groupId,
+          bob.userId,
+          alice.userId,
+          CONFIRMED_AMOUNT,
+          `SW G${groupId} C${i}`,
+          `Đã xác nhận #${i}`,
+          "CONFIRMED",
+          baseTs + 10_000 + i,
+          baseTs + 20_000 + i,
+          `hash-confirmed-${i}`,
+        );
+      }
+    });
+
+    const EIGHT_MIB = 8 * 1024 * 1024;
+    const legacyGet = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}`, {
+      token: alice.token,
+    });
+    assert.equal(legacyGet.status, 200);
+    assert.ok(
+      legacyGet.bytes > EIGHT_MIB,
+      `Expected legacy GET > 8 MiB (${EIGHT_MIB}), got ${legacyGet.bytes} bytes`,
+    );
+    assert.equal("historyPaging" in legacyGet.data, false);
+    assert.equal("pendingSettlementsForMe" in legacyGet.data, false);
+    assert.equal("expenseCount" in legacyGet.data.group, false);
+    assert.equal("confirmedSettlementTotal" in legacyGet.data.group, false);
+
+    const pagedGet = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}?history=paged`, {
+      token: alice.token,
+    });
+    assert.equal(pagedGet.status, 200);
+    assert.ok(
+      pagedGet.bytes <= PAGED_RESPONSE_MAX_BYTES,
+      `Expected paged GET <= ${PAGED_RESPONSE_MAX_BYTES}, got ${pagedGet.bytes} bytes`,
+    );
+    assert.ok(pagedGet.bytes < EIGHT_MIB);
+    assert.equal(pagedGet.data.historyPaging.mode, "paged");
+    assert.equal(pagedGet.data.historyPaging.pageSize, 50);
+    assert.equal(pagedGet.data.expenses.length, 50);
+    assert.equal(pagedGet.data.settlements.length, 50);
+    assert.ok(pagedGet.data.historyPaging.expensesNextCursor);
+    assert.ok(pagedGet.data.historyPaging.settlementsNextCursor);
+    assert.equal(pagedGet.data.historyPaging.pendingForMeNextCursor, null);
+
+    // Older pending payment is absent from settlements page 1, yet present in pendingSettlementsForMe.
+    assert.equal(
+      (pagedGet.data.settlements as Array<{ id: number }>).some((s) => s.id === olderPendingId),
+      false,
+    );
+    assert.equal(pagedGet.data.pendingSettlementsForMe.length, 1);
+    assert.equal(pagedGet.data.pendingSettlementsForMe[0].id, olderPendingId);
+
+    // Exact all-history aggregates.
+    const expectedTotalSpend = EXPENSE_COUNT * EXPENSE_AMOUNT;
+    const expectedConfirmedTotal = CONFIRMED_SETTLEMENT_COUNT * CONFIRMED_AMOUNT;
+    assert.equal(pagedGet.data.group.totalSpend, expectedTotalSpend);
+    assert.equal(pagedGet.data.group.expenseCount, EXPENSE_COUNT);
+    assert.equal(pagedGet.data.group.confirmedSettlementTotal, expectedConfirmedTotal);
+    assert.equal(pagedGet.data.group.pendingConfirmationsForMe, 1);
+    assert.deepEqual(pagedGet.data.members, legacyGet.data.members);
+    const aliceBobTransfer = (
+      pagedGet.data.suggestedTransfers as Array<{
+        fromUserId: number;
+        toUserId: number;
+        hasPendingSettlement: boolean;
+      }>
+    ).find((t) => t.fromUserId === bob.userId && t.toUserId === alice.userId);
+    assert.ok(aliceBobTransfer);
+    assert.equal(aliceBobTransfer.hasPendingSettlement, true);
+
+    // Invalid history param on mutation MUST fail with 400 BEFORE side effects.
+    const auditBeforeBad = Number(
+      (ctx.db.prepare("SELECT COUNT(*) AS cnt FROM audit_logs WHERE group_id = ?").get(groupId) as { cnt: number }).cnt,
+    );
+    const badMut = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/expenses?history=bad`, {
+      method: "POST",
+      token: alice.token,
+      body: { title: "Should fail", totalAmount: 10_000, splitMode: "EQUAL" },
+    });
+    assert.equal(badMut.status, 400);
+    const expCountAfterBad = Number(
+      (ctx.db.prepare("SELECT COUNT(*) AS cnt FROM linked_expenses WHERE group_id = ?").get(groupId) as { cnt: number }).cnt,
+    );
+    const auditAfterBad = Number(
+      (ctx.db.prepare("SELECT COUNT(*) AS cnt FROM audit_logs WHERE group_id = ?").get(groupId) as { cnt: number }).cnt,
+    );
+    assert.equal(expCountAfterBad, EXPENSE_COUNT);
+    assert.equal(auditAfterBad, auditBeforeBad);
+
+    // Paged expense mutation + replay (root detail + deduplicated flag).
+    const expMut = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/expenses?history=paged`, {
+      method: "POST",
+      token: alice.token,
+      body: {
+        title: "New Expense",
+        totalAmount: 30_000,
+        splitMode: "EQUAL",
+        clientMutationId: "paged-exp-mut-0001",
+      },
+    });
+    assert.equal(expMut.status, 201);
+    assert.ok(expMut.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(expMut.data.expenses.length, 50);
+    assert.equal(expMut.data.expenses[0].title, "New Expense");
+    assert.equal(expMut.data.group.expenseCount, EXPENSE_COUNT + 1);
+    assert.equal(expMut.data.historyPaging.mode, "paged");
+
+    const expReplay = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/expenses?history=paged`, {
+      method: "POST",
+      token: alice.token,
+      body: {
+        title: "New Expense",
+        totalAmount: 30_000,
+        splitMode: "EQUAL",
+        clientMutationId: "paged-exp-mut-0001",
+      },
+    });
+    assert.equal(expReplay.status, 200);
+    assert.equal(expReplay.data.deduplicated, true);
+    assert.ok(expReplay.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(expReplay.data.group.expenseCount, EXPENSE_COUNT + 1);
+    assert.equal(expReplay.data.expenses[0].title, "New Expense");
+
+    // Paged settlement mutation + replay (nested detail envelope).
+    const stMut = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/settlements?history=paged`, {
+      method: "POST",
+      token: bob.token,
+      body: {
+        toUserId: alice.userId,
+        amount: 25_000,
+        clientMutationId: "paged-st-mut-0001",
+      },
+    });
+    assert.equal(stMut.status, 201);
+    assert.ok(stMut.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(typeof stMut.data.settlementId, "number");
+    assert.equal(typeof stMut.data.verificationHash, "string");
+    assert.equal(stMut.data.detail.historyPaging.mode, "paged");
+    assert.equal(stMut.data.detail.settlements.length, 50);
+    assert.equal(stMut.data.detail.settlements[0].id, stMut.data.settlementId);
+
+    const stReplay = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/settlements?history=paged`, {
+      method: "POST",
+      token: bob.token,
+      body: {
+        toUserId: alice.userId,
+        amount: 25_000,
+        clientMutationId: "paged-st-mut-0001",
+      },
+    });
+    assert.equal(stReplay.status, 200);
+    assert.equal(stReplay.data.deduplicated, true);
+    assert.equal(stReplay.data.settlementId, stMut.data.settlementId);
+    assert.equal(stReplay.data.verificationHash, stMut.data.verificationHash);
+    assert.equal(stReplay.data.pushNotice, null);
+    assert.ok(stReplay.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(stReplay.data.detail.historyPaging.mode, "paged");
+
+    // Confirm and reject with ?history=paged (nested detail envelope).
+    const confirmRes = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${stMut.data.settlementId}/confirm?history=paged`,
+      { method: "POST", token: alice.token },
+    );
+    assert.equal(confirmRes.status, 200);
+    assert.equal(confirmRes.data.status, "CONFIRMED");
+    assert.ok(confirmRes.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(confirmRes.data.detail.historyPaging.mode, "paged");
+    assert.equal(
+      confirmRes.data.detail.group.confirmedSettlementTotal,
+      expectedConfirmedTotal + 25_000,
+    );
+
+    const rejectRes = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${olderPendingId}/reject?history=paged`,
+      {
+        method: "POST",
+        token: alice.token,
+        body: { reason: "Chưa nhận được tiền" },
+      },
+    );
+    assert.equal(rejectRes.status, 200);
+    assert.equal(rejectRes.data.status, "REJECTED");
+    assert.ok(rejectRes.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(rejectRes.data.detail.historyPaging.mode, "paged");
+    assert.equal(rejectRes.data.detail.group.pendingConfirmationsForMe, 0);
+    assert.equal(rejectRes.data.detail.pendingSettlementsForMe.length, 0);
+
+    // Offline confirm + replay with ?history=paged (nested detail envelope).
+    const offMut = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm?history=paged`,
+      {
+        method: "POST",
+        token: alice.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: alice.userId,
+          amount: 15_000,
+          clientMutationId: "paged-off-mut-0001",
+        },
+      },
+    );
+    assert.equal(offMut.status, 201);
+    assert.equal(offMut.data.status, "CONFIRMED");
+    assert.ok(offMut.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(offMut.data.detail.historyPaging.mode, "paged");
+    assert.equal(
+      offMut.data.detail.group.confirmedSettlementTotal,
+      expectedConfirmedTotal + 40_000,
+    );
+
+    const offReplay = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/offline-confirm?history=paged`,
+      {
+        method: "POST",
+        token: alice.token,
+        body: {
+          fromUserId: guestId,
+          toUserId: alice.userId,
+          amount: 15_000,
+          clientMutationId: "paged-off-mut-0001",
+        },
+      },
+    );
+    assert.equal(offReplay.status, 200);
+    assert.equal(offReplay.data.deduplicated, true);
+    assert.equal(offReplay.data.settlementId, offMut.data.settlementId);
+    assert.ok(offReplay.bytes <= PAGED_RESPONSE_MAX_BYTES);
+    assert.equal(offReplay.data.detail.historyPaging.mode, "paged");
+
+    // Verify UTF-8 byte-budget tail shrinking & error when summary/single row cannot fit.
+    const queries = createGroupQueries(ctx.db);
+    const shrunk = queries.buildGroupDetail(groupId, alice.userId, {
+      mode: "paged",
+      limit: 50,
+      maxResponseBytes: 40_000,
+    }) as any;
+    assert.ok(Buffer.byteLength(JSON.stringify(shrunk), "utf8") <= 40_000);
+    assert.ok(shrunk.expenses.length < 50 || shrunk.settlements.length < 50);
+    assert.ok(shrunk.expenses.length >= 1);
+    assert.ok(shrunk.settlements.length >= 1);
+    assert.ok(shrunk.historyPaging.expensesNextCursor);
+    assert.ok(shrunk.historyPaging.settlementsNextCursor);
+    assert.equal(shrunk.group.expenseCount, EXPENSE_COUNT + 1);
+    assert.throws(
+      () =>
+        queries.buildGroupDetail(groupId, alice.userId, {
+          mode: "paged",
+          limit: 50,
+          maxResponseBytes: 100,
+        }),
+      PagedResponseTooLargeError,
+    );
+
+    console.log(
+      `[plan-097-bytes] legacyGET=${legacyGet.bytes} pagedGET=${pagedGet.bytes} ` +
+        `expMut=${expMut.bytes} expReplay=${expReplay.bytes} ` +
+        `stMut=${stMut.bytes} stReplay=${stReplay.bytes} ` +
+        `confirm=${confirmRes.bytes} reject=${rejectRes.bytes} ` +
+        `offMut=${offMut.bytes} offReplay=${offReplay.bytes}`,
+    );
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("paged history preserves balances and pending actions", async () => {
+  const ctx = await startTestServer();
+  try {
+    const alice = await registerUser(ctx.baseUrl, "ph-a@student.edu.vn", "Alice");
+    const bob = await registerUser(ctx.baseUrl, "ph-b@student.edu.vn", "Bob");
+    const carol = await registerUser(ctx.baseUrl, "ph-c@student.edu.vn", "Carol");
+
+    const grp = await apiRawJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: alice.token,
+      body: { name: "Parity Group", groupType: "GENERAL" },
+    });
+    const groupId = Number(grp.data.group.id);
+    const inviteCode = String(grp.data.group.inviteCode);
+    await apiRawJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: bob.token,
+      body: { inviteCode },
+    });
+    await apiRawJson(ctx.baseUrl, "/api/groups/join", {
+      method: "POST",
+      token: carol.token,
+      body: { inviteCode },
+    });
+
+    const otherGrp = await apiRawJson(ctx.baseUrl, "/api/groups", {
+      method: "POST",
+      token: alice.token,
+      body: { name: "Other Group" },
+    });
+    const otherGroupId = Number(otherGrp.data.group.id);
+
+    // Seed expenses with timestamp ties and equal creditor/debtor balances (Alice == Bob == +30k, Carol == -60k? Let's set Bob & Carol equal debtors).
+    const tieTs = 1_700_000_500_000;
+    runInTransaction(ctx.db, () => {
+      const insExp = ctx.db.prepare(
+        `INSERT INTO linked_expenses (group_id, title, payer_user_id, total_amount, split_mode, note, created_by_user_id, created_at)
+         VALUES (?, ?, ?, ?, 'EQUAL', '', ?, ?)`,
+      );
+      const insSplit = ctx.db.prepare(
+        `INSERT INTO linked_expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)`,
+      );
+      // 5 expenses; 3 share exact same created_at (timestamp tie).
+      const expSpecs = [
+        { title: "Exp 1 (tie)", payer: alice.userId, amount: 60_000, shares: [20_000, 20_000, 20_000], ts: tieTs },
+        { title: "Exp 2 (tie)", payer: alice.userId, amount: 60_000, shares: [20_000, 20_000, 20_000], ts: tieTs },
+        { title: "Exp 3 (tie)", payer: alice.userId, amount: 60_000, shares: [20_000, 20_000, 20_000], ts: tieTs },
+        { title: "Exp 4 (old)", payer: bob.userId, amount: 30_000, shares: [10_000, 10_000, 10_000], ts: tieTs - 100 },
+        { title: "Exp 5 (new)", payer: carol.userId, amount: 30_000, shares: [10_000, 10_000, 10_000], ts: tieTs + 100 },
+      ];
+      for (const spec of expSpecs) {
+        const expId = Number(
+          insExp.run(groupId, spec.title, spec.payer, spec.amount, spec.payer, spec.ts).lastInsertRowid,
+        );
+        insSplit.run(expId, alice.userId, spec.shares[0]);
+        insSplit.run(expId, bob.userId, spec.shares[1]);
+        insSplit.run(expId, carol.userId, spec.shares[2]);
+      }
+
+      // Settlements with timestamp ties, mixed statuses, and 5 PENDING_CONFIRMATION for Alice (multi-page at limit=2).
+      const insSt = ctx.db.prepare(
+        `INSERT INTO linked_settlements
+         (group_id, from_user_id, to_user_id, amount, transfer_memo, transaction_ref, note,
+          proof_image_base64, has_proof, status, submitted_at, confirmed_at, rejected_at, reject_reason, verification_hash, notify_email)
+         VALUES (?, ?, ?, ?, 'SW TEST', '', '', '', 0, ?, ?, ?, ?, ?, ?, '')`,
+      );
+      insSt.run(groupId, bob.userId, alice.userId, 5_000, "CONFIRMED", tieTs, tieTs + 10, null, "", "h1");
+      insSt.run(groupId, carol.userId, alice.userId, 4_000, "REJECTED", tieTs, null, tieTs + 10, "nope", "h2");
+      insSt.run(groupId, bob.userId, alice.userId, 1_000, "PENDING_CONFIRMATION", tieTs, null, null, "", "h3");
+      insSt.run(groupId, bob.userId, alice.userId, 2_000, "PENDING_CONFIRMATION", tieTs, null, null, "", "h4");
+      insSt.run(groupId, carol.userId, alice.userId, 3_000, "PENDING_CONFIRMATION", tieTs - 50, null, null, "", "h5");
+      insSt.run(groupId, bob.userId, alice.userId, 6_000, "PENDING_CONFIRMATION", tieTs + 50, null, null, "", "h6");
+      insSt.run(groupId, carol.userId, alice.userId, 7_000, "PENDING_CONFIRMATION", tieTs + 50, null, null, "", "h7");
+      // One pending NOT for Alice (to Bob) — must NOT appear in Alice's pendingForMe.
+      insSt.run(groupId, carol.userId, bob.userId, 8_000, "PENDING_CONFIRMATION", tieTs + 60, null, null, "", "h8");
+    });
+
+    const queries = createGroupQueries(ctx.db);
+    const legacy = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}`, { token: alice.token });
+    assert.equal(legacy.status, 200);
+    assert.equal("historyPaging" in legacy.data, false);
+    assert.equal("expenseCount" in legacy.data.group, false);
+    assert.equal("confirmedSettlementTotal" in legacy.data.group, false);
+    assert.equal("pendingSettlementsForMe" in legacy.data, false);
+
+    // Check computeGroupNetBalances matches legacy exactly.
+    const computedNet = queries.computeGroupNetBalances(groupId);
+    for (const m of legacy.data.members as Array<{ userId: number; netBalance: number }>) {
+      assert.equal(computedNet.get(m.userId), m.netBalance);
+    }
+
+    const page1 = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}?history=paged&limit=2`, {
+      token: alice.token,
+    });
+    assert.equal(page1.status, 200);
+    const rev = page1.data.historyPaging.revision as string;
+    assert.equal(page1.data.group.totalSpend, legacy.data.group.totalSpend);
+    assert.equal(page1.data.group.currentUserNetBalance, legacy.data.group.currentUserNetBalance);
+    assert.equal(page1.data.group.pendingConfirmationsForMe, 5);
+    assert.equal(page1.data.group.expenseCount, 5);
+    assert.equal(page1.data.group.confirmedSettlementTotal, 5_000);
+    assert.deepEqual(page1.data.members, legacy.data.members);
+    const strippedTransfers = (page1.data.suggestedTransfers as Array<Record<string, unknown>>).map(
+      ({ hasPendingSettlement: _flag, ...rest }) => rest,
+    );
+    assert.deepEqual(strippedTransfers, legacy.data.suggestedTransfers);
+
+    // Drain all pages for each collection independently.
+    const drain = async (
+      collection: "expenses" | "settlements" | "pendingForMe",
+      initialItems: any[],
+      initialCursor: string | null,
+    ) => {
+      const collected = [...initialItems];
+      let nextCursor = initialCursor;
+      while (nextCursor) {
+        const res = await apiRawJson(
+          ctx.baseUrl,
+          `/api/groups/${groupId}?history=paged&collection=${collection}&cursor=${encodeURIComponent(nextCursor)}&revision=${encodeURIComponent(rev)}&limit=2`,
+          { token: alice.token },
+        );
+        assert.equal(res.status, 200);
+        assert.deepEqual(res.data.auditLogs, []);
+        assert.equal(res.data.group.expenseCount, 5);
+        assert.equal(res.data.group.confirmedSettlementTotal, 5_000);
+        if (collection === "expenses") {
+          assert.deepEqual(res.data.settlements, []);
+          assert.deepEqual(res.data.pendingSettlementsForMe, []);
+          assert.equal(res.data.historyPaging.settlementsNextCursor, null);
+          assert.equal(res.data.historyPaging.pendingForMeNextCursor, null);
+          collected.push(...res.data.expenses);
+          nextCursor = res.data.historyPaging.expensesNextCursor;
+        } else if (collection === "settlements") {
+          assert.deepEqual(res.data.expenses, []);
+          assert.deepEqual(res.data.pendingSettlementsForMe, []);
+          assert.equal(res.data.historyPaging.expensesNextCursor, null);
+          assert.equal(res.data.historyPaging.pendingForMeNextCursor, null);
+          collected.push(...res.data.settlements);
+          nextCursor = res.data.historyPaging.settlementsNextCursor;
+        } else {
+          assert.deepEqual(res.data.expenses, []);
+          assert.deepEqual(res.data.settlements, []);
+          assert.equal(res.data.historyPaging.expensesNextCursor, null);
+          assert.equal(res.data.historyPaging.settlementsNextCursor, null);
+          collected.push(...res.data.pendingSettlementsForMe);
+          nextCursor = res.data.historyPaging.pendingForMeNextCursor;
+        }
+      }
+      return collected;
+    };
+
+    const allExpenses = await drain(
+      "expenses",
+      page1.data.expenses,
+      page1.data.historyPaging.expensesNextCursor,
+    );
+    const allSettlements = await drain(
+      "settlements",
+      page1.data.settlements,
+      page1.data.historyPaging.settlementsNextCursor,
+    );
+    const allPending = await drain(
+      "pendingForMe",
+      page1.data.pendingSettlementsForMe,
+      page1.data.historyPaging.pendingForMeNextCursor,
+    );
+
+    // Exact sets, no duplicates, deterministic (ts DESC, id DESC) ordering.
+    const expIds = allExpenses.map((e) => e.id as number);
+    assert.equal(new Set(expIds).size, 5);
+    assert.deepEqual(
+      allExpenses.map((e) => e.id).sort((a, b) => a - b),
+      (legacy.data.expenses as Array<{ id: number }>).map((e) => e.id).sort((a, b) => a - b),
+    );
+    for (let i = 1; i < allExpenses.length; i++) {
+      const prev = allExpenses[i - 1];
+      const curr = allExpenses[i];
+      assert.ok(prev.createdAt > curr.createdAt || (prev.createdAt === curr.createdAt && prev.id > curr.id));
+    }
+
+    const stIds = allSettlements.map((s) => s.id as number);
+    assert.equal(new Set(stIds).size, 8);
+    assert.deepEqual(
+      [...stIds].sort((a, b) => a - b),
+      (legacy.data.settlements as Array<{ id: number }>).map((s) => s.id).sort((a, b) => a - b),
+    );
+    for (let i = 1; i < allSettlements.length; i++) {
+      const prev = allSettlements[i - 1];
+      const curr = allSettlements[i];
+      assert.ok(prev.submittedAt > curr.submittedAt || (prev.submittedAt === curr.submittedAt && prev.id > curr.id));
+    }
+
+    const pendIds = allPending.map((s) => s.id as number);
+    assert.equal(new Set(pendIds).size, 5);
+    const expectedPendIds = (
+      legacy.data.settlements as Array<{ id: number; status: string; toUserId: number }>
+    )
+      .filter((s) => s.status === "PENDING_CONFIRMATION" && s.toUserId === alice.userId)
+      .map((s) => s.id)
+      .sort((a, b) => a - b);
+    assert.deepEqual([...pendIds].sort((a, b) => a - b), expectedPendIds);
+
+    // Query validation errors (all 400).
+    const firstExpCursor = page1.data.historyPaging.expensesNextCursor as string;
+    const badQueries = [
+      `/api/groups/${groupId}?history=legacy`,
+      `/api/groups/${groupId}?history=`,
+      `/api/groups/${groupId}?history=paged&history=paged`,
+      `/api/groups/${groupId}?collection=expenses`,
+      `/api/groups/${groupId}?history=paged&cursor=${encodeURIComponent(firstExpCursor)}&revision=${encodeURIComponent(rev)}`,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(firstExpCursor)}`,
+      `/api/groups/${groupId}?history=paged&collection=bogus`,
+      `/api/groups/${groupId}?history=paged&limit=0`,
+      `/api/groups/${groupId}?history=paged&limit=51`,
+      `/api/groups/${groupId}?history=paged&limit=abc`,
+      `/api/groups/${groupId}?history=paged&limit=-1`,
+      `/api/groups/${groupId}?history=paged&limit=1.5`,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=!!!bad!!!&revision=${encodeURIComponent(rev)}`,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(Buffer.from("{}").toString("base64url"))}&revision=${encodeURIComponent(rev)}`,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(firstExpCursor)}&revision=tampered`,
+      `/api/groups/${groupId}?history=paged&collection=settlements&cursor=${encodeURIComponent(firstExpCursor)}&revision=${encodeURIComponent(rev)}`,
+    ];
+    for (const q of badQueries) {
+      const r = await apiRawJson(ctx.baseUrl, q, { token: alice.token });
+      assert.equal(r.status, 400, `Expected 400 for ${q}, got ${r.status}`);
+    }
+
+    // Wrong group cursor -> 400.
+    const wrongGroup = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${otherGroupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(firstExpCursor)}&revision=${encodeURIComponent(rev)}`,
+      { token: alice.token },
+    );
+    assert.equal(wrongGroup.status, 400);
+
+    // Wrong actor cursor -> 400.
+    const wrongActor = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(firstExpCursor)}&revision=${encodeURIComponent(rev)}`,
+      { token: bob.token },
+    );
+    assert.equal(wrongActor.status, 400);
+
+    // Cross-mode idempotent replay shares fingerprint (no duplicate writes).
+    const expLegacy = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/expenses`, {
+      method: "POST",
+      token: alice.token,
+      body: { title: "Cross mode", totalAmount: 30_000, splitMode: "EQUAL", clientMutationId: "cross-mode-mut-01" },
+    });
+    assert.equal(expLegacy.status, 201);
+    const expPagedReplay = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}/expenses?history=paged`, {
+      method: "POST",
+      token: alice.token,
+      body: { title: "Cross mode", totalAmount: 30_000, splitMode: "EQUAL", clientMutationId: "cross-mode-mut-01" },
+    });
+    assert.equal(expPagedReplay.status, 200);
+    assert.equal(expPagedReplay.data.deduplicated, true);
+    assert.equal(expPagedReplay.data.group.expenseCount, 6);
+
+    // Stale revision after status change -> 409 HISTORY_REVISION_CHANGED with currentRevision.
+    const beforeConfirmPage = await apiRawJson(ctx.baseUrl, `/api/groups/${groupId}?history=paged&limit=2`, {
+      token: alice.token,
+    });
+    const staleRev = beforeConfirmPage.data.historyPaging.revision as string;
+    const staleCursor = beforeConfirmPage.data.historyPaging.pendingForMeNextCursor as string;
+    const pendingToConfirmId = beforeConfirmPage.data.pendingSettlementsForMe[0].id as number;
+    const confirm = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/settlements/${pendingToConfirmId}/confirm?history=paged`,
+      { method: "POST", token: alice.token },
+    );
+    assert.equal(confirm.status, 200);
+    const afterConfirmRev = confirm.data.detail.historyPaging.revision as string;
+    assert.notEqual(afterConfirmRev, staleRev);
+
+    const staleRes = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}?history=paged&collection=pendingForMe&cursor=${encodeURIComponent(staleCursor)}&revision=${encodeURIComponent(staleRev)}&limit=2`,
+      { token: alice.token },
+    );
+    assert.equal(staleRes.status, 409);
+    assert.equal(staleRes.data.code, "HISTORY_REVISION_CHANGED");
+    assert.equal(staleRes.data.currentRevision, afterConfirmRev);
+
+    // POST rejects follow-up paging params with 400.
+    const badPostParam = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}/expenses?history=paged&collection=expenses`,
+      {
+        method: "POST",
+        token: alice.token,
+        body: { title: "Bad", totalAmount: 10_000, splitMode: "EQUAL" },
+      },
+    );
+    assert.equal(badPostParam.status, 400);
+
+    // Removed membership -> 403 even with valid cursor structure.
+    const carolCursor = encodeHistoryCursor({
+      g: groupId,
+      u: carol.userId,
+      c: "expenses",
+      r: afterConfirmRev,
+      t: tieTs,
+      id: 1,
+    });
+    ctx.db
+      .prepare("DELETE FROM linked_group_members WHERE group_id = ? AND user_id = ?")
+      .run(groupId, carol.userId);
+    const removedRes = await apiRawJson(
+      ctx.baseUrl,
+      `/api/groups/${groupId}?history=paged&collection=expenses&cursor=${encodeURIComponent(carolCursor)}&revision=${encodeURIComponent(afterConfirmRev)}`,
+      { token: carol.token },
+    );
+    assert.equal(removedRes.status, 403);
   } finally {
     await ctx.close();
   }

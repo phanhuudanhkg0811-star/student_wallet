@@ -10,7 +10,15 @@ import {
 } from "../auth.js";
 import type { EmailService } from "../emailService.js";
 import type { PushService } from "../pushService.js";
-import { createGroupQueries, type GroupSummaryRow } from "./groupQueries.js";
+import {
+  createGroupQueries,
+  decodeAndValidateHistoryCursor,
+  parseHistoryModeQuery,
+  parsePagedHistoryQuery,
+  sendHistoryError,
+  type GroupSummaryRow,
+  type PagedHistoryMode,
+} from "./groupQueries.js";
 import {
   addExpenseSchema,
   addGuestMemberSchema,
@@ -76,6 +84,14 @@ export function createGroupRouter(
 
   // Create a new linked group and generate a unique invite code
   router.post("/groups", requireAuth, (req: AuthenticatedRequest, res) => {
+    let historyMode: PagedHistoryMode;
+    try {
+      historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
+
     const parsed = createGroupSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." });
@@ -127,12 +143,25 @@ export function createGroupRouter(
       }
     }
 
-    const detail = queries.buildGroupDetail(groupId!, userId);
-    res.status(201).json(detail);
+    try {
+      const detail = queries.buildGroupDetail(groupId!, userId, { mode: historyMode });
+      res.status(201).json(detail);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
   });
 
   // Join an existing linked group via invite code or QR URI
   router.post("/groups/join", requireAuth, async (req: AuthenticatedRequest, res) => {
+    let historyMode: PagedHistoryMode;
+    try {
+      historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
+
     const userId = req.auth!.userId;
     const joinRate = joinLimiter.consume(String(userId));
     if (!joinRate.allowed) {
@@ -214,7 +243,12 @@ export function createGroupRouter(
       );
     }
 
-    res.json(queries.buildGroupDetail(groupId, userId));
+    try {
+      res.json(queries.buildGroupDetail(groupId, userId, { mode: historyMode }));
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
   });
 
   // Add an Offline (Guest) member into a linked group — no app install or login required for them!
@@ -224,6 +258,14 @@ export function createGroupRouter(
     if (!Number.isInteger(groupId) || groupId <= 0 || !queries.assertMembership(groupId, actorUserId)) {
       res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
       return;
+    }
+
+    let historyMode: PagedHistoryMode;
+    try {
+      historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
     }
 
     const parsed = addGuestMemberSchema.safeParse(req.body);
@@ -284,7 +326,12 @@ export function createGroupRouter(
       );
     });
 
-    res.status(201).json(queries.buildGroupDetail(groupId, actorUserId));
+    try {
+      res.status(201).json(queries.buildGroupDetail(groupId, actorUserId, { mode: historyMode }));
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
   });
 
   // Get full detail of a linked group
@@ -298,12 +345,33 @@ export function createGroupRouter(
       res.status(403).json({ error: "Bạn không phải thành viên của nhóm này." });
       return;
     }
-    const detail = queries.buildGroupDetail(groupId, req.auth!.userId);
-    if (!detail) {
-      res.status(404).json({ error: "Không tìm thấy nhóm." });
-      return;
+    try {
+      const parsedQuery = parsePagedHistoryQuery(req.query as Record<string, unknown>);
+      const cursor =
+        parsedQuery.mode === "paged" && parsedQuery.cursor
+          ? decodeAndValidateHistoryCursor(parsedQuery.cursor, {
+              groupId,
+              userId: req.auth!.userId,
+              collection: parsedQuery.collection!,
+              revision: parsedQuery.revision!,
+            })
+          : undefined;
+      const detail = queries.buildGroupDetail(groupId, req.auth!.userId, {
+        mode: parsedQuery.mode,
+        collection: parsedQuery.collection,
+        cursor,
+        revision: parsedQuery.revision,
+        limit: parsedQuery.limit,
+      });
+      if (!detail) {
+        res.status(404).json({ error: "Không tìm thấy nhóm." });
+        return;
+      }
+      res.json(detail);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
     }
-    res.json(detail);
   });
 
   // Add a shared expense to a linked group
@@ -313,6 +381,14 @@ export function createGroupRouter(
     if (!Number.isInteger(groupId) || groupId <= 0 || !queries.assertMembership(groupId, userId)) {
       res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
       return;
+    }
+
+    let historyMode: PagedHistoryMode;
+    try {
+      historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
     }
 
     const parsed = addExpenseSchema.safeParse(req.body);
@@ -414,10 +490,18 @@ export function createGroupRouter(
           res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
           return;
         }
-        res.status(200).json({
-          ...queries.buildGroupDetail(groupId, userId),
-          deduplicated: true,
-        });
+        try {
+          res.status(200).json({
+            ...queries.buildGroupDetail(groupId, userId, {
+              mode: historyMode,
+              wrapResponse: (d) => ({ ...(d as Record<string, unknown>), deduplicated: true }),
+            }),
+            deduplicated: true,
+          });
+        } catch (err) {
+          if (sendHistoryError(res, err)) return;
+          throw err;
+        }
         return;
       }
     }
@@ -477,10 +561,18 @@ export function createGroupRouter(
           res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
           return;
         }
-        res.status(200).json({
-          ...queries.buildGroupDetail(groupId, userId),
-          deduplicated: true,
-        });
+        try {
+          res.status(200).json({
+            ...queries.buildGroupDetail(groupId, userId, {
+              mode: historyMode,
+              wrapResponse: (d) => ({ ...(d as Record<string, unknown>), deduplicated: true }),
+            }),
+            deduplicated: true,
+          });
+        } catch (err) {
+          if (sendHistoryError(res, err)) return;
+          throw err;
+        }
         return;
       }
       throw err;
@@ -518,7 +610,12 @@ export function createGroupRouter(
       );
     }
 
-    res.status(201).json(queries.buildGroupDetail(groupId, userId));
+    try {
+      res.status(201).json(queries.buildGroupDetail(groupId, userId, { mode: historyMode }));
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
   });
 
   registerGroupSettlementRoutes(router, {
