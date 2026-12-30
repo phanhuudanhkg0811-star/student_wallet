@@ -76,7 +76,7 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
 | **Charting & Export** | Compose `Canvas` charts, Android `Canvas` multi-section PDF Generator, CSV / Excel (`.xlsx`) exporters |
 | **Localization (i18n)** | 10 display languages (`AppLanguage` + `AppLocaleManager` + `values-{de,en,es,fr,ja,ko,pt,th,zh-rCN}/`) |
-| **Optional Group Sync** | Self-hosted Node.js `>=22.5` + Express 5 + `node:sqlite` (`server/`), Google OIDC, FCM remote push |
+| **Optional Group Sync** | Self-hosted Node.js 24 (24.12.0 or newer) + Express 5 + `node:sqlite` (`server/`), Google OIDC, FCM remote push |
 | **Security** | `androidx.biometric`, `Android Keystore`, `PBKDF2`, `AES-256-GCM` (v2 backup, legacy v1 CBC read-only restore), `SHA-256` integrity checks |
 | **CI/CD** | GitHub Actions (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `:app:assembleRelease`, `server-ci`, `f22-ci`) |
 
@@ -115,7 +115,7 @@ student_wallet/
 │   ├── budget/                     # Member 4: Budgets, Alerts, Piggy Bank, Charts, Bank listener
 │   ├── group/                      # Member 5: Groups N-N, 4-Mode Split, Min-Cash Flow, Export, Optional Sync
 │   └── security/                   # Member 1: Biometric/PIN, Backup, Settings/i18n, Widget, Audit Journal
-├── server/                         # Optional Linked Group Sync backend (Node.js >= 22.5, Express 5, node:sqlite)
+├── server/                         # Optional Linked Group Sync backend (Node.js 24.12+, Express 5, node:sqlite)
 ├── CONTRIBUTING.md                 # Git branching, Conventional Commits & PR workflow rules
 ├── README.md                       # Project documentation
 ├── build.gradle.kts                # Root Gradle build configuration
@@ -140,7 +140,7 @@ student_wallet/
 # Build the debug APK (output: app/build/outputs/apk/debug/app-debug.apk)
 ./gradlew assembleDebug
 
-# Run both unit tests and debug APK build (matches CI)
+# Run unit tests and build the debug APK (subset of Android CI)
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
@@ -148,10 +148,12 @@ student_wallet/
 
 ## CI/CD Pipeline
 
-Every push or pull request targeting `main` or `dev` triggers [ci.yml](.github/workflows/ci.yml), which runs 3 jobs:
-1. **Android (`build-and-test`)**: Sets up JDK 25 (`Temurin`), runs `./gradlew testDebugUnitTest lintDebug assembleDebug :app:assembleRelease --no-daemon`, and uploads `app-debug.apk` (7-day retention).
-2. **Linked Group Server (`server-ci`)**: Node.js 22 — `npm ci && npm run typecheck && npm test`.
-3. **F22 Payment Backend (`f22-ci`)**: Node.js 24 — `npm ci && npm run typecheck && npm test`.
+Every push or pull request targeting `main` or `dev` triggers four checks in [ci.yml](.github/workflows/ci.yml). Target `dev` for contributor pull requests.
+
+1. **Locale Parity, Unit Tests & Lint** (`android-test-and-lint`): From the repository root, run `node scripts/check-locale-parity.mjs` on Node.js 22 and `./gradlew testDebugUnitTest lintDebug --no-daemon` on Temurin JDK 25.
+2. **Debug & Unsigned Release R8 Build** (`android-build`): From the repository root on Temurin JDK 25, run `./gradlew assembleDebug :app:assembleRelease --no-daemon`. This job uploads `app/build/outputs/apk/debug/app-debug.apk` as `student-wallet-debug-apk` for 7 days.
+3. **Linked Group Server (Typecheck, Build & Test)** (`server-ci`): From `server/` on Node.js 24 (24.12.0 or newer), run `npm ci --engine-strict && npm run typecheck && npm run build && npm test`.
+4. **F22 Payment Backend (Typecheck & Test)** (`f22-ci`): From `backend/f22/` on Node.js 24, run `npm ci && npm run typecheck && npm test`.
 
 ---
 

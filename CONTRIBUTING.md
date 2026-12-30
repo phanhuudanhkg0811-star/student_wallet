@@ -99,10 +99,11 @@ wip
 Before opening a Pull Request on GitHub:
 
 1. Rebase or merge the latest `dev` into your `feat/...` branch and resolve any conflicts locally.
-2. Run tests, lint, and build verification locally (matching `.github/workflows/ci.yml`):
-   ```bash
-   ./gradlew testDebugUnitTest lintDebug assembleDebug :app:assembleRelease
-   ```
-3. Open a Pull Request targeting **`dev`** and wait for the **Android CI** check (`Unit Test & Build Debug APK`) to turn **green**.
+2. Run the four [CI checks](README.md#cicd-pipeline) locally:
+   - **Locale Parity, Unit Tests & Lint**: From the repository root, run `node scripts/check-locale-parity.mjs` on Node.js 22 and `./gradlew testDebugUnitTest lintDebug --no-daemon` on Temurin JDK 25.
+   - **Debug & Unsigned Release R8 Build**: From the repository root on Temurin JDK 25, run `./gradlew assembleDebug :app:assembleRelease --no-daemon`. CI uploads `app/build/outputs/apk/debug/app-debug.apk` as `student-wallet-debug-apk`.
+   - **Linked Group Server (Typecheck, Build & Test)**: From `server/` on Node.js 24 (24.12.0 or newer), run `npm ci --engine-strict && npm run typecheck && npm run build && npm test`.
+   - **F22 Payment Backend (Typecheck & Test)**: From `backend/f22/` on Node.js 24, run `npm ci && npm run typecheck && npm test`.
+3. Open a Pull Request targeting **`dev`** and wait for all four checks to pass.
 4. Request review from at least **1 teammate** before merging.
 5. Delete the merged `feat/...` branch after the PR is merged to keep the repository clean.

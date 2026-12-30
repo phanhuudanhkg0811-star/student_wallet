@@ -11,8 +11,10 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,13 +39,14 @@ class DebtViewModel internal constructor(
     /** Reads the QR codes of a picture. */
     private val readPicture: suspend (uri: String) -> List<String> = { emptyList() },
     /** The bank account saved in the personal profile, if any. */
-    private val profileAccount: () -> ReceivingAccount? = { null },
+    private val profileAccount: suspend () -> ReceivingAccount? = { null },
     private val localBankProfile: com.example.student_wallet.core.domain.repository.LocalBankProfileRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(LocalDebtState())
+    private var profileLookup: Job? = null
 
     private val _effects = Channel<DebtEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
@@ -195,12 +198,18 @@ class DebtViewModel internal constructor(
     private fun group(key: String) = uiState.value.groups.find { it.key == key }
 
     private fun openAccountForm() {
+        profileLookup?.cancel()
         val account = uiState.value.account
         localState.update {
             it.copy(
                 accountForm = account?.let(DebtForms::toForm) ?: AccountForm(), accountError = null, accountNote = null,
-                accountStep = if (account == null) AccountStep.CHOOSE else AccountStep.FORM, profile = profileAccount(),
+                accountStep = if (account == null) AccountStep.CHOOSE else AccountStep.FORM, profile = null,
             )
+        }
+        profileLookup = viewModelScope.launch {
+            val profile = profileAccount()
+            ensureActive()
+            localState.update { if (it.accountForm == null) it else it.copy(profile = profile) }
         }
     }
 
@@ -252,14 +261,18 @@ class DebtViewModel internal constructor(
     }
 
     private fun closePage() {
+        val account = uiState.value.account
+        val first = if (account == null) AccountStep.CHOOSE else AccountStep.FORM
+        val local = localState.value
+        if (local.accountForm != null && local.accountStep == first) profileLookup?.cancel()
+
         localState.update {
-            val first = if (uiState.value.account == null) AccountStep.CHOOSE else AccountStep.FORM
             when {
                 it.accountForm != null && it.accountStep != first -> it.copy(
-                    accountForm = uiState.value.account?.let(DebtForms::toForm) ?: AccountForm(), accountFill = it.accountFill + 1,
+                    accountForm = account?.let(DebtForms::toForm) ?: AccountForm(), accountFill = it.accountFill + 1,
                     accountError = null, accountNote = null, accountStep = first,
                 )
-                it.accountForm != null -> it.copy(accountForm = null, accountError = null, prefill = null)
+                it.accountForm != null -> it.copy(accountForm = null, accountError = null, profile = null, prefill = null)
                 it.requestForm != null -> it.copy(requestForm = null, requestError = null, prefill = null)
                 it.myCode != null -> it.copy(myCode = null)
                 it.selectedId != null -> it.copy(selectedId = null)
@@ -289,8 +302,9 @@ class DebtViewModel internal constructor(
                         accountName = account.holderName,
                     ),
                 )
+                profileLookup?.cancel()
                 // The request that was waiting for an account comes next.
-                localState.update { it.copy(accountForm = null, accountError = null, requestForm = it.prefill) }
+                localState.update { it.copy(accountForm = null, accountError = null, profile = null, requestForm = it.prefill) }
                 showMessage("Đã lưu tài khoản nhận tiền.")
             } catch (e: IOException) {
                 showMessage("Không lưu được tài khoản. Vui lòng thử lại.")

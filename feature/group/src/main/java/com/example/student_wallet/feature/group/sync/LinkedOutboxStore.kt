@@ -8,8 +8,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -39,6 +42,16 @@ internal fun classifyOutboxFailure(error: Throwable): DeliveryOutcome = when (er
 }
 
 /**
+ * Emitted only after an outbox entry was delivered successfully and removed from the persisted queue.
+ * Carries identifiers only (no payloads).
+ */
+internal data class OutboxAckEvent(
+    val ownerUserId: Long,
+    val serverUrl: String,
+    val groupId: Long,
+)
+
+/**
  * Persistent offline outbox backed by an atomic JSON file in `noBackupFilesDir`.
  * Proof images are stored as separate private cache files under `cacheDir/outbox_proofs/`.
  */
@@ -58,6 +71,14 @@ internal class LinkedOutboxStore(
     private val warmUpScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val _entries = MutableStateFlow<List<OutboxEntry>>(emptyList())
     val entries: StateFlow<List<OutboxEntry>> = _entries.asStateFlow()
+
+    // No replay: only collectors active at ack time see it, so a new login never receives old events.
+    private val _acknowledged = MutableSharedFlow<OutboxAckEvent>(extraBufferCapacity = ACK_BUFFER)
+    val acknowledged: SharedFlow<OutboxAckEvent> = _acknowledged.asSharedFlow()
+
+    suspend fun emitAcknowledged(event: OutboxAckEvent) {
+        _acknowledged.emit(event)
+    }
 
     init {
         warmUpScope.launch { ensureLoaded() }
@@ -199,6 +220,7 @@ internal class LinkedOutboxStore(
     companion object {
         const val OUTBOX_FILE_NAME = "linked_outbox.json"
         const val PROOF_DIR_NAME = "outbox_proofs"
+        private const val ACK_BUFFER = 16
     }
 }
 

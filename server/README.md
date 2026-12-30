@@ -13,7 +13,7 @@ Server đồng bộ nhóm liên kết (tùy chọn, **không phá vỡ chế đ�
 
 ## 1. Yêu cầu môi trường
 
-- **Node.js >= 22.5** (sử dụng sẵn `node:sqlite`, không cần cài trình biên dịch C++).
+- **Node.js 24 (từ 24.12.0)** (có sẵn `node:sqlite`, không cần cài trình biên dịch C++).
 
 ## 2. Chạy nhanh trên máy local
 
@@ -21,7 +21,7 @@ Tạo file `.env` từ mẫu và sinh `JWT_SECRET` (bắt buộc tối thiểu 3
 
 ```bash
 cd server
-npm install
+npm ci --engine-strict
 cp .env.example .env
 # PowerShell: Copy-Item .env.example .env
 node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
@@ -63,10 +63,14 @@ Ngoài `JWT_SECRET` bắt buộc ở bước 2, các tích hợp Google OIDC, Fi
 ### C. (Tùy chọn) Bật **Gmail SMTP** cho tất toán Offline không liên kết
 Điền `SMTP_USER` và `SMTP_PASS` (Google App Password 16 ký tự) trong `.env`. Nếu để trống, app vẫn fallback mở ứng dụng Gmail soạn sẵn biên nhận khi offline.
 
-## 4. Kiểm thử tự động
+## 4. Kiểm tra tự động
+
+Từ thư mục `server/`, chạy các lệnh sau theo thứ tự:
 
 ```bash
+npm ci --engine-strict
 npm run typecheck
+npm run build
 npm test
 ```
 

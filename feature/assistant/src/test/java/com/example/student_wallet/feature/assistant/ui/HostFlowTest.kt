@@ -30,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /** The assistant and the app around it: which screens it opens, what it says when there is none, and what the robot shows. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,6 +75,25 @@ class HostFlowTest {
     }
 
     private fun ChatMessage.place() = cards.filterIsInstance<AnswerCard.OpenPlace>().singleOrNull()?.destination
+
+    @Test fun attributionAlignsShortMonthsAndMonthlySpendingStillIncludesToday() = chat(
+        rows = listOf(
+            row(1, 0, 40_000, "", Instant.parse("2026-02-28T05:00:00Z").toEpochMilli()),
+            row(2, 0, 40_000, "", Instant.parse("2026-03-28T05:00:00Z").toEpochMilli()),
+            row(3, 0, 20_000, "", Instant.parse("2026-03-31T05:00:00Z").toEpochMilli()),
+        ),
+    ) { chat ->
+        chat.world.now = Instant.parse("2026-03-31T06:00:00Z").toEpochMilli()
+
+        val attribution = chat.say("Nhóm nào kéo lên, nhóm nào kéo xuống?")
+        val spending = chat.say("Tháng này đã chi bao nhiêu?")
+
+        val summary = spending.cards.filterIsInstance<AnswerCard.Summary>().single()
+        assertEquals(60_000L, summary.amount)
+        val analysis = attribution.cards.filterIsInstance<AnswerCard.Analysis>().single()
+        assertEquals(0L, analysis.rows.single { it.label == "Tổng chi thay đổi" }.amount)
+        assertEquals("Thay đổi trong 28 ngày đầu tháng", analysis.title)
+    }
 
     @Test fun anOrderOpensTheScreenAndWritesNothing() = chat { chat ->
         val orders = listOf(

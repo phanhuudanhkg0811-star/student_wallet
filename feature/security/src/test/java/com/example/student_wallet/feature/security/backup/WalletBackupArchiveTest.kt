@@ -6,22 +6,67 @@ import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class WalletBackupArchiveTest {
 
     @get:Rule
     val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `unpacked limit counts UTF-8 metadata and shared receipts at the exact boundary`() {
+        val db = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII)
+        val settings = UserSettings()
+        val firstReceipt = tempFolder.newFile("receipt.webp").apply { writeBytes(ByteArray(256)) }
+        val duplicateReceipt = tempFolder.newFile("duplicate.webp").apply { writeBytes(ByteArray(4096)) }
+        val entries = listOf(
+            ReceiptBackupEntry("receipt.webp", "/first/biên-lai.webp", firstReceipt),
+            ReceiptBackupEntry("receipts/receipt.webp", "/second/biên-lai.webp", duplicateReceipt),
+        )
+        val schedules = """[{"note":"Cà phê"}]"""
+        fun pack(limit: Long) = WalletBackupArchive.packToZipBytes(
+            dbBytes = db,
+            dbVersion = 3,
+            createdAtEpochMillis = 1_765_000_000_000L,
+            transactionCount = 2,
+            categoryCount = 1,
+            settings = settings,
+            receiptEntries = entries,
+            recurringSchedulesJson = schedules,
+            maxUncompressedBytes = limit,
+        )
+
+        val exactLimit = ZipInputStream(ByteArrayInputStream(pack(8_192))).use { zip ->
+            var total = 0L
+            while (zip.nextEntry != null) {
+                total += zip.readBytes().size
+            }
+            total
+        }
+        val unpacked = WalletBackupArchive.unpackToDirectory(pack(exactLimit), tempFolder.newFolder())
+        assertArrayEquals(db, unpacked.dbFile.readBytes())
+        assertEquals(settings, unpacked.settings)
+        assertEquals(schedules, unpacked.recurringSchedulesJson)
+        assertEquals(entries.associate { it.originalPath to "receipt.webp" }, unpacked.receiptEntryByOriginalPath)
+        assertEquals(listOf("receipt.webp"), unpacked.receiptsDir.list()?.toList())
+        assertArrayEquals(firstReceipt.readBytes(), File(unpacked.receiptsDir, "receipt.webp").readBytes())
+
+        val error = assertThrows(WalletBackupException::class.java) { pack(exactLimit - 1) }
+        assertEquals(WalletBackupErrorReason.INVALID_FORMAT, error.reason)
+    }
 
     @Test
     fun `pack and unpack preserve sqlite header settings and receipt mapping`() {

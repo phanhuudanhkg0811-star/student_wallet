@@ -6,11 +6,13 @@ import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
@@ -21,6 +23,86 @@ class WalletBackupRoundTripJvmTest {
     val tempFolder = TemporaryFolder()
 
     private val crypto = WalletCrypto(defaultIterations = 1_000)
+
+    @Test
+    fun `streaming archive rejects a highly compressible receipt over its unpacked limit`() {
+        val dbFile = tempFolder.newFile("student_wallet.db").apply {
+            writeBytes(buildPopulatedSqlitePayload())
+        }
+        val unpackedLimit = dbFile.length() + 8_192
+        val receipt = tempFolder.newFile("zeros.webp").apply {
+            writeBytes(ByteArray(16_384))
+        }
+        fun pack(limit: Long) = ByteArrayOutputStream().apply {
+            WalletBackupArchive.packToStream(
+                dbFile = dbFile,
+                dbVersion = DB_VERSION,
+                createdAtEpochMillis = CREATED_AT,
+                transactionCount = TX_COUNT,
+                categoryCount = CAT_COUNT,
+                settings = populatedSettings(),
+                receiptEntries = listOf(ReceiptBackupEntry("zeros.webp", receipt.path, receipt)),
+                output = this,
+                maxUncompressedBytes = limit,
+            )
+        }.toByteArray()
+
+        val zip = pack(unpackedLimit + receipt.length())
+        val wallet = ByteArrayOutputStream().apply {
+            crypto.encryptStream(zip.inputStream(), this, PASSPHRASE)
+        }
+        assertTrue(wallet.size().toLong() < unpackedLimit)
+
+        val error = assertThrows(WalletBackupException::class.java) { pack(unpackedLimit) }
+        assertEquals(WalletBackupErrorReason.INVALID_FORMAT, error.reason)
+    }
+
+    @Test
+    fun `final file limit includes the encrypted wallet footer`() {
+        val db = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII)
+        val settings = populatedSettings()
+        val zip = WalletBackupArchive.packToZipBytes(
+            dbBytes = db,
+            dbVersion = DB_VERSION,
+            createdAtEpochMillis = CREATED_AT,
+            transactionCount = TX_COUNT,
+            categoryCount = CAT_COUNT,
+            settings = settings,
+            receiptEntries = emptyList(),
+            maxUncompressedBytes = 1_024,
+        )
+        val baseline = ByteArrayOutputStream().apply {
+            crypto.encryptStream(zip.inputStream(), this, PASSPHRASE)
+        }
+        val walletBytes = baseline.size().toLong()
+        assertTrue(zip.size.toLong() < walletBytes - 1)
+
+        val exact = ByteArrayOutputStream()
+        crypto.encryptStream(
+            zip.inputStream(),
+            BackupSizeLimitOutputStream(exact, walletBytes, "Wallet file too large"),
+            PASSPHRASE,
+        )
+        assertEquals(walletBytes, exact.size().toLong())
+        val walletFile = tempFolder.newFile("exact.wallet").apply { writeBytes(exact.toByteArray()) }
+        val decrypted = ByteArrayOutputStream().apply {
+            crypto.decryptStream(walletFile, this, PASSPHRASE)
+        }
+        val unpacked = WalletBackupArchive.unpackToDirectory(decrypted.toByteArray(), tempFolder.newFolder())
+        assertArrayEquals(db, unpacked.dbFile.readBytes())
+        assertEquals(settings, unpacked.settings)
+
+        val oversized = ByteArrayOutputStream()
+        val error = assertThrows(WalletBackupException::class.java) {
+            crypto.encryptStream(
+                zip.inputStream(),
+                BackupSizeLimitOutputStream(oversized, walletBytes - 1, "Wallet file too large"),
+                PASSPHRASE,
+            )
+        }
+        assertEquals(WalletBackupErrorReason.INVALID_FORMAT, error.reason)
+        assertEquals(walletBytes - WalletCrypto.SHA256_BYTES, oversized.size().toLong())
+    }
 
     @Test
     fun `v2 streaming backup round-trip preserves populated db, settings, and multiple receipt files`() {
@@ -203,6 +285,26 @@ class WalletBackupRoundTripJvmTest {
         }
     }
 
+    @Test
+    fun `recurring schedule entry round-trips verbatim and a legacy archive without one unpacks as null`() {
+        val schedulesJson = """{"schemaVersion":1,"schedules":[{"id":"rent","name":"Rent","amount":2500000,"dayOfMonth":5,"categoryId":1,"paymentMethod":"CASH","nextDueMonth":"2030-01"}]}"""
+        fun unpack(json: String?): ExtractedBackupPayload {
+            val zipBytes = WalletBackupArchive.packToZipBytes(
+                dbBytes = buildPopulatedSqlitePayload(),
+                dbVersion = DB_VERSION,
+                createdAtEpochMillis = CREATED_AT,
+                transactionCount = TX_COUNT,
+                categoryCount = CAT_COUNT,
+                settings = populatedSettings(),
+                receiptEntries = emptyList(),
+                recurringSchedulesJson = json,
+            )
+            return WalletBackupArchive.unpackFromStream(zipBytes.inputStream(), tempFolder.newFolder())
+        }
+
+        assertEquals(schedulesJson, unpack(schedulesJson).recurringSchedulesJson)
+        assertEquals(null, unpack(null).recurringSchedulesJson)
+    }
     private fun buildPopulatedSqlitePayload(): ByteArray {
         val header = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII)
         val body = ByteArray(128 * 1024) { idx -> ((idx * 31 + 17) and 0xFF).toByte() }

@@ -9,6 +9,8 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.PersonalProfile
 import com.example.student_wallet.core.account.ServerAuthConfig
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -119,6 +122,89 @@ class AccountSettingsViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun `refresh profile ignores a response from the previous account`() = runTest {
+        val gw = FakeGateway()
+        val vm = AccountSettingsViewModel.forTesting(gw)
+        val job = launch { vm.uiState.collect {} }
+        try {
+            advanceUntilIdle()
+            gw.healthOk = false
+            vm.testConnection(gw.session.value.serverUrl)
+            advanceUntilIdle()
+            assertEquals(false, vm.uiState.value.serverOnline)
+
+            val userA = LinkedAccountUser(1L, "a@example.test", "Account A")
+            val userB = LinkedAccountUser(2L, "b@example.test", "Account B")
+            gw.saveAuth("token-a", userA)
+            val response = CompletableDeferred<LinkedAccountUser>()
+            gw.fetchMeResponse = response
+            vm.refreshProfile()
+            runCurrent()
+
+            gw.saveAuth("token-b", userB)
+            val sessionB = gw.session.value
+            response.complete(userA.copy(displayName = "Updated A"))
+            advanceUntilIdle()
+
+            assertTrue("Refresh must leave the new account session unchanged", sessionB == gw.session.value)
+            assertEquals(false, vm.uiState.value.serverOnline)
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `save profile ignores a response from the previous account`() = runTest {
+        val gw = FakeGateway()
+        val bankRepository = FakeBankProfileRepository()
+        val vm = AccountSettingsViewModel.forTesting(gw, bankRepository)
+        val messages = mutableListOf<AccountMessage>()
+        val job = launch { vm.uiState.collect {} }
+        val msgJob = launch { vm.messages.collect { messages.add(it) } }
+        try {
+            advanceUntilIdle()
+            val userA = LinkedAccountUser(1L, "a@example.test", "Account A")
+            val userB = LinkedAccountUser(2L, "b@example.test", "Account B")
+            val bankProfile = BankProfile(bankBin = "970436", accountNumber = "0123456789")
+            gw.saveAuth("token-a", userA)
+            val response = CompletableDeferred<LinkedAccountUser>()
+            gw.updateProfileResponse = response
+            vm.saveProfile("Updated A", PersonalProfile(), bankProfile)
+            runCurrent()
+            assertTrue(vm.uiState.value.isLoading)
+
+            gw.saveAuth("token-b", userB)
+            val sessionB = gw.session.value
+            response.complete(userA.copy(displayName = "Updated A", bankProfile = bankProfile))
+            advanceUntilIdle()
+
+            assertTrue("Save must leave the new account session unchanged", sessionB == gw.session.value)
+            assertTrue(messages.isEmpty())
+            assertEquals(0, bankRepository.saveCalls)
+            assertFalse(vm.uiState.value.isLoading)
+        } finally {
+            msgJob.cancel()
+            job.cancel()
+        }
+    }
+
+    private class FakeBankProfileRepository : LocalBankProfileRepository {
+        private val profile = MutableStateFlow(BankProfile())
+        var saveCalls = 0
+            private set
+
+        override fun observeBankProfile(): StateFlow<BankProfile> = profile
+        override suspend fun getBankProfile(): BankProfile = profile.value
+        override suspend fun saveBankProfile(profile: BankProfile) {
+            saveCalls++
+            this.profile.value = profile
+        }
+        override suspend fun clearBankProfile() {
+            profile.value = BankProfile()
+        }
+    }
+
     private class FakeGateway : AccountSettingsGateway {
         private val _session = MutableStateFlow(LinkedAccountSession(serverUrl = "https://example.test"))
         private val _live = MutableStateFlow(false)
@@ -129,6 +215,8 @@ class AccountSettingsViewModelTest {
         var syncPushCalls = 0
         var unregisterPushCalls = 0
         var loginError: Exception? = null
+        var fetchMeResponse: CompletableDeferred<LinkedAccountUser>? = null
+        var updateProfileResponse: CompletableDeferred<LinkedAccountUser>? = null
 
         private val baseUser = LinkedAccountUser(1L, "an@student.edu.vn", "An")
 
@@ -140,8 +228,16 @@ class AccountSettingsViewModelTest {
         override fun saveAuth(token: String, user: LinkedAccountUser) {
             _session.value = _session.value.copy(token = token, user = user)
         }
-        override fun updateUser(user: LinkedAccountUser) {
-            _session.value = _session.value.copy(user = user)
+        override fun updateUserIfCurrent(expectedSession: LinkedAccountSession, user: LinkedAccountUser): Boolean {
+            val current = _session.value
+            if (!current.isLoggedIn || current.token != expectedSession.token ||
+                current.serverUrl != expectedSession.serverUrl ||
+                current.user?.id != expectedSession.user?.id || user.id != expectedSession.user?.id
+            ) {
+                return false
+            }
+            _session.value = current.copy(user = user)
+            return true
         }
         override fun logout() {
             _session.value = _session.value.copy(token = null, user = null)
@@ -156,14 +252,15 @@ class AccountSettingsViewModelTest {
         }
         override suspend fun register(serverUrl: String, email: String, password: String, displayName: String): AccountAuthResponse =
             AccountAuthResponse("jwt-r", baseUser.copy(email = email, displayName = displayName))
-        override suspend fun fetchMe(serverUrl: String, token: String): LinkedAccountUser = baseUser
+        override suspend fun fetchMe(serverUrl: String, token: String): LinkedAccountUser =
+            fetchMeResponse?.await() ?: baseUser
         override suspend fun updateProfile(
             serverUrl: String,
             token: String,
             displayName: String,
             personalProfile: PersonalProfile,
             bankProfile: BankProfile,
-        ): LinkedAccountUser = baseUser.copy(
+        ): LinkedAccountUser = updateProfileResponse?.await() ?: baseUser.copy(
             displayName = displayName,
             personalProfile = personalProfile,
             bankProfile = bankProfile,

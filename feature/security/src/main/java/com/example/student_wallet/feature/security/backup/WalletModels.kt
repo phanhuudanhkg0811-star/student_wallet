@@ -54,13 +54,26 @@ internal enum class WalletRecoveryOutcome { PENDING, COMPLETE }
 
 /** File-backed recovery state. A missing or unreadable outcome is conservatively pending. */
 internal data class WalletRecoveryCopy(val recoveryDirectory: File) {
+    val hasRecurringSnapshot: Boolean
+        get() = File(recoveryDirectory, SNAPSHOT_V2_COMPLETE_MARKER).isFile
+
     val snapshotComplete: Boolean
-        get() = File(recoveryDirectory, SNAPSHOT_COMPLETE_MARKER).isFile &&
-            databaseSnapshot.isFile && receiptsSnapshot.isDirectory && settingsSnapshot.isFile
+        get() {
+            val baseComplete = databaseSnapshot.isFile &&
+                receiptsSnapshot.isDirectory &&
+                settingsSnapshot.isFile
+            if (!baseComplete) return false
+            return when {
+                hasRecurringSnapshot -> recurringSnapshot.isFile && recurringSnapshot.length() > 0L
+                File(recoveryDirectory, SNAPSHOT_COMPLETE_MARKER).isFile -> true
+                else -> false
+            }
+        }
 
     val databaseSnapshot: File get() = File(recoveryDirectory, DATABASE_SNAPSHOT)
     val receiptsSnapshot: File get() = File(recoveryDirectory, RECEIPTS_SNAPSHOT)
     val settingsSnapshot: File get() = File(recoveryDirectory, SETTINGS_SNAPSHOT)
+    val recurringSnapshot: File get() = File(recoveryDirectory, RECURRING_SNAPSHOT)
 
     val recoveryOutcome: WalletRecoveryOutcome
         get() = runCatching {
@@ -91,7 +104,9 @@ internal data class WalletRecoveryCopy(val recoveryDirectory: File) {
         const val DATABASE_SNAPSHOT = "rollback.db"
         const val RECEIPTS_SNAPSHOT = "receipts"
         const val SETTINGS_SNAPSHOT = "settings.properties"
+        const val RECURRING_SNAPSHOT = "recurring_state.json"
         const val SNAPSHOT_COMPLETE_MARKER = "snapshot.complete"
+        const val SNAPSHOT_V2_COMPLETE_MARKER = "snapshot_v2.complete"
         const val OUTCOME_MARKER = "recovery.outcome"
     }
 }

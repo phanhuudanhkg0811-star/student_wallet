@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.entity.*
 import com.example.student_wallet.core.domain.repository.*
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -21,7 +23,15 @@ internal object BudgetAlertTierPolicy {
         minOf(previousTier.coerceAtLeast(0), reachedTier(spent, newLimit))
 }
 
-class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, SavingGoalRepository, NewBudgetWriter {
+internal fun transferSpendingCutoffMillis(periodEndExclusive: Long, now: Instant, zone: ZoneId): Long {
+    val tomorrow = now.atZone(zone).toLocalDate().plusDays(1)
+    return minOf(periodEndExclusive, tomorrow.atStartOfDay(zone).toInstant().toEpochMilli())
+}
+
+class RoomBudgetRepository(
+    private val db: AppDatabase,
+    private val transferClock: () -> Clock = { Clock.systemDefaultZone() },
+) : BudgetRepository, SavingGoalRepository, NewBudgetWriter {
     private val dao = db.budgetDao()
 
     override fun observePlans() = dao.observePlans().map { rows ->
@@ -63,7 +73,9 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
             "Tổng hạn mức không được vượt thu nhập dự kiến"
         }
         val before = existing.find { it.categoryId == limit.categoryId }
-        val (start, cutoff) = periodBoundsMillis(plan)
+        val now = System.currentTimeMillis()
+        val (start, end) = periodBoundsMillis(plan)
+        val cutoff = minOf(end, now + 1)
         val spent = dao.spent(limit.categoryId, start, cutoff)
         val previousTier = before?.lastNotifiedTier ?: limit.lastNotifiedTier
         val nextTier = BudgetAlertTierPolicy.reconciledTier(previousTier, spent, limit.amount)
@@ -88,22 +100,28 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
         val limits = dao.limits(periodKey)
         val source = requireNotNull(limits.find { it.categoryId == from })
         val target = requireNotNull(limits.find { it.categoryId == to })
-        val now = System.currentTimeMillis()
-        val (start, cutoff) = periodBoundsMillis(plan, now)
-        val spent = dao.spent(from, start, cutoff)
-        require(amount <= source.amount - spent) { "Chỉ được chuyển phần ngân sách chưa sử dụng" }
-        val targetSpent = dao.spent(to, start, cutoff)
+        val clock = transferClock()
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val zone = clock.zone
+        val (start, end) = periodBoundsMillis(plan, zone)
+        val transferCutoff = transferSpendingCutoffMillis(end, now, zone)
+        val reservedSpending = dao.spent(from, start, transferCutoff)
+        require(amount <= source.amount - reservedSpending) { "Chỉ được chuyển phần ngân sách chưa sử dụng" }
+        val alertCutoff = minOf(end, nowMillis + 1)
+        val sourceSpent = if (alertCutoff == transferCutoff) reservedSpending else dao.spent(from, start, alertCutoff)
+        val targetSpent = dao.spent(to, start, alertCutoff)
         val newSourceAmount = source.amount - amount
         val newTargetAmount = target.amount + amount
         dao.save(source.copy(
             amount = newSourceAmount,
-            lastNotifiedTier = BudgetAlertTierPolicy.reconciledTier(source.lastNotifiedTier, spent, newSourceAmount),
+            lastNotifiedTier = BudgetAlertTierPolicy.reconciledTier(source.lastNotifiedTier, sourceSpent, newSourceAmount),
         ))
         dao.save(target.copy(
             amount = newTargetAmount,
             lastNotifiedTier = BudgetAlertTierPolicy.reconciledTier(target.lastNotifiedTier, targetSpent, newTargetAmount),
         ))
-        dao.insert(BudgetReallocationEntity(periodKey = periodKey, fromCategoryId = from, toCategoryId = to, amount = amount, at = now))
+        dao.insert(BudgetReallocationEntity(periodKey = periodKey, fromCategoryId = from, toCategoryId = to, amount = amount, at = nowMillis))
     }
 
     override fun observeGoals() = dao.observeGoals().map { rows ->
@@ -143,11 +161,13 @@ class RoomBudgetRepository(private val db: AppDatabase) : BudgetRepository, Savi
         dao.insert(SavingContributionEntity(goalId = id, amount = amount, at = now, note = note))
     }
 
-    private fun periodBoundsMillis(plan: BudgetPlanEntity, now: Long = System.currentTimeMillis()): Pair<Long, Long> {
-        val zone = ZoneId.systemDefault()
+    private fun periodBoundsMillis(
+        plan: BudgetPlanEntity,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Pair<Long, Long> {
         val start = LocalDate.parse(plan.start).atStartOfDay(zone).toInstant().toEpochMilli()
         val end = LocalDate.parse(plan.end).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        return start to minOf(end, now + 1)
+        return start to end
     }
 
     private companion object { const val MAX_AMOUNT = 999_000_000L }

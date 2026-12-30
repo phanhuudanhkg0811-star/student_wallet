@@ -3,8 +3,7 @@ package com.example.student_wallet.feature.scanner.debt
 import com.example.student_wallet.core.account.AccountSessionStore
 import com.example.student_wallet.core.domain.payment.PaymentCodeDirectory
 import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import com.example.student_wallet.feature.scanner.qr.pay.PayStore
 import kotlinx.coroutines.flow.combine
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
@@ -30,6 +29,8 @@ val debtModule = module {
     single { DebtPayments(get(), RoomDebtWallet(get()), get(), get()) }
     viewModel {
         val deletion = get<ReceiptDeletion>()
+        val localBankProfile = get<LocalBankProfileRepository>()
+        val accountSession = get<AccountSessionStore>()
         DebtViewModel(
             store = get(),
             payments = get(),
@@ -37,14 +38,18 @@ val debtModule = module {
             deleteOrphan = deletion::deleteOrphan,
             readPicture = get<QrImageDecoder>()::decode,
             profileAccount = {
-                val localProfile = runCatching {
-                    runBlocking { get<LocalBankProfileRepository>().observeBankProfile().first() }
-                }.getOrNull()?.takeIf { it.isConfigured }
+                val localProfile = try {
+                    localBankProfile.getBankProfile().takeIf { it.isConfigured }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
                 val effective = localProfile
-                    ?: get<AccountSessionStore>().session.value.user?.bankProfile?.takeIf { it.isConfigured }
+                    ?: accountSession.session.value.user?.bankProfile?.takeIf { it.isConfigured }
                 effective?.let { ReceivingAccount(it.bankBin, it.accountNumber, it.accountName) }
             },
-            localBankProfile = get(),
+            localBankProfile = localBankProfile,
         )
     }
 }

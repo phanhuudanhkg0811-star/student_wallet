@@ -10,11 +10,17 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import com.example.student_wallet.feature.scanner.common.image.ReceiptImageStore
 import com.example.student_wallet.feature.scanner.common.image.StoredReceipt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -66,14 +72,14 @@ class DebtViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.createViewModel(): DebtViewModel {
+    private fun TestScope.createViewModel(lookupProfile: suspend () -> ReceivingAccount? = { profile }): DebtViewModel {
         val viewModel = DebtViewModel(
             store = store,
             payments = payments,
             imageStore = images,
             deleteOrphan = { images.delete(it) },
             readPicture = { picture },
-            profileAccount = { profile },
+            profileAccount = lookupProfile,
             now = { clock },
             newId = { "id${++nextId}" },
         )
@@ -100,8 +106,35 @@ class DebtViewModelTest {
     }
 
     @Test
-    fun savingTheAccountStoresItAndClosesTheForm() = runTest(dispatcher) {
-        val viewModel = createViewModel()
+    fun openingTheAccountFormPublishesItBeforeLookingUpTheProfile() = runTest(dispatcher) {
+        var lookupCalls = 0
+        val viewModel = createViewModel {
+            lookupCalls++
+            delay(1)
+            account
+        }
+
+        viewModel.onIntent(DebtIntent.EditAccount)
+
+        assertEquals("The lookup must not run synchronously", 0, lookupCalls)
+        runCurrent()
+        assertEquals(DebtPage.ACCOUNT_FORM, viewModel.uiState.value.page)
+        assertNull(viewModel.uiState.value.profileAccount)
+
+        advanceUntilIdle()
+
+        assertEquals(1, lookupCalls)
+        assertEquals(account, viewModel.uiState.value.profileAccount)
+    }
+
+    @Test
+    fun savingTheAccountClosesTheFormAndCancelsThePendingProfileLookup() = runTest(dispatcher) {
+        val profileResult = CompletableDeferred<ReceivingAccount?>()
+        lateinit var lookupJob: Job
+        val viewModel = createViewModel {
+            lookupJob = currentCoroutineContext().job
+            profileResult.await()
+        }
 
         send(viewModel, DebtIntent.EditAccount)
         send(
@@ -112,6 +145,31 @@ class DebtViewModelTest {
 
         assertEquals(account, store.state.value.account)
         assertEquals(DebtPage.LIST, viewModel.uiState.value.page)
+        assertTrue(lookupJob.isCancelled)
+    }
+
+    @Test
+    fun aFailedAccountSaveKeepsThePendingProfileOffer() = runTest(dispatcher) {
+        val profileResult = CompletableDeferred<ReceivingAccount?>()
+        val viewModel = createViewModel { profileResult.await() }
+        val typed = AccountForm("970415", "999999", "Trần B")
+        store.failWrites = true
+
+        send(viewModel, DebtIntent.EditAccount)
+        send(viewModel, DebtIntent.ShowAccountStep(AccountStep.FORM))
+        send(viewModel, DebtIntent.ChangeAccountForm(typed))
+        send(viewModel, DebtIntent.SaveAccount)
+
+        val failed = viewModel.uiState.value
+        assertEquals(DebtPage.ACCOUNT_FORM, failed.page)
+        assertEquals(typed, failed.accountForm)
+        assertNull(failed.profileAccount)
+        assertNull(store.state.value.account)
+
+        profileResult.complete(account)
+        advanceUntilIdle()
+
+        assertEquals(failed.copy(profileAccount = account), viewModel.uiState.value)
     }
 
     @Test
@@ -119,6 +177,9 @@ class DebtViewModelTest {
         val viewModel = createViewModel()
 
         send(viewModel, DebtIntent.EditAccount)
+        assertNull(viewModel.uiState.value.profileAccount)
+        send(viewModel, DebtIntent.UseProfileAccount)
+        assertEquals(AccountStep.CHOOSE, viewModel.uiState.value.accountStep)
         send(viewModel, DebtIntent.SaveAccount)
 
         assertNull(store.state.value.account)
@@ -793,9 +854,60 @@ class DebtViewModelTest {
         val vm = createViewModel()
         send(vm, DebtIntent.EditAccount)
         assertEquals(account, vm.uiState.value.profileAccount)
+        assertEquals(AccountForm(), vm.uiState.value.accountForm)
+        assertNull(store.state.value.account)
         send(vm, DebtIntent.UseProfileAccount)
+        assertEquals(DebtForms.toForm(account), vm.uiState.value.accountForm)
         send(vm, DebtIntent.SaveAccount)
         assertEquals(account, store.state.value.account)
+    }
+
+    @Test
+    fun aLateProfileOnlyUpdatesTheOfferForTheCurrentAccountForm() = runTest(dispatcher) {
+        val firstLookup = CompletableDeferred<ReceivingAccount?>()
+        val secondLookup = CompletableDeferred<ReceivingAccount?>()
+        lateinit var firstLookupJob: Job
+        var lookupCalls = 0
+        val vm = createViewModel {
+            if (++lookupCalls == 1) {
+                firstLookupJob = currentCoroutineContext().job
+                // Simulate a read that still returns after its form is dismissed.
+                withContext(NonCancellable) { firstLookup.await() }
+            } else {
+                secondLookup.await()
+            }
+        }
+        val typed = AccountForm("970415", "999999", "Trần B")
+
+        send(vm, DebtIntent.EditAccount)
+        assertEquals(DebtPage.ACCOUNT_FORM, vm.uiState.value.page)
+        assertNull(vm.uiState.value.profileAccount)
+        send(vm, DebtIntent.ShowAccountStep(AccountStep.FORM))
+        send(vm, DebtIntent.ChangeAccountForm(typed))
+        assertEquals(typed, vm.uiState.value.accountForm)
+
+        send(vm, DebtIntent.Close)
+        assertEquals(AccountStep.CHOOSE, vm.uiState.value.accountStep)
+        assertTrue(firstLookupJob.isActive)
+        send(vm, DebtIntent.Close)
+        assertEquals(DebtPage.LIST, vm.uiState.value.page)
+        assertTrue(firstLookupJob.isCancelled)
+
+        send(vm, DebtIntent.EditAccount)
+        assertEquals(2, lookupCalls)
+        assertNull(vm.uiState.value.profileAccount)
+        send(vm, DebtIntent.ShowAccountStep(AccountStep.FORM))
+        send(vm, DebtIntent.ChangeAccountForm(typed))
+        val beforeProfile = vm.uiState.value
+
+        secondLookup.complete(account)
+        advanceUntilIdle()
+        assertEquals(beforeProfile.copy(profileAccount = account), vm.uiState.value)
+
+        firstLookup.complete(account.copy(accountNumber = "123456"))
+        advanceUntilIdle()
+        assertEquals(beforeProfile.copy(profileAccount = account), vm.uiState.value)
+        assertNull(store.state.value.account)
     }
 
     @Test fun readFailureCanBeRetriedWithoutLosingRequests() = runTest(dispatcher) {

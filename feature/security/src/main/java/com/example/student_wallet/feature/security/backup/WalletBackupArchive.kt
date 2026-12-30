@@ -50,6 +50,7 @@ internal object WalletBackupArchive {
     private const val RECEIPTS_PREFIX = "receipts/"
 
     private const val MAX_UNCOMPRESSED_BYTES = 128L * 1024L * 1024L
+    private const val UNCOMPRESSED_SIZE_ERROR = "Dung lượng giải nén vượt quá giới hạn an toàn."
     private const val SQLITE_HEADER_PREFIX = "SQLite format 3\u0000"
 
     fun packToStream(
@@ -62,6 +63,7 @@ internal object WalletBackupArchive {
         receiptEntries: List<ReceiptBackupEntry>,
         output: OutputStream,
         recurringSchedulesJson: String? = null,
+        maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES,
     ) {
         packInternal(
             dbVersion = dbVersion,
@@ -72,8 +74,9 @@ internal object WalletBackupArchive {
             receiptEntries = receiptEntries,
             output = output,
             recurringSchedulesJson = recurringSchedulesJson,
-        ) { zip ->
-            dbFile.inputStream().use { input -> input.copyTo(zip) }
+            maxUncompressedBytes = maxUncompressedBytes,
+        ) { entryOutput ->
+            dbFile.inputStream().use { input -> input.copyTo(entryOutput) }
         }
     }
 
@@ -86,6 +89,7 @@ internal object WalletBackupArchive {
         settings: UserSettings,
         receiptEntries: List<ReceiptBackupEntry>,
         recurringSchedulesJson: String? = null,
+        maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES,
     ): ByteArray {
         val output = ByteArrayOutputStream()
         packInternal(
@@ -97,8 +101,9 @@ internal object WalletBackupArchive {
             receiptEntries = receiptEntries,
             output = output,
             recurringSchedulesJson = recurringSchedulesJson,
-        ) { zip ->
-            zip.write(dbBytes)
+            maxUncompressedBytes = maxUncompressedBytes,
+        ) { entryOutput ->
+            entryOutput.write(dbBytes)
         }
         return output.toByteArray()
     }
@@ -111,10 +116,13 @@ internal object WalletBackupArchive {
         settings: UserSettings,
         receiptEntries: List<ReceiptBackupEntry>,
         output: OutputStream,
-        recurringSchedulesJson: String? = null,
-        writeDatabase: (ZipOutputStream) -> Unit,
+        recurringSchedulesJson: String?,
+        maxUncompressedBytes: Long,
+        writeDatabase: (OutputStream) -> Unit,
     ) {
         val zip = ZipOutputStream(output)
+        // Share the limit across all entry contents, excluding ZIP framing.
+        val entryOutput = BackupSizeLimitOutputStream(zip, maxUncompressedBytes, UNCOMPRESSED_SIZE_ERROR)
         val manifestProps = Properties().apply {
             setProperty("formatVersion", "1")
             setProperty("createdAtEpochMillis", createdAtEpochMillis.toString())
@@ -123,7 +131,7 @@ internal object WalletBackupArchive {
             setProperty("categoryCount", categoryCount.toString())
             setProperty("receiptCount", receiptEntries.size.toString())
         }
-        writePropertiesEntry(zip, ENTRY_MANIFEST, manifestProps)
+        writePropertiesEntry(zip, entryOutput, ENTRY_MANIFEST, manifestProps)
 
         val settingsProps = Properties().apply {
             setProperty("themeMode", settings.themeMode.name)
@@ -131,10 +139,10 @@ internal object WalletBackupArchive {
             setProperty("dynamicColor", settings.dynamicColor.toString())
             setProperty("language", settings.language.name)
         }
-        writePropertiesEntry(zip, ENTRY_SETTINGS, settingsProps)
+        writePropertiesEntry(zip, entryOutput, ENTRY_SETTINGS, settingsProps)
 
         zip.putNextEntry(ZipEntry(ENTRY_DATABASE))
-        writeDatabase(zip)
+        writeDatabase(entryOutput)
         zip.closeEntry()
 
         val receiptMapProps = Properties()
@@ -145,14 +153,14 @@ internal object WalletBackupArchive {
             val fullEntryPath = "$RECEIPTS_PREFIX$normalizedName"
             if (writtenArchives.add(fullEntryPath) && entry.sourceFile.isFile) {
                 zip.putNextEntry(ZipEntry(fullEntryPath))
-                entry.sourceFile.inputStream().use { input -> input.copyTo(zip) }
+                entry.sourceFile.inputStream().use { input -> input.copyTo(entryOutput) }
                 zip.closeEntry()
             }
         }
-        writePropertiesEntry(zip, ENTRY_RECEIPTS_MAP, receiptMapProps)
+        writePropertiesEntry(zip, entryOutput, ENTRY_RECEIPTS_MAP, receiptMapProps)
         if (!recurringSchedulesJson.isNullOrBlank()) {
             zip.putNextEntry(ZipEntry(RecurringScheduleBackupCodec.ARCHIVE_ENTRY_NAME))
-            zip.write(recurringSchedulesJson.toByteArray(StandardCharsets.UTF_8))
+            entryOutput.write(recurringSchedulesJson.toByteArray(StandardCharsets.UTF_8))
             zip.closeEntry()
         }
         zip.finish()
@@ -289,14 +297,19 @@ internal object WalletBackupArchive {
         )
     }
 
-    private fun writePropertiesEntry(zip: ZipOutputStream, entryName: String, props: Properties) {
+    private fun writePropertiesEntry(
+        zip: ZipOutputStream,
+        entryOutput: OutputStream,
+        entryName: String,
+        props: Properties,
+    ) {
         val bytes = ByteArrayOutputStream().apply {
             OutputStreamWriter(this, StandardCharsets.UTF_8).use { writer ->
                 props.store(writer, null)
             }
         }.toByteArray()
         zip.putNextEntry(ZipEntry(entryName))
-        zip.write(bytes)
+        entryOutput.write(bytes)
         zip.closeEntry()
     }
 
@@ -320,7 +333,7 @@ internal object WalletBackupArchive {
             if (alreadyRead + written > MAX_UNCOMPRESSED_BYTES) {
                 throw WalletBackupException(
                     WalletBackupErrorReason.INVALID_FORMAT,
-                    "Dung lượng giải nén vượt quá giới hạn an toàn.",
+                    UNCOMPRESSED_SIZE_ERROR,
                 )
             }
             out.write(chunk, 0, count)
@@ -339,7 +352,7 @@ internal object WalletBackupArchive {
                 if (alreadyRead + written > MAX_UNCOMPRESSED_BYTES) {
                     throw WalletBackupException(
                         WalletBackupErrorReason.INVALID_FORMAT,
-                        "Dung lượng giải nén vượt quá giới hạn an toàn.",
+                        UNCOMPRESSED_SIZE_ERROR,
                     )
                 }
                 out.write(chunk, 0, count)

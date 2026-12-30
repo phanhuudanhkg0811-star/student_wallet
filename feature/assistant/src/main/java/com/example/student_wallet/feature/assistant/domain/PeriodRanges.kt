@@ -53,7 +53,8 @@ internal fun comparedRanges(
         else -> today.withDayOfMonth(1).let { it to it.minusMonths(1) }
     }
     val elapsed = (today.toEpochDay() - start.toEpochDay() + 1).toInt()
-    val days = if (current == Period.ThisMonth && throughDay != null) minOf(elapsed, throughDay) else elapsed
+    val requestedDays = if (current == Period.ThisMonth && throughDay != null) minOf(elapsed, throughDay) else elapsed
+    val days = if (current == Period.ThisMonth && !wholePrevious) minOf(requestedDays, before.lengthOfMonth()) else requestedDays
     val previousEnd = if (wholePrevious) start else minOf(before.plusDays(days.toLong()), start)
     return ComparedRanges(
         DateRange(start.startOfDayMillis(zoneId), start.plusDays(days.toLong()).startOfDayMillis(zoneId)),

@@ -59,7 +59,7 @@ internal interface AccountSettingsGateway {
     fun hasRegisteredFcmToken(): Boolean
     fun saveServerUrl(serverUrl: String)
     fun saveAuth(token: String, user: LinkedAccountUser)
-    fun updateUser(user: LinkedAccountUser)
+    fun updateUserIfCurrent(expectedSession: LinkedAccountSession, user: LinkedAccountUser): Boolean
     fun logout()
     suspend fun checkHealth(serverUrl: String): Boolean
     suspend fun getAuthConfig(serverUrl: String): ServerAuthConfig
@@ -92,7 +92,8 @@ private class DefaultAccountSettingsGateway(
     override fun hasRegisteredFcmToken(): Boolean = pushManager.hasRegisteredFcmToken()
     override fun saveServerUrl(serverUrl: String) = sessionStore.saveServerUrl(serverUrl)
     override fun saveAuth(token: String, user: LinkedAccountUser) = sessionStore.saveAuth(token, user)
-    override fun updateUser(user: LinkedAccountUser) = sessionStore.updateUser(user)
+    override fun updateUserIfCurrent(expectedSession: LinkedAccountSession, user: LinkedAccountUser): Boolean =
+        sessionStore.updateUserIfCurrent(expectedSession, user)
     override fun logout() = sessionStore.logout()
     override suspend fun checkHealth(serverUrl: String): Boolean = authApi.checkHealth(serverUrl)
     override suspend fun getAuthConfig(serverUrl: String): ServerAuthConfig = authApi.getAuthConfig(serverUrl)
@@ -300,7 +301,7 @@ class AccountSettingsViewModel private constructor(
         viewModelScope.launch {
             suspendRunCatching { gateway.fetchMe(session.serverUrl, token) }
                 .onSuccess { user ->
-                    gateway.updateUser(user)
+                    if (!gateway.updateUserIfCurrent(session, user)) return@launch
                     localState.update { it.copy(serverOnline = true) }
                 }
         }
@@ -354,7 +355,7 @@ class AccountSettingsViewModel private constructor(
                 personalProfile = personalProfile,
                 bankProfile = bankProfile,
             )
-            gateway.updateUser(updated)
+            if (!gateway.updateUserIfCurrent(session, updated)) return@runBusy
             if (updated.bankProfile.isConfigured) {
                 localBankProfileRepository?.saveBankProfile(updated.bankProfile)
             }
