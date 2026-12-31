@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">Loading more…</string>
     <string name="group_sync_retry_load_more">Retry loading</string>
     <string name="group_sync_load_more_failed">Couldn\'t load more items.</string>
+    <string name="group_sync_inbox_load_older">Load older notifications</string>
+    <string name="group_sync_inbox_loading_older">Loading older notifications…</string>
+    <string name="group_sync_inbox_retry_load_older">Retry</string>
+    <string name="group_sync_inbox_load_older_failed">Couldn\'t load older notifications. Check your connection and try again.</string>
+    <string name="group_sync_inbox_no_older">No older notifications</string>
+    <string name="group_sync_inbox_loaded_older_announcement">Loaded %1$d older notifications</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">Mark all notifications read?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">This will mark all %1$d unread notifications as read, including %2$d older notifications not yet loaded.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">Mark all read</string>
+    <string name="group_sync_inbox_mark_all_cancel">Cancel</string>
+    <string name="group_sync_inbox_unread_state">Unread</string>
+    <string name="group_sync_inbox_read_state">Read</string>
 </resources>

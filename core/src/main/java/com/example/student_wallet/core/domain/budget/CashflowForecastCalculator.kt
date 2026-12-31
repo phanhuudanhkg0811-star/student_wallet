@@ -9,6 +9,8 @@ import java.time.temporal.ChronoUnit
  *
  * [nextDueMonth] tracks the next unposted month so already-posted occurrences are excluded
  * when forecasting remaining commitments within a budget period.
+ * [pendingTransactionId] carries the journaled Room transaction ID while an occurrence for
+ * [nextDueMonth] is mid-posting, allowing exact-ID reconciliation without double-counting.
  */
 data class RecurringCommitment(
     val id: String,
@@ -17,6 +19,7 @@ data class RecurringCommitment(
     val dayOfMonth: Int,
     val categoryId: Long,
     val nextDueMonth: YearMonth,
+    val pendingTransactionId: Long? = null,
 ) {
     init {
         require(amount > 0L) { "Commitment amount must be positive" }
@@ -62,6 +65,33 @@ data class CashflowForecast(
  * Pure domain calculator projecting unposted recurring commitments onto a budget period.
  */
 object CashflowForecastCalculator {
+
+    /**
+     * Reconciles in-flight recurring postings against committed ledger rows using strictly the
+     * journaled [RecurringCommitment.pendingTransactionId]. Never matches by amount, category,
+     * or due date.
+     *
+     * - When [RecurringCommitment.pendingTransactionId] is present in [committedTransactionIds],
+     *   Room has already committed that occurrence even if the schedule has not yet advanced
+     *   [RecurringCommitment.nextDueMonth]; advance by one month so it is counted once in posted
+     *   expenses and omitted from upcoming commitments.
+     * - When absent (before Room commit or after a rolled-back write), leave [nextDueMonth]
+     *   unchanged so the unposted occurrence remains counted once in commitments.
+     */
+    fun reconcileInFlight(
+        commitments: List<RecurringCommitment>,
+        committedTransactionIds: Set<Long>,
+    ): List<RecurringCommitment> = commitments.map { commitment ->
+        val pendingId = commitment.pendingTransactionId
+        if (pendingId != null && pendingId > 0L && pendingId in committedTransactionIds) {
+            commitment.copy(
+                nextDueMonth = commitment.nextDueMonth.plusMonths(1),
+                pendingTransactionId = null,
+            )
+        } else {
+            commitment
+        }
+    }
 
     fun compute(
         periodStart: LocalDate,

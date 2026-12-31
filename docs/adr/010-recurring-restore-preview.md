@@ -1,8 +1,8 @@
 # ADR 010: Recurring bill restore preview
 
-- **Status**: Proposed
+- **Status**: Accepted & Implemented
 - **Date**: 2026-12-29
-- **Scope**: `:core`, `:feature:security`, and restore confirmation UI (design only; awaiting approval)
+- **Scope**: `:core`, `:feature:security`, and restore confirmation UI
 - **Related**: [ADR-007](007-recurring-schedules-backup-restore.md), `core/.../domain/backup/RecurringScheduleBackupCodec.kt`, `feature/security/.../backup/WalletModels.kt`, `feature/security/.../backup/WalletBackupManager.kt`
 
 ## 1. Context & Problem
@@ -94,10 +94,11 @@ The `Duplicate ID` case reuses `RecurringScheduleBackupCodecTest.kt:66–85` (`a
   3. How many schedules are skipped (`skippedCount`).
 - **Rollout blockers:** Block rollout if participants misread Absent entry as deleting local bills, misread Present empty or All orphaned as retaining local bills, confuse raw duplicate entries with the deduplicated restore count, or interpret an inspection error/unavailable state as zero bills.
 - **Ten-locale and accessibility review:** Localize all preview strings and plurals across all 10 display languages (`vi`, `en`, `ja`, `ko`, `zh-CN`, `th`, `fr`, `de`, `es`, `pt`). Verify screen-reader reading order announces outcome mode (Retain vs Replace vs Unavailable/Invalid), valid count, and skipped count in words, and conveys destructive zero-replacement warnings with text rather than color or icon placement alone.
-- **Open product decisions (awaiting approval before implementation):**
-  1. Should destructive zero replacements (Present empty and All orphaned) require an explicit checkbox/secondary confirmation, or is a prominent inline warning enough?
-  2. For older schemas where staged `categories.type` cannot be inspected, should confirmation be blocked or allowed with an explicit “cannot preview” warning?
-  3. Should an approved follow-up ever allow opt-in display of schedule names or amounts in the preview, or remain count-only permanently?
+- **Locked product decisions (implemented):**
+  1. **Destructive zero replacements (`Present empty` and `All orphaned`):** Require an explicit acknowledgment checkbox on the Restore confirmation dialog before enabling Confirm.
+  2. **Older schemas (`Unavailable` when staged `categories` or `categories.type` cannot be inspected):** Allow restore only after an explicit “cannot preview recurring bills” warning + acknowledgment checkbox (never infers `0`, preserving legacy backup recovery).
+  3. **Invalid payloads:** Hard-block confirmation before any destructive write (no checkbox override).
+  4. **Privacy scope:** Preview remains strictly count-only (no schedule names, amounts, category names, or `pendingId`s).
 - **Future implementation test gates (do not run for this design study):**
   - `.\gradlew.bat :core:testDebugUnitTest --tests "*RecurringScheduleBackupCodecTest"`
   - `.\gradlew.bat :feature:security:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.example.student_wallet.feature.security.backup.WalletBackupManagerTest"` (on a disposable emulator)

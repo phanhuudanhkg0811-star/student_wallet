@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">Weitere Einträge werden geladen…</string>
     <string name="group_sync_retry_load_more">Erneut laden</string>
     <string name="group_sync_load_more_failed">Weitere Einträge konnten nicht geladen werden.</string>
+    <string name="group_sync_inbox_load_older">Ältere Benachrichtigungen laden</string>
+    <string name="group_sync_inbox_loading_older">Ältere Benachrichtigungen werden geladen…</string>
+    <string name="group_sync_inbox_retry_load_older">Erneut versuchen</string>
+    <string name="group_sync_inbox_load_older_failed">Ältere Benachrichtigungen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="group_sync_inbox_no_older">Keine älteren Benachrichtigungen</string>
+    <string name="group_sync_inbox_loaded_older_announcement">%1$d ältere Benachrichtigungen geladen</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">Alle Benachrichtigungen als gelesen markieren?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">Dadurch werden alle %1$d ungelesenen Benachrichtigungen als gelesen markiert, einschließlich %2$d älterer, noch nicht geladener Benachrichtigungen.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">Alle als gelesen markieren</string>
+    <string name="group_sync_inbox_mark_all_cancel">Abbrechen</string>
+    <string name="group_sync_inbox_unread_state">Ungelesen</string>
+    <string name="group_sync_inbox_read_state">Gelesen</string>
 </resources>

@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">Notification concordante, enregistrement automatique</string>
     <string name="scanner_notice_auto_denied">L’enregistrement automatique reste désactivé car les notifications sont coupées. Ouvrez les réglages de l’app ci-dessous pour les activer.</string>
     <string name="scanner_notice_auto_muted">Les notifications sont coupées. Les opérations correspondantes peuvent encore être enregistrées sans alerte. Désactivez Enregistrer automatiquement ou réactivez les notifications ci-dessous.</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">Quel compte doit recevoir ce paiement ?</string>
+    <string name="scanner_debt_source_scanner">Compte du scanner</string>
+    <string name="scanner_debt_source_settings">Compte des Paramètres</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, se terminant par %3$s</string>
+    <string name="scanner_debt_confirm_single_note">Choisissez le compte qui recevra ce paiement. Aucun compte par défaut ne change sauf si vous remplacez explicitement le compte enregistré du scanner.</string>
+    <string name="scanner_debt_confirm_batch_note">S\'applique aux %1$d demandes QR de ce lot. « Utiliser uniquement pour cette demande » couvre uniquement ce lot.</string>
+    <string name="scanner_debt_confirm_refreshed_notice">Les informations du compte ont changé. Vérifiez-les et choisissez à nouveau avant de continuer.</string>
+    <string name="scanner_debt_confirm_replace_consequence">Remplacer le compte enregistré du scanner enregistrera ce compte des Paramètres pour les prochaines demandes. Les demandes précédentes conservent leur compte d\'origine et votre profil Paramètres n\'est jamais modifié.</string>
+    <string name="scanner_debt_confirm_use_once">Utiliser uniquement pour cette demande</string>
+    <string name="scanner_debt_confirm_replace_scanner">Remplacer le compte enregistré du scanner</string>
+    <string name="scanner_debt_review_checking_profile">Vérification du profil bancaire des Paramètres…</string>
+    <string name="scanner_debt_review_profile_failed">Impossible de lire le profil bancaire des Paramètres. Réessayez ou configurez manuellement un compte du scanner.</string>
+    <string name="scanner_debt_review_setup_required">Aucun compte de réception valide. Configurez un compte du scanner avant de créer un QR code.</string>
+    <string name="scanner_debt_review_settings_active">Réception sur %1$s · %2$s · %3$s · %4$s. Ne remplit pas le compte par défaut du scanner.</string>
+    <string name="scanner_debt_review_mismatch_hint">Votre compte du scanner et votre compte des Paramètres diffèrent. Vous choisirez le compte de réception lors de la création du QR.</string>
+    <string name="scanner_debt_review_setup_scanner_action">Configurer le compte du scanner</string>
+    <string name="scanner_debt_review_invalid_scanner">Les informations enregistrées du compte du scanner nécessitent une vérification et ne seront pas utilisées.</string>
+    <string name="scanner_debt_review_invalid_settings">Les informations enregistrées du profil bancaire des Paramètres nécessitent une vérification et ne seront pas utilisées.</string>
 </resources>

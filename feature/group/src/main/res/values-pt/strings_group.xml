@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">Carregando mais…</string>
     <string name="group_sync_retry_load_more">Tentar carregar novamente</string>
     <string name="group_sync_load_more_failed">Não foi possível carregar mais itens.</string>
+    <string name="group_sync_inbox_load_older">Carregar notificações anteriores</string>
+    <string name="group_sync_inbox_loading_older">Carregando notificações anteriores…</string>
+    <string name="group_sync_inbox_retry_load_older">Tentar novamente</string>
+    <string name="group_sync_inbox_load_older_failed">Não foi possível carregar notificações anteriores. Verifique sua conexão e tente novamente.</string>
+    <string name="group_sync_inbox_no_older">Não há notificações anteriores</string>
+    <string name="group_sync_inbox_loaded_older_announcement">%1$d notificações anteriores carregadas</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">Marcar todas as notificações como lidas?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">Isso marcará como lidas todas as %1$d notificações não lidas, incluindo %2$d notificações anteriores ainda não carregadas.</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">Marcar todas</string>
+    <string name="group_sync_inbox_mark_all_cancel">Cancelar</string>
+    <string name="group_sync_inbox_unread_state">Não lida</string>
+    <string name="group_sync_inbox_read_state">Lida</string>
 </resources>

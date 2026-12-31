@@ -302,11 +302,16 @@ fun SecurityScreen(
                 BackupRestoreSheet(
                     fileName = backupDialog.fileName,
                     preview = backupDialog.preview,
+                    recurringRiskAcknowledged = backupDialog.recurringRiskAcknowledged,
+                    previewMismatchDetected = backupDialog.previewMismatchDetected,
                     isBusy = uiState.isBackupBusy,
                     externalError = uiState.backupDialogError,
                     onDismiss = { viewModel.onIntent(SecurityIntent.DismissBackupDialog) },
                     onInspectWithPassphrase = { passphrase ->
                         viewModel.onIntent(SecurityIntent.InspectRestoreWithPassphrase(passphrase))
+                    },
+                    onRecurringRiskAcknowledgedChange = { acknowledged ->
+                        viewModel.onIntent(SecurityIntent.SetRestoreRiskAcknowledged(acknowledged))
                     },
                     onConfirmRestore = { viewModel.onIntent(SecurityIntent.ConfirmRestoreBackup) },
                 )

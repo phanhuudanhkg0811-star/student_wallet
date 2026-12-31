@@ -25,7 +25,18 @@ sealed interface BackupDialogState {
     data class RestoreFlow(
         val fileName: String,
         val preview: BackupPreviewInfo? = null,
-    ) : BackupDialogState
+        val recurringRiskAcknowledged: Boolean = false,
+        val previewMismatchDetected: Boolean = false,
+    ) : BackupDialogState {
+        fun canConfirmRestore(isBusy: Boolean): Boolean {
+            if (isBusy) return false
+            val currentPreview = preview ?: return false
+            val recurring = currentPreview.recurringPreview
+            if (recurring.isConfirmBlocked) return false
+            if (recurring.requiresAcknowledgment && !recurringRiskAcknowledged) return false
+            return true
+        }
+    }
 }
 
 data class SecurityUiState(
@@ -84,6 +95,7 @@ sealed interface SecurityIntent {
     ) : SecurityIntent
 
     data class InspectRestoreWithPassphrase(val passphrase: String) : SecurityIntent
+    data class SetRestoreRiskAcknowledged(val acknowledged: Boolean) : SecurityIntent
     data object ConfirmRestoreBackup : SecurityIntent
     data object RetryWalletRecovery : SecurityIntent
     data object DismissBackupDialog : SecurityIntent

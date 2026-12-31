@@ -3719,3 +3719,297 @@ test("paged history preserves balances and pending actions", async () => {
     await ctx.close();
   }
 });
+
+test("ADR-011: notification inbox cursor pagination covers 31-oldest-unread, 51-unread, timestamp ties, and no error_message leak", async () => {
+  const ctx = await startTestServer();
+  try {
+    const userA = await registerUser(ctx.baseUrl, "adr011-a@student.edu.vn", "Alice");
+    const insert = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at, read_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+    // Case 1: 31 notifications where only the oldest (row 1) is unread.
+    const baseTs = Date.now() - 200_000;
+    const insertedIds: number[] = [];
+    for (let i = 1; i <= 31; i++) {
+      const readAt = i === 1 ? null : baseTs + i * 1000 + 50;
+      const res = insert.run(
+        userA.userId,
+        10,
+        "PAYMENT_REMINDER",
+        `Notice ${i}`,
+        `Body ${i}`,
+        "FAILED",
+        "internal-fcm-secret-stack",
+        baseTs + i * 1000,
+        readAt,
+      );
+      insertedIds.push(Number(res.lastInsertRowid));
+    }
+
+    const page1 = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=30", { token: userA.token });
+    assert.equal(page1.status, 200);
+    assert.equal(page1.data.notifications.length, 30);
+    assert.equal(page1.data.unreadCount, 1);
+    assert.equal(typeof page1.data.nextCursor, "string");
+    assert.equal(page1.data.notifications[0].id, insertedIds[30]);
+    assert.equal(page1.data.notifications[29].id, insertedIds[1]);
+    assert.ok(page1.data.notifications.every((n: Record<string, unknown>) => n.readAt !== null));
+    assert.ok(page1.data.notifications.every((n: Record<string, unknown>) => !("error_message" in n) && !("errorMessage" in n)));
+
+    const page2 = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(page1.data.nextCursor)}`,
+      { token: userA.token },
+    );
+    assert.equal(page2.status, 200);
+    assert.equal(page2.data.notifications.length, 1);
+    assert.equal(page2.data.notifications[0].id, insertedIds[0]);
+    assert.equal(page2.data.notifications[0].readAt, null);
+    assert.equal(page2.data.unreadCount, 1);
+    assert.equal(page2.data.nextCursor, null);
+    assert.equal(page2.data.notifications[0].error_message, undefined);
+    assert.equal(page2.data.notifications[0].errorMessage, undefined);
+
+    // Reading only row 1 marks row 1 read and drops unreadCount to 0.
+    const markOldest = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: userA.token,
+      body: { notificationIds: [insertedIds[0]] },
+    });
+    assert.equal(markOldest.status, 200);
+    assert.equal(markOldest.data.updatedCount, 1);
+    assert.equal(markOldest.data.unreadCount, 0);
+
+    // Case 2: 51 unread across pages with limit=30 and limit=50.
+    const user51 = await registerUser(ctx.baseUrl, "adr011-51@student.edu.vn", "Bob51");
+    const ids51: number[] = [];
+    for (let i = 1; i <= 51; i++) {
+      const r = insert.run(
+        user51.userId,
+        11,
+        "EXPENSE_ADDED",
+        `Unread ${i}`,
+        `Body ${i}`,
+        "SENT",
+        "secret-err",
+        baseTs + i * 1000,
+        null,
+      );
+      ids51.push(Number(r.lastInsertRowid));
+    }
+
+    const p51_1 = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=30", { token: user51.token });
+    assert.equal(p51_1.status, 200);
+    assert.equal(p51_1.data.notifications.length, 30);
+    assert.equal(p51_1.data.unreadCount, 51);
+    assert.equal(typeof p51_1.data.nextCursor, "string");
+
+    const p51_2 = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(p51_1.data.nextCursor)}`,
+      { token: user51.token },
+    );
+    assert.equal(p51_2.status, 200);
+    assert.equal(p51_2.data.notifications.length, 21);
+    assert.equal(p51_2.data.unreadCount, 51);
+    assert.equal(p51_2.data.nextCursor, null);
+    const seen51 = [
+      ...p51_1.data.notifications.map((n: { id: number }) => n.id),
+      ...p51_2.data.notifications.map((n: { id: number }) => n.id),
+    ];
+    assert.deepEqual(seen51, [...ids51].reverse());
+
+    // Limit=50 returns 50 then 1.
+    const lim50_1 = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=50", { token: user51.token });
+    assert.equal(lim50_1.status, 200);
+    assert.equal(lim50_1.data.notifications.length, 50);
+    assert.equal(lim50_1.data.unreadCount, 51);
+    assert.equal(typeof lim50_1.data.nextCursor, "string");
+    const lim50_2 = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=50&cursor=${encodeURIComponent(lim50_1.data.nextCursor)}`,
+      { token: user51.token },
+    );
+    assert.equal(lim50_2.status, 200);
+    assert.equal(lim50_2.data.notifications.length, 1);
+    assert.equal(lim50_2.data.notifications[0].id, ids51[0]);
+    assert.equal(lim50_2.data.unreadCount, 51);
+    assert.equal(lim50_2.data.nextCursor, null);
+
+    // Case 3: Timestamp ties (32 rows with identical created_at = 1000).
+    const userTie = await registerUser(ctx.baseUrl, "adr011-tie@student.edu.vn", "TieUser");
+    const tieIds: number[] = [];
+    for (let i = 1; i <= 32; i++) {
+      const r = insert.run(
+        userTie.userId,
+        12,
+        "EXPENSE_ADDED",
+        `Tie ${i}`,
+        `Body ${i}`,
+        "SENT",
+        "",
+        1000,
+        null,
+      );
+      tieIds.push(Number(r.lastInsertRowid));
+    }
+
+    const tie1 = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=30", { token: userTie.token });
+    assert.equal(tie1.status, 200);
+    assert.equal(tie1.data.notifications.length, 30);
+    assert.equal(typeof tie1.data.nextCursor, "string");
+
+    const tie2 = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(tie1.data.nextCursor)}`,
+      { token: userTie.token },
+    );
+    assert.equal(tie2.status, 200);
+    assert.equal(tie2.data.notifications.length, 2);
+    assert.equal(tie2.data.nextCursor, null);
+    const allTieIds = [
+      ...tie1.data.notifications.map((n: { id: number }) => n.id),
+      ...tie2.data.notifications.map((n: { id: number }) => n.id),
+    ];
+    assert.deepEqual(allTieIds, [...tieIds].reverse());
+    assert.equal(new Set(allTieIds).size, 32);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("ADR-011: two-owner cursor isolation, invalid cursors return 400 safely, pruned 90-day rows, and empty vs omitted notificationIds", async () => {
+  const ctx = await startTestServer();
+  try {
+    const ownerA = await registerUser(ctx.baseUrl, "adr011-own-a@student.edu.vn", "Owner A");
+    const ownerB = await registerUser(ctx.baseUrl, "adr011-own-b@student.edu.vn", "Owner B");
+
+    const insert = ctx.db.prepare(
+      `INSERT INTO push_notifications (user_id, group_id, event_type, title, body, delivery_status, error_message, created_at, read_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+    const now = Date.now();
+    const ninetyOneDaysAgo = now - 91 * 24 * 60 * 60 * 1000;
+    // Row 1 for Owner A is older than 90 days and unread; rows 2..31 are recent and read.
+    const prunedRowId = Number(
+      insert.run(ownerA.userId, 999, "PAYMENT_REMINDER", "Ancient A", "Old unread", "SENT", "secret", ninetyOneDaysAgo, null)
+        .lastInsertRowid,
+    );
+    for (let i = 2; i <= 31; i++) {
+      insert.run(ownerA.userId, 1, "EXPENSE_ADDED", `A-${i}`, `Body A-${i}`, "SENT", "secret", now - (40 - i) * 1000, now);
+    }
+    // Owner B has 2 unread notifications (1 very old, 1 recent).
+    const bOldId = Number(
+      insert.run(ownerB.userId, 2, "PAYMENT_REMINDER", "B-old", "Body B-old", "SENT", "secret", now - 500_000, null)
+        .lastInsertRowid,
+    );
+    const bNewId = Number(
+      insert.run(ownerB.userId, 2, "PAYMENT_REMINDER", "B-new", "Body B-new", "SENT", "secret", now + 500_000, null)
+        .lastInsertRowid,
+    );
+
+    // Owner A fetches page 1 -> gets cursor pointing at A-2.
+    const aPage1 = await apiJson(ctx.baseUrl, "/api/auth/me/notifications?limit=30", { token: ownerA.token });
+    assert.equal(aPage1.status, 200);
+    assert.equal(aPage1.data.notifications.length, 30);
+    assert.equal(aPage1.data.unreadCount, 1);
+    assert.equal(typeof aPage1.data.nextCursor, "string");
+
+    // Two-owner isolation: Owner B replays Owner A's cursor -> sees ONLY Owner B's rows older than that boundary (B-old), never A's rows.
+    const bReplay = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(aPage1.data.nextCursor)}`,
+      { token: ownerB.token },
+    );
+    assert.equal(bReplay.status, 200);
+    assert.equal(bReplay.data.unreadCount, 2);
+    assert.deepEqual(
+      bReplay.data.notifications.map((n: { id: number }) => n.id),
+      [bOldId],
+    );
+    assert.ok(bReplay.data.notifications.every((n: { title: string }) => !n.title.startsWith("A-") && n.title !== "Ancient A"));
+    assert.notEqual(bReplay.data.notifications[0].id, bNewId);
+
+    // Invalid / malformed / truncated / wrong-version / non-canonical / extra-key / duplicate cursors -> HTTP 400 with safe error.
+    const wrongVersion = Buffer.from(JSON.stringify({ v: 2, createdAt: now, id: 10 }), "utf8").toString("base64url");
+    const negativeTs = Buffer.from(JSON.stringify({ v: 1, createdAt: -1, id: 10 }), "utf8").toString("base64url");
+    const zeroId = Buffer.from(JSON.stringify({ v: 1, createdAt: now, id: 0 }), "utf8").toString("base64url");
+    const extraKey = Buffer.from(JSON.stringify({ v: 1, createdAt: now, id: 10, userId: ownerA.userId }), "utf8").toString("base64url");
+    const truncated = (aPage1.data.nextCursor as string).slice(0, -3);
+    const badCursors = [
+      "",
+      "not-valid-json",
+      "!!!bad-base64!!!",
+      truncated,
+      wrongVersion,
+      negativeTs,
+      zeroId,
+      extraKey,
+    ];
+    for (const bad of badCursors) {
+      const res = await apiJson(
+        ctx.baseUrl,
+        `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(bad)}`,
+        { token: ownerA.token },
+      );
+      assert.equal(res.status, 400, `Expected 400 for cursor ${JSON.stringify(bad)}, got ${res.status}`);
+      assert.equal(typeof res.data.error, "string");
+      assert.ok(!/SQL|SyntaxError|JSON|stack|push_notifications|Buffer/i.test(res.data.error));
+      assert.equal(res.data.notifications, undefined);
+    }
+    // Duplicate cursor query parameter (?cursor=a&cursor=b) -> 400.
+    const dupCursor = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(aPage1.data.nextCursor)}&cursor=${encodeURIComponent(aPage1.data.nextCursor)}`,
+      { token: ownerA.token },
+    );
+    assert.equal(dupCursor.status, 400);
+
+    // Pruned 90-day row between page 1 and page 2.
+    const ninetyDaysCutoff = now - 90 * 24 * 60 * 60 * 1000;
+    ctx.db.prepare("DELETE FROM push_notifications WHERE created_at < ?").run(ninetyDaysCutoff);
+    const aPage2AfterPrune = await apiJson(
+      ctx.baseUrl,
+      `/api/auth/me/notifications?limit=30&cursor=${encodeURIComponent(aPage1.data.nextCursor)}`,
+      { token: ownerA.token },
+    );
+    assert.equal(aPage2AfterPrune.status, 200);
+    assert.deepEqual(aPage2AfterPrune.data.notifications, []);
+    assert.equal(aPage2AfterPrune.data.nextCursor, null);
+    assert.equal(aPage2AfterPrune.data.unreadCount, 0);
+
+    // Marking the now-pruned ID read updates 0 rows cleanly without error.
+    const markPruned = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: ownerA.token,
+      body: { notificationIds: [prunedRowId] },
+    });
+    assert.equal(markPruned.status, 200);
+    assert.equal(markPruned.data.updatedCount, 0);
+    assert.equal(markPruned.data.unreadCount, 0);
+
+    // Empty notificationIds: [] performs no write and returns real unreadCount; omitted marks all.
+    const emptyReadB = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: ownerB.token,
+      body: { notificationIds: [] },
+    });
+    assert.equal(emptyReadB.status, 200);
+    assert.equal(emptyReadB.data.updatedCount, 0);
+    assert.equal(emptyReadB.data.unreadCount, 2);
+
+    const markAllB = await apiJson(ctx.baseUrl, "/api/auth/me/notifications/read", {
+      method: "POST",
+      token: ownerB.token,
+      body: {},
+    });
+    assert.equal(markAllB.status, 200);
+    assert.equal(markAllB.data.updatedCount, 2);
+    assert.equal(markAllB.data.unreadCount, 0);
+  } finally {
+    await ctx.close();
+  }
+});

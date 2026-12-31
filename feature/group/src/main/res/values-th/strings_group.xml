@@ -492,4 +492,16 @@
     <string name="group_sync_loading_more">กำลังโหลดเพิ่ม…</string>
     <string name="group_sync_retry_load_more">ลองโหลดอีกครั้ง</string>
     <string name="group_sync_load_more_failed">ไม่สามารถโหลดรายการเพิ่มเติมได้</string>
+    <string name="group_sync_inbox_load_older">โหลดการแจ้งเตือนเก่ากว่า</string>
+    <string name="group_sync_inbox_loading_older">กำลังโหลดการแจ้งเตือนเก่ากว่า…</string>
+    <string name="group_sync_inbox_retry_load_older">ลองอีกครั้ง</string>
+    <string name="group_sync_inbox_load_older_failed">ไม่สามารถโหลดการแจ้งเตือนเก่ากว่าได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="group_sync_inbox_no_older">ไม่มีการแจ้งเตือนเก่ากว่านี้</string>
+    <string name="group_sync_inbox_loaded_older_announcement">โหลดการแจ้งเตือนเก่ากว่าแล้ว %1$d รายการ</string>
+    <string name="group_sync_inbox_mark_all_confirm_title">ทำเครื่องหมายว่าอ่านแล้วทั้งหมดหรือไม่?</string>
+    <string name="group_sync_inbox_mark_all_confirm_body">การดำเนินการนี้จะทำเครื่องหมายว่าอ่านแล้วสำหรับการแจ้งเตือนที่ยังไม่ได้อ่านทั้งหมด %1$d รายการ รวมถึงการแจ้งเตือนเก่า %2$d รายการที่ยังไม่ได้โหลด</string>
+    <string name="group_sync_inbox_mark_all_confirm_action">ทำเครื่องหมายทั้งหมด</string>
+    <string name="group_sync_inbox_mark_all_cancel">ยกเลิก</string>
+    <string name="group_sync_inbox_unread_state">ยังไม่ได้อ่าน</string>
+    <string name="group_sync_inbox_read_state">อ่านแล้ว</string>
 </resources>

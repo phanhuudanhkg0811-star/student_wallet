@@ -1,16 +1,21 @@
 package com.example.student_wallet.feature.assistant.ui
 
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.budget.CashflowForecast
+import com.example.student_wallet.core.domain.budget.CommitmentForecastResult
+import com.example.student_wallet.core.domain.model.AppLanguage
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.feature.assistant.AppDestination
 import com.example.student_wallet.feature.assistant.AppPlace
 import com.example.student_wallet.feature.assistant.AssistantHost
 import com.example.student_wallet.feature.assistant.CloudWorld
 import com.example.student_wallet.feature.assistant.CloudWorld.Companion.row
+import com.example.student_wallet.feature.assistant.DailyAllowanceAfterBills
 import com.example.student_wallet.feature.assistant.DailySafe
 import com.example.student_wallet.feature.assistant.domain.answer.AnswerCard
 import com.example.student_wallet.feature.assistant.domain.answer.ReplyStatus
 import com.example.student_wallet.feature.assistant.ui.components.withAmounts
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -31,6 +36,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** The assistant and the app around it: which screens it opens, what it says when there is none, and what the robot shows. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -40,8 +47,13 @@ class HostFlowTest {
     @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private inner class Chat(val scope: TestScope, host: AssistantHost?, rows: List<Transaction>) {
-        val world = CloudWorld(rows = rows)
+    private inner class Chat(
+        val scope: TestScope,
+        host: AssistantHost?,
+        rows: List<Transaction>,
+        language: AppLanguage = AppLanguage.SYSTEM,
+    ) {
+        val world = CloudWorld(rows = rows, language = language)
         val vm = world.viewModel()
         val opened = mutableListOf<AppDestination>()
         init {
@@ -67,8 +79,13 @@ class HostFlowTest {
         fun close() = vm.viewModelScope.cancel()
     }
 
-    private fun chat(host: AssistantHost? = AssistantHost(everything), rows: List<Transaction> = emptyList(), body: suspend TestScope.(Chat) -> Unit) = runTest {
-        val chat = Chat(this, host, rows)
+    private fun chat(
+        host: AssistantHost? = AssistantHost(everything),
+        rows: List<Transaction> = emptyList(),
+        language: AppLanguage = AppLanguage.SYSTEM,
+        body: suspend TestScope.(Chat) -> Unit,
+    ) = runTest {
+        val chat = Chat(this, host, rows, language)
         advanceUntilIdle()
         body(chat)
         chat.close()
@@ -306,5 +323,199 @@ class HostFlowTest {
         fun bold(text: String) = withAmounts(text).let { shown -> shown.spanStyles.map { shown.text.substring(it.start, it.end) } }.also { assertEquals(text, withAmounts(text).text.replace('\u00A0', ' ')) }
         assertEquals(listOf("1.200.000\u00A0đ", "35.000\u00A0đ"), bold("Tháng 11 bạn chi 1.200.000 đ, trong đó cơm 35.000 đ."))
         assertTrue(bold("Bạn có 3 đơn trong 28 ngày, giảm 20%.").isEmpty())
+    }
+
+    private fun afterBillsSnapshot(
+        basePerDay: Long = 250_000L,
+        baseRemaining: Long = 5_000_000L,
+        daysLeft: Long = 20L,
+        committedUpcoming: Long = 3_000_000L,
+        discretionaryRemaining: Long = 2_000_000L,
+        discretionaryDailySafe: Long = 100_000L,
+        unavailable: Boolean = false,
+        todaySpent: Long? = 0L,
+    ) = DailyAllowanceAfterBills(
+        planKey = "2026-04-11/2026-04-30",
+        periodStart = LocalDate.of(2026, 4, 11),
+        periodEnd = LocalDate.of(2026, 4, 30),
+        asOfDate = LocalDate.of(2026, 4, 11),
+        zoneId = ZoneId.of("Asia/Ho_Chi_Minh"),
+        base = DailySafe(perDay = basePerDay, remaining = baseRemaining, daysLeft = daysLeft),
+        commitments = if (unavailable) {
+            CommitmentForecastResult.Unavailable
+        } else {
+            CommitmentForecastResult.Available(
+                CashflowForecast(
+                    periodStart = LocalDate.of(2026, 4, 11),
+                    periodEnd = LocalDate.of(2026, 4, 30),
+                    daysLeft = daysLeft,
+                    spentSoFar = 1_000_000L,
+                    committedUpcoming = committedUpcoming,
+                    projectedTotalSpend = 1_000_000L + committedUpcoming,
+                    discretionaryRemaining = discretionaryRemaining,
+                    discretionaryDailySafe = discretionaryDailySafe,
+                    upcomingOccurrences = emptyList(),
+                    committedByCategory = emptyMap(),
+                ),
+            )
+        },
+        todaySpent = todaySpent,
+    )
+
+    @Test fun explicitAfterBillsQuestionShowsAdjustedFirstThenBaseAndPlainRemainsUnchanged() {
+        var afterBillsCalls = 0
+        val host = AssistantHost(
+            places = everything,
+            dailySafe = { DailySafe(perDay = 250_000L, remaining = 5_000_000L, daysLeft = 20L) },
+            dailySafeAfterBills = {
+                afterBillsCalls++
+                afterBillsSnapshot()
+            },
+        )
+        chat(host = host, language = AppLanguage.EN) { chat ->
+            val explicit = chat.say("How much can I spend today after rent?")
+            assertEquals(1, afterBillsCalls)
+            assertTrue(explicit.text, "April 11–30" in explicit.text)
+            assertTrue(explicit.text, "100.000 đ" in explicit.text)
+            assertTrue(explicit.text, "3.000.000 đ" in explicit.text)
+            assertTrue(explicit.text, "250.000 đ" in explicit.text)
+            assertTrue("Adjusted figure must come before base figure: ${explicit.text}", explicit.text.indexOf("100.000 đ") < explicit.text.indexOf("250.000 đ"))
+            assertTrue(explicit.text, "Select April 11–30 in Budget to compare" in explicit.text)
+            assertEquals(AppPlace.BUDGET, explicit.place()?.place)
+            assertTrue(chat.world.payloads.isEmpty())
+
+            // Ordinary plain allowance request does NOT call dailySafeAfterBills and preserves existing reply
+            val plain = chat.say("Hôm nay mình còn được tiêu bao nhiêu?")
+            assertEquals(1, afterBillsCalls)
+            assertTrue(plain.text, "250.000" in plain.text)
+            assertFalse(plain.text, "100.000" in plain.text)
+            assertEquals(AppPlace.BUDGET, plain.place()?.place)
+        }
+    }
+
+    @Test fun verifiedZeroCommitmentsStatesNoUnpostedBillsWithoutRepeatingFigure() = chat(
+        host = AssistantHost(
+            places = everything,
+            dailySafeAfterBills = {
+                afterBillsSnapshot(
+                    committedUpcoming = 0L,
+                    discretionaryRemaining = 5_000_000L,
+                    discretionaryDailySafe = 250_000L,
+                )
+            },
+        ),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val reply = chat.say("What's my daily allowance after recurring bills?")
+        assertTrue(reply.text, "no unposted recurring bills in this period" in reply.text)
+        assertEquals(reply.text, 1, Regex.escape("250.000 đ").toRegex().findAll(reply.text).count())
+        assertEquals(AppPlace.BUDGET, reply.place()?.place)
+    }
+
+    @Test fun overcommittedPlanShowsZeroAdjustedFirstAndExplainsBillsExceedBudget() = chat(
+        host = AssistantHost(
+            places = everything,
+            dailySafeAfterBills = {
+                afterBillsSnapshot(
+                    committedUpcoming = 5_500_000L,
+                    discretionaryRemaining = -500_000L,
+                    discretionaryDailySafe = 0L,
+                )
+            },
+        ),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val reply = chat.say("How much can I spend today after recurring bills?")
+        assertTrue(reply.text, "exceeds your available budget" in reply.text)
+        assertTrue(reply.text, "5.500.000 đ" in reply.text)
+        assertTrue(reply.text, "500.000 đ" in reply.text)
+        assertTrue(reply.text, "250.000 đ" in reply.text)
+        assertTrue(reply.text, reply.text.indexOf("0 đ") in 0 until reply.text.indexOf("250.000 đ"))
+    }
+
+    @Test fun absentFailingOrUnavailableForecastPreservesBaseAndExplainsUnverifiedBills() = chat(
+        host = AssistantHost(places = everything),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val base = DailySafe(perDay = 250_000L, remaining = 5_000_000L, daysLeft = 20L)
+        val hosts = listOf(
+            // Absent dailySafeAfterBills capability (default null)
+            AssistantHost(places = everything, dailySafe = { base }, dailySafeAfterBills = null),
+            // Failing dailySafeAfterBills callback
+            AssistantHost(places = everything, dailySafe = { base }, dailySafeAfterBills = { error("read failed") }),
+            // Unavailable commitments inside snapshot
+            AssistantHost(places = everything, dailySafe = { base }, dailySafeAfterBills = { afterBillsSnapshot(unavailable = true) }),
+        )
+        for (host in hosts) {
+            chat.vm.connect(host)
+            val reply = chat.say("How much can I spend today after rent?")
+            assertTrue(reply.text, "couldn't verify recurring bills" in reply.text)
+            assertTrue(reply.text, "250.000 đ" in reply.text)
+            assertFalse(reply.text, "no unposted recurring bills" in reply.text)
+            assertEquals(AppPlace.BUDGET, reply.place()?.place)
+        }
+    }
+
+    @Test fun missingBudgetAndClosedPeriodSentinelUseNeutralWordingWithNoDailyFigures() = chat(
+        host = AssistantHost(places = everything),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val hosts = listOf(
+            AssistantHost(places = everything, dailySafe = { null }, dailySafeAfterBills = { null }),
+            AssistantHost(places = emptySet(), dailySafe = null, dailySafeAfterBills = null),
+            AssistantHost(places = everything, dailySafe = { DailySafe(250_000L, 5_000_000L, 20L) }, dailySafeAfterBills = { afterBillsSnapshot(daysLeft = 0L, basePerDay = 0L, discretionaryDailySafe = 0L) }),
+        )
+        for ((index, host) in hosts.withIndex()) {
+            chat.vm.connect(host)
+            val reply = chat.say("How much can I spend today after rent?")
+            assertEquals(ReplyStatus.NO_DATA, reply.status)
+            assertTrue(reply.text, "I don't have a usable budget for today." in reply.text)
+            assertFalse(reply.text, reply.text.any(Char::isDigit))
+            if (index == 1) {
+                assertNull(reply.place())
+            } else {
+                assertEquals(AppPlace.BUDGET, reply.place()?.place)
+            }
+        }
+    }
+
+    @Test fun todaysRecordedSpendIsContextOnlyAndNeverSubtractedAgain() = chat(
+        host = AssistantHost(
+            places = everything,
+            dailySafeAfterBills = {
+                afterBillsSnapshot(
+                    basePerDay = 250_000L,
+                    discretionaryDailySafe = 100_000L,
+                    todaySpent = 40_000L,
+                )
+            },
+        ),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val reply = chat.say("How much can I spend today after rent?")
+        assertTrue(reply.text, "100.000 đ" in reply.text)
+        assertTrue(reply.text, "250.000 đ" in reply.text)
+        assertTrue(reply.text, "40.000 đ" in reply.text)
+        assertTrue(reply.text, "already included" in reply.text)
+        // Must never subtract 40,000 again from 100,000 (60,000) or 250,000 (210,000)
+        assertFalse(reply.text, "60.000 đ" in reply.text)
+        assertFalse(reply.text, "210.000 đ" in reply.text)
+    }
+
+    @Test fun cancellationFromAfterBillsCallbackIsPreserved() = chat(
+        host = AssistantHost(
+            places = everything,
+            dailySafe = { DailySafe(250_000L, 5_000_000L, 20L) },
+            dailySafeAfterBills = { throw CancellationException("cancelled") },
+        ),
+        language = AppLanguage.EN,
+    ) { chat ->
+        val beforeCount = chat.state.messages.size
+        chat.world.now += 61_000
+        chat.vm.onIntent(AssistantUiIntent.SendMessage("How much can I spend today after rent?"))
+        chat.settle()
+        // Only the user message was added; cancellation was NOT swallowed into a fallback reply.
+        assertEquals(beforeCount + 1, chat.state.messages.size)
+        assertEquals(ChatRole.USER, chat.state.messages.last().role)
     }
 }

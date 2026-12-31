@@ -4,10 +4,11 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.student_wallet.core.domain.budget.BudgetAllowanceSnapshot
 import com.example.student_wallet.core.domain.budget.CashflowForecast
-import com.example.student_wallet.core.domain.budget.CashflowForecastCalculator
+import com.example.student_wallet.core.domain.budget.CommitmentForecastResult
 import com.example.student_wallet.core.domain.budget.RecurringCommitmentObserver
-import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.budget.RecurringCommitmentSnapshot
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.domain.repository.BudgetPlan
 import com.example.student_wallet.core.domain.repository.BudgetRepository
@@ -44,18 +45,21 @@ class BudgetViewModel(
     private val transactions: TransactionRepository? = null,
 ) : ViewModel() {
     internal var monotonicTime: () -> Long = { SystemClock.elapsedRealtime() }
+    internal var currentDate: () -> LocalDate = { LocalDate.now() }
+    internal var currentZone: () -> ZoneId = { ZoneId.systemDefault() }
 
     private val selection = MutableStateFlow<String?>(null)
     private val action = MutableStateFlow(BudgetUiState())
     private val workspace = combine(
         budgets.observePlans(), budgets.observeBudgets(), budgets.observeMoves(), savings.observeGoals(), selection,
     ) { plans, limits, moves, goals, selected ->
-        val today = LocalDate.now()
+        val today = currentDate()
+        val zone = currentZone()
         fun snapshot(plan: BudgetPlan) = SavedBudgetPlan(
             BudgetPeriod(plan.start, plan.end), plan.income,
             limits.filter { it.periodKey == plan.key }.map { Allocation(it.categoryId, it.name, it.amount, it.alerts) },
             moves.filter { it.periodKey == plan.key }.map {
-                Reallocation(it.from, it.to, it.amount, Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate())
+                Reallocation(it.from, it.to, it.amount, Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate())
             },
         )
         val active = plans.find { it.key == selected }
@@ -75,29 +79,28 @@ class BudgetViewModel(
     val state = combine(
         workspace,
         action,
-        commitments.observeCommitments(),
+        commitments.observeCommitmentSnapshot(),
         transactions?.observeTransactions() ?: flowOf(emptyList()),
-    ) { data, status, recurringList, txList ->
-        val forecast = if (recurringList.isNotEmpty() && data.allocations.isNotEmpty()) {
-            val today = LocalDate.now()
-            val zone = ZoneId.systemDefault()
-            val cutoff = minOf(data.period.end, today)
-            val spentSoFar = txList.asSequence()
-                .filter { !it.isDeleted && it.type == TransactionType.EXPENSE }
-                .filter { tx ->
-                    val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(zone).toLocalDate()
-                    !date.isBefore(data.period.start) && !date.isAfter(cutoff)
-                }
-                .sumOf { it.amount }
+    ) { data, status, commitmentSnapshot, txList ->
+        val forecast = if (
+            commitmentSnapshot is RecurringCommitmentSnapshot.Verified &&
+            commitmentSnapshot.commitments.isNotEmpty() &&
+            data.allocations.isNotEmpty()
+        ) {
+            val today = currentDate()
+            val zone = currentZone()
             val totalLimit = data.allocations.sumOf { it.limit }
-            CashflowForecastCalculator.compute(
+            val evaluation = BudgetAllowanceSnapshot.evaluatePeriod(
+                planKey = "${data.period.start}/${data.period.end}",
                 periodStart = data.period.start,
                 periodEnd = data.period.end,
                 budgetLimit = totalLimit,
-                spentSoFar = spentSoFar,
-                commitments = recurringList,
-                today = today,
+                transactions = txList,
+                commitments = commitmentSnapshot,
+                asOfDate = today,
+                zoneId = zone,
             )
+            (evaluation.commitmentForecast as? CommitmentForecastResult.Available)?.forecast
         } else {
             null
         }

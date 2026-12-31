@@ -81,10 +81,20 @@ internal fun DetailToggle(title: String, content: @Composable ColumnScope.() -> 
 
 @Composable
 internal fun ScannerAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    ScannerAction(label = label, modifier = Modifier, enabled = enabled, onClick = onClick)
+}
+
+@Composable
+internal fun ScannerAction(
+    label: String,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }

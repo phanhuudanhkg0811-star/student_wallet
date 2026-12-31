@@ -1,6 +1,6 @@
 # ADR 009: Assistant allowance after recurring bills
 
-- **Status**: Proposed
+- **Status**: Accepted & Implemented
 - **Date**: 2026-12-28
 - **Scope**: `:app`, `:core`, `:feature:assistant`, and Budget forecast parity
 

@@ -52,6 +52,7 @@ internal class CloudWorld(
     categoryNames: List<String> = STANDARD,
     rows: List<Transaction> = emptyList(),
     private val monthlyLimit: Long? = null,
+    private val language: AppLanguage = AppLanguage.SYSTEM,
 ) {
     var online = true
     var enabled = true
@@ -78,7 +79,7 @@ internal class CloudWorld(
     val ledger = Ledger(rows, categories)
 
     fun viewModel() = AssistantViewModel(
-        transactionRepository = ledger, transactionEditor = ledger, settingsRepository = Settings,
+        transactionRepository = ledger, transactionEditor = ledger, settingsRepository = Settings(language),
         router = IntentRouter(RuleBasedIntentParser(), provider, cloudEnabled = { enabled }),
         answerEngine = LocalAnswerEngine(), preferences = preferences, clock = { now }, zoneId = ZoneId.of("Asia/Ho_Chi_Minh"), limits = { limits }, ledger = ledger,
         insights = FinancialInsightEngine(ledger, Budgets(monthlyLimit), Goals) { _, _ -> error("Nothing may be written") },
@@ -107,11 +108,13 @@ internal class CloudWorld(
         override suspend fun deletePermanently(id: Long) = true.also { writes++ }
     }
 
-    private object Settings : SettingsRepository {
-        override fun observeSettings() = MutableStateFlow(UserSettings()).map { it }
+    private class Settings(language: AppLanguage) : SettingsRepository {
+        private val flow = MutableStateFlow(UserSettings(language = language))
+        override fun observeSettings() = flow.map { it }
         override suspend fun setThemeMode(themeMode: ThemeMode) = Unit
         override suspend fun setCurrency(currency: CurrencyOption) = Unit
         override suspend fun setDynamicColor(enabled: Boolean) = Unit
+        override suspend fun setLanguage(language: AppLanguage) { flow.value = flow.value.copy(language = language) }
     }
 
     private class Budgets(private val limit: Long?) : BudgetRepository {

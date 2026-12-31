@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">銀行通知と一致し自動記録</string>
     <string name="scanner_notice_auto_denied">通知がオフのため自動記録はオンになりません。下のアプリ設定から通知を有効にしてください。</string>
     <string name="scanner_notice_auto_muted">通知がオフです。一致する取引は通知なしで自動記録される場合があります。自動で記録をオフにするか、下のアプリ設定で通知をオンにしてください。</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">どの口座でこの支払いを受け取りますか？</string>
+    <string name="scanner_debt_source_scanner">スキャナー口座</string>
+    <string name="scanner_debt_source_settings">設定の口座</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s、%2$s、末尾 %3$s</string>
+    <string name="scanner_debt_confirm_single_note">この支払いを受け取る口座を選択してください。保存済みのスキャナー口座を明示的に置き換えない限り、既定の口座は変更されません。</string>
+    <string name="scanner_debt_confirm_batch_note">このバッチ内の全 %1$d 件のQRリクエストに適用されます。「今回のリクエストのみ使用」はこのバッチのみ対象です。</string>
+    <string name="scanner_debt_confirm_refreshed_notice">口座情報が変更されました。続行する前に内容を確認して再度選択してください。</string>
+    <string name="scanner_debt_confirm_replace_consequence">保存済みのスキャナー口座を置き換えると、この設定の口座が今後のリクエストでも既定として保存されます。既存のリクエストは元の口座のまま維持され、設定プロフィールは変更されません。</string>
+    <string name="scanner_debt_confirm_use_once">今回のリクエストのみ使用</string>
+    <string name="scanner_debt_confirm_replace_scanner">保存済みのスキャナー口座を置き換える</string>
+    <string name="scanner_debt_review_checking_profile">設定の銀行プロフィールを確認しています…</string>
+    <string name="scanner_debt_review_profile_failed">設定の銀行プロフィールを読み取れませんでした。再試行するか、手動でスキャナー口座を設定してください。</string>
+    <string name="scanner_debt_review_setup_required">利用可能な受取口座がありません。QRコードを作成する前にスキャナー口座を設定してください。</string>
+    <string name="scanner_debt_review_settings_active">受取先: %1$s · %2$s · %3$s · %4$s。スキャナーの既定口座は変更されません。</string>
+    <string name="scanner_debt_review_mismatch_hint">スキャナー口座と設定の口座が異なります。QRコードの作成時に受取口座を選択します。</string>
+    <string name="scanner_debt_review_setup_scanner_action">スキャナー口座を設定</string>
+    <string name="scanner_debt_review_invalid_scanner">保存済みのスキャナー口座情報に確認が必要なため使用されません。</string>
+    <string name="scanner_debt_review_invalid_settings">保存済みの設定の銀行プロフィール情報に確認が必要なため使用されません。</string>
 </resources>

@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Gemini 会收到什么？</string>
     <string name="assistant_manage_history">对话</string>
     <string name="assistant_manage_history_desc">仅保存在内存中，关闭应用后消失。</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">在%1$s期间，预留%3$s用于所有未入账的定期账单后，你每天可花%2$s。仅按已记录支出计算，每日可用额度为%4$s。可在预算中选择%1$s进行对比。</string>
+    <string name="assistant_allowance_after_bills_overcommitted">在%1$s期间，扣除所有未入账的定期账单后每天可花%2$s，因为定期账单（%3$s）超出可用预算%4$s。仅按已记录支出计算，每日可用额度为%5$s。可在预算中选择%1$s进行对比。</string>
+    <string name="assistant_allowance_after_bills_none_pending">在%1$s期间没有未入账的定期账单。你每天可用%2$s。可在预算中选择%1$s进行对比。</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">在%1$s期间没有未入账的定期账单。本期预算已用完，因此每天可用%2$s。可在预算中选择%1$s进行对比。</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">在%1$s期间，我无法核实定期账单。按已记录支出计算，你每天可用%2$s。可在预算中选择%1$s进行对比。</string>
+    <string name="assistant_allowance_after_bills_unavailable">我无法核实定期账单。按已记录支出计算，你每天可用%1$s。</string>
+    <string name="assistant_allowance_after_bills_no_budget">今天没有可用的预算。</string>
+    <string name="assistant_allowance_after_bills_today_included">今日已记录支出（%1$s）已计入其中。</string>
+    <string name="assistant_allowance_after_bills_error">暂时无法查询扣除定期账单后的每日额度，请稍后重试。</string>
 </resources>

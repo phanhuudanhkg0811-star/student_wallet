@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Gemini nhận được gì?</string>
     <string name="assistant_manage_history">Cuộc trò chuyện</string>
     <string name="assistant_manage_history_desc">Chỉ nằm trong bộ nhớ tạm và mất khi đóng ứng dụng.</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">Trong kỳ %1$s, bạn có thể chi %2$s mỗi ngày sau khi dành %3$s cho tất cả các khoản định kỳ chưa ghi. Nếu chỉ tính các khoản chi đã ghi nhận, mức chi mỗi ngày là %4$s. Chọn kỳ %1$s trong Ngân sách để đối chiếu.</string>
+    <string name="assistant_allowance_after_bills_overcommitted">Trong kỳ %1$s, mức chi mỗi ngày sau tất cả các khoản định kỳ chưa ghi là %2$s vì các khoản định kỳ (%3$s) vượt quá ngân sách khả dụng %4$s. Nếu chỉ tính các khoản chi đã ghi nhận, mức chi mỗi ngày là %5$s. Chọn kỳ %1$s trong Ngân sách để đối chiếu.</string>
+    <string name="assistant_allowance_after_bills_none_pending">Trong kỳ %1$s, không có khoản định kỳ nào chưa ghi nhận. Mức chi mỗi ngày của bạn là %2$s. Chọn kỳ %1$s trong Ngân sách để đối chiếu.</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">Trong kỳ %1$s, không có khoản định kỳ nào chưa ghi nhận. Ngân sách kỳ này đã dùng hết, nên mức chi mỗi ngày là %2$s. Chọn kỳ %1$s trong Ngân sách để đối chiếu.</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">Trong kỳ %1$s, mình không thể xác minh các khoản định kỳ. Mức chi mỗi ngày theo các khoản đã ghi nhận là %2$s. Chọn kỳ %1$s trong Ngân sách để đối chiếu.</string>
+    <string name="assistant_allowance_after_bills_unavailable">Mình không thể xác minh các khoản định kỳ. Mức chi mỗi ngày theo các khoản đã ghi nhận là %1$s.</string>
+    <string name="assistant_allowance_after_bills_no_budget">Mình chưa có ngân sách khả dụng cho hôm nay.</string>
+    <string name="assistant_allowance_after_bills_today_included">Khoản chi hôm nay (%1$s) đã được tính trong số này.</string>
+    <string name="assistant_allowance_after_bills_error">Mình chưa kiểm tra được mức chi mỗi ngày sau các khoản định kỳ lúc này. Bạn thử lại nhé.</string>
 </resources>

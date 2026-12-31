@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Que reçoit Gemini ?</string>
     <string name="assistant_manage_history">Discussion</string>
     <string name="assistant_manage_history_desc">Gardée en mémoire seulement, effacée à la fermeture.</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">Pour la période %1$s, vous disposez de %2$s par jour après avoir réservé %3$s pour toutes les factures récurrentes non enregistrées. Selon les dépenses enregistrées uniquement, votre budget quotidien est de %4$s par jour. Sélectionnez %1$s dans Budget pour comparer.</string>
+    <string name="assistant_allowance_after_bills_overcommitted">Pour la période %1$s, vous disposez de %2$s par jour après toutes les factures récurrentes non enregistrées car les factures récurrentes (%3$s) dépassent votre budget disponible de %4$s. Selon les dépenses enregistrées uniquement, votre budget quotidien est de %5$s par jour. Sélectionnez %1$s dans Budget pour comparer.</string>
+    <string name="assistant_allowance_after_bills_none_pending">Pour la période %1$s, il n\'y a aucune facture récurrente non enregistrée sur cette période. Votre budget quotidien est de %2$s par jour. Sélectionnez %1$s dans Budget pour comparer.</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">Pour la période %1$s, il n\'y a aucune facture récurrente non enregistrée sur cette période. Votre budget pour cette période est épuisé, donc votre budget quotidien est de %2$s par jour. Sélectionnez %1$s dans Budget pour comparer.</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">Pour la période %1$s, je n\'ai pas pu vérifier les factures récurrentes. Votre budget quotidien basé sur les dépenses enregistrées est de %2$s par jour. Sélectionnez %1$s dans Budget pour comparer.</string>
+    <string name="assistant_allowance_after_bills_unavailable">Je n\'ai pas pu vérifier les factures récurrentes. Votre budget quotidien basé sur les dépenses enregistrées est de %1$s par jour.</string>
+    <string name="assistant_allowance_after_bills_no_budget">Je n\'ai pas de budget utilisable pour aujourd\'hui.</string>
+    <string name="assistant_allowance_after_bills_today_included">Les dépenses enregistrées d\'aujourd\'hui (%1$s) sont déjà incluses.</string>
+    <string name="assistant_allowance_after_bills_error">Je n\'ai pas pu vérifier votre budget quotidien après factures récurrentes pour le moment. Veuillez réessayer.</string>
 </resources>

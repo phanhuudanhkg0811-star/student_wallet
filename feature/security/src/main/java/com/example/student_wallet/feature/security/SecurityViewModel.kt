@@ -18,6 +18,8 @@ import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import kotlinx.coroutines.flow.flowOf
 import com.example.student_wallet.feature.security.backup.WalletBackupCoordinator
+import com.example.student_wallet.feature.security.backup.WalletBackupErrorReason
+import com.example.student_wallet.feature.security.backup.WalletBackupException
 import com.example.student_wallet.feature.security.lock.AppLockManager
 import com.example.student_wallet.feature.security.lock.AppLockState
 import com.example.student_wallet.feature.security.lock.PinVerifyResult
@@ -168,6 +170,7 @@ class SecurityViewModel(
             is SecurityIntent.BackupToStream -> backupToStream(intent.openStream)
             is SecurityIntent.BackupFilePicked -> onBackupFilePicked(intent.fileName, intent.openStream)
             is SecurityIntent.InspectRestoreWithPassphrase -> inspectRestoreBackup(intent.passphrase)
+            is SecurityIntent.SetRestoreRiskAcknowledged -> setRestoreRiskAcknowledged(intent.acknowledged)
             SecurityIntent.ConfirmRestoreBackup -> confirmRestoreBackup()
             SecurityIntent.RetryWalletRecovery -> retryWalletRecovery()
             SecurityIntent.DismissBackupDialog -> dismissBackupDialog()
@@ -515,7 +518,11 @@ class SecurityViewModel(
                 )
                 localState.update {
                     it.copy(
-                        activeBackupDialog = currentRestore.copy(preview = preview),
+                        activeBackupDialog = currentRestore.copy(
+                            preview = preview,
+                            recurringRiskAcknowledged = false,
+                            previewMismatchDetected = false,
+                        ),
                         backupDialogError = null,
                         isBackupBusy = false,
                     )
@@ -533,8 +540,21 @@ class SecurityViewModel(
         }
     }
 
-    private fun confirmRestoreBackup() {
+    private fun setRestoreRiskAcknowledged(acknowledged: Boolean) {
         if (localState.value.isBackupBusy) return
+        localState.update { state ->
+            val currentRestore = state.activeBackupDialog as? BackupDialogState.RestoreFlow ?: return@update state
+            state.copy(
+                activeBackupDialog = currentRestore.copy(recurringRiskAcknowledged = acknowledged),
+            )
+        }
+    }
+
+    private fun confirmRestoreBackup() {
+        val currentState = localState.value
+        if (currentState.isBackupBusy) return
+        val currentRestore = currentState.activeBackupDialog as? BackupDialogState.RestoreFlow ?: return
+        if (!currentRestore.canConfirmRestore(isBusy = false)) return
         localState.update { it.copy(isBackupBusy = true, backupDialogError = null) }
         viewModelScope.launch {
             try {
@@ -559,16 +579,36 @@ class SecurityViewModel(
                 throw cancelled
             } catch (e: Exception) {
                 val recoveryPending = backupCoordinator.hasPendingRecovery()
+                val backupException = e as? WalletBackupException
+                val updatedPreview = if (
+                    !recoveryPending &&
+                    backupException?.reason == WalletBackupErrorReason.PREVIEW_MISMATCH
+                ) {
+                    backupException.updatedPreview
+                } else {
+                    null
+                }
                 localState.update {
                     it.copy(
-                        activeBackupDialog = if (recoveryPending) {
-                            null
-                        } else {
-                            (it.activeBackupDialog as? BackupDialogState.RestoreFlow)?.copy(preview = null)
-                                ?: it.activeBackupDialog
+                        activeBackupDialog = when {
+                            recoveryPending -> null
+                            updatedPreview != null -> (it.activeBackupDialog as? BackupDialogState.RestoreFlow)?.copy(
+                                preview = updatedPreview,
+                                recurringRiskAcknowledged = false,
+                                previewMismatchDetected = true,
+                            ) ?: it.activeBackupDialog
+                            else -> (it.activeBackupDialog as? BackupDialogState.RestoreFlow)?.copy(
+                                preview = null,
+                                recurringRiskAcknowledged = false,
+                                previewMismatchDetected = false,
+                            ) ?: it.activeBackupDialog
                         },
                         isBackupBusy = false,
-                        backupDialogError = if (recoveryPending) null else (e.message ?: "Khôi phục dữ liệu thất bại."),
+                        backupDialogError = when {
+                            recoveryPending -> null
+                            updatedPreview != null -> null
+                            else -> e.message ?: "Khôi phục dữ liệu thất bại."
+                        },
                         recoveryPending = recoveryPending,
                         recoveryError = if (recoveryPending) e.message else null,
                     )

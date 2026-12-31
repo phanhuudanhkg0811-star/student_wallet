@@ -334,4 +334,28 @@
     <string name="security_export_source_budget">预算与储蓄</string>
     <string name="security_export_budget_title">预算与储蓄报告</string>
     <string name="security_export_budget_no_plan">暂无预算周期，将导出储蓄目标和全部支出。</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">定期支出 · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">保持不变</string>
+    <string name="security_backup_recurring_mode_replace">替换</string>
+    <string name="security_backup_recurring_mode_destructive_zero">全部清空（0 条）</string>
+    <string name="security_backup_recurring_mode_unavailable">无法预览</string>
+    <string name="security_backup_recurring_mode_invalid">数据无效</string>
+    <string name="security_backup_recurring_retain_desc">此备份未包含定期支出。设备中现有的定期支出将保持不变。</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="other">将使用此备份中的 %1$d 条定期支出替换现有计划。</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="other">将使用此备份中的 %1$d 条定期支出替换现有计划（因缺少支出分类跳过 %2$d 条）。</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">此备份包含 0 条定期支出。恢复将清空设备上所有现有的定期支出。</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="other">可恢复的有效定期支出为 0 条（因缺少支出分类跳过 %1$d 条）。恢复将清空设备上所有现有的定期支出。</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">无法验证此旧版备份格式中的定期支出兼容性。</string>
+    <string name="security_backup_recurring_invalid_desc">此备份中的定期支出数据无效，无法恢复。</string>
+    <string name="security_backup_recurring_ack_destructive_zero">我了解此操作将清空设备上所有现有的定期支出。</string>
+    <string name="security_backup_recurring_ack_unavailable">我了解无法预览定期支出，仍要继续恢复。</string>
+    <string name="security_backup_recurring_mismatch_warning">恢复结果与之前的预览不再一致。您现有的钱包数据已保持完好。请在继续前查看更新后的定期支出数量。</string>
 </resources>

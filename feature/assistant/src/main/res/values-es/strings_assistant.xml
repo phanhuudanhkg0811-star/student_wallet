@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">¿Qué recibe Gemini?</string>
     <string name="assistant_manage_history">Chat</string>
     <string name="assistant_manage_history_desc">Solo en memoria; se pierde al cerrar la app.</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">Para %1$s, tienes %2$s al día tras reservar %3$s para todas las facturas recurrentes pendientes. Según solo los gastos registrados, tu presupuesto diario es de %4$s al día. Selecciona %1$s en Presupuesto para comparar.</string>
+    <string name="assistant_allowance_after_bills_overcommitted">Para %1$s, tienes %2$s al día después de todas las facturas recurrentes pendientes porque las facturas recurrentes (%3$s) superan tu presupuesto disponible en %4$s. Según solo los gastos registrados, tu presupuesto diario es de %5$s al día. Selecciona %1$s en Presupuesto para comparar.</string>
+    <string name="assistant_allowance_after_bills_none_pending">Para %1$s, no hay facturas recurrentes pendientes en este período. Tu presupuesto diario es de %2$s al día. Selecciona %1$s en Presupuesto para comparar.</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">Para %1$s, no hay facturas recurrentes pendientes en este período. Tu presupuesto de este período ya se agotó, así que tu presupuesto diario es de %2$s al día. Selecciona %1$s en Presupuesto para comparar.</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">Para %1$s, no pude verificar las facturas recurrentes. Tu presupuesto diario según los gastos registrados es de %2$s al día. Selecciona %1$s en Presupuesto para comparar.</string>
+    <string name="assistant_allowance_after_bills_unavailable">No pude verificar las facturas recurrentes. Tu presupuesto diario según los gastos registrados es de %1$s al día.</string>
+    <string name="assistant_allowance_after_bills_no_budget">No tengo un presupuesto utilizable para hoy.</string>
+    <string name="assistant_allowance_after_bills_today_included">Los gastos registrados de hoy (%1$s) ya están incluidos.</string>
+    <string name="assistant_allowance_after_bills_error">No pude comprobar tu presupuesto diario después de facturas recurrentes en este momento. Inténtalo de nuevo.</string>
 </resources>

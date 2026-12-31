@@ -1,9 +1,13 @@
 package com.example.student_wallet.feature.scanner.debt
 
 import android.net.Uri
+import com.example.student_wallet.core.account.BankProfile
 import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.payment.PaymentQrParser
+import com.example.student_wallet.core.domain.payment.PaymentQrResult
+import com.example.student_wallet.core.domain.repository.LocalBankProfileRepository
 import com.example.student_wallet.core.domain.repository.ReceiptLinks
 import com.example.student_wallet.feature.scanner.common.image.ReceiptDeletion
 import kotlinx.coroutines.flow.emitAll
@@ -33,6 +37,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,7 +78,10 @@ class DebtViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.createViewModel(lookupProfile: suspend () -> ReceivingAccount? = { profile }): DebtViewModel {
+    private fun TestScope.createViewModel(
+        localBankProfile: LocalBankProfileRepository? = null,
+        lookupProfile: suspend () -> ReceivingAccount? = { profile },
+    ): DebtViewModel {
         val viewModel = DebtViewModel(
             store = store,
             payments = payments,
@@ -81,6 +89,7 @@ class DebtViewModelTest {
             deleteOrphan = { images.delete(it) },
             readPicture = { picture },
             profileAccount = lookupProfile,
+            localBankProfile = localBankProfile,
             now = { clock },
             newId = { "id${++nextId}" },
         )
@@ -99,6 +108,12 @@ class DebtViewModelTest {
         }
         advanceUntilIdle()
         return viewModel
+    }
+
+    private fun decodeVietQr(request: RepaymentRequest): Pair<String?, String?> {
+        val payload = requireNotNull(DebtForms.payload(request)) { "Expected valid VietQR payload" }
+        val parsed = PaymentQrParser.parse(payload) as PaymentQrResult.Success
+        return parsed.payment.bankBin to parsed.payment.accountNumber
     }
 
     private fun TestScope.send(viewModel: DebtViewModel, intent: DebtIntent) {
@@ -1313,6 +1328,471 @@ class DebtViewModelTest {
         val saved = yieldingStore.state.value.requests.single()
         assertNull(saved.paidAtEpochMillis)
         assertNull(saved.walletTransactionId)
+    }
+
+    // --- ADR-008: Confirm mismatched VietQR receiving accounts (QR-01..QR-08) ---
+
+    private val bankA = ReceivingAccount("970436", "00010042", "Nguyen Van A")
+    private val bankB = ReceivingAccount("970407", "00020789", "Tran Thi B")
+    private val bankC = ReceivingAccount("970422", "00039999", "Le Van C")
+
+    private fun bankProfileOf(acc: ReceivingAccount) = BankProfile(
+        bankBin = acc.bankBin,
+        bankName = acc.bankName,
+        accountNumber = acc.accountNumber,
+        accountName = acc.holderName,
+    )
+
+    private fun twoPersonBatchForm(reason: String = "Lẩu tối") = DebtForms.newForm.copy(
+        amountText = "300000",
+        content = reason,
+        people = listOf(Payer("An"), Payer("Bình")),
+        includeMe = true,
+    )
+
+    @Test
+    fun qr01_neitherAccountUsableRequiresManualSetupAndCreatesNothing() = runTest(dispatcher) {
+        val localProfile = FakeLocalBankProfileRepository(BankProfile())
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.NewRequest)
+
+        assertEquals(DebtPage.ACCOUNT_FORM, vm.uiState.value.page)
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertTrue(store.state.value.requests.isEmpty())
+        assertEquals(0, localProfile.saveCalls)
+    }
+
+    @Test
+    fun qr02_onlySettingsProfileUsableCreatesWithoutPopulatingScannerDefaultAndAllowsManualSetup() = runTest(dispatcher) {
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.NewRequest)
+
+        assertEquals(DebtPage.REQUEST_FORM, vm.uiState.value.page)
+        assertEquals(
+            RequestAccountReview.Ready(ReceivingAccountSource.SETTINGS, bankB),
+            vm.uiState.value.requestAccountReview,
+        )
+
+        // Draft survives explicit manual scanner setup and back-out.
+        val draft = RequestForm("50000", "Tiền sách", listOf(Payer("An")))
+        send(vm, DebtIntent.ChangeRequestForm(draft))
+        send(vm, DebtIntent.EditAccount)
+        assertEquals(DebtPage.ACCOUNT_FORM, vm.uiState.value.page)
+        send(vm, DebtIntent.Close)
+        assertEquals(DebtPage.REQUEST_FORM, vm.uiState.value.page)
+        assertEquals(draft, vm.uiState.value.requestForm)
+
+        // Submitting uses Settings profile directly with no mismatch prompt and does not populate scanner default.
+        send(vm, DebtIntent.CreateRequest)
+
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertNull(store.state.value.account)
+        assertEquals(0, localProfile.saveCalls)
+        val created = store.state.value.requests.single()
+        assertEquals(bankB, created.account)
+        assertEquals("970407" to "00020789", decodeVietQr(created))
+    }
+
+    @Test
+    fun qr03_onlyScannerAccountUsableCreatesWithoutPromptAndNeverWritesSettings() = runTest(dispatcher) {
+        store.state.value = DebtData(account = bankA)
+        val localProfile = FakeLocalBankProfileRepository(BankProfile())
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.NewRequest)
+        assertEquals(
+            RequestAccountReview.Ready(ReceivingAccountSource.SCANNER, bankA),
+            vm.uiState.value.requestAccountReview,
+        )
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("75000", "Cà phê", listOf(Payer("Chi")))))
+        send(vm, DebtIntent.CreateRequest)
+
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertEquals(bankA, store.state.value.account)
+        assertEquals(0, localProfile.saveCalls)
+        val created = store.state.value.requests.single()
+        assertEquals(bankA, created.account)
+        assertEquals("970436" to "00010042", decodeVietQr(created))
+    }
+
+    @Test
+    fun qr04_sameDestinationWithLeadingZeroesAndDifferentHolderNamesUsesScannerWithoutPrompt() = runTest(dispatcher) {
+        val scannerAcc = ReceivingAccount("970436", "00010042", "Nguyễn Văn A")
+        store.state.value = DebtData(account = scannerAcc)
+        val localProfile = FakeLocalBankProfileRepository(
+            BankProfile("970436", "Vietcombank", "0001-0042", "NGUYEN VAN KHAC"),
+        )
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.NewRequest)
+        assertEquals(
+            RequestAccountReview.Ready(ReceivingAccountSource.SCANNER, scannerAcc),
+            vm.uiState.value.requestAccountReview,
+        )
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("60000", "Trà sữa", listOf(Payer("An")))))
+        send(vm, DebtIntent.CreateRequest)
+
+        assertNull(vm.uiState.value.accountConfirmation)
+        val created = store.state.value.requests.single()
+        assertEquals(scannerAcc, created.account)
+        assertEquals("Nguyễn Văn A", created.account.holderName)
+        assertEquals("970436" to "00010042", decodeVietQr(created))
+        assertEquals(0, localProfile.saveCalls)
+
+        // Removing leading zeroes makes it a DIFFERENT destination -> must prompt!
+        localProfile.state.value = BankProfile("970436", "Vietcombank", "10042", "Nguyễn Văn A")
+        advanceUntilIdle()
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("40000", "Bánh mì", listOf(Payer("Bình")))))
+        send(vm, DebtIntent.CreateRequest)
+
+        val conf = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertEquals("00010042", conf.scannerAccount.accountNumber)
+        assertEquals("10042", conf.settingsAccount.accountNumber)
+        assertNull(conf.selected)
+    }
+
+    @Test
+    fun qr05_and_qr08_mismatchBatchWalkthroughUseOnceVsReplaceAndExistingUnchanged() = runTest(dispatcher) {
+        store.state.value = DebtData(account = bankA)
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        // First create an earlier request to bankA via Scanner choice once.
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("50000", "Cũ", listOf(Payer("Duy")))))
+        send(vm, DebtIntent.CreateRequest)
+
+        val firstConf = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertNull("Neither option may be preselected", firstConf.selected)
+        assertEquals(1, firstConf.requestCount)
+        // Confirming without choosing does nothing.
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+        assertTrue(store.state.value.requests.isEmpty())
+
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SCANNER))
+        // Replace-scanner is ignored when Scanner is selected.
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.REPLACE_SCANNER_ACCOUNT))
+        assertTrue(store.state.value.requests.isEmpty())
+
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+        val earlier = store.state.value.requests.single()
+        val earlierPayloadBefore = requireNotNull(DebtForms.payload(earlier))
+        assertEquals("970436" to "00010042", decodeVietQr(earlier))
+        assertEquals(bankA, store.state.value.account)
+
+        // Now submit a two-person batch and choose Settings ONCE.
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(twoPersonBatchForm("Lẩu 1")))
+        send(vm, DebtIntent.CreateRequest)
+
+        val batchConf = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertEquals(2, batchConf.requestCount)
+        assertNull(batchConf.selected)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+
+        val afterUseOnce = store.state.value.requests
+        assertEquals(3, afterUseOnce.size)
+        val batch1 = afterUseOnce.drop(1)
+        assertEquals(2, batch1.size)
+        batch1.forEach { req ->
+            assertEquals(bankB, req.account)
+            assertEquals("970407" to "00020789", decodeVietQr(req))
+        }
+        // Scanner default still ends in 0042; Settings untouched.
+        assertEquals(bankA, store.state.value.account)
+        assertEquals(0, localProfile.saveCalls)
+
+        // Failed creation with REPLACE_SCANNER_ACCOUNT writes neither requests nor scanner default.
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(twoPersonBatchForm("Lẩu lỗi")))
+        send(vm, DebtIntent.CreateRequest)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        store.failWrites = true
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.REPLACE_SCANNER_ACCOUNT))
+        assertEquals(3, store.state.value.requests.size)
+        assertEquals(bankA, store.state.value.account)
+        store.failWrites = false
+
+        // Repeat with explicit REPLACE_SCANNER_ACCOUNT -> new requests AND scanner default update to bankB.
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.REPLACE_SCANNER_ACCOUNT))
+        val afterReplace = store.state.value.requests
+        assertEquals(5, afterReplace.size)
+        assertEquals(bankB, store.state.value.account)
+        assertEquals(0, localProfile.saveCalls)
+        afterReplace.takeLast(2).forEach { req ->
+            assertEquals(bankB, req.account)
+            assertEquals("970407" to "00020789", decodeVietQr(req))
+        }
+
+        // QR-08: Earlier request keeps its embedded snapshot & exact decoded payload after profile change + replacement.
+        localProfile.state.value = bankProfileOf(bankC)
+        advanceUntilIdle()
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.OpenRequest(earlier.id))
+        assertNull(vm.uiState.value.accountConfirmation)
+        val reopenedEarlier = requireNotNull(vm.uiState.value.selected)
+        assertEquals(bankA, reopenedEarlier.account)
+        assertEquals(earlierPayloadBefore, DebtForms.payload(reopenedEarlier))
+        assertEquals("970436" to "00010042", decodeVietQr(reopenedEarlier))
+    }
+
+    @Test
+    fun qr06_changesWhileFormOrConfirmationOpenInvalidateStaleChoiceAndNeverSubmitSilently() = runTest(dispatcher) {
+        store.state.value = DebtData(account = bankA)
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        // 1. Profile changes while confirmation is open to a third differing account -> resets choice & refreshes.
+        val draft = RequestForm("90000", "Tiền điện", listOf(Payer("An")))
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(draft))
+        send(vm, DebtIntent.CreateRequest)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        assertEquals(ReceivingAccountSource.SETTINGS, vm.uiState.value.accountConfirmation?.selected)
+
+        localProfile.state.value = bankProfileOf(bankC)
+        advanceUntilIdle()
+
+        val refreshed = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertNull("Stale selection must be discarded", refreshed.selected)
+        assertTrue(refreshed.refreshedNotice)
+        assertEquals(bankC, refreshed.settingsAccount)
+        assertTrue(store.state.value.requests.isEmpty())
+
+        // 2. Profile changes while confirmation is open to match scanner -> dismisses dialog, keeps draft, no write.
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        localProfile.state.value = bankProfileOf(bankA)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertEquals(draft, vm.uiState.value.requestForm)
+        assertTrue(store.state.value.requests.isEmpty())
+
+        // 3. Stale confirmation recheck on submit when profile mutates right as Confirm executes -> writes nothing.
+        localProfile.state.value = bankProfileOf(bankB)
+        advanceUntilIdle()
+        send(vm, DebtIntent.CreateRequest)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        // Mutate getBankProfile() to return bankC without pushing to flow first (simulates race at submit time).
+        localProfile.overrideNextRead = bankProfileOf(bankC)
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+
+        assertTrue(store.state.value.requests.isEmpty())
+        val raceRefreshed = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertNull(raceRefreshed.selected)
+        assertTrue(raceRefreshed.refreshedNotice)
+        assertEquals(bankC, raceRefreshed.settingsAccount)
+    }
+
+    @Test
+    fun qr07_offlineMismatchCancelKeepsDraftAndWritesNothing() = runTest(dispatcher) {
+        store.state.value = DebtData(account = bankA)
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+        val draft = twoPersonBatchForm("Tiền phòng")
+
+        send(vm, DebtIntent.NewRequest)
+        send(vm, DebtIntent.ChangeRequestForm(draft))
+        send(vm, DebtIntent.CreateRequest)
+        assertNotNull(vm.uiState.value.accountConfirmation)
+
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        send(vm, DebtIntent.CancelReceivingAccountConfirmation)
+
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertEquals(DebtPage.REQUEST_FORM, vm.uiState.value.page)
+        assertEquals(draft, vm.uiState.value.requestForm)
+        assertTrue(store.state.value.requests.isEmpty())
+        assertEquals(bankA, store.state.value.account)
+        assertEquals(0, localProfile.saveCalls)
+    }
+
+    @Test
+    fun repeatPrefillAndAddPeopleFollowMismatchConfirmation() = runTest(dispatcher) {
+        val existing = RepaymentRequest("old", "An", 80_000L, "Tiền mạng", bankA, 50L, paymentCode = "SW11AA22BB", groupId = "g1")
+        store.state.value = DebtData(account = bankA, requests = listOf(existing))
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        // Repeat / reissue triggers confirmation and encodes chosen destination.
+        send(vm, DebtIntent.Repeat("g1"))
+        send(vm, DebtIntent.CreateRequest)
+        assertNotNull(vm.uiState.value.accountConfirmation)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+        val repeated = store.state.value.requests.last()
+        assertEquals("970407" to "00020789", decodeVietQr(repeated))
+        assertEquals("970436" to "00010042", decodeVietQr(existing))
+
+        // Prefilled handoff follows the same confirmation flow.
+        send(vm, DebtIntent.Close)
+        val prefill = requireNotNull(DebtForms.prefill("120000", "Chia nhóm"))
+        send(vm, DebtIntent.StartRequest(prefill))
+        send(vm, DebtIntent.ChangeRequestForm(prefill.copy(people = listOf(Payer("Bình")))))
+        send(vm, DebtIntent.CreateRequest)
+        assertNotNull(vm.uiState.value.accountConfirmation)
+        send(vm, DebtIntent.CancelReceivingAccountConfirmation)
+        assertEquals(2, store.state.value.requests.size)
+
+        // AddPeople to an existing group also confirms mismatch.
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.AddPeople("g1", "Chi, Duy", 40_000L))
+        val addConf = requireNotNull(vm.uiState.value.accountConfirmation)
+        assertEquals(2, addConf.requestCount)
+        send(vm, DebtIntent.SelectConfirmationAccount(ReceivingAccountSource.SETTINGS))
+        send(vm, DebtIntent.ConfirmReceivingAccount(AccountConfirmationAction.USE_ONCE))
+        assertEquals(4, store.state.value.requests.size)
+        store.state.value.requests.takeLast(2).forEach { req ->
+            assertEquals("970407" to "00020789", decodeVietQr(req))
+        }
+    }
+
+    @Test
+    fun malformedAccountsAreUnavailableNeverEncodedAndNeverAutoRepaired() = runTest(dispatcher) {
+        // Malformed Settings (blank holder name) + valid Scanner -> uses Scanner, identifies Settings needs attention.
+        store.state.value = DebtData(account = bankA)
+        val brokenProfile = BankProfile("970407", "Techcombank", "00020789", "")
+        val localProfile = FakeLocalBankProfileRepository(brokenProfile)
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.NewRequest)
+        assertEquals(
+            RequestAccountReview.Ready(
+                source = ReceivingAccountSource.SCANNER,
+                account = bankA,
+                settingsInvalid = AccountError.MISSING_HOLDER_NAME,
+            ),
+            vm.uiState.value.requestAccountReview,
+        )
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("30000", "Nước", listOf(Payer("An")))))
+        send(vm, DebtIntent.CreateRequest)
+        assertNull(vm.uiState.value.accountConfirmation)
+        assertEquals(bankA, store.state.value.requests.single().account)
+        assertEquals(brokenProfile, localProfile.state.value)
+        assertEquals(0, localProfile.saveCalls)
+
+        // Malformed Scanner (invalid BIN) + valid Settings -> uses Settings, identifies Scanner needs attention, never overwrites Scanner.
+        val brokenScanner = ReceivingAccount("111111", "00010042", "Broken")
+        store.state.value = DebtData(account = brokenScanner)
+        localProfile.state.value = bankProfileOf(bankB)
+        advanceUntilIdle()
+        send(vm, DebtIntent.Close)
+        send(vm, DebtIntent.NewRequest)
+        assertEquals(
+            RequestAccountReview.Ready(
+                source = ReceivingAccountSource.SETTINGS,
+                account = bankB,
+                scannerInvalid = AccountError.MISSING_BANK,
+            ),
+            vm.uiState.value.requestAccountReview,
+        )
+        send(vm, DebtIntent.ChangeRequestForm(RequestForm("45000", "Cơm", listOf(Payer("Bình")))))
+        send(vm, DebtIntent.CreateRequest)
+        assertEquals(bankB, store.state.value.requests.single().account)
+        assertEquals(brokenScanner, store.state.value.account)
+    }
+
+    @Test
+    fun pendingAndFailedProfileLookupStayDistinctFromAbsentRetainDraftAndAllowRetry() = runTest(dispatcher) {
+        val gate = CompletableDeferred<BankProfile>()
+        val localProfile = FakeLocalBankProfileRepository(
+            initial = bankProfileOf(bankB),
+            pendingGate = gate,
+        )
+        val vm = createViewModel(localBankProfile = localProfile)
+        val draft = RequestForm("55000", "Gửi xe", listOf(Payer("An")))
+
+        // Pending lookup retains draft and never proceeds silently as if absent.
+        send(vm, DebtIntent.StartRequest(draft))
+        assertEquals(DebtPage.REQUEST_FORM, vm.uiState.value.page)
+        assertEquals(RequestAccountReview.CheckingProfile, vm.uiState.value.requestAccountReview)
+        send(vm, DebtIntent.CreateRequest)
+        assertTrue(store.state.value.requests.isEmpty())
+        assertEquals(draft, vm.uiState.value.requestForm)
+
+        // Failed lookup stays distinct from absent, retains draft, and can be retried.
+        localProfile.failReads = true
+        gate.complete(bankProfileOf(bankB))
+        advanceUntilIdle()
+        assertEquals(DebtPage.REQUEST_FORM, vm.uiState.value.page)
+        assertEquals(RequestAccountReview.ProfileLookupFailed(scannerAccount = null), vm.uiState.value.requestAccountReview)
+        send(vm, DebtIntent.CreateRequest)
+        assertTrue(store.state.value.requests.isEmpty())
+        assertEquals(draft, vm.uiState.value.requestForm)
+
+        // Retry recovers and enables QR-02 creation.
+        localProfile.failReads = false
+        send(vm, DebtIntent.RetryProfileLookup)
+        assertEquals(
+            RequestAccountReview.Ready(ReceivingAccountSource.SETTINGS, bankB),
+            vm.uiState.value.requestAccountReview,
+        )
+        send(vm, DebtIntent.CreateRequest)
+        assertEquals(bankB, store.state.value.requests.single().account)
+    }
+
+    @Test
+    fun saveAccountNeverWritesSettingsBankProfile() = runTest(dispatcher) {
+        val localProfile = FakeLocalBankProfileRepository(bankProfileOf(bankB))
+        val vm = createViewModel(localBankProfile = localProfile)
+
+        send(vm, DebtIntent.EditAccount)
+        send(vm, DebtIntent.ChangeAccountForm(AccountForm("970436", "00010042", "Nguyen Van A")))
+        send(vm, DebtIntent.SaveAccount)
+
+        assertEquals(bankA, store.state.value.account)
+        assertEquals(bankProfileOf(bankB), localProfile.state.value)
+        assertEquals(0, localProfile.saveCalls)
+    }
+}
+
+private class FakeLocalBankProfileRepository(
+    initial: BankProfile = BankProfile(),
+    private val pendingGate: CompletableDeferred<BankProfile>? = null,
+) : LocalBankProfileRepository {
+    val state = MutableStateFlow(initial)
+    var failReads = false
+    var overrideNextRead: BankProfile? = null
+    var saveCalls = 0
+    var clearCalls = 0
+
+    override fun observeBankProfile() = flow {
+        if (pendingGate != null) {
+            pendingGate.await()
+        }
+        if (failReads) throw IOException("profile read failed")
+        emitAll(state)
+    }
+
+    override suspend fun getBankProfile(): BankProfile {
+        if (pendingGate != null && !pendingGate.isCompleted) {
+            pendingGate.await()
+        }
+        if (failReads) throw IOException("profile read failed")
+        val next = overrideNextRead
+        if (next != null) {
+            overrideNextRead = null
+            return next
+        }
+        return state.value
+    }
+
+    override suspend fun saveBankProfile(profile: BankProfile) {
+        saveCalls++
+        state.value = profile
+    }
+
+    override suspend fun clearBankProfile() {
+        clearCalls++
+        state.value = BankProfile()
     }
 }
 

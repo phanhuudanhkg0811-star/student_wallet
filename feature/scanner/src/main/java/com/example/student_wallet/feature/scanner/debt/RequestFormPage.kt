@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -82,6 +84,8 @@ internal fun RequestFormPage(
     onIntent: (DebtIntent) -> Unit,
     modifier: Modifier = Modifier,
     recent: List<String> = emptyList(),
+    accountReview: RequestAccountReview? = null,
+    submitFocusRequester: FocusRequester? = null,
 ) {
     // Feed edits back in the same frame, even when the combined store flow is still catching up.
     var form by remember { mutableStateOf(initialForm) }
@@ -206,28 +210,164 @@ internal fun RequestFormPage(
                 }
             }
             if (form.people.isNotEmpty() && (shares.bill > 0 || shares.byCode > 0)) Totals(form, shares)
-            account?.let {
+            RequestAccountReviewSection(
+                accountReview = accountReview,
+                fallbackAccount = account,
+                isSaving = isSaving,
+                onIntent = onIntent,
+            )
+        }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            error?.let { Text(it.localizedMessage(), color = colors.error) }
+            val codes = shares.rows.count { it.amount > 0 }
+            val actionModifier = if (submitFocusRequester != null) {
+                Modifier.focusRequester(submitFocusRequester)
+            } else {
+                Modifier
+            }
+            ScannerAction(
+                label = if (codes > 1) stringResource(R.string.scanner_ask_create_many, codes) else stringResource(R.string.scanner_ask_create_one),
+                modifier = actionModifier,
+                enabled = !isSaving,
+            ) {
+                // A name still in the field joins the list first, where it can be seen before anything is created.
+                if (form.typing.isNotBlank()) add(typing.text.toString(), clear = true, tell = true) else onIntent(DebtIntent.CreateRequest)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestAccountReviewSection(
+    accountReview: RequestAccountReview?,
+    fallbackAccount: ReceivingAccount?,
+    isSaving: Boolean,
+    onIntent: (DebtIntent) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    when (accountReview) {
+        null -> fallbackAccount?.let {
+            Text(
+                stringResource(
+                    R.string.scanner_debt_receiving_into,
+                    it.localizedBankName(),
+                    com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber),
+                    it.holderName,
+                ),
+                Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        RequestAccountReview.CheckingProfile -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Note(stringResource(R.string.scanner_debt_review_checking_profile))
+            if (fallbackAccount == null) {
+                TextButton(
+                    onClick = { onIntent(DebtIntent.EditAccount) },
+                    enabled = !isSaving,
+                ) { Text(stringResource(R.string.scanner_debt_review_setup_scanner_action)) }
+            }
+        }
+        is RequestAccountReview.ProfileLookupFailed -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Note(stringResource(R.string.scanner_debt_review_profile_failed), wrong = true)
+            if (accountReview.scannerInvalid != null) {
+                Text(
+                    stringResource(R.string.scanner_debt_review_invalid_scanner),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = { onIntent(DebtIntent.RetryProfileLookup) },
+                    enabled = !isSaving,
+                ) { Text(stringResource(R.string.scanner_action_retry)) }
+                TextButton(
+                    onClick = { onIntent(DebtIntent.EditAccount) },
+                    enabled = !isSaving,
+                ) { Text(stringResource(R.string.scanner_debt_review_setup_scanner_action)) }
+            }
+        }
+        is RequestAccountReview.SetupRequired -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Note(stringResource(R.string.scanner_debt_review_setup_required), wrong = true)
+            if (accountReview.scannerInvalid != null) {
+                Text(
+                    stringResource(R.string.scanner_debt_review_invalid_scanner),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
+            }
+            if (accountReview.settingsInvalid != null) {
+                Text(
+                    stringResource(R.string.scanner_debt_review_invalid_settings),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
+            }
+            TextButton(
+                onClick = { onIntent(DebtIntent.EditAccount) },
+                enabled = !isSaving,
+            ) { Text(stringResource(R.string.scanner_debt_review_setup_scanner_action)) }
+        }
+        is RequestAccountReview.Ready -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val masked = stringResource(
+                R.string.scanner_debt_masked_account,
+                ReceivingAccountResolver.finalDigits(accountReview.account.accountNumber),
+            )
+            if (accountReview.source == ReceivingAccountSource.SETTINGS) {
+                Note(
+                    stringResource(
+                        R.string.scanner_debt_review_settings_active,
+                        stringResource(R.string.scanner_debt_source_settings),
+                        accountReview.account.localizedBankName(),
+                        masked,
+                        accountReview.account.holderName,
+                    ),
+                )
+                TextButton(
+                    onClick = { onIntent(DebtIntent.EditAccount) },
+                    enabled = !isSaving,
+                ) { Text(stringResource(R.string.scanner_debt_review_setup_scanner_action)) }
+            } else {
                 Text(
                     stringResource(
-                        R.string.scanner_debt_receiving_into, it.localizedBankName(),
-                        com.example.student_wallet.feature.scanner.common.ui.maskedAccount(it.accountNumber), it.holderName,
+                        R.string.scanner_debt_receiving_into,
+                        accountReview.account.localizedBankName(),
+                        masked,
+                        accountReview.account.holderName,
                     ),
                     Modifier.padding(horizontal = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
             }
-        }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            error?.let { Text(it.localizedMessage(), color = colors.error) }
-            val codes = shares.rows.count { it.amount > 0 }
-            ScannerAction(
-                if (codes > 1) stringResource(R.string.scanner_ask_create_many, codes) else stringResource(R.string.scanner_ask_create_one),
-                !isSaving,
-            ) {
-                // A name still in the field joins the list first, where it can be seen before anything is created.
-                if (form.typing.isNotBlank()) add(typing.text.toString(), clear = true, tell = true) else onIntent(DebtIntent.CreateRequest)
+            if (accountReview.scannerInvalid != null) {
+                Text(
+                    stringResource(R.string.scanner_debt_review_invalid_scanner),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
             }
+            if (accountReview.settingsInvalid != null) {
+                Text(
+                    stringResource(R.string.scanner_debt_review_invalid_settings),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
+            }
+        }
+        is RequestAccountReview.Mismatch -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.scanner_debt_review_mismatch_hint),
+                Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
 }

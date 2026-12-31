@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">银行通知相符，已自动记录</string>
     <string name="scanner_notice_auto_denied">通知已关闭，自动记账保持关闭状态。请在下方打开应用设置以开启通知。</string>
     <string name="scanner_notice_auto_muted">通知已关闭。匹配的交易仍可能在没有提醒的情况下自动记账。请关闭自动记账或在下方重新开启通知。</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">您希望将这笔款项收到哪个账户？</string>
+    <string name="scanner_debt_source_scanner">扫描仪账户</string>
+    <string name="scanner_debt_source_settings">设置中的账户</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s，%2$s，尾号 %3$s</string>
+    <string name="scanner_debt_confirm_single_note">请选择用于接收本次付款的账户。除非您明确选择替换已保存的扫描仪账户，否则默认账户不会改变。</string>
+    <string name="scanner_debt_confirm_batch_note">适用于本批次全部 %1$d 个二维码请求。“仅用于本次请求”仅覆盖本批次。</string>
+    <string name="scanner_debt_confirm_refreshed_notice">账户信息已变更，请重新核对并选择后再继续。</string>
+    <string name="scanner_debt_confirm_replace_consequence">替换已保存的扫描仪账户会将此设置账户保存为后续请求的默认账户。已创建的请求仍保留原账户，且设置中的银行资料不会被修改。</string>
+    <string name="scanner_debt_confirm_use_once">仅用于本次请求</string>
+    <string name="scanner_debt_confirm_replace_scanner">替换已保存的扫描仪账户</string>
+    <string name="scanner_debt_review_checking_profile">正在检查设置中的银行资料…</string>
+    <string name="scanner_debt_review_profile_failed">无法读取设置中的银行资料。请重试或手动设置扫描仪账户。</string>
+    <string name="scanner_debt_review_setup_required">暂无可用的收款账户。请在创建二维码前设置扫描仪账户。</string>
+    <string name="scanner_debt_review_settings_active">收款至 %1$s · %2$s · %3$s · %4$s。不会自动填充已保存的扫描仪默认账户。</string>
+    <string name="scanner_debt_review_mismatch_hint">扫描仪账户与设置中的账户不同。创建二维码时将请您选择收款账户。</string>
+    <string name="scanner_debt_review_setup_scanner_action">设置扫描仪账户</string>
+    <string name="scanner_debt_review_invalid_scanner">已保存的扫描仪账户信息需要检查，不会被使用。</string>
+    <string name="scanner_debt_review_invalid_settings">设置中保存的银行资料需要检查，不会被使用。</string>
 </resources>

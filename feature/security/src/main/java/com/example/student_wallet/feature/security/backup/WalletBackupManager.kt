@@ -8,6 +8,8 @@ import androidx.sqlite.db.SupportSQLiteStatement
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.data.local.RecoveryLedgerGate
 import com.example.student_wallet.core.domain.backup.RecurringBackupPort
+import com.example.student_wallet.core.domain.backup.RecurringRestorePlan
+import com.example.student_wallet.core.domain.backup.RecurringRestorePreview
 import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
 import com.example.student_wallet.core.domain.backup.RecurringScheduleSnapshot
 import com.example.student_wallet.core.domain.model.UserSettings
@@ -165,11 +167,12 @@ internal class AndroidWalletBackupManager(
                 tempZipFile.delete()
 
                 val currentDbVersion = appDatabase.openHelper.readableDatabase.version
-                val (stagedDbVersion, txCount, catCount) = verifyStagedDatabase(
+                val verified = verifyStagedDatabase(
                     dbFile = extracted.dbFile,
                     currentDbVersion = currentDbVersion,
                     fallbackTxCount = extracted.manifestTransactionCount,
                     fallbackCatCount = extracted.manifestCategoryCount,
+                    recurringSchedulesJson = extracted.recurringSchedulesJson,
                 )
 
                 val receiptCount = extracted.receiptsDir.listFiles()?.count { it.isFile }
@@ -178,12 +181,13 @@ internal class AndroidWalletBackupManager(
                 val preview = BackupPreviewInfo(
                     fileName = fileName,
                     createdAtEpochMillis = extracted.createdAtEpochMillis,
-                    dbVersion = stagedDbVersion,
-                    transactionCount = txCount,
-                    categoryCount = catCount,
+                    dbVersion = verified.dbVersion,
+                    transactionCount = verified.transactionCount,
+                    categoryCount = verified.categoryCount,
                     receiptCount = receiptCount,
                     checksumShortHex = cryptoResult.outerSha256Hex.take(12),
                     settings = extracted.settings,
+                    recurringPreview = verified.recurringPreview,
                 )
                 synchronized(sessionLock) {
                     stagedSession = StagedRestoreSession(
@@ -212,14 +216,36 @@ internal class AndroidWalletBackupManager(
             "Phiên khôi phục đã hết hạn. Vui lòng chọn lại tệp .wallet.",
         )
 
+        var preserveStagingForUpdatedReview = false
         return try {
             executeStagedRestore(session)
+        } catch (error: WalletBackupException) {
+            val updatedPreview = error.updatedPreview
+            if (error.reason == WalletBackupErrorReason.PREVIEW_MISMATCH && updatedPreview != null) {
+                synchronized(sessionLock) {
+                    stagedSession = StagedRestoreSession(
+                        stagingDir = session.stagingDir,
+                        extracted = session.extracted,
+                        preview = updatedPreview,
+                    )
+                }
+                preserveStagingForUpdatedReview = true
+            }
+            throw error
         } finally {
-            session.stagingDir.deleteRecursively()
+            if (!preserveStagingForUpdatedReview) {
+                session.stagingDir.deleteRecursively()
+            }
         }
     }
 
     private suspend fun executeStagedRestore(session: StagedRestoreSession): RestoreSummary {
+        if (session.preview.recurringPreview.isConfirmBlocked) {
+            throw WalletBackupException(
+                WalletBackupErrorReason.IO_FAILURE,
+                "Dữ liệu lịch chi tiêu định kỳ trong bản sao lưu không hợp lệ.",
+            )
+        }
         val decodedSchedules = session.extracted.recurringSchedulesJson?.let { raw ->
             try {
                 RecurringScheduleBackupCodec.decode(raw).getOrThrow()
@@ -232,6 +258,17 @@ internal class AndroidWalletBackupManager(
                     error,
                 )
             }
+        }
+        if (decodedSchedules == null && !RecurringRestorePreview.matchesLiveOutcome(
+                previewed = session.preview.recurringPreview,
+                actual = RecurringRestorePreview.Retain,
+            )
+        ) {
+            throw WalletBackupException(
+                reason = WalletBackupErrorReason.PREVIEW_MISMATCH,
+                message = PREVIEW_MISMATCH_ERROR,
+                updatedPreview = session.preview.copy(recurringPreview = RecurringRestorePreview.Retain),
+            )
         }
         val previousSettings = settingsRepository.observeSettings().first()
         val recoveryRoot = RecoveryLedgerGate.recoveryRoot(context)
@@ -341,23 +378,46 @@ internal class AndroidWalletBackupManager(
                         }
                     }
 
+                    val validatedPlan: RecurringRestorePlan?
+                    val appliedRecurringPreview: RecurringRestorePreview
+                    if (decodedSchedules != null) {
+                        var computedPlan: RecurringRestorePlan? = null
+                        restoreOperations.run(WalletRestoreStep.REVALIDATE_SCHEDULES) {
+                            val expenseCategoryIds = withContext(ioDispatcher) {
+                                queryLiveExpenseCategoryIds(appDatabase.openHelper.readableDatabase)
+                            }
+                            computedPlan = RecurringScheduleBackupCodec.reconcileAgainstCategories(
+                                decodedSchedules,
+                                expenseCategoryIds,
+                            )
+                        }
+                        val plan = requireNotNull(computedPlan)
+                        val actualPreview = RecurringRestorePreview.fromRestorePlan(plan)
+                        if (!RecurringRestorePreview.matchesLiveOutcome(
+                                previewed = session.preview.recurringPreview,
+                                actual = actualPreview,
+                            )
+                        ) {
+                            throw WalletBackupException(
+                                reason = WalletBackupErrorReason.PREVIEW_MISMATCH,
+                                message = PREVIEW_MISMATCH_ERROR,
+                                updatedPreview = session.preview.copy(recurringPreview = actualPreview),
+                            )
+                        }
+                        validatedPlan = plan
+                        appliedRecurringPreview = actualPreview
+                    } else {
+                        validatedPlan = null
+                        appliedRecurringPreview = RecurringRestorePreview.Retain
+                    }
+
                     settingsRepository.setThemeMode(session.extracted.settings.themeMode)
                     settingsRepository.setCurrency(session.extracted.settings.currency)
                     settingsRepository.setDynamicColor(session.extracted.settings.dynamicColor)
                     settingsRepository.setLanguage(session.extracted.settings.language)
-                    if (decodedSchedules != null) {
-                        val expenseCategoryIds = withContext(ioDispatcher) {
-                            appDatabase.openHelper.readableDatabase
-                                .query("SELECT id FROM categories WHERE type = 'EXPENSE'")
-                                .use { cursor ->
-                                    buildSet {
-                                        while (cursor.moveToNext()) add(cursor.getLong(0))
-                                    }
-                                }
-                        }
-                        val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decodedSchedules, expenseCategoryIds)
+                    if (validatedPlan != null) {
                         restoreOperations.run(WalletRestoreStep.APPLY_SCHEDULES) {
-                            recurring.replaceFromSnapshot(plan.validSchedules)
+                            recurring.replaceFromSnapshot(validatedPlan.validSchedules)
                         }
                     }
                     recurring.resumeWorker()
@@ -370,6 +430,7 @@ internal class AndroidWalletBackupManager(
                         transactionCount = session.preview.transactionCount,
                         categoryCount = session.preview.categoryCount,
                         receiptCount = session.preview.receiptCount,
+                        recurringPreview = appliedRecurringPreview,
                     )
                 } catch (restoreError: Throwable) {
                     if (recoveryCopy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
@@ -714,12 +775,20 @@ internal class AndroidWalletBackupManager(
         }
     }
 
+    private data class VerifiedStagedDatabase(
+        val dbVersion: Int,
+        val transactionCount: Int,
+        val categoryCount: Int,
+        val recurringPreview: RecurringRestorePreview,
+    )
+
     private fun verifyStagedDatabase(
         dbFile: File,
         currentDbVersion: Int,
         fallbackTxCount: Int,
         fallbackCatCount: Int,
-    ): Triple<Int, Int, Int> {
+        recurringSchedulesJson: String?,
+    ): VerifiedStagedDatabase {
         val sqliteDb = runCatching {
             SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         }.getOrElse { error ->
@@ -757,9 +826,46 @@ internal class AndroidWalletBackupManager(
                     "Tệp .wallet không chứa bảng dữ liệu hợp lệ của StudentWallet.",
                 )
             }
-            Triple(stagedVersion, txCount ?: fallbackTxCount, catCount ?: fallbackCatCount)
+            val recurringPreview = RecurringRestorePreview.compute(
+                recurringSchedulesJson = recurringSchedulesJson,
+                readStagedExpenseCategoryIds = { querySqliteExpenseCategoryIds(db) },
+            )
+            VerifiedStagedDatabase(
+                dbVersion = stagedVersion,
+                transactionCount = txCount ?: fallbackTxCount,
+                categoryCount = catCount ?: fallbackCatCount,
+                recurringPreview = recurringPreview,
+            )
         }
     }
+
+    private fun querySqliteExpenseCategoryIds(db: SQLiteDatabase): Set<Long>? {
+        if (!hasSqliteTable(db, TABLE_CATEGORIES)) return null
+        val columns = listSqliteTableColumns(db, TABLE_CATEGORIES)
+        if ("id" !in columns || "type" !in columns) return null
+        return runCatching {
+            db.rawQuery("SELECT id FROM \"$TABLE_CATEGORIES\" WHERE type = 'EXPENSE'", null).use { cursor ->
+                buildSet {
+                    while (cursor.moveToNext()) {
+                        if (!cursor.isNull(0)) {
+                            add(cursor.getLong(0))
+                        }
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun queryLiveExpenseCategoryIds(db: SupportSQLiteDatabase): Set<Long> =
+        db.query("SELECT id FROM \"$TABLE_CATEGORIES\" WHERE type = 'EXPENSE'").use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    if (!cursor.isNull(0)) {
+                        add(cursor.getLong(0))
+                    }
+                }
+            }
+        }
 
     private fun replaceDatabaseFromFile(
         writableDb: SupportSQLiteDatabase,
@@ -1111,6 +1217,8 @@ internal class AndroidWalletBackupManager(
         private const val BACKUP_STAGING_DIR = "backup_staging"
         private const val STAGING_ROOT_DIR = "restore_staging"
         private const val WALLET_SIZE_ERROR = "Tệp .wallet vượt quá giới hạn dung lượng cho phép."
+        private const val PREVIEW_MISMATCH_ERROR =
+            "Kết quả khôi phục chi tiêu định kỳ không còn khớp với bản xem trước. Vui lòng xem lại số liệu đã cập nhật trước khi tiếp tục."
         private const val CACHE_TTL_MILLIS = 24L * 60L * 60L * 1000L
     }
 }

@@ -233,4 +233,15 @@
     <string name="assistant_manage_sent">Was erhält Gemini?</string>
     <string name="assistant_manage_history">Chat</string>
     <string name="assistant_manage_history_desc">Nur im Speicher und weg, wenn die App geschlossen wird.</string>
+
+    <!-- Daily allowance after recurring bills (ADR-009) -->
+    <string name="assistant_allowance_after_bills_dual">Für %1$s stehen dir %2$s pro Tag zur Verfügung, nachdem %3$s für alle noch nicht gebuchten wiederkehrenden Rechnungen zurückgelegt wurden. Allein auf Basis der erfassten Ausgaben beträgt dein Tagesbudget %4$s pro Tag. Wähle %1$s im Budget zum Vergleichen aus.</string>
+    <string name="assistant_allowance_after_bills_overcommitted">Für %1$s stehen dir nach allen noch nicht gebuchten wiederkehrenden Rechnungen %2$s pro Tag zur Verfügung, da wiederkehrende Rechnungen (%3$s) dein verfügbares Budget um %4$s übersteigen. Allein auf Basis der erfassten Ausgaben beträgt dein Tagesbudget %5$s pro Tag. Wähle %1$s im Budget zum Vergleichen aus.</string>
+    <string name="assistant_allowance_after_bills_none_pending">Für %1$s gibt es keine ungebuchten wiederkehrenden Rechnungen in diesem Zeitraum. Dein Tagesbudget beträgt %2$s pro Tag. Wähle %1$s im Budget zum Vergleichen aus.</string>
+    <string name="assistant_allowance_after_bills_none_pending_depleted">Für %1$s gibt es keine ungebuchten wiederkehrenden Rechnungen in diesem Zeitraum. Dein Budget für diesen Zeitraum ist bereits aufgebraucht, daher beträgt dein Tagesbudget %2$s pro Tag. Wähle %1$s im Budget zum Vergleichen aus.</string>
+    <string name="assistant_allowance_after_bills_unavailable_with_period">Für %1$s konnte ich die wiederkehrenden Rechnungen nicht prüfen. Dein Tagesbudget auf Basis der erfassten Ausgaben beträgt %2$s pro Tag. Wähle %1$s im Budget zum Vergleichen aus.</string>
+    <string name="assistant_allowance_after_bills_unavailable">Ich konnte die wiederkehrenden Rechnungen nicht prüfen. Dein Tagesbudget auf Basis der erfassten Ausgaben beträgt %1$s pro Tag.</string>
+    <string name="assistant_allowance_after_bills_no_budget">Ich habe kein nutzbares Budget für heute.</string>
+    <string name="assistant_allowance_after_bills_today_included">Die heutigen erfassten Ausgaben (%1$s) sind bereits enthalten.</string>
+    <string name="assistant_allowance_after_bills_error">Ich konnte dein Tagesbudget nach wiederkehrenden Rechnungen gerade nicht prüfen. Bitte versuche es erneut.</string>
 </resources>

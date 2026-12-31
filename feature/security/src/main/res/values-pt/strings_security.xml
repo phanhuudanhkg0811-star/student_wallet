@@ -334,4 +334,34 @@
     <string name="security_export_source_budget">Orçamento e poupança</string>
     <string name="security_export_budget_title">Relatório de orçamento e poupança</string>
     <string name="security_export_budget_no_plan">Nenhum período de orçamento. A exportação incluirá metas e despesas.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Despesas recorrentes · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Mantidas</string>
+    <string name="security_backup_recurring_mode_replace">Substituídas</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Apagadas (0 contas)</string>
+    <string name="security_backup_recurring_mode_unavailable">Prévia indisponível</string>
+    <string name="security_backup_recurring_mode_invalid">Dados inválidos</string>
+    <string name="security_backup_recurring_retain_desc">Não incluídas neste backup. Suas despesas recorrentes atuais neste dispositivo serão mantidas.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="one">Substitui seus agendamentos atuais por %1$d despesa recorrente deste backup.</item>
+        <item quantity="many">Substitui seus agendamentos atuais por %1$d despesas recorrentes deste backup.</item>
+        <item quantity="other">Substitui seus agendamentos atuais por %1$d despesas recorrentes deste backup.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="one">Substitui seus agendamentos atuais por %1$d despesa recorrente deste backup (%2$d ignorada por falta de categoria de despesa).</item>
+        <item quantity="many">Substitui seus agendamentos atuais por %1$d despesas recorrentes deste backup (%2$d ignoradas por falta de categoria de despesa).</item>
+        <item quantity="other">Substitui seus agendamentos atuais por %1$d despesas recorrentes deste backup (%2$d ignoradas por falta de categoria de despesa).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">Este backup contém 0 despesas recorrentes. A restauração apagará todas as despesas recorrentes existentes neste dispositivo.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="one">0 despesas recorrentes válidas podem ser restauradas (%1$d ignorada por falta de categoria de despesa). A restauração apagará todas as despesas recorrentes existentes neste dispositivo.</item>
+        <item quantity="many">0 despesas recorrentes válidas podem ser restauradas (%1$d ignoradas por falta de categoria de despesa). A restauração apagará todas as despesas recorrentes existentes neste dispositivo.</item>
+        <item quantity="other">0 despesas recorrentes válidas podem ser restauradas (%1$d ignoradas por falta de categoria de despesa). A restauração apagará todas as despesas recorrentes existentes neste dispositivo.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">Não foi possível verificar a compatibilidade das despesas recorrentes com este formato de backup mais antigo.</string>
+    <string name="security_backup_recurring_invalid_desc">Os dados de despesas recorrentes neste backup são inválidos e não podem ser restaurados.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">Entendo que isso apagará todas as despesas recorrentes existentes neste dispositivo.</string>
+    <string name="security_backup_recurring_ack_unavailable">Entendo que não foi possível pré-visualizar as despesas recorrentes e quero restaurar mesmo assim.</string>
+    <string name="security_backup_recurring_mismatch_warning">O resultado da restauração não corresponde mais à prévia anterior. Seus dados atuais foram mantidos intactos. Revise as contagens atualizadas antes de continuar.</string>
 </resources>

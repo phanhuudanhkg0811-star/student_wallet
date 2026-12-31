@@ -334,4 +334,34 @@
     <string name="security_export_source_budget">Budget et épargne</string>
     <string name="security_export_budget_title">Rapport budget et épargne</string>
     <string name="security_export_budget_no_plan">Aucune période de budget. L\'export inclura l\'épargne et toutes les dépenses.</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">Dépenses récurrentes · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">Conservées</string>
+    <string name="security_backup_recurring_mode_replace">Remplacées</string>
+    <string name="security_backup_recurring_mode_destructive_zero">Effacées (0 dépense)</string>
+    <string name="security_backup_recurring_mode_unavailable">Aperçu indisponible</string>
+    <string name="security_backup_recurring_mode_invalid">Données invalides</string>
+    <string name="security_backup_recurring_retain_desc">Non incluses dans cette sauvegarde. Vos dépenses récurrentes actuelles sur cet appareil seront conservées.</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="one">Remplace vos échéances existantes par %1$d dépense récurrente de cette sauvegarde.</item>
+        <item quantity="many">Remplace vos échéances existantes par %1$d dépenses récurrentes de cette sauvegarde.</item>
+        <item quantity="other">Remplace vos échéances existantes par %1$d dépenses récurrentes de cette sauvegarde.</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="one">Remplace vos échéances existantes par %1$d dépense récurrente de cette sauvegarde (%2$d ignorée faute de catégorie de dépense).</item>
+        <item quantity="many">Remplace vos échéances existantes par %1$d dépenses récurrentes de cette sauvegarde (%2$d ignorées faute de catégorie de dépense).</item>
+        <item quantity="other">Remplace vos échéances existantes par %1$d dépenses récurrentes de cette sauvegarde (%2$d ignorées faute de catégorie de dépense).</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">Cette sauvegarde contient 0 dépense récurrente. La restauration effacera toutes les dépenses récurrentes existantes sur cet appareil.</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="one">0 dépense récurrente valide ne peut être restaurée (%1$d ignorée faute de catégorie de dépense). La restauration effacera toutes les dépenses récurrentes existantes sur cet appareil.</item>
+        <item quantity="many">0 dépense récurrente valide ne peut être restaurée (%1$d ignorées faute de catégorie de dépense). La restauration effacera toutes les dépenses récurrentes existantes sur cet appareil.</item>
+        <item quantity="other">0 dépense récurrente valide ne peut être restaurée (%1$d ignorées faute de catégorie de dépense). La restauration effacera toutes les dépenses récurrentes existantes sur cet appareil.</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">Impossible de vérifier la compatibilité des dépenses récurrentes avec cet ancien format de sauvegarde.</string>
+    <string name="security_backup_recurring_invalid_desc">Les données des dépenses récurrentes de cette sauvegarde sont invalides et ne peuvent pas être restaurées.</string>
+    <string name="security_backup_recurring_ack_destructive_zero">Je comprends que cela effacera toutes les dépenses récurrentes existantes sur cet appareil.</string>
+    <string name="security_backup_recurring_ack_unavailable">Je comprends que les dépenses récurrentes n\'ont pas pu être prévisualisées et je souhaite tout de même restaurer.</string>
+    <string name="security_backup_recurring_mismatch_warning">Le résultat de la restauration ne correspond plus à l\'aperçu précédent. Vos données actuelles ont été conservées intactes. Vérifiez les nombres mis à jour avant de continuer.</string>
 </resources>

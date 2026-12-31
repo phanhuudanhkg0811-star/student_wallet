@@ -113,6 +113,73 @@ export function toPublicUser(row: Omit<UserRow, "password_hash">) {
   };
 }
 
+export interface NotificationCursorPayload {
+  createdAt: number;
+  id: number;
+}
+
+const NOTIFICATION_CURSOR_VERSION = 1;
+const NOTIFICATION_CURSOR_BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+const NOTIFICATION_CURSOR_MAX_LENGTH = 256;
+
+export function encodeNotificationCursor(payload: NotificationCursorPayload): string {
+  return Buffer.from(
+    JSON.stringify({
+      v: NOTIFICATION_CURSOR_VERSION,
+      createdAt: payload.createdAt,
+      id: payload.id,
+    }),
+    "utf8",
+  ).toString("base64url");
+}
+
+export function decodeNotificationCursor(raw: unknown): NotificationCursorPayload | null {
+  if (typeof raw !== "string") return null;
+  if (
+    raw.length === 0 ||
+    raw.length > NOTIFICATION_CURSOR_MAX_LENGTH ||
+    !NOTIFICATION_CURSOR_BASE64URL_RE.test(raw)
+  ) {
+    return null;
+  }
+  const buf = Buffer.from(raw, "base64url");
+  if (buf.toString("base64url") !== raw) {
+    return null;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(buf.toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
+  const record = parsed as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (
+    keys.length !== 3 ||
+    !Object.prototype.hasOwnProperty.call(record, "v") ||
+    !Object.prototype.hasOwnProperty.call(record, "createdAt") ||
+    !Object.prototype.hasOwnProperty.call(record, "id")
+  ) {
+    return null;
+  }
+  const { v, createdAt, id } = record;
+  if (
+    v !== NOTIFICATION_CURSOR_VERSION ||
+    typeof createdAt !== "number" ||
+    !Number.isSafeInteger(createdAt) ||
+    createdAt < 0 ||
+    typeof id !== "number" ||
+    !Number.isSafeInteger(id) ||
+    id <= 0
+  ) {
+    return null;
+  }
+  return { createdAt, id };
+}
+
 export function createAuthRouter(
   db: WalletDb,
   config: ServerConfig,
@@ -564,15 +631,18 @@ export function createAuthRouter(
     const userId = req.auth!.userId;
     const rawLimit = Number(req.query.limit);
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 50) : 30;
-    const rows = db
-      .prepare(
-        `SELECT id, group_id, event_type, title, body, delivery_status, created_at, read_at
-         FROM push_notifications
-         WHERE user_id = ?
-         ORDER BY created_at DESC, id DESC
-         LIMIT ?`,
-      )
-      .all(userId, limit) as Array<{
+
+    let cursor: NotificationCursorPayload | null = null;
+    if (req.query.cursor !== undefined) {
+      cursor = decodeNotificationCursor(req.query.cursor);
+      if (!cursor) {
+        res.status(400).json({ error: "Con trỏ thông báo không hợp lệ." });
+        return;
+      }
+    }
+
+    const fetchLimit = limit + 1;
+    type NotificationRow = {
       id: number;
       group_id: number | null;
       event_type: string;
@@ -581,13 +651,47 @@ export function createAuthRouter(
       delivery_status: string;
       created_at: number;
       read_at: number | null;
-    }>;
+    };
+    const rows = (
+      cursor
+        ? db
+            .prepare(
+              `SELECT id, group_id, event_type, title, body, delivery_status, created_at, read_at
+               FROM push_notifications
+               WHERE user_id = ?
+                 AND (created_at < ? OR (created_at = ? AND id < ?))
+               ORDER BY created_at DESC, id DESC
+               LIMIT ?`,
+            )
+            .all(userId, cursor.createdAt, cursor.createdAt, cursor.id, fetchLimit)
+        : db
+            .prepare(
+              `SELECT id, group_id, event_type, title, body, delivery_status, created_at, read_at
+               FROM push_notifications
+               WHERE user_id = ?
+               ORDER BY created_at DESC, id DESC
+               LIMIT ?`,
+            )
+            .all(userId, fetchLimit)
+    ) as NotificationRow[];
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const lastRow = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && lastRow
+        ? encodeNotificationCursor({
+            createdAt: Number(lastRow.created_at),
+            id: Number(lastRow.id),
+          })
+        : null;
+
     const unreadRow = db
       .prepare("SELECT COUNT(*) AS cnt FROM push_notifications WHERE user_id = ? AND read_at IS NULL")
       .get(userId) as { cnt: number };
 
     res.json({
-      notifications: rows.map((r) => ({
+      notifications: pageRows.map((r) => ({
         id: Number(r.id),
         groupId: r.group_id === null ? null : Number(r.group_id),
         eventType: r.event_type,
@@ -598,6 +702,7 @@ export function createAuthRouter(
         readAt: r.read_at === null ? null : Number(r.read_at),
       })),
       unreadCount: Number(unreadRow?.cnt || 0),
+      nextCursor,
     });
   });
 

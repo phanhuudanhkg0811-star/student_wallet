@@ -334,4 +334,28 @@
     <string name="security_export_source_budget">งบประมาณและการออม</string>
     <string name="security_export_budget_title">รายงานงบประมาณและการออม</string>
     <string name="security_export_budget_no_plan">ยังไม่มีรอบงบประมาณ รายงานจะรวมเป้าหมายออมและรายจ่ายทั้งหมด</string>
+
+    <!-- Recurring bill restore preview (ADR-010) -->
+    <string name="security_backup_recurring_header">รายจ่ายประจำ · %1$s</string>
+    <string name="security_backup_recurring_mode_retain">คงไว้</string>
+    <string name="security_backup_recurring_mode_replace">แทนที่</string>
+    <string name="security_backup_recurring_mode_destructive_zero">ล้างทั้งหมด (0 รายการ)</string>
+    <string name="security_backup_recurring_mode_unavailable">ไม่สามารถดูตัวอย่าง</string>
+    <string name="security_backup_recurring_mode_invalid">ข้อมูลไม่ถูกต้อง</string>
+    <string name="security_backup_recurring_retain_desc">ไม่ได้รวมอยู่ในไฟล์สำรองนี้ รายจ่ายประจำที่มีอยู่บนอุปกรณ์นี้จะยังคงอยู่</string>
+    <plurals name="security_backup_recurring_replace_desc">
+        <item quantity="other">แทนที่กำหนดการเดิมด้วยรายจ่ายประจำ %1$d รายการจากไฟล์สำรองนี้</item>
+    </plurals>
+    <plurals name="security_backup_recurring_replace_skipped_desc">
+        <item quantity="other">แทนที่กำหนดการเดิมด้วยรายจ่ายประจำ %1$d รายการจากไฟล์สำรองนี้ (ข้าม %2$d รายการเนื่องจากไม่มีหมวดหมู่รายจ่าย)</item>
+    </plurals>
+    <string name="security_backup_recurring_empty_desc">ไฟล์สำรองนี้มีรายจ่ายประจำ 0 รายการ การกู้คืนจะล้างรายจ่ายประจำที่มีอยู่ทั้งหมดบนอุปกรณ์นี้</string>
+    <plurals name="security_backup_recurring_all_orphaned_desc">
+        <item quantity="other">มีรายจ่ายประจำที่กู้คืนได้ 0 รายการ (ข้าม %1$d รายการเนื่องจากไม่มีหมวดหมู่รายจ่าย) การกู้คืนจะล้างรายจ่ายประจำที่มีอยู่ทั้งหมดบนอุปกรณ์นี้</item>
+    </plurals>
+    <string name="security_backup_recurring_unavailable_desc">ไม่สามารถตรวจสอบความเข้ากันได้ของรายจ่ายประจำกับรูปแบบไฟล์สำรองรุ่นเก่านี้</string>
+    <string name="security_backup_recurring_invalid_desc">ข้อมูลรายจ่ายประจำในไฟล์สำรองนี้ไม่ถูกต้องและไม่สามารถกู้คืนได้</string>
+    <string name="security_backup_recurring_ack_destructive_zero">ฉันเข้าใจว่าการดำเนินการนี้จะล้างรายจ่ายประจำที่มีอยู่ทั้งหมดบนอุปกรณ์นี้</string>
+    <string name="security_backup_recurring_ack_unavailable">ฉันเข้าใจว่าไม่สามารถดูตัวอย่างรายจ่ายประจำได้ และต้องการกู้คืนต่อไป</string>
+    <string name="security_backup_recurring_mismatch_warning">ผลลัพธ์การกู้คืนไม่ตรงกับตัวอย่างก่อนหน้านี้อีกต่อไป ข้อมูลกระเป๋าเงินเดิมยังคงอยู่ครบถ้วน โปรดตรวจสอบจำนวนรายจ่ายประจำที่อัปเดตก่อนดำเนินการต่อ</string>
 </resources>

@@ -14,7 +14,7 @@ internal sealed interface Turn {
     data class Plan(val income: Long, val saving: Long, val fixed: Map<Long, Long> = emptyMap()) : Turn
     /** With [assumedPeriod] the reply says that the period was not named. [summary] also shows where the money went. */
     data class Analysis(val kind: AnalysisKind, val period: Period = Period.ThisMonth, val category: String? = null, val claimedDrop: String? = null,
-        val assumedPeriod: Boolean = false, val summary: Boolean = false) : Turn
+        val assumedPeriod: Boolean = false, val summary: Boolean = false, val afterRecurringBills: Boolean = false) : Turn
     /** [monthly] is set only when the user named what they can put aside and asked how long it takes. [target] 0, [saved] null and [months] null are still to be asked, in that order. */
     data class Goal(val target: Long, val saved: Long?, val months: Int?, val income: Long? = null, val mandatory: Long? = null, val name: String? = null, val monthly: Long? = null) : Turn {
         val missing: Slot? get() = when {

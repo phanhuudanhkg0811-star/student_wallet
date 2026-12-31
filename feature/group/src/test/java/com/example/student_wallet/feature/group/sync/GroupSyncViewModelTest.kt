@@ -858,16 +858,460 @@ class GroupSyncViewModelTest {
         assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
     }
 
-    private fun inboxItem(id: Long, groupId: Long? = null) = LinkedNotificationItem(
+    private fun inboxItem(
+        id: Long,
+        groupId: Long? = null,
+        createdAt: Long = 1000L + id,
+        readAt: Long? = null,
+        title: String = "Pay up",
+    ) = LinkedNotificationItem(
         id = id,
         groupId = groupId,
         eventType = "REMINDER",
-        title = "Pay up",
+        title = title,
         body = "50k VND",
         deliveryStatus = "DELIVERED",
-        createdAt = 1000L,
-        readAt = null,
+        createdAt = createdAt,
+        readAt = readAt,
     )
+
+    @Test
+    fun notificationInbox_31NotificationsOldestUnread_pagesReachesAndMarksOnlyOldest() = runTest {
+        collectUiState()
+        val page1Items = (31L downTo 2L).map { id ->
+            inboxItem(id = id, groupId = 10L, createdAt = id * 1000L, readAt = id * 1000L + 50L)
+        }
+        val oldestUnread = inboxItem(id = 1L, groupId = 10L, createdAt = 1000L, readAt = null)
+        val writes = mutableListOf<List<Long>?>()
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = page1Items, unreadCount = 1, nextCursor = "cursor-2")
+            } else {
+                assertEquals("cursor-2", cursor)
+                LinkedNotificationInbox(notifications = listOf(oldestUnread), unreadCount = 1, nextCursor = null)
+            }
+        }
+        gateway.markNotificationsReadHandler = { ids ->
+            writes += ids
+            0
+        }
+        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+
+        gateway.signIn()
+        runCurrent()
+        assertEquals(30, viewModel.uiState.value.notifications.size)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals("cursor-2", viewModel.uiState.value.notificationsNextCursor)
+        assertFalse(viewModel.uiState.value.hasLoadedOlderNotifications)
+        assertTrue(writes.isEmpty())
+        assertTrue(shouldConfirmMarkAllRead(viewModel.uiState.value.unreadNotificationCount, viewModel.uiState.value.notifications))
+        assertEquals(1, unseenOlderUnreadCount(viewModel.uiState.value.unreadNotificationCount, viewModel.uiState.value.notifications))
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertEquals((31L downTo 1L).toList(), viewModel.uiState.value.notifications.map { it.id })
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertNull(viewModel.uiState.value.notificationsNextCursor)
+        assertTrue(viewModel.uiState.value.hasLoadedOlderNotifications)
+        assertTrue(writes.isEmpty())
+        assertFalse(shouldConfirmMarkAllRead(viewModel.uiState.value.unreadNotificationCount, viewModel.uiState.value.notifications))
+        assertTrue(
+            shouldShowNoOlderNotificationsFooter(
+                nextCursor = viewModel.uiState.value.notificationsNextCursor,
+                hasLoadedOlderPages = viewModel.uiState.value.hasLoadedOlderNotifications,
+                isLoadingOlder = viewModel.uiState.value.isLoadingOlderNotifications,
+                loadOlderError = viewModel.uiState.value.loadOlderNotificationsError,
+            ),
+        )
+
+        viewModel.openNotification(oldestUnread)
+        runCurrent()
+        assertEquals(listOf(listOf(1L)), writes)
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertFalse(viewModel.uiState.value.notifications.first { it.id == 1L }.isUnread)
+        assertEquals(10L, viewModel.uiState.value.selectedDetail?.group?.id)
+    }
+
+    @Test
+    fun notificationInbox_loadOlder_isSingleFlight_deduplicatesOverlap_andOrdersTimestampTies() = runTest {
+        collectUiState()
+        val page1 = listOf(
+            inboxItem(id = 32L, createdAt = 1000L, readAt = 2000L),
+            inboxItem(id = 31L, createdAt = 1000L, readAt = 2000L),
+        )
+        val page2Deferred = CompletableDeferred<LinkedNotificationInbox>()
+        var page2Calls = 0
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = page1, unreadCount = 2, nextCursor = "tie-cursor")
+            } else {
+                page2Calls++
+                page2Deferred.await()
+            }
+        }
+        gateway.signIn()
+        runCurrent()
+
+        // Double tap Load older issues at most one GET request.
+        viewModel.loadOlderNotifications()
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertEquals(1, page2Calls)
+        assertTrue(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // Page 2 carries overlapping id=31 (even with readAt=null) + older timestamp ties 2 and 1.
+        page2Deferred.complete(
+            LinkedNotificationInbox(
+                notifications = listOf(
+                    inboxItem(id = 31L, createdAt = 1000L, readAt = null),
+                    inboxItem(id = 1L, createdAt = 1000L, readAt = null),
+                    inboxItem(id = 2L, createdAt = 1000L, readAt = null),
+                ),
+                unreadCount = 2,
+                nextCursor = null,
+            ),
+        )
+        runCurrent()
+        assertFalse(viewModel.uiState.value.isLoadingOlderNotifications)
+        assertEquals(listOf(32L, 31L, 2L, 1L), viewModel.uiState.value.notifications.map { it.id })
+        assertFalse(viewModel.uiState.value.notifications.first { it.id == 31L }.isUnread)
+        assertEquals(2, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_headRefreshSupersedesInFlightOlderPage() = runTest {
+        collectUiState()
+        val page1 = listOf(inboxItem(id = 31L, createdAt = 3100L), inboxItem(id = 30L, createdAt = 3000L))
+        val page2Deferred = CompletableDeferred<LinkedNotificationInbox>()
+        var headCalls = 0
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                headCalls++
+                if (headCalls == 1) {
+                    LinkedNotificationInbox(notifications = page1, unreadCount = 2, nextCursor = "cursor-30")
+                } else {
+                    LinkedNotificationInbox(
+                        notifications = listOf(inboxItem(id = 32L, createdAt = 3200L), inboxItem(id = 31L, createdAt = 3100L)),
+                        unreadCount = 3,
+                        nextCursor = "cursor-31",
+                    )
+                }
+            } else {
+                page2Deferred.await()
+            }
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // Head refresh arrives while page 2 is still in flight.
+        viewModel.refreshNotifications()
+        runCurrent()
+        assertEquals(listOf(32L, 31L), viewModel.uiState.value.notifications.map { it.id })
+        assertEquals(3, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals("cursor-31", viewModel.uiState.value.notificationsNextCursor)
+        assertFalse(viewModel.uiState.value.hasLoadedOlderNotifications)
+        assertFalse(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // Resolving stale page 2 must be ignored.
+        page2Deferred.complete(
+            LinkedNotificationInbox(
+                notifications = listOf(inboxItem(id = 1L, createdAt = 100L)),
+                unreadCount = 1,
+                nextCursor = null,
+            ),
+        )
+        runCurrent()
+        assertEquals(listOf(32L, 31L), viewModel.uiState.value.notifications.map { it.id })
+        assertEquals(3, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_latePageAfterMarkAll_neverRevivesUnreadOrOverwritesBadge() = runTest {
+        collectUiState()
+        val page1 = listOf(inboxItem(id = 31L, createdAt = 3100L, readAt = null))
+        val page2Deferred = CompletableDeferred<LinkedNotificationInbox>()
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = page1, unreadCount = 2, nextCursor = "cursor-31")
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    page2Deferred.await()
+                }
+            }
+        }
+        gateway.markNotificationsReadHandler = { 0 }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+
+        viewModel.markAllNotificationsRead()
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.notifications.none { it.isUnread })
+
+        // Even a non-cancellable late page carrying unread row 1 and unreadCount=1 is dropped by generation check.
+        page2Deferred.complete(
+            LinkedNotificationInbox(
+                notifications = listOf(inboxItem(id = 1L, createdAt = 100L, readAt = null)),
+                unreadCount = 1,
+                nextCursor = null,
+            ),
+        )
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals(listOf(31L), viewModel.uiState.value.notifications.map { it.id })
+        assertTrue(viewModel.uiState.value.notifications.none { it.isUnread })
+    }
+
+    @Test
+    fun notificationInbox_latePageAfterOpenNotification_neverRevivesItemOrOverwritesNewerBadge() = runTest {
+        collectUiState()
+        val item31 = inboxItem(id = 31L, groupId = 77L, createdAt = 3100L, readAt = null)
+        val page2Deferred = CompletableDeferred<LinkedNotificationInbox>()
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = listOf(item31), unreadCount = 2, nextCursor = "cursor-31")
+            } else {
+                page2Deferred.await()
+            }
+        }
+        gateway.markNotificationsReadHandler = { 1 }
+        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // User opens unread item 31 while page 2 is still in flight; navigation is immediate.
+        viewModel.openNotification(item31)
+        runCurrent()
+        assertEquals(77L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertFalse(viewModel.uiState.value.notifications.first { it.id == 31L }.isUnread)
+
+        // Page 2 resolves carrying stale unreadCount=2, overlapping unread item 31, and older unread item 1.
+        page2Deferred.complete(
+            LinkedNotificationInbox(
+                notifications = listOf(
+                    item31.copy(readAt = null),
+                    inboxItem(id = 1L, createdAt = 100L, readAt = null),
+                ),
+                unreadCount = 2,
+                nextCursor = null,
+            ),
+        )
+        runCurrent()
+        assertEquals(listOf(31L, 1L), viewModel.uiState.value.notifications.map { it.id })
+        assertFalse(viewModel.uiState.value.notifications.first { it.id == 31L }.isUnread)
+        assertTrue(viewModel.uiState.value.notifications.first { it.id == 1L }.isUnread)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_offlineLoadOlderFailsSafely_andRetryPreservesRowsAndCursor() = runTest {
+        collectUiState()
+        val page1 = listOf(inboxItem(id = 31L, createdAt = 3100L, readAt = 3200L))
+        val oldest = inboxItem(id = 1L, createdAt = 100L, readAt = null)
+        var failPage2 = true
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = page1, unreadCount = 1, nextCursor = "cursor-31")
+            } else {
+                if (failPage2) throw java.io.IOException("Offline")
+                LinkedNotificationInbox(notifications = listOf(oldest), unreadCount = 1, nextCursor = null)
+            }
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertEquals(page1, viewModel.uiState.value.notifications)
+        assertEquals("cursor-31", viewModel.uiState.value.notificationsNextCursor)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+        assertFalse(viewModel.uiState.value.isLoadingOlderNotifications)
+        assertNotNull(viewModel.uiState.value.loadOlderNotificationsError)
+        assertFalse(viewModel.uiState.value.hasLoadedOlderNotifications)
+
+        failPage2 = false
+        viewModel.retryLoadOlderNotifications()
+        runCurrent()
+        assertEquals(listOf(31L, 1L), viewModel.uiState.value.notifications.map { it.id })
+        assertNull(viewModel.uiState.value.notificationsNextCursor)
+        assertNull(viewModel.uiState.value.loadOlderNotificationsError)
+        assertTrue(viewModel.uiState.value.hasLoadedOlderNotifications)
+        assertEquals(1, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_legacyServerOmittingNextCursor_hidesLoadOlderAndEndFooter() = runTest {
+        collectUiState()
+        val page1 = listOf(inboxItem(id = 31L, createdAt = 3100L, readAt = 3200L))
+        gateway.getNotificationsPagedHandler = { _, _ ->
+            LinkedNotificationInbox(notifications = page1, unreadCount = 1, nextCursor = null)
+        }
+        gateway.signIn()
+        runCurrent()
+        val initialCalls = gateway.getNotificationsRequests.size
+
+        assertNull(viewModel.uiState.value.notificationsNextCursor)
+        assertFalse(viewModel.uiState.value.hasLoadedOlderNotifications)
+        assertFalse(
+            shouldShowNoOlderNotificationsFooter(
+                nextCursor = viewModel.uiState.value.notificationsNextCursor,
+                hasLoadedOlderPages = viewModel.uiState.value.hasLoadedOlderNotifications,
+                isLoadingOlder = viewModel.uiState.value.isLoadingOlderNotifications,
+                loadOlderError = viewModel.uiState.value.loadOlderNotificationsError,
+            ),
+        )
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertEquals(initialCalls, gateway.getNotificationsRequests.size)
+    }
+
+    @Test
+    fun notificationInbox_prunedRowBetweenPages_clearsCursorAndUpdatesBadge() = runTest {
+        collectUiState()
+        val page1 = listOf(inboxItem(id = 31L, createdAt = 3100L, readAt = 3200L))
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            if (cursor == null) {
+                LinkedNotificationInbox(notifications = page1, unreadCount = 1, nextCursor = "cursor-pruned")
+            } else {
+                LinkedNotificationInbox(notifications = emptyList(), unreadCount = 0, nextCursor = null)
+            }
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertEquals(listOf(31L), viewModel.uiState.value.notifications.map { it.id })
+        assertNull(viewModel.uiState.value.notificationsNextCursor)
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertTrue(viewModel.uiState.value.hasLoadedOlderNotifications)
+    }
+
+    @Test
+    fun notificationInbox_serverSwitchWithEqualIds_dropsLatePageAndIsolatesState() = runTest {
+        collectUiState()
+        val serverAItem = inboxItem(id = 101L, createdAt = 2000L, readAt = null, title = "Server A")
+        val serverBItem = inboxItem(id = 101L, createdAt = 3000L, readAt = 3500L, title = "Server B")
+        val serverAPage2 = CompletableDeferred<LinkedNotificationInbox>()
+        val serverBHead = CompletableDeferred<LinkedNotificationInbox>()
+
+        gateway.getNotificationsPagedHandler = { _, cursor ->
+            val currentServer = gateway.session.value.serverUrl
+            when {
+                currentServer == "https://server-a.test" && cursor == null ->
+                    LinkedNotificationInbox(notifications = listOf(serverAItem), unreadCount = 2, nextCursor = "cursor-a")
+                cursor == "cursor-a" ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { serverAPage2.await() }
+                else ->
+                    serverBHead.await()
+            }
+        }
+
+        gateway.signIn(serverUrl = "https://server-a.test")
+        runCurrent()
+        assertEquals("Server A", viewModel.uiState.value.notifications.single().title)
+        assertEquals("cursor-a", viewModel.uiState.value.notificationsNextCursor)
+
+        viewModel.loadOlderNotifications()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // Switch to Server B which reuses ID 101 with different content and read state.
+        gateway.signIn(serverUrl = "https://server-b.test")
+        runCurrent()
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertNull(viewModel.uiState.value.notificationsNextCursor)
+        assertFalse(viewModel.uiState.value.isLoadingOlderNotifications)
+
+        // Late Server A page 2 resolves -> must be dropped completely.
+        serverAPage2.complete(
+            LinkedNotificationInbox(
+                notifications = listOf(inboxItem(id = 100L, createdAt = 1000L, readAt = null, title = "Late A")),
+                unreadCount = 2,
+                nextCursor = null,
+            ),
+        )
+        runCurrent()
+        assertTrue(viewModel.uiState.value.notifications.isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+
+        // Server B head completes cleanly with its own ID 101.
+        serverBHead.complete(LinkedNotificationInbox(notifications = listOf(serverBItem), unreadCount = 0, nextCursor = null))
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.notifications.size)
+        assertEquals("Server B", viewModel.uiState.value.notifications.single().title)
+        assertFalse(viewModel.uiState.value.notifications.single().isUnread)
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_unavailableGroup_marksReadAndSurfacesGroupErrorImmediately() = runTest {
+        collectUiState()
+        val item = inboxItem(id = 1L, groupId = 999L, createdAt = 1000L, readAt = null)
+        val writes = mutableListOf<List<Long>?>()
+        val ack = CompletableDeferred<Int>()
+        gateway.getNotificationsPagedHandler = { _, _ ->
+            LinkedNotificationInbox(notifications = listOf(item), unreadCount = 1, nextCursor = null)
+        }
+        gateway.markNotificationsReadHandler = { ids ->
+            writes += ids
+            ack.await()
+        }
+        gateway.getGroupDetailHandler = {
+            throw GroupSyncApiException(403, "Không còn quyền truy cập nhóm này.")
+        }
+        gateway.signIn()
+        runCurrent()
+
+        viewModel.openNotification(item)
+        runCurrent()
+        // Group navigation ran immediately without waiting for inboxMutex ack and surfaced the error.
+        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+        assertEquals(listOf(listOf(1L)), writes)
+
+        ack.complete(0)
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.unreadNotificationCount)
+    }
+
+    @Test
+    fun notificationInbox_uiHelpers_markAllConfirmationAndEndFooterRules() {
+        val twoRead = listOf(inboxItem(1L, readAt = 500L), inboxItem(2L, readAt = 500L))
+        val twoUnread = listOf(inboxItem(1L, readAt = null), inboxItem(2L, readAt = null))
+
+        // Unseen older unread items exist -> confirm dialog required.
+        assertEquals(1, unseenOlderUnreadCount(unreadCount = 1, notifications = twoRead))
+        assertTrue(shouldConfirmMarkAllRead(unreadCount = 1, notifications = twoRead))
+        assertEquals(21, unseenOlderUnreadCount(unreadCount = 23, notifications = twoUnread))
+        assertTrue(shouldConfirmMarkAllRead(unreadCount = 23, notifications = twoUnread))
+
+        // All unread items already visible -> immediate mark all, no dialog.
+        assertEquals(0, unseenOlderUnreadCount(unreadCount = 2, notifications = twoUnread))
+        assertFalse(shouldConfirmMarkAllRead(unreadCount = 2, notifications = twoUnread))
+        assertFalse(shouldConfirmMarkAllRead(unreadCount = 0, notifications = twoRead))
+
+        // End-of-list footer hidden on page 1, shown only after paging past page 1 and reaching nextCursor == null.
+        assertFalse(shouldShowNoOlderNotificationsFooter(nextCursor = null, hasLoadedOlderPages = false, isLoadingOlder = false, loadOlderError = null))
+        assertFalse(shouldShowNoOlderNotificationsFooter(nextCursor = "c-2", hasLoadedOlderPages = true, isLoadingOlder = false, loadOlderError = null))
+        assertFalse(shouldShowNoOlderNotificationsFooter(nextCursor = null, hasLoadedOlderPages = true, isLoadingOlder = true, loadOlderError = null))
+        assertFalse(shouldShowNoOlderNotificationsFooter(nextCursor = null, hasLoadedOlderPages = true, isLoadingOlder = false, loadOlderError = GroupSyncMessage.Raw("err")))
+        assertTrue(shouldShowNoOlderNotificationsFooter(nextCursor = null, hasLoadedOlderPages = true, isLoadingOlder = false, loadOlderError = null))
+    }
 
     @Test
     fun notificationInbox_refreshOpenMarkAllAndSignOut_behaveCorrectly() = runTest {
@@ -1811,6 +2255,8 @@ class GroupSyncViewModelTest {
         var rejectSettlementHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
         var offlineConfirmHandler: suspend (Long) -> OfflineConfirmSettlementResponse = { error("Unused") }
         var getNotificationsHandler: suspend () -> LinkedNotificationInbox = { LinkedNotificationInbox() }
+        var getNotificationsPagedHandler: (suspend (Int, String?) -> LinkedNotificationInbox)? = null
+        val getNotificationsRequests = mutableListOf<Pair<Int, String?>>()
         var markNotificationsReadHandler: suspend (List<Long>?) -> Int = { 0 }
         var lastMarkedNotificationIds: List<Long>? = emptyList()
         var listGroupsCallCount = 0
@@ -2012,7 +2458,11 @@ class GroupSyncViewModelTest {
             serverUrl: String,
             token: String,
             limit: Int,
-        ): LinkedNotificationInbox = getNotificationsHandler()
+            cursor: String?,
+        ): LinkedNotificationInbox {
+            getNotificationsRequests += limit to cursor
+            return getNotificationsPagedHandler?.invoke(limit, cursor) ?: getNotificationsHandler()
+        }
 
         override suspend fun markNotificationsRead(
             serverUrl: String,

@@ -3,6 +3,8 @@ package com.example.student_wallet.core.account
 import com.example.student_wallet.core.network.WalletHttpClient
 import com.example.student_wallet.core.network.WalletHttpException
 import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -177,9 +179,19 @@ class AccountAuthApiClient(
         serverUrl: String,
         token: String,
         limit: Int = 30,
+        cursor: String? = null,
     ): LinkedNotificationInbox = withContext(ioDispatcher) {
         val clamped = limit.coerceIn(1, 50)
-        val obj = requestJson(serverUrl, "GET", "/api/auth/me/notifications?limit=$clamped", token = token)
+        val trimmedCursor = cursor?.trim()?.takeIf { it.isNotEmpty() }
+        val path = buildString {
+            append("/api/auth/me/notifications?limit=")
+            append(clamped)
+            if (trimmedCursor != null) {
+                append("&cursor=")
+                append(URLEncoder.encode(trimmedCursor, StandardCharsets.UTF_8.name()))
+            }
+        }
+        val obj = requestJson(serverUrl, "GET", path, token = token)
         val arr = obj.optJSONArray("notifications")
         val items = buildList {
             if (arr != null) {
@@ -200,9 +212,15 @@ class AccountAuthApiClient(
                 }
             }
         }
+        val nextCursor = if (!obj.has("nextCursor") || obj.isNull("nextCursor")) {
+            null
+        } else {
+            obj.optString("nextCursor").trim().takeIf { it.isNotEmpty() }
+        }
         LinkedNotificationInbox(
             notifications = items,
             unreadCount = obj.optInt("unreadCount"),
+            nextCursor = nextCursor,
         )
     }
 

@@ -575,4 +575,25 @@
     <string name="scanner_pay_source_notice_auto">Bankmeldung passte, automatisch verbucht</string>
     <string name="scanner_notice_auto_denied">Automatische Buchung bleibt aus, weil Benachrichtigungen deaktiviert sind. Öffnen Sie unten die App-Einstellungen, um sie einzuschalten.</string>
     <string name="scanner_notice_auto_muted">Benachrichtigungen sind deaktiviert. Passende Buchungen können weiterhin ohne Hinweis erfasst werden. Schalten Sie Automatisch verbuchen aus oder aktivieren Sie Benachrichtigungen unten erneut.</string>
+    <!-- ADR-008 receiving account confirmation & review -->
+    <string name="scanner_debt_confirm_account_title">Auf welches Konto soll diese Zahlung eingehen?</string>
+    <string name="scanner_debt_source_scanner">Scanner-Konto</string>
+    <string name="scanner_debt_source_settings">Einstellungen-Konto</string>
+    <string name="scanner_debt_masked_account">••••%1$s</string>
+    <string name="scanner_debt_account_option_summary">%1$s — %2$s %3$s</string>
+    <string name="scanner_debt_account_option_cd">%1$s, %2$s, endet auf %3$s</string>
+    <string name="scanner_debt_confirm_single_note">Wähle das Konto für diese Zahlung. Keine Standardeinstellung ändert sich, sofern du das gespeicherte Scanner-Konto nicht ausdrücklich ersetzt.</string>
+    <string name="scanner_debt_confirm_batch_note">Gilt für alle %1$d QR-Anfragen in diesem Stapel. „Nur für diese Anfrage verwenden“ gilt nur für diesen Stapel.</string>
+    <string name="scanner_debt_confirm_refreshed_notice">Die Kontodaten wurden geändert. Bitte prüfe sie und wähle erneut aus.</string>
+    <string name="scanner_debt_confirm_replace_consequence">Wenn du das gespeicherte Scanner-Konto ersetzt, wird dieses Einstellungen-Konto auch für künftige Anfragen gespeichert. Frühere Anfragen behalten ihr ursprüngliches Konto, und dein Einstellungen-Profil wird nicht verändert.</string>
+    <string name="scanner_debt_confirm_use_once">Nur für diese Anfrage verwenden</string>
+    <string name="scanner_debt_confirm_replace_scanner">Gespeichertes Scanner-Konto ersetzen</string>
+    <string name="scanner_debt_review_checking_profile">Bankprofil in den Einstellungen wird geprüft…</string>
+    <string name="scanner_debt_review_profile_failed">Bankprofil aus den Einstellungen konnte nicht gelesen werden. Versuche es erneut oder richte ein Scanner-Konto manuell ein.</string>
+    <string name="scanner_debt_review_setup_required">Noch kein gültiges Empfangskonto vorhanden. Richte vor dem Erstellen eines QR-Codes ein Scanner-Konto ein.</string>
+    <string name="scanner_debt_review_settings_active">Empfang über %1$s · %2$s · %3$s · %4$s. Das gespeicherte Scanner-Standardkonto wird nicht überschrieben.</string>
+    <string name="scanner_debt_review_mismatch_hint">Dein Scanner-Konto und dein Einstellungen-Konto unterscheiden sich. Beim Erstellen des QR-Codes wählst du das gewünschte Konto aus.</string>
+    <string name="scanner_debt_review_setup_scanner_action">Scanner-Konto einrichten</string>
+    <string name="scanner_debt_review_invalid_scanner">Die gespeicherten Daten des Scanner-Kontos müssen geprüft werden und werden nicht verwendet.</string>
+    <string name="scanner_debt_review_invalid_settings">Die gespeicherten Bankdaten in den Einstellungen müssen geprüft werden und werden nicht verwendet.</string>
 </resources>

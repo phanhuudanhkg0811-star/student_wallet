@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,12 +56,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import com.example.student_wallet.core.domain.backup.RecurringRestorePreview
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.security.R
@@ -250,10 +256,13 @@ internal fun BackupCreateSheet(
 internal fun BackupRestoreSheet(
     fileName: String,
     preview: BackupPreviewInfo?,
+    recurringRiskAcknowledged: Boolean,
+    previewMismatchDetected: Boolean,
     isBusy: Boolean,
     externalError: String?,
     onDismiss: () -> Unit,
     onInspectWithPassphrase: (passphrase: String) -> Unit,
+    onRecurringRiskAcknowledgedChange: (Boolean) -> Unit,
     onConfirmRestore: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -413,6 +422,33 @@ internal fun BackupRestoreSheet(
                         }
                     }
 
+                    if (previewMismatchDetected) {
+                        Surface(
+                            shape = WalletSettingsControlShape,
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.WarningAmber,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    text = stringResource(R.string.security_backup_recurring_mismatch_warning),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                        }
+                    }
+
                     Surface(
                         shape = WalletSettingsPanelShape,
                         color = MaterialTheme.colorScheme.surface,
@@ -444,6 +480,13 @@ internal fun BackupRestoreSheet(
                             )
                         }
                     }
+
+                    RecurringRestorePreviewCard(
+                        recurringPreview = targetPreview.recurringPreview,
+                        riskAcknowledged = recurringRiskAcknowledged,
+                        isBusy = isBusy,
+                        onRiskAcknowledgedChange = onRecurringRiskAcknowledgedChange,
+                    )
 
                     Surface(
                         shape = WalletSettingsControlShape,
@@ -477,6 +520,10 @@ internal fun BackupRestoreSheet(
                         )
                     }
 
+                    val canConfirm = !isBusy &&
+                        !targetPreview.recurringPreview.isConfirmBlocked &&
+                        (!targetPreview.recurringPreview.requiresAcknowledgment || recurringRiskAcknowledged)
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -491,7 +538,7 @@ internal fun BackupRestoreSheet(
                         }
                         Button(
                             onClick = onConfirmRestore,
-                            enabled = !isBusy,
+                            enabled = canConfirm,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError,
@@ -566,6 +613,147 @@ private fun PreviewInfoRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+@Composable
+private fun RecurringRestorePreviewCard(
+    recurringPreview: RecurringRestorePreview,
+    riskAcknowledged: Boolean,
+    isBusy: Boolean,
+    onRiskAcknowledgedChange: (Boolean) -> Unit,
+) {
+    val isErrorTone = recurringPreview is RecurringRestorePreview.InvalidPayload ||
+        recurringPreview is RecurringRestorePreview.DestructiveZero
+    val isWarningTone = recurringPreview is RecurringRestorePreview.Unavailable
+
+    val containerColor = when {
+        isErrorTone -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
+        isWarningTone -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val borderColor = when {
+        isErrorTone -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+        isWarningTone -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val titleColor = when {
+        isErrorTone -> MaterialTheme.colorScheme.error
+        isWarningTone -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    val modeLabel = when (recurringPreview) {
+        RecurringRestorePreview.Retain -> stringResource(R.string.security_backup_recurring_mode_retain)
+        is RecurringRestorePreview.Replace -> stringResource(R.string.security_backup_recurring_mode_replace)
+        is RecurringRestorePreview.DestructiveZero -> stringResource(R.string.security_backup_recurring_mode_destructive_zero)
+        RecurringRestorePreview.Unavailable -> stringResource(R.string.security_backup_recurring_mode_unavailable)
+        RecurringRestorePreview.InvalidPayload -> stringResource(R.string.security_backup_recurring_mode_invalid)
+    }
+
+    val bodyText = when (recurringPreview) {
+        RecurringRestorePreview.Retain -> stringResource(R.string.security_backup_recurring_retain_desc)
+        is RecurringRestorePreview.Replace -> if (recurringPreview.skippedCount == 0) {
+            pluralStringResource(
+                R.plurals.security_backup_recurring_replace_desc,
+                recurringPreview.validCount,
+                recurringPreview.validCount,
+            )
+        } else {
+            pluralStringResource(
+                R.plurals.security_backup_recurring_replace_skipped_desc,
+                recurringPreview.validCount,
+                recurringPreview.validCount,
+                recurringPreview.skippedCount,
+            )
+        }
+        is RecurringRestorePreview.DestructiveZero -> when (recurringPreview.reason) {
+            RecurringRestorePreview.DestructiveZero.Reason.PRESENT_EMPTY ->
+                stringResource(R.string.security_backup_recurring_empty_desc)
+            RecurringRestorePreview.DestructiveZero.Reason.ALL_ORPHANED ->
+                pluralStringResource(
+                    R.plurals.security_backup_recurring_all_orphaned_desc,
+                    recurringPreview.skippedCount,
+                    recurringPreview.skippedCount,
+                )
+        }
+        RecurringRestorePreview.Unavailable -> stringResource(R.string.security_backup_recurring_unavailable_desc)
+        RecurringRestorePreview.InvalidPayload -> stringResource(R.string.security_backup_recurring_invalid_desc)
+    }
+
+    val acknowledgmentLabel = when (recurringPreview) {
+        is RecurringRestorePreview.DestructiveZero ->
+            stringResource(R.string.security_backup_recurring_ack_destructive_zero)
+        RecurringRestorePreview.Unavailable ->
+            stringResource(R.string.security_backup_recurring_ack_unavailable)
+        else -> null
+    }
+
+    Surface(
+        shape = WalletSettingsPanelShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (isErrorTone || isWarningTone) {
+                    Icon(
+                        imageVector = if (recurringPreview is RecurringRestorePreview.InvalidPayload) {
+                            Icons.Filled.ErrorOutline
+                        } else {
+                            Icons.Filled.WarningAmber
+                        },
+                        contentDescription = null,
+                        tint = titleColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.security_backup_recurring_header, modeLabel),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = titleColor,
+                )
+            }
+            Text(
+                text = bodyText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (acknowledgmentLabel != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = riskAcknowledged,
+                            enabled = !isBusy,
+                            role = Role.Checkbox,
+                            onValueChange = onRiskAcknowledgedChange,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = riskAcknowledged,
+                        onCheckedChange = null,
+                        enabled = !isBusy,
+                    )
+                    Text(
+                        text = acknowledgmentLabel,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
 
