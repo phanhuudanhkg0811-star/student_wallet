@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">已记录收入 %1$s</string>
     <string name="scanner_notice_spent">已记录支出 %1$s</string>
     <string name="scanner_pay_source_notice_auto">银行通知相符，已自动记录</string>
+    <string name="scanner_notice_auto_denied">通知已关闭，自动记账保持关闭状态。请在下方打开应用设置以开启通知。</string>
+    <string name="scanner_notice_auto_muted">通知已关闭。匹配的交易仍可能在没有提醒的情况下自动记账。请关闭自动记账或在下方重新开启通知。</string>
 </resources>

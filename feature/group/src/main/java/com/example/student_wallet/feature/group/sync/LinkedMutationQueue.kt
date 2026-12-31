@@ -30,9 +30,12 @@ data class OutboxEntry(
 
 sealed interface DeliveryOutcome {
     data object Acked : DeliveryOutcome
+    data object MissingProof : DeliveryOutcome
     data class HttpError(val statusCode: Int, val message: String) : DeliveryOutcome
     data class TransportError(val message: String) : DeliveryOutcome
 }
+
+internal const val OUTBOX_ERROR_MISSING_PROOF = "outbox_missing_proof"
 
 /**
  * Pure-Kotlin state-machine reducer for the offline-first Linked-Group sync outbox.
@@ -91,6 +94,13 @@ object LinkedMutationQueueReducer {
         maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
     ): List<OutboxEntry> = when (outcome) {
         DeliveryOutcome.Acked -> queue.filterNot { it.mutationId == mutationId }
+        DeliveryOutcome.MissingProof -> queue.map { entry ->
+            if (entry.mutationId == mutationId) {
+                entry.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF)
+            } else {
+                entry
+            }
+        }
         is DeliveryOutcome.HttpError -> queue.map { entry ->
             if (entry.mutationId == mutationId) {
                 applyHttpError(entry, outcome, nowMillis, maxAttempts)

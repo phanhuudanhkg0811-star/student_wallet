@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Recorded income of %1$s</string>
     <string name="scanner_notice_spent">Recorded expense of %1$s</string>
     <string name="scanner_pay_source_notice_auto">Bank notification matched, recorded automatically</string>
+    <string name="scanner_notice_auto_denied">Automatic recording stays off because notifications are turned off. Open app settings below to turn them on.</string>
+    <string name="scanner_notice_auto_muted">Notifications are turned off. Matching transactions can still record without alerts. Turn off Record automatically or re-enable notifications below.</string>
 </resources>

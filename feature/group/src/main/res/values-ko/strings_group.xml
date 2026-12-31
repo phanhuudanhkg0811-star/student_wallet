@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">켜기</string>
     <string name="group_sync_push_auto_hint">영수증 확인을 위해 %1$s님의 기기로 원격 푸시 알림이 즉시 전송됩니다.</string>
     <string name="group_sync_push_channel_name">연동 그룹 및 정산 알림</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">그룹에 새로운 활동이 있습니다.</string>
     <string name="group_sync_push_channel_desc">공유 지출, 영수증 확인 요청 및 정산 완료에 대한 원격 푸시 알림.</string>
     <string name="group_sync_add_guest_short">오프라인 게스트</string>
     <string name="group_sync_add_guest_title">오프라인 멤버 추가</string>
@@ -470,9 +472,24 @@
     <string name="group_sync_outbox_queued">오프라인 — 대기열에 저장되었으며 연결 시 자동 동기화됩니다.</string>
     <string name="group_sync_outbox_retry">다시 시도</string>
     <string name="group_sync_outbox_dismiss">닫기</string>
+    <string name="group_sync_outbox_missing_proof">첨부한 영수증을 사용할 수 없습니다. 정산을 다시 등록하기 전에 그룹에서 정산 내역을 확인하세요.</string>
     <string name="group_sync_inbox_title">그룹 알림</string>
     <string name="group_sync_inbox_open_cd">알림 열기</string>
     <string name="group_sync_inbox_mark_all_read">모두 읽음으로 표시</string>
     <string name="group_sync_inbox_empty_title">아직 알림이 없습니다</string>
     <string name="group_sync_inbox_empty_body">결제 알림 및 영수증 확인 요청이 여기에 표시됩니다.</string>
+    <string name="group_sync_installment_notice">분할 결제 (1회 최대 %1$s)</string>
+    <string name="group_sync_installment_full_balance">총 미정산 금액: %1$s</string>
+    <string name="group_sync_installment_next_payment">이번 결제 금액: %1$s</string>
+    <string name="group_sync_installment_remaining_after">확인 후 잔액: %1$s</string>
+    <string name="group_sync_installment_pending_blocked">이 조합의 이전 결제가 확인되거나 동기화되기를 기다리는 중입니다.</string>
+    <string name="group_sync_pay_vietqr_installment_btn">VietQR로 결제 · %1$s</string>
+    <string name="group_sync_offline_settle_installment_btn">QR 표시 · %1$s</string>
+    <string name="group_sync_remind_installment_btn">결제 알림 · %1$s</string>
+    <string name="group_sync_load_more_expenses">이전 지출 더 보기</string>
+    <string name="group_sync_load_more_settlements">이전 정산 더 보기</string>
+    <string name="group_sync_load_more_pending">확인 대기 항목 더 보기</string>
+    <string name="group_sync_loading_more">불러오는 중…</string>
+    <string name="group_sync_retry_load_more">다시 불러오기</string>
+    <string name="group_sync_load_more_failed">항목을 더 불러오지 못했습니다.</string>
 </resources>

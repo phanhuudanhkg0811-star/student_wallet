@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">开启</string>
     <string name="group_sync_push_auto_hint">系统将立即向 %1$s 的手机发送远程推送通知以核验回执。</string>
     <string name="group_sync_push_channel_name">互联群组与结算通知</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">群组有新动态。</string>
     <string name="group_sync_push_channel_desc">新支出、回执核验请求及结算确认的远程推送通知。</string>
     <string name="group_sync_add_guest_short">离线成员</string>
     <string name="group_sync_add_guest_title">添加离线成员</string>
@@ -470,9 +472,24 @@
     <string name="group_sync_outbox_queued">当前离线 — 已加入队列，联网后将自动同步。</string>
     <string name="group_sync_outbox_retry">重试</string>
     <string name="group_sync_outbox_dismiss">忽略</string>
+    <string name="group_sync_outbox_missing_proof">无法使用所附的付款凭证。请先在群组中核对这笔结算，再重新创建。</string>
     <string name="group_sync_inbox_title">群组通知</string>
     <string name="group_sync_inbox_open_cd">打开通知</string>
     <string name="group_sync_inbox_mark_all_read">全部标记为已读</string>
     <string name="group_sync_inbox_empty_title">暂无通知</string>
     <string name="group_sync_inbox_empty_body">付款提醒和回执确认请求将显示在此处。</string>
+    <string name="group_sync_installment_notice">分期支付（单笔上限 %1$s）</string>
+    <string name="group_sync_installment_full_balance">待结清总额：%1$s</string>
+    <string name="group_sync_installment_next_payment">本次支付：%1$s</string>
+    <string name="group_sync_installment_remaining_after">确认后剩余：%1$s</string>
+    <string name="group_sync_installment_pending_blocked">正在等待该成员对的上一笔付款确认或同步完成。</string>
+    <string name="group_sync_pay_vietqr_installment_btn">使用 VietQR 支付 · %1$s</string>
+    <string name="group_sync_offline_settle_installment_btn">显示二维码 · %1$s</string>
+    <string name="group_sync_remind_installment_btn">提醒付款 · %1$s</string>
+    <string name="group_sync_load_more_expenses">加载更早的支出</string>
+    <string name="group_sync_load_more_settlements">加载更早的结算</string>
+    <string name="group_sync_load_more_pending">加载更多待确认项</string>
+    <string name="group_sync_loading_more">正在加载更多…</string>
+    <string name="group_sync_retry_load_more">重新加载</string>
+    <string name="group_sync_load_more_failed">无法加载更多内容。</string>
 </resources>

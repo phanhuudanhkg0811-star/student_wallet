@@ -1,6 +1,8 @@
 package com.example.student_wallet.feature.transaction.recurring
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -21,19 +23,26 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -45,7 +54,14 @@ class RecurringStoreTest {
     private val repository = OfflineTransactionRepository(db.transactionDao(), db.categoryDao())
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val file = File(context.cacheDir, "${UUID.randomUUID()}.preferences_pb")
-    private val data = PreferenceDataStoreFactory.create(scope = scope) { file }
+    private val preferences = PreferenceDataStoreFactory.create(scope = scope) { file }
+    private val failNextRead = AtomicBoolean(false)
+    private val data = object : DataStore<Preferences> by preferences {
+        override val data = flow {
+            if (failNextRead.getAndSet(false)) throw IOException("Injected recurring read failure")
+            emitAll(preferences.data)
+        }
+    }
     private var scheduled = false
     private val scheduler = object : ExpenseScheduler {
         override suspend fun ensure(now: ZonedDateTime) { scheduled = true }
@@ -60,6 +76,50 @@ class RecurringStoreTest {
         db.close()
         scope.cancel()
         file.delete()
+    }
+
+    @Test fun failedReadKeepsWorkerScheduled() = runBlocking {
+        store.add(rent, january)
+        val original = store.schedules.first().single()
+        val now = january.plusMonths(1)
+        assertTrue(scheduled)
+        failNextRead.set(true)
+
+        try {
+            store.postDue(now)
+            fail("Expected IOException from posting")
+        } catch (_: IOException) {
+            // Expected
+        }
+        assertTrue(scheduled)
+        assertTrue(repository.observeTransactions().first().isEmpty())
+        assertEquals(original.month, store.schedules.first().single().month)
+
+        assertEquals(1, store.postDue(now))
+        assertEquals(0, store.postDue(now))
+        assertEquals(1, repository.observeTransactions().first().size)
+    }
+
+    @Test fun failedExportReadPropagates() = runBlocking {
+        store.add(rent, january)
+        val original = store.schedules.first().single()
+        failNextRead.set(true)
+
+        try {
+            store.exportAll()
+            fail("Expected IOException from export")
+        } catch (_: IOException) {
+            // Expected
+        }
+        assertEquals(listOf(original), store.exportAll())
+    }
+
+    @Test fun emptyStoreStillCancels() = runBlocking {
+        scheduler.ensure(january)
+        assertTrue(scheduled)
+
+        assertEquals(0, store.postDue(january))
+        assertFalse(scheduled)
     }
 
     @Test fun lateAndConcurrentRunsPostEachMonthOnceAndRespectDeletion() = runBlocking {
@@ -146,6 +206,99 @@ class RecurringStoreTest {
         val updated = store.schedules.first().single()
         assertEquals(null, updated.pendingId)
         assertEquals(YearMonth.of(2028, 2), updated.month)
+    }
+
+    @Test fun exportWaitsForPost() = runBlocking {
+        withTimeout(10_000) {
+            val posterInside = CompletableDeferred<Unit>()
+            val releasePoster = CompletableDeferred<Unit>()
+            val gatedRepo = object : TransactionRepository by repository {
+                override suspend fun addTransaction(transaction: Transaction): Long {
+                    posterInside.complete(Unit)
+                    releasePoster.await()
+                    return repository.addTransaction(transaction)
+                }
+            }
+            val gatedStore = RecurringStore(data, db, gatedRepo, scheduler)
+            val adapter = RecurringBackupAdapter(gatedStore)
+            gatedStore.add(rent, january)
+
+            val post = async { gatedStore.postDue(january.plusMonths(1)) }
+            posterInside.await()
+            val exportEntered = CompletableDeferred<Unit>()
+            val export = async(start = CoroutineStart.UNDISPATCHED) {
+                adapter.withRestoreLock { session ->
+                    exportEntered.complete(Unit)
+                    session.exportSnapshotLocked()
+                }
+            }
+            assertFalse("Export entered while posting held the lock", exportEntered.isCompleted)
+
+            releasePoster.complete(Unit)
+            assertEquals(1, post.await())
+            val snapshots = export.await()
+            assertEquals(adapter.exportSnapshot(), snapshots)
+            assertEquals(YearMonth.of(2028, 2), snapshots.single().nextDueMonth)
+            assertEquals(1, repository.observeTransactions().first().size)
+        }
+    }
+
+    @Test fun postWaitsForExport() = runBlocking {
+        withTimeout(10_000) {
+            store.add(rent, january)
+            val adapter = RecurringBackupAdapter(store)
+            val before = adapter.exportSnapshot()
+            val exportInside = CompletableDeferred<Unit>()
+            val releaseExport = CompletableDeferred<Unit>()
+            val export = async {
+                adapter.withRestoreLock { session ->
+                    exportInside.complete(Unit)
+                    releaseExport.await()
+                    session.exportSnapshotLocked()
+                }
+            }
+            exportInside.await()
+
+            val post = async { store.postDue(january.plusMonths(1)) }
+            assertNull(
+                "Posting completed while export held the lock",
+                withTimeoutOrNull(200) { post.join() },
+            )
+            assertTrue(repository.observeTransactions().first().isEmpty())
+
+            releaseExport.complete(Unit)
+            assertEquals(before, export.await())
+            assertEquals(1, post.await())
+            assertEquals(1, repository.observeTransactions().first().size)
+            assertEquals(
+                YearMonth.of(2028, 2),
+                adapter.exportSnapshot().single().nextDueMonth,
+            )
+        }
+    }
+
+    @Test fun exportFailureReleasesLock() = runBlocking {
+        withTimeout(10_000) {
+            store.add(rent, january)
+            val adapter = RecurringBackupAdapter(store)
+            failNextRead.set(true)
+
+            val error = runCatching {
+                adapter.withRestoreLock { session -> session.exportSnapshotLocked() }
+            }.exceptionOrNull()
+
+            assertTrue("Expected IOException, got $error", error is IOException)
+            assertEquals(1, store.postDue(january.plusMonths(1)))
+            assertEquals(1, repository.observeTransactions().first().size)
+
+            val cancelled = runCatching {
+                adapter.withRestoreLock { throw CancellationException("Injected cancellation") }
+            }.exceptionOrNull()
+
+            assertTrue("Expected CancellationException, got $cancelled", cancelled is CancellationException)
+            assertEquals(1, store.postDue(january.plusMonths(2)))
+            assertEquals(2, repository.observeTransactions().first().size)
+        }
     }
 
     @Test fun restoreLockWaitsForBlockedPosterAndReleasesOnFailureOrCancellation() = runBlocking {

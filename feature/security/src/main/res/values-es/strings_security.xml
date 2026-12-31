@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Restaurar</string>
     <string name="security_recovery_required_title">Se requiere recuperar la billetera</string>
     <string name="security_recovery_required_message">La restauración anterior no se completó. Los datos anteriores siguen seguros en el dispositivo.</string>
+    <string name="security_recovery_ledger_restricted">Las transacciones siguen siendo legibles, pero añadir, editar o eliminar está bloqueado temporalmente hasta que termine la recuperación.</string>
     <string name="security_recovery_retry">Recuperar billetera anterior</string>
     <string name="security_setting_theme">el tema</string>
     <string name="security_setting_currency">la moneda</string>

@@ -51,21 +51,20 @@ export async function closeRequest(
   ).bind(now, ownerId, requestId, direction).run();
 }
 
+const FLAG_CONFLICT_SQL =
+  "UPDATE events SET conflict_at = ? WHERE provider = ? AND transaction_id = ? AND fingerprint <> ? AND (conflict_at IS NULL OR conflict_at < ?)";
+
 /** Flags a known transaction ID whose business data changed. The stored evidence is kept as is. */
 export async function flagChangedEvent(
   db: D1Database, transactionId: number, fingerprint: string, now: number,
 ): Promise<void> {
-  await db.prepare(
-    "UPDATE events SET conflict_at = ? WHERE provider = ? AND transaction_id = ? AND fingerprint <> ?",
-  ).bind(now, PROVIDER, transactionId, fingerprint).run();
+  await db.prepare(FLAG_CONFLICT_SQL).bind(now, PROVIDER, transactionId, fingerprint, now).run();
 }
 
 /** One transaction. Unknown codes insert nothing, and a repeated ID never adds a second row. */
 export async function recordEvent(db: D1Database, binding: Binding, event: IncomingEvent): Promise<void> {
   await db.batch([
-    db.prepare(
-      "UPDATE events SET conflict_at = ? WHERE provider = ? AND transaction_id = ? AND fingerprint <> ?",
-    ).bind(event.receivedAt, PROVIDER, event.transactionId, event.fingerprint),
+    db.prepare(FLAG_CONFLICT_SQL).bind(event.receivedAt, PROVIDER, event.transactionId, event.fingerprint, event.receivedAt),
     db.prepare(
       `INSERT INTO events
          (provider, transaction_id, owner_id, request_id, amount_vnd, occurred_at, received_at, fingerprint)

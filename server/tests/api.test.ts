@@ -192,7 +192,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     assert.equal(joinRes.data.members.length, 2);
     assert.equal(sentPushes.length, 1);
     assert.deepEqual(sentPushes[0].tokens, ["fcm-token-device-an-1111111111"]);
-    assert.equal(sentPushes[0].data.eventType, "MEMBER_JOINED");
+    assert.equal(sentPushes[0].data.eventType, "GROUP_ACTIVITY");
 
     // 8. An adds a 200,000 VND shared expense -> triggers Remote Push to Binh
     const expenseRes = await apiJson(baseUrl, `/api/groups/${groupId}/expenses`, {
@@ -206,7 +206,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     assert.equal(expenseRes.data.suggestedTransfers[0].recipientBankProfile.bankBin, "970436");
     assert.equal(sentPushes.length, 2);
     assert.deepEqual(sentPushes[1].tokens, ["fcm-token-device-binh-2222222222"]);
-    assert.equal(sentPushes[1].data.eventType, "EXPENSE_ADDED");
+    assert.equal(sentPushes[1].data.eventType, "GROUP_ACTIVITY");
 
     // 8b. An sends a 1-tap Payment Reminder push to debtor Binh
     const binhUserId = expenseRes.data.suggestedTransfers[0].fromUserId as number;
@@ -219,7 +219,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     assert.equal(remindRes.data.ok, true);
     assert.equal(sentPushes.length, 3);
     assert.deepEqual(sentPushes[2].tokens, ["fcm-token-device-binh-2222222222"]);
-    assert.equal(sentPushes[2].data.eventType, "PAYMENT_REMINDER");
+    assert.equal(sentPushes[2].data.eventType, "GROUP_ACTIVITY");
 
     // 9. Binh submits settlement with receipt photo -> triggers Remote Push to An (NO Gmail!)
     const submitSt = await apiJson(baseUrl, `/api/groups/${groupId}/settlements`, {
@@ -237,7 +237,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     assert.equal(submitSt.data.emailNotice, undefined);
     assert.equal(sentPushes.length, 4);
     assert.deepEqual(sentPushes[3].tokens, ["fcm-token-device-an-1111111111"]);
-    assert.equal(sentPushes[3].data.eventType, "SETTLEMENT_SUBMITTED");
+    assert.equal(sentPushes[3].data.eventType, "GROUP_ACTIVITY");
     const settlementId = submitSt.data.settlementId as number;
 
     // 10. Binh cannot self-confirm (403)
@@ -268,7 +268,7 @@ test("end-to-end linked group flow: Google OIDC, FCM remote push, VietQR profile
     assert.equal(confirmRes.data.detail.suggestedTransfers.length, 0);
     assert.equal(sentPushes.length, 5);
     assert.deepEqual(sentPushes[4].tokens, ["fcm-token-device-binh-2222222222"]);
-    assert.equal(sentPushes[4].data.eventType, "SETTLEMENT_CONFIRMED");
+    assert.equal(sentPushes[4].data.eventType, "GROUP_ACTIVITY");
 
     // 12. Logout unregisters device push token
     const unregRes = await apiJson(baseUrl, "/api/auth/me/push-token", {

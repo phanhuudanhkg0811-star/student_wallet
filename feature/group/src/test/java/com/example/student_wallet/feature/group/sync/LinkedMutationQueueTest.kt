@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -13,6 +14,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkedMutationQueueTest {
+
+    private val settlementKinds = listOf(
+        OutboxMutationKind.SUBMIT_SETTLEMENT,
+        OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
+    )
 
     private fun entry(
         mutationId: String,
@@ -201,6 +207,194 @@ class LinkedMutationQueueTest {
         assertEquals(15_000L, LinkedMutationQueueReducer.nextDelayedAttemptMillis(recovered, nowMillis = 5_000L))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun missingProofStopsDispatch() = runTest {
+        for (kind in settlementKinds) {
+            val root = Files.createTempDirectory("outbox_missing_proof").toFile()
+            try {
+                val server = "https://s.example"
+                val proofs = root.resolve("proofs")
+                val outbox = root.resolve("outbox.json")
+                val store = LinkedOutboxStore(outbox, proofs)
+                val events = mutableListOf<OutboxAckEvent>()
+                val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    store.acknowledged.collect { events += it }
+                }
+                val evicted = store.writeProofBase64("evicted", "cmVjZWlwdA==")
+                val empty = store.writeProofBase64("empty", "cmVjZWlwdA==")
+                val directory = store.writeProofBase64("directory", "cmVjZWlwdA==")
+                val entries = listOf(
+                    entry("evicted", groupId = 1L, kind = kind).copy(payloadJson = """{"proofFile":"$evicted"}"""),
+                    entry("empty", groupId = 2L, kind = kind).copy(payloadJson = """{"proofFile":"$empty"}"""),
+                    entry("directory", groupId = 3L, kind = kind).copy(payloadJson = """{"proofFile":"$directory"}"""),
+                ).map { it.copy(ownerUserId = 1L, serverUrl = server) }
+                store.update { entries }
+                assertTrue(proofs.resolve(evicted).delete())
+                proofs.resolve(empty).writeText("")
+                assertTrue(proofs.resolve(directory).delete())
+                assertTrue(proofs.resolve(directory).mkdir())
+
+                val dispatched = mutableListOf<String>()
+                assertEquals(DrainResult.Complete, drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { queued, _, _ ->
+                    dispatched += queued.mutationId
+                })
+                val reloaded = LinkedOutboxStore(outbox, proofs)
+                val failed = entries.map {
+                    it.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF)
+                }
+                assertEquals(failed, reloaded.snapshot())
+                assertEquals(DrainResult.Complete, drainOutbox(reloaded, 1L, server, nowProvider = { 2_000L }) { queued, _, _ ->
+                    dispatched += queued.mutationId
+                })
+                assertEquals(failed, reloaded.snapshot())
+                assertTrue(dispatched.isEmpty())
+                runCurrent()
+                assertTrue(events.isEmpty())
+                collector.cancel()
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun emptyReferenceIsOptional() = runTest {
+        val root = Files.createTempDirectory("outbox_optional_proof").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val entries = settlementKinds.flatMap { kind ->
+                listOf("{}", """{"proofFile":""}""", """{"proofFile":"   "}""").mapIndexed { index, payload ->
+                    entry("$kind-$index", kind = kind).copy(ownerUserId = 1L, serverUrl = server, payloadJson = payload)
+                }
+            }
+            store.update { entries }
+            val dispatched = mutableListOf<Pair<String, String>>()
+            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { queued, _, proof ->
+                dispatched += queued.mutationId to proof
+            })
+            assertEquals(entries.map { it.mutationId to "" }, dispatched)
+            assertTrue(store.snapshot().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun proofBytesSurviveRetry() = runTest {
+        for (kind in settlementKinds) {
+            val root = Files.createTempDirectory("outbox_retry_proof").toFile()
+            try {
+                val server = "https://s.example"
+                val outbox = root.resolve("outbox.json")
+                val proofs = root.resolve("proofs")
+                val store = LinkedOutboxStore(outbox, proofs)
+                val proofBytes = "cmVjZWlwdA=="
+                val proofRef = store.writeProofBase64("settlement", proofBytes)
+                val queued = entry("settlement", kind = kind).copy(
+                    ownerUserId = 1L,
+                    serverUrl = server,
+                    payloadJson = """{"proofFile":"$proofRef"}""",
+                )
+                store.update { listOf(queued) }
+                val events = mutableListOf<OutboxAckEvent>()
+                val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    store.acknowledged.collect { events += it }
+                }
+                val dispatched = mutableListOf<Pair<String, String>>()
+                val retry = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { entry, _, proof ->
+                    dispatched += entry.mutationId to proof
+                    throw IOException("offline")
+                }
+                assertEquals(DrainResult.ScheduleDelay(5_000L), retry)
+                assertEquals(proofBytes, store.readProofBase64(proofRef))
+
+                // Cancel after dispatch returns successfully, before the ACK removal can be written.
+                val cancelledDrain = launch {
+                    drainOutbox(store, 1L, server, nowProvider = { 7_000L }) { entry, _, proof ->
+                        dispatched += entry.mutationId to proof
+                        cancel()
+                    }
+                }
+                cancelledDrain.join()
+                assertTrue(cancelledDrain.isCancelled)
+                assertEquals(proofBytes, store.readProofBase64(proofRef))
+                assertEquals(OutboxStatus.IN_FLIGHT, LinkedOutboxStore(outbox, proofs).snapshot().single().status)
+
+                // Block the temporary file only after dispatch to fail the ACK removal write.
+                val tempFile = root.resolve("outbox.json.tmp")
+                val failure = runCatching {
+                    drainOutbox(store, 1L, server, nowProvider = { 7_000L }) { entry, _, proof ->
+                        dispatched += entry.mutationId to proof
+                        assertTrue(tempFile.mkdir())
+                    }
+                }.exceptionOrNull()
+                assertTrue("Expected an I/O error persisting the ACK, got $failure", failure is IOException)
+                assertTrue(tempFile.delete())
+                assertEquals(proofBytes, store.readProofBase64(proofRef))
+                assertEquals(OutboxStatus.IN_FLIGHT, LinkedOutboxStore(outbox, proofs).snapshot().single().status)
+                runCurrent()
+                assertTrue(events.isEmpty())
+
+                assertEquals(DrainResult.Complete, drainOutbox(store, 1L, server, nowProvider = { 7_000L }) { entry, _, proof ->
+                    dispatched += entry.mutationId to proof
+                })
+                assertEquals(List(4) { queued.mutationId to proofBytes }, dispatched)
+                assertTrue(LinkedOutboxStore(outbox, proofs).snapshot().isEmpty())
+                assertTrue(!proofs.resolve(proofRef).exists())
+                runCurrent()
+                assertEquals(listOf(OutboxAckEvent(1L, server, queued.groupId)), events)
+                collector.cancel()
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lostProofBlocksOnlyItsGroup() = runTest {
+        val root = Files.createTempDirectory("outbox_group_proof").toFile()
+        try {
+            val server = "https://s.example"
+            val store = LinkedOutboxStore(root.resolve("outbox.json"), root.resolve("proofs"))
+            val events = mutableListOf<OutboxAckEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                store.acknowledged.collect { events += it }
+            }
+            val head = entry("head", kind = settlementKinds.first()).copy(
+                ownerUserId = 1L,
+                serverUrl = server,
+                payloadJson = """{"proofFile":"missing.b64"}""",
+            )
+            val otherHead = head.copy(mutationId = "other-head", groupId = 2L, kind = settlementKinds.last())
+            val tail = head.copy(mutationId = "tail", kind = OutboxMutationKind.ADD_EXPENSE, payloadJson = "{}")
+            val otherTail = tail.copy(mutationId = "other-tail", groupId = otherHead.groupId)
+            val deliverable = tail.copy(mutationId = "deliverable", groupId = 3L)
+            store.update { listOf(head, otherHead, tail, otherTail, deliverable) }
+            val dispatched = mutableListOf<String>()
+            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { queued, _, _ ->
+                dispatched += queued.mutationId
+            })
+            assertEquals(listOf(deliverable.mutationId), dispatched)
+            assertEquals(
+                listOf(
+                    head.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF),
+                    otherHead.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF),
+                    tail,
+                    otherTail,
+                ),
+                store.snapshot(),
+            )
+            runCurrent()
+            assertEquals(listOf(OutboxAckEvent(1L, server, deliverable.groupId)), events)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun drainOutbox_drainsSequentialGroupEntriesAndHandlesCancellationAndDelay() = runTest {
         val root = Files.createTempDirectory("drain_test").toFile()
@@ -211,7 +405,7 @@ class LinkedMutationQueueTest {
             store.update { listOf(e1, e2) }
 
             val dispatched = mutableListOf<String>()
-            val r1 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { e, _ ->
+            val r1 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { e, _, _ ->
                 dispatched += e.mutationId
             }
             assertEquals(DrainResult.Complete, r1)
@@ -222,7 +416,7 @@ class LinkedMutationQueueTest {
             store.update { listOf(e1) }
             var cancelled = false
             try {
-                drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _ ->
+                drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _, _ ->
                     throw CancellationException("preempted")
                 }
             } catch (_: CancellationException) {
@@ -232,7 +426,7 @@ class LinkedMutationQueueTest {
             assertEquals(OutboxStatus.QUEUED, store.snapshot().single().status)
 
             // Retryable error schedules delayed retry
-            val r2 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _ ->
+            val r2 = drainOutbox(store, 1L, "https://s.example", nowProvider = { 2_000L }) { _, _, _ ->
                 throw IOException("offline")
             }
             assertEquals(DrainResult.ScheduleDelay(5_000L), r2)
@@ -256,7 +450,7 @@ class LinkedMutationQueueTest {
                 var now = 2_000L
                 val dispatched = mutableListOf<String>()
 
-                val result = drainOutbox(store, 1L, server, nowProvider = { now }) { entry, _ ->
+                val result = drainOutbox(store, 1L, server, nowProvider = { now }) { entry, _, _ ->
                     dispatched += entry.mutationId
                     if (entry.mutationId == a.mutationId) throw IOException("offline")
                     now += LinkedMutationQueueReducer.BASE_BACKOFF_MILLIS + pastDeadline
@@ -287,7 +481,7 @@ class LinkedMutationQueueTest {
             val blocked = listOf(terminal, ready, paused, delayed)
             store.update { blocked }
 
-            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { entry, _ ->
+            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { entry, _, _ ->
                 throw AssertionError("Dispatched blocked entry ${entry.mutationId}")
             }
 
@@ -323,7 +517,7 @@ class LinkedMutationQueueTest {
             )
             store.update { entries }
 
-            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> }
+            val result = drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ -> }
             runCurrent()
 
             assertEquals(DrainResult.Complete, result)
@@ -365,24 +559,24 @@ class LinkedMutationQueueTest {
 
             // Transport IO failure
             store.update { listOf(base) }
-            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw IOException("offline") }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ -> throw IOException("offline") }
 
             // Terminal HTTP 409
             store.update { listOf(base.copy(mutationId = "m-409")) }
-            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw GroupSyncApiException(409, "conflict") }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ -> throw GroupSyncApiException(409, "conflict") }
 
             // Auth pause HTTP 401
             store.update { listOf(base.copy(mutationId = "m-401")) }
-            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> throw GroupSyncApiException(401, "expired") }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ -> throw GroupSyncApiException(401, "expired") }
 
             // Corrupt payload JSON
             store.update { listOf(base.copy(mutationId = "m-bad", payloadJson = "{not-json")) }
-            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ -> }
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ -> }
 
             // Cancellation
             store.update { listOf(base.copy(mutationId = "m-cancel")) }
             runCatching {
-                drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ ->
+                drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ ->
                     throw CancellationException("stopped")
                 }
             }
@@ -395,7 +589,7 @@ class LinkedMutationQueueTest {
 
             // Concurrent removal before applyOutcome
             store.update { listOf(base.copy(mutationId = "m-gone")) }
-            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _ ->
+            drainOutbox(store, 1L, server, nowProvider = { 2_000L }) { _, _, _ ->
                 store.update { emptyList() }
             }
 

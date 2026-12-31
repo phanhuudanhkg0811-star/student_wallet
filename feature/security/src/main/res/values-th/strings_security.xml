@@ -11,6 +11,7 @@
     <string name="security_backup_restore">กู้คืน</string>
     <string name="security_recovery_required_title">ต้องกู้คืนข้อมูลกระเป๋า</string>
     <string name="security_recovery_required_message">การกู้คืนครั้งก่อนยังไม่เสร็จสมบูรณ์ ข้อมูลกระเป๋าเดิมยังคงเก็บไว้อย่างปลอดภัยในเครื่อง</string>
+    <string name="security_recovery_ledger_restricted">ยังดูธุรกรรมได้ตามปกติ แต่การเพิ่ม แก้ไข หรือลบจะถูกปิดชั่วคราวจนกว่าการกู้คืนจะเสร็จสิ้น</string>
     <string name="security_recovery_retry">กู้คืนกระเป๋าเดิม</string>
     <string name="security_setting_theme">ธีม</string>
     <string name="security_setting_currency">สกุลเงิน</string>

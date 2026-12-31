@@ -8,7 +8,12 @@ import {
 } from "../auth.js";
 import type { EmailService } from "../emailService.js";
 import type { PushService } from "../pushService.js";
-import type { GroupQueries } from "./groupQueries.js";
+import {
+  parseHistoryModeQuery,
+  sendHistoryError,
+  type GroupQueries,
+  type PagedHistoryMode,
+} from "./groupQueries.js";
 import {
   computeMutationFingerprint,
   extractClientMutationId,
@@ -165,6 +170,14 @@ export function registerGroupSettlementRoutes(
       return;
     }
 
+    let historyMode: PagedHistoryMode;
+    try {
+      historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
+
     const parsed = submitSettlementSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin tất toán không hợp lệ." });
@@ -245,13 +258,29 @@ export function registerGroupSettlementRoutes(
           res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
           return;
         }
-        res.status(200).json({
-          settlementId: Number(existing.id),
-          verificationHash: existing.verification_hash,
-          pushNotice: null,
-          detail: queries.buildGroupDetail(groupId, fromUserId),
-          deduplicated: true,
-        });
+        try {
+          const settlementId = Number(existing.id);
+          const detail = queries.buildGroupDetail(groupId, fromUserId, {
+            mode: historyMode,
+            wrapResponse: (d) => ({
+              settlementId,
+              verificationHash: existing.verification_hash,
+              pushNotice: null,
+              detail: d,
+              deduplicated: true,
+            }),
+          });
+          res.status(200).json({
+            settlementId,
+            verificationHash: existing.verification_hash,
+            pushNotice: null,
+            detail,
+            deduplicated: true,
+          });
+        } catch (err) {
+          if (sendHistoryError(res, err)) return;
+          throw err;
+        }
         return;
       }
     }
@@ -312,13 +341,29 @@ export function registerGroupSettlementRoutes(
           res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
           return;
         }
-        res.status(200).json({
-          settlementId: Number(existing.id),
-          verificationHash: existing.verification_hash,
-          pushNotice: null,
-          detail: queries.buildGroupDetail(groupId, fromUserId),
-          deduplicated: true,
-        });
+        try {
+          const existingSettlementId = Number(existing.id);
+          const detail = queries.buildGroupDetail(groupId, fromUserId, {
+            mode: historyMode,
+            wrapResponse: (d) => ({
+              settlementId: existingSettlementId,
+              verificationHash: existing.verification_hash,
+              pushNotice: null,
+              detail: d,
+              deduplicated: true,
+            }),
+          });
+          res.status(200).json({
+            settlementId: existingSettlementId,
+            verificationHash: existing.verification_hash,
+            pushNotice: null,
+            detail,
+            deduplicated: true,
+          });
+        } catch (err) {
+          if (sendHistoryError(res, err)) return;
+          throw err;
+        }
         return;
       }
       throw err;
@@ -335,12 +380,26 @@ export function registerGroupSettlementRoutes(
       },
     });
 
-    res.status(201).json({
-      settlementId,
-      verificationHash,
-      pushNotice,
-      detail: queries.buildGroupDetail(groupId, fromUserId),
-    });
+    try {
+      const detail = queries.buildGroupDetail(groupId, fromUserId, {
+        mode: historyMode,
+        wrapResponse: (d) => ({
+          settlementId,
+          verificationHash,
+          pushNotice,
+          detail: d,
+        }),
+      });
+      res.status(201).json({
+        settlementId,
+        verificationHash,
+        pushNotice,
+        detail,
+      });
+    } catch (err) {
+      if (sendHistoryError(res, err)) return;
+      throw err;
+    }
   });
 
   // Recipient confirms receiving the transfer -> locks status CONFIRMED + seals SHA-256 verification proof
@@ -354,6 +413,14 @@ export function registerGroupSettlementRoutes(
       if (!queries.assertMembership(groupId, userId)) {
         res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
         return;
+      }
+
+      let historyMode: PagedHistoryMode;
+      try {
+        historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
       }
 
       const st = db
@@ -449,13 +516,28 @@ export function registerGroupSettlementRoutes(
         },
       });
 
-      res.json({
-        settlementId,
-        status: "CONFIRMED",
-        verificationHash: sealedHash,
-        pushNotice,
-        detail: queries.buildGroupDetail(groupId, userId),
-      });
+      try {
+        const detail = queries.buildGroupDetail(groupId, userId, {
+          mode: historyMode,
+          wrapResponse: (d) => ({
+            settlementId,
+            status: "CONFIRMED",
+            verificationHash: sealedHash,
+            pushNotice,
+            detail: d,
+          }),
+        });
+        res.json({
+          settlementId,
+          status: "CONFIRMED",
+          verificationHash: sealedHash,
+          pushNotice,
+          detail,
+        });
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
+      }
     },
   );
 
@@ -470,6 +552,14 @@ export function registerGroupSettlementRoutes(
       if (!queries.assertMembership(groupId, userId)) {
         res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
         return;
+      }
+
+      let historyMode: PagedHistoryMode;
+      try {
+        historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
       }
 
       const parsed = rejectSettlementSchema.safeParse(req.body);
@@ -539,12 +629,26 @@ export function registerGroupSettlementRoutes(
         data: { settlementId: String(settlementId) },
       });
 
-      res.json({
-        settlementId,
-        status: "REJECTED",
-        pushNotice,
-        detail: queries.buildGroupDetail(groupId, userId),
-      });
+      try {
+        const detail = queries.buildGroupDetail(groupId, userId, {
+          mode: historyMode,
+          wrapResponse: (d) => ({
+            settlementId,
+            status: "REJECTED",
+            pushNotice,
+            detail: d,
+          }),
+        });
+        res.json({
+          settlementId,
+          status: "REJECTED",
+          pushNotice,
+          detail,
+        });
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
+      }
     },
   );
 
@@ -558,6 +662,14 @@ export function registerGroupSettlementRoutes(
       if (!Number.isInteger(groupId) || groupId <= 0 || !queries.assertMembership(groupId, actorUserId)) {
         res.status(403).json({ error: "Không có quyền truy cập nhóm này." });
         return;
+      }
+
+      let historyMode: PagedHistoryMode;
+      try {
+        historyMode = parseHistoryModeQuery(req.query as Record<string, unknown>);
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
       }
 
       const parsed = offlineConfirmSettlementSchema.safeParse(req.body);
@@ -662,14 +774,31 @@ export function registerGroupSettlementRoutes(
             res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
             return;
           }
-          res.status(200).json({
-            settlementId: Number(existing.id),
-            verificationHash: existing.verification_hash,
-            emailNotice: null,
-            pushNotice: null,
-            detail: queries.buildGroupDetail(groupId, actorUserId),
-            deduplicated: true,
-          });
+          try {
+            const existingSettlementId = Number(existing.id);
+            const detail = queries.buildGroupDetail(groupId, actorUserId, {
+              mode: historyMode,
+              wrapResponse: (d) => ({
+                settlementId: existingSettlementId,
+                verificationHash: existing.verification_hash,
+                emailNotice: null,
+                pushNotice: null,
+                detail: d,
+                deduplicated: true,
+              }),
+            });
+            res.status(200).json({
+              settlementId: existingSettlementId,
+              verificationHash: existing.verification_hash,
+              emailNotice: null,
+              pushNotice: null,
+              detail,
+              deduplicated: true,
+            });
+          } catch (err) {
+            if (sendHistoryError(res, err)) return;
+            throw err;
+          }
           return;
         }
       }
@@ -753,14 +882,31 @@ export function registerGroupSettlementRoutes(
             res.status(409).json({ error: "Idempotency key đã được dùng cho yêu cầu khác." });
             return;
           }
-          res.status(200).json({
-            settlementId: Number(existing.id),
-            verificationHash: existing.verification_hash,
-            emailNotice: null,
-            pushNotice: null,
-            detail: queries.buildGroupDetail(groupId, actorUserId),
-            deduplicated: true,
-          });
+          try {
+            const existingSettlementId = Number(existing.id);
+            const detail = queries.buildGroupDetail(groupId, actorUserId, {
+              mode: historyMode,
+              wrapResponse: (d) => ({
+                settlementId: existingSettlementId,
+                verificationHash: existing.verification_hash,
+                emailNotice: null,
+                pushNotice: null,
+                detail: d,
+                deduplicated: true,
+              }),
+            });
+            res.status(200).json({
+              settlementId: existingSettlementId,
+              verificationHash: existing.verification_hash,
+              emailNotice: null,
+              pushNotice: null,
+              detail,
+              deduplicated: true,
+            });
+          } catch (err) {
+            if (sendHistoryError(res, err)) return;
+            throw err;
+          }
           return;
         }
         throw err;
@@ -813,14 +959,30 @@ export function registerGroupSettlementRoutes(
             })
           : null;
 
-      res.status(201).json({
-        settlementId,
-        status: "CONFIRMED",
-        verificationHash: sealedHash,
-        emailNotice,
-        pushNotice,
-        detail: queries.buildGroupDetail(groupId, actorUserId),
-      });
+      try {
+        const detail = queries.buildGroupDetail(groupId, actorUserId, {
+          mode: historyMode,
+          wrapResponse: (d) => ({
+            settlementId,
+            status: "CONFIRMED",
+            verificationHash: sealedHash,
+            emailNotice,
+            pushNotice,
+            detail: d,
+          }),
+        });
+        res.status(201).json({
+          settlementId,
+          status: "CONFIRMED",
+          verificationHash: sealedHash,
+          emailNotice,
+          pushNotice,
+          detail,
+        });
+      } catch (err) {
+        if (sendHistoryError(res, err)) return;
+        throw err;
+      }
     },
   );
 

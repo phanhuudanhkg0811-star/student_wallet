@@ -53,6 +53,10 @@ data class GroupSyncUiState(
     val unreadNotificationCount: Int = 0,
     /** True while the open detail may predate a just-acknowledged outbox replay (payments disabled). */
     val selectedDetailStale: Boolean = false,
+    /** Unresolved settlement pairs from owned outbox entries (including terminal) and pending server rows/flags. */
+    val blockedSettlementPairs: Set<LinkedSettlementPairKey> = emptySet(),
+    val loadingHistoryCollections: Set<LinkedHistoryCollection> = emptySet(),
+    val failedHistoryCollections: Map<LinkedHistoryCollection, GroupSyncMessage> = emptyMap(),
 )
 
 sealed interface GroupSyncMessage {
@@ -105,6 +109,15 @@ internal interface GroupSyncGateway {
         serverUrl: String,
         token: String,
         groupId: Long,
+    ): LinkedGroupDetail
+
+    suspend fun getGroupDetailPage(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        collection: LinkedHistoryCollection,
+        cursor: String,
+        revision: String,
     ): LinkedGroupDetail
 
     suspend fun addExpense(
@@ -247,6 +260,22 @@ private class DefaultGroupSyncGateway(
         token: String,
         groupId: Long,
     ): LinkedGroupDetail = api.getGroupDetail(serverUrl, token, groupId)
+
+    override suspend fun getGroupDetailPage(
+        serverUrl: String,
+        token: String,
+        groupId: Long,
+        collection: LinkedHistoryCollection,
+        cursor: String,
+        revision: String,
+    ): LinkedGroupDetail = api.getGroupDetailPage(
+        serverUrl = serverUrl,
+        token = token,
+        groupId = groupId,
+        collection = collection,
+        cursor = cursor,
+        revision = revision,
+    )
 
     override suspend fun addExpense(
         serverUrl: String,
@@ -432,7 +461,11 @@ class GroupSyncViewModel internal constructor(
     private var activeMutationJob: Job? = null
     private var pendingDetailGroupId: Long? = null
     private var detailRequestSeq = 0L
+    private var detailGeneration = 0L
+    private var proofRequestSeq = 0L
     private var groupsRequestSeq = 0L
+    private val pageLoadJobs = mutableMapOf<LinkedHistoryCollection, Job>()
+    private val pageRequestSeqs = mutableMapOf<LinkedHistoryCollection, Long>()
 
     val uiState: StateFlow<GroupSyncUiState> = combine(
         gateway.session,
@@ -459,6 +492,9 @@ class GroupSyncViewModel internal constructor(
             notifications = local.notifications,
             unreadNotificationCount = local.unreadNotificationCount,
             selectedDetailStale = local.selectedDetail?.group?.id?.let { it in local.staleDetailGroupIds } == true,
+            blockedSettlementPairs = deriveBlockedSettlementPairs(ownedOutbox, local.selectedDetail),
+            loadingHistoryCollections = local.loadingHistoryCollections,
+            failedHistoryCollections = local.failedHistoryCollections,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -480,6 +516,7 @@ class GroupSyncViewModel internal constructor(
                     if (!token.isNullOrBlank()) {
                         if (switchedSession) {
                             cancelAllReadJobs()
+                            detailGeneration++
                             localState.update {
                                 it.copy(
                                     groups = emptyList(),
@@ -489,6 +526,8 @@ class GroupSyncViewModel internal constructor(
                                     notifications = emptyList(),
                                     unreadNotificationCount = 0,
                                     staleDetailGroupIds = emptySet(),
+                                    loadingHistoryCollections = emptySet(),
+                                    failedHistoryCollections = emptyMap(),
                                 )
                             }
                         }
@@ -512,6 +551,7 @@ class GroupSyncViewModel internal constructor(
                         gateway.syncDevicePushToken()
                     } else {
                         cancelAllReadJobs()
+                        detailGeneration++
                         cancelOutboxDrain()
                         outboxStore?.clearAll()
                         localState.update {
@@ -523,6 +563,8 @@ class GroupSyncViewModel internal constructor(
                                 notifications = emptyList(),
                                 unreadNotificationCount = 0,
                                 staleDetailGroupIds = emptySet(),
+                                loadingHistoryCollections = emptySet(),
+                                failedHistoryCollections = emptyMap(),
                             )
                         }
                     }
@@ -676,8 +718,8 @@ class GroupSyncViewModel internal constructor(
         runMutation {
             val detail = gateway.createGroup(session.serverUrl, token, name, "GENERAL", description)
             val groups = gateway.listGroups(session.serverUrl, token)
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(groups = groups, selectedDetail = detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail, groups = groups)
             _effects.send(
                 GroupSyncEffect.ShowMessage(
                     GroupSyncMessage.Res(R.string.group_sync_created, listOf(detail.group.inviteCode)),
@@ -692,8 +734,8 @@ class GroupSyncViewModel internal constructor(
         runMutation {
             val detail = gateway.joinGroup(session.serverUrl, token, inviteCodeOrQr)
             val groups = gateway.listGroups(session.serverUrl, token)
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(groups = groups, selectedDetail = detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail, groups = groups)
             _effects.send(
                 GroupSyncEffect.ShowMessage(
                     GroupSyncMessage.Res(R.string.group_sync_joined, listOf(detail.group.name)),
@@ -722,8 +764,11 @@ class GroupSyncViewModel internal constructor(
         val serverUrl = session.serverUrl
         val userId = session.user?.id
         openDetailJob?.cancel()
+        cancelPageLoads(clearState = true)
+        cancelProofLoad()
         val seq = ++detailRequestSeq
         pendingDetailGroupId = groupId
+        localState.update { it.copy(activeProof = null) }
         openDetailJob = launchTrackedRequest {
             try {
                 val detail = gateway.getGroupDetail(serverUrl, token, groupId)
@@ -738,13 +783,113 @@ class GroupSyncViewModel internal constructor(
                 ) {
                     return@launchTrackedRequest
                 }
-                localState.update {
-                    it.copy(selectedDetail = detail, staleDetailGroupIds = it.staleDetailGroupIds - groupId)
-                }
+                replaceDetailFromPage1(detail, clearStaleGroupId = groupId)
             } finally {
                 if (seq == detailRequestSeq) pendingDetailGroupId = null
             }
         }
+    }
+
+    fun loadNextHistoryPage(collection: LinkedHistoryCollection) {
+        val session = gateway.session.value
+        val token = session.token ?: return
+        val serverUrl = session.serverUrl
+        val userId = session.user?.id
+        val currentDetail = localState.value.selectedDetail ?: return
+        val groupId = currentDetail.group.id
+        val paging = currentDetail.historyPaging ?: return
+        val expectedRevision = paging.revision
+        val expectedCursor = paging.nextCursorFor(collection) ?: return
+        if (collection in localState.value.loadingHistoryCollections) return
+
+        val expectedGeneration = detailGeneration
+        val seq = (pageRequestSeqs[collection] ?: 0L) + 1L
+        pageRequestSeqs[collection] = seq
+        localState.update {
+            it.copy(
+                loadingHistoryCollections = it.loadingHistoryCollections + collection,
+                failedHistoryCollections = it.failedHistoryCollections - collection,
+            )
+        }
+        val job = viewModelScope.launch {
+            try {
+                val page = gateway.getGroupDetailPage(
+                    serverUrl = serverUrl,
+                    token = token,
+                    groupId = groupId,
+                    collection = collection,
+                    cursor = expectedCursor,
+                    revision = expectedRevision,
+                )
+                coroutineContext.ensureActive()
+                if (!canApplyPage(collection, seq, token, serverUrl, userId, groupId, expectedGeneration, expectedRevision, expectedCursor)) {
+                    return@launch
+                }
+                val pagePaging = page.historyPaging ?: return@launch
+                if (page.group.id != groupId || pagePaging.revision != expectedRevision) {
+                    return@launch
+                }
+                localState.update { state ->
+                    val latest = state.selectedDetail ?: return@update state
+                    val latestPaging = latest.historyPaging ?: return@update state
+                    if (
+                        latest.group.id != groupId ||
+                        latestPaging.revision != expectedRevision ||
+                        latestPaging.nextCursorFor(collection) != expectedCursor
+                    ) {
+                        return@update state
+                    }
+                    val merged = mergeHistoryPage(latest, page, collection, pagePaging)
+                    state.copy(
+                        selectedDetail = merged,
+                        loadingHistoryCollections = state.loadingHistoryCollections - collection,
+                        failedHistoryCollections = state.failedHistoryCollections - collection,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (api: GroupSyncApiException) {
+                if (!canApplyPage(collection, seq, token, serverUrl, userId, groupId, expectedGeneration, expectedRevision, expectedCursor)) {
+                    return@launch
+                }
+                if (api.isHistoryRevisionChanged) {
+                    openGroupDetail(groupId)
+                    return@launch
+                }
+                val msg = api.message.takeIf { it.isNotBlank() }?.let(GroupSyncMessage::Raw)
+                    ?: GroupSyncMessage.Res(R.string.group_sync_load_more_failed)
+                localState.update {
+                    it.copy(
+                        loadingHistoryCollections = it.loadingHistoryCollections - collection,
+                        failedHistoryCollections = it.failedHistoryCollections + (collection to msg),
+                    )
+                }
+            } catch (e: Exception) {
+                if (!canApplyPage(collection, seq, token, serverUrl, userId, groupId, expectedGeneration, expectedRevision, expectedCursor)) {
+                    return@launch
+                }
+                val msg = e.message?.takeIf { it.isNotBlank() }?.let(GroupSyncMessage::Raw)
+                    ?: GroupSyncMessage.Res(R.string.group_sync_load_more_failed)
+                localState.update {
+                    it.copy(
+                        loadingHistoryCollections = it.loadingHistoryCollections - collection,
+                        failedHistoryCollections = it.failedHistoryCollections + (collection to msg),
+                    )
+                }
+            } finally {
+                if (pageRequestSeqs[collection] == seq) {
+                    pageLoadJobs.remove(collection)
+                    localState.update {
+                        it.copy(loadingHistoryCollections = it.loadingHistoryCollections - collection)
+                    }
+                }
+            }
+        }
+        pageLoadJobs[collection] = job
+    }
+
+    fun retryHistoryPage(collection: LinkedHistoryCollection) {
+        loadNextHistoryPage(collection)
     }
 
     fun refreshCurrentDetail() {
@@ -756,10 +901,19 @@ class GroupSyncViewModel internal constructor(
         openDetailJob?.cancel()
         openDetailJob = null
         detailRequestSeq++
+        detailGeneration++
         pendingDetailGroupId = null
-        loadProofJob?.cancel()
-        loadProofJob = null
-        localState.update { it.copy(selectedDetail = null, activeProof = null, staleDetailGroupIds = emptySet()) }
+        cancelPageLoads(clearState = true)
+        cancelProofLoad()
+        localState.update {
+            it.copy(
+                selectedDetail = null,
+                activeProof = null,
+                staleDetailGroupIds = emptySet(),
+                loadingHistoryCollections = emptySet(),
+                failedHistoryCollections = emptyMap(),
+            )
+        }
         refreshGroups()
     }
 
@@ -778,8 +932,8 @@ class GroupSyncViewModel internal constructor(
                 displayName = displayName,
                 contactEmail = contactEmail,
             )
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail)
             _effects.send(
                 GroupSyncEffect.ShowMessage(
                     GroupSyncMessage.Res(R.string.group_sync_guest_added, listOf(displayName.trim())),
@@ -788,16 +942,23 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
-    fun addSharedExpense(
-        groupId: Long,
+    internal fun addSharedExpense(
+        owner: LinkedExpenseDraftOwner,
         title: String,
         amount: Long,
-        payerUserId: Long?,
+        payerUserId: Long,
         participantUserIds: List<Long>,
         note: String,
-    ) {
+    ): Boolean {
         val session = gateway.session.value
-        val token = session.token ?: return
+        val token = session.token ?: return false
+        val groupId = owner.groupId
+        val selectedDetail = localState.value.selectedDetail ?: return false
+        if (LinkedExpenseDraftOwner.from(session, selectedDetail.group.id) != owner) return false
+        if (pendingDetailGroupId?.let { it != groupId } == true) return false
+        val selection = LinkedExpenseSelection(payerUserId, participantUserIds.toSet())
+        if (!selection.canSubmit || selection.reconcile(selectedDetail.members) != selection) return false
+
         val mutationId = UUID.randomUUID().toString()
         runMutation {
             val detail = try {
@@ -807,7 +968,7 @@ class GroupSyncViewModel internal constructor(
                     groupId = groupId,
                     title = title,
                     totalAmount = amount,
-                    payerUserId = payerUserId ?: session.user?.id,
+                    payerUserId = payerUserId,
                     participantUserIds = participantUserIds,
                     note = note,
                     clientMutationId = mutationId,
@@ -821,8 +982,7 @@ class GroupSyncViewModel internal constructor(
                 val payload = JSONObject().apply {
                     put("title", title)
                     put("totalAmount", amount)
-                    val resolvedPayer = payerUserId ?: ownerUserId
-                    put("payerUserId", resolvedPayer)
+                    put("payerUserId", payerUserId)
                     put("participantUserIds", JSONArray(participantUserIds))
                     put("note", note)
                 }
@@ -840,10 +1000,16 @@ class GroupSyncViewModel internal constructor(
                 _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
                 return@runMutation
             }
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail) }
+            val currentSession = gateway.session.value
+            if (!isCurrentInboxSession(session) || LinkedExpenseDraftOwner.from(currentSession, groupId) != owner) {
+                return@runMutation
+            }
+            if (localState.value.selectedDetail?.group?.id == groupId) {
+                replaceDetailFromPage1(detail)
+            }
             _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_expense_synced)))
         }
+        return true
     }
 
     fun confirmOfflineMemberSettlement(
@@ -863,6 +1029,7 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         if (groupId in localState.value.staleDetailGroupIds) return
+        if (isSettlementPairBlocked(session, groupId, fromUserId, toUserId)) return
         val currency = uiState.value.currency
         val mutationId = UUID.randomUUID().toString()
         runMutation {
@@ -912,8 +1079,8 @@ class GroupSyncViewModel internal constructor(
                 _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
                 return@runMutation
             }
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = res.detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(res.detail)
             val trimmedEmail = notifyEmail.trim()
             if (trimmedEmail.isNotBlank() && res.emailNotice?.status == "SENT") {
                 _effects.send(
@@ -966,8 +1133,8 @@ class GroupSyncViewModel internal constructor(
                 amount = amount,
             )
             val detail = gateway.getGroupDetail(session.serverUrl, token, groupId)
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail)
             val msg = if (res.status == "SENT") {
                 GroupSyncMessage.Res(R.string.group_sync_remind_sent, listOf(toDisplayName))
             } else {
@@ -989,6 +1156,8 @@ class GroupSyncViewModel internal constructor(
         val session = gateway.session.value
         val token = session.token ?: return
         if (groupId in localState.value.staleDetailGroupIds) return
+        val senderUserId = session.user?.id?.takeIf { it > 0L }
+        if (senderUserId != null && isSettlementPairBlocked(session, groupId, senderUserId, toUserId)) return
         val mutationId = UUID.randomUUID().toString()
         runMutation {
             val res = try {
@@ -1033,8 +1202,8 @@ class GroupSyncViewModel internal constructor(
                 _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_outbox_queued)))
                 return@runMutation
             }
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = res.detail) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(res.detail)
             _effects.send(
                 GroupSyncEffect.ShowMessage(
                     GroupSyncMessage.Res(R.string.group_sync_proof_submitted, listOf(res.verificationHash)),
@@ -1046,10 +1215,11 @@ class GroupSyncViewModel internal constructor(
     fun confirmSettlement(groupId: Long, settlementId: Long) {
         val session = gateway.session.value
         val token = session.token ?: return
+        if (findAuthorizedPendingSettlement(groupId, settlementId) == null) return
         runMutation {
             val detail = gateway.confirmSettlement(session.serverUrl, token, groupId, settlementId)
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail, activeProof = null) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail)
             _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_settlement_confirmed)))
         }
     }
@@ -1057,10 +1227,11 @@ class GroupSyncViewModel internal constructor(
     fun rejectSettlement(groupId: Long, settlementId: Long, reason: String) {
         val session = gateway.session.value
         val token = session.token ?: return
+        if (findAuthorizedPendingSettlement(groupId, settlementId) == null) return
         runMutation {
             val detail = gateway.rejectSettlement(session.serverUrl, token, groupId, settlementId, reason)
-            if (gateway.session.value.token != token) return@runMutation
-            localState.update { it.copy(selectedDetail = detail, activeProof = null) }
+            if (!isCurrentInboxSession(session)) return@runMutation
+            replaceDetailFromPage1(detail)
             _effects.send(GroupSyncEffect.ShowMessage(GroupSyncMessage.Res(R.string.group_sync_settlement_rejected)))
         }
     }
@@ -1068,17 +1239,32 @@ class GroupSyncViewModel internal constructor(
     fun loadSettlementProof(groupId: Long, settlementId: Long) {
         val session = gateway.session.value
         val token = session.token ?: return
+        val serverUrl = session.serverUrl
+        val userId = session.user?.id
         loadProofJob?.cancel()
+        val seq = ++proofRequestSeq
+        val expectedGeneration = detailGeneration
         loadProofJob = launchTrackedRequest {
-            val proof = gateway.getSettlementProof(session.serverUrl, token, groupId, settlementId)
+            val proof = gateway.getSettlementProof(serverUrl, token, groupId, settlementId)
             coroutineContext.ensureActive()
+            val current = gateway.session.value
+            val openGroupId = localState.value.selectedDetail?.group?.id
+            if (
+                seq != proofRequestSeq ||
+                detailGeneration != expectedGeneration ||
+                current.token != token ||
+                current.serverUrl != serverUrl ||
+                current.user?.id != userId ||
+                (openGroupId != null && openGroupId != groupId)
+            ) {
+                return@launchTrackedRequest
+            }
             localState.update { it.copy(activeProof = proof) }
         }
     }
 
     fun dismissProof() {
-        loadProofJob?.cancel()
-        loadProofJob = null
+        cancelProofLoad()
         localState.update { it.copy(activeProof = null) }
     }
 
@@ -1246,6 +1432,118 @@ class GroupSyncViewModel internal constructor(
         if (!verificationHash.isNullOrBlank()) appendLine("- Mã đối chiếu: #$verificationHash")
     }
 
+    private fun replaceDetailFromPage1(
+        detail: LinkedGroupDetail,
+        groups: List<LinkedGroupSummary>? = null,
+        clearStaleGroupId: Long? = null,
+    ) {
+        cancelPageLoads(clearState = false)
+        cancelProofLoad()
+        detailGeneration++
+        localState.update { state ->
+            state.copy(
+                groups = groups ?: state.groups,
+                selectedDetail = detail,
+                activeProof = null,
+                staleDetailGroupIds = if (clearStaleGroupId != null) {
+                    state.staleDetailGroupIds - clearStaleGroupId
+                } else {
+                    state.staleDetailGroupIds
+                },
+                loadingHistoryCollections = emptySet(),
+                failedHistoryCollections = emptyMap(),
+            )
+        }
+    }
+
+    private fun canApplyPage(
+        collection: LinkedHistoryCollection,
+        seq: Long,
+        token: String,
+        serverUrl: String,
+        userId: Long?,
+        groupId: Long,
+        expectedGeneration: Long,
+        expectedRevision: String,
+        expectedCursor: String,
+    ): Boolean {
+        val current = gateway.session.value
+        val latest = localState.value.selectedDetail ?: return false
+        val latestPaging = latest.historyPaging ?: return false
+        return pageRequestSeqs[collection] == seq &&
+            detailGeneration == expectedGeneration &&
+            current.token == token &&
+            current.serverUrl == serverUrl &&
+            current.user?.id == userId &&
+            latest.group.id == groupId &&
+            latestPaging.revision == expectedRevision &&
+            latestPaging.nextCursorFor(collection) == expectedCursor
+    }
+
+    private fun mergeHistoryPage(
+        current: LinkedGroupDetail,
+        page: LinkedGroupDetail,
+        collection: LinkedHistoryCollection,
+        pagePaging: LinkedHistoryPaging,
+    ): LinkedGroupDetail {
+        val nextPaging = current.historyPaging!!.withNextCursor(collection, pagePaging.nextCursorFor(collection))
+        return when (collection) {
+            LinkedHistoryCollection.EXPENSES -> current.copy(
+                expenses = mergeById(current.expenses, page.expenses) { it.id },
+                historyPaging = nextPaging,
+            )
+            LinkedHistoryCollection.SETTLEMENTS -> current.copy(
+                settlements = mergeById(current.settlements, page.settlements) { it.id },
+                historyPaging = nextPaging,
+            )
+            LinkedHistoryCollection.PENDING_FOR_ME -> current.copy(
+                pendingSettlementsForMe = mergeById(current.pendingSettlementsForMe, page.pendingSettlementsForMe) { it.id },
+                historyPaging = nextPaging,
+            )
+        }
+    }
+
+    private fun <T> mergeById(existing: List<T>, incoming: List<T>, idOf: (T) -> Long): List<T> {
+        val map = LinkedHashMap<Long, T>(existing.size + incoming.size)
+        existing.forEach { map[idOf(it)] = it }
+        incoming.forEach { item ->
+            val id = idOf(item)
+            if (id !in map) map[id] = item
+        }
+        return map.values.toList()
+    }
+
+    private fun findAuthorizedPendingSettlement(groupId: Long, settlementId: Long): LinkedSettlement? {
+        val state = localState.value
+        if (groupId in state.staleDetailGroupIds) return null
+        val detail = state.selectedDetail ?: return null
+        if (detail.group.id != groupId) return null
+        val row = detail.findSettlementById(settlementId) ?: return null
+        return row.takeIf { it.canConfirm && it.status == LinkedSettlementStatus.PENDING_CONFIRMATION }
+    }
+
+    private fun cancelPageLoads(clearState: Boolean) {
+        pageLoadJobs.values.forEach { it.cancel() }
+        pageLoadJobs.clear()
+        LinkedHistoryCollection.entries.forEach { collection ->
+            pageRequestSeqs[collection] = (pageRequestSeqs[collection] ?: 0L) + 1L
+        }
+        if (clearState) {
+            localState.update {
+                it.copy(
+                    loadingHistoryCollections = emptySet(),
+                    failedHistoryCollections = emptyMap(),
+                )
+            }
+        }
+    }
+
+    private fun cancelProofLoad() {
+        loadProofJob?.cancel()
+        loadProofJob = null
+        proofRequestSeq++
+    }
+
     private fun cancelAllReadJobs() {
         refreshNotificationsJob?.cancel()
         refreshNotificationsJob = null
@@ -1256,8 +1554,8 @@ class GroupSyncViewModel internal constructor(
         openDetailJob = null
         detailRequestSeq++
         pendingDetailGroupId = null
-        loadProofJob?.cancel()
-        loadProofJob = null
+        cancelPageLoads(clearState = false)
+        cancelProofLoad()
         activeMutationJob?.cancel()
         activeMutationJob = null
     }
@@ -1349,6 +1647,23 @@ class GroupSyncViewModel internal constructor(
         }
     }
 
+    private fun isSettlementPairBlocked(
+        session: LinkedAccountSession,
+        groupId: Long,
+        fromUserId: Long,
+        toUserId: Long,
+    ): Boolean {
+        val activeUserId = session.user?.id
+        val ownedOutbox = if (activeUserId != null && activeUserId > 0L) {
+            outboxStore?.entries?.value.orEmpty()
+                .filter { it.ownerUserId == activeUserId && it.serverUrl == session.serverUrl }
+        } else {
+            emptyList()
+        }
+        val key = LinkedSettlementPairKey(groupId, fromUserId, toUserId)
+        return key in deriveBlockedSettlementPairs(ownedOutbox, localState.value.selectedDetail)
+    }
+
     private data class LocalSyncState(
         val activeRequests: Int = 0,
         val groups: List<LinkedGroupSummary> = emptyList(),
@@ -1358,7 +1673,66 @@ class GroupSyncViewModel internal constructor(
         val notifications: List<LinkedNotificationItem> = emptyList(),
         val unreadNotificationCount: Int = 0,
         val staleDetailGroupIds: Set<Long> = emptySet(),
+        val loadingHistoryCollections: Set<LinkedHistoryCollection> = emptySet(),
+        val failedHistoryCollections: Map<LinkedHistoryCollection, GroupSyncMessage> = emptyMap(),
     ) {
         val isLoading: Boolean get() = activeRequests > 0
     }
+}
+
+internal fun deriveBlockedSettlementPairs(
+    ownedOutbox: List<OutboxEntry>,
+    selectedDetail: LinkedGroupDetail?,
+): Set<LinkedSettlementPairKey> = buildSet {
+    ownedOutbox.forEach { entry ->
+        outboxSettlementPairKey(entry)?.let(this::add)
+    }
+    selectedDetail?.let { detail ->
+        detail.suggestedTransfers.forEach { transfer ->
+            if (transfer.hasPendingSettlement) {
+                add(transfer.pairKey(detail.group.id))
+            }
+        }
+        detail.settlements.forEach { settlement ->
+            if (settlement.status == LinkedSettlementStatus.PENDING_CONFIRMATION) {
+                add(
+                    LinkedSettlementPairKey(
+                        groupId = detail.group.id,
+                        fromUserId = settlement.fromUserId,
+                        toUserId = settlement.toUserId,
+                    ),
+                )
+            }
+        }
+        detail.pendingSettlementsForMe.forEach { settlement ->
+            if (settlement.status == LinkedSettlementStatus.PENDING_CONFIRMATION) {
+                add(
+                    LinkedSettlementPairKey(
+                        groupId = detail.group.id,
+                        fromUserId = settlement.fromUserId,
+                        toUserId = settlement.toUserId,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private fun outboxSettlementPairKey(entry: OutboxEntry): LinkedSettlementPairKey? {
+    val payload = runCatching { JSONObject(entry.payloadJson) }.getOrNull() ?: return null
+    val (fromUserId, toUserId) = when (entry.kind) {
+        OutboxMutationKind.SUBMIT_SETTLEMENT -> {
+            entry.ownerUserId to payload.optLong("toUserId", 0L)
+        }
+        OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT -> {
+            payload.optLong("fromUserId", 0L) to payload.optLong("toUserId", 0L)
+        }
+        OutboxMutationKind.ADD_EXPENSE -> return null
+    }
+    if (entry.groupId <= 0L || fromUserId <= 0L || toUserId <= 0L) return null
+    return LinkedSettlementPairKey(
+        groupId = entry.groupId,
+        fromUserId = fromUserId,
+        toUserId = toUserId,
+    )
 }

@@ -27,7 +27,7 @@ internal suspend fun drainOutbox(
     ownerUserId: Long,
     serverUrl: String,
     nowProvider: () -> Long = System::currentTimeMillis,
-    dispatch: suspend (OutboxEntry, JSONObject) -> Unit,
+    dispatch: suspend (OutboxEntry, JSONObject, String) -> Unit,
 ): DrainResult {
     val owned = outboxStore.pruneEntriesNotOwnedBy(ownerUserId, serverUrl)
     if (owned.isEmpty()) return DrainResult.Complete
@@ -51,8 +51,17 @@ internal suspend fun drainOutbox(
                 if (payload == null) {
                     DeliveryOutcome.HttpError(400, "Corrupt outbox payload")
                 } else {
-                    dispatch(entry, payload)
-                    DeliveryOutcome.Acked
+                    val proofBase64 = when (entry.kind) {
+                        OutboxMutationKind.ADD_EXPENSE -> ""
+                        OutboxMutationKind.SUBMIT_SETTLEMENT,
+                        OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT -> outboxStore.readProofBase64(proofFile)
+                    }
+                    if (proofBase64 == null) {
+                        DeliveryOutcome.MissingProof
+                    } else {
+                        dispatch(entry, payload, proofBase64)
+                        DeliveryOutcome.Acked
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) {
@@ -71,11 +80,6 @@ internal suspend fun drainOutbox(
                 classifyOutboxFailure(err)
             }
 
-            if (outcome == DeliveryOutcome.Acked) {
-                outboxStore.deleteProofFile(proofFile)
-                anyAcked = true
-            }
-
             var removedEntry = false
             outboxStore.update { queue ->
                 val existed = queue.any { it.mutationId == entry.mutationId }
@@ -88,7 +92,9 @@ internal suspend fun drainOutbox(
                 removedEntry = existed && next.none { it.mutationId == entry.mutationId }
                 next
             }
+            anyAcked = anyAcked || outcome == DeliveryOutcome.Acked
             if (outcome == DeliveryOutcome.Acked && removedEntry) {
+                outboxStore.deleteProofFile(proofFile)
                 outboxStore.emitAcknowledged(OutboxAckEvent(entry.ownerUserId, entry.serverUrl, entry.groupId))
             }
         }
@@ -133,7 +139,9 @@ class LinkedOutboxDrainWorker(
                 outboxStore = outboxStore,
                 ownerUserId = currentUserId,
                 serverUrl = serverUrl,
-                dispatch = { entry, payload -> dispatchEntry(entry, payload, outboxStore, api, serverUrl, token) },
+                dispatch = { entry, payload, proofBase64 ->
+                    dispatchEntry(entry, payload, proofBase64, api, serverUrl, token)
+                },
             )
         ) {
             is DrainResult.ScheduleDelay -> {
@@ -147,12 +155,11 @@ class LinkedOutboxDrainWorker(
     private suspend fun dispatchEntry(
         entry: OutboxEntry,
         payload: JSONObject,
-        outboxStore: LinkedOutboxStore,
+        proofBase64: String,
         api: GroupSyncApiClient,
         serverUrl: String,
         token: String,
     ) {
-        val proofBase64 = outboxStore.readProofBase64(payload.optString("proofFile"))
         when (entry.kind) {
             OutboxMutationKind.ADD_EXPENSE -> {
                 val participants = mutableListOf<Long>()

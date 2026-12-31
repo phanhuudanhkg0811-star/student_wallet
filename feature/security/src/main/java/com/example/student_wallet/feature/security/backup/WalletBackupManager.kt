@@ -6,8 +6,10 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteStatement
 import com.example.student_wallet.core.data.local.AppDatabase
+import com.example.student_wallet.core.data.local.RecoveryLedgerGate
 import com.example.student_wallet.core.domain.backup.RecurringBackupPort
 import com.example.student_wallet.core.domain.backup.RecurringScheduleBackupCodec
+import com.example.student_wallet.core.domain.backup.RecurringScheduleSnapshot
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.feature.security.widget.WalletWidgetUpdater
@@ -133,7 +135,7 @@ internal class AndroidWalletBackupManager(
         passphrase: String,
         openInputStream: () -> InputStream?,
     ): BackupPreviewInfo = restoreMutex.withLock {
-        if (hasPendingRecovery()) {
+        if (hasPendingRecoveryLocked()) {
             throw recoveryNeededException()
         }
         discardStagedRestore()
@@ -232,8 +234,8 @@ internal class AndroidWalletBackupManager(
             }
         }
         val previousSettings = settingsRepository.observeSettings().first()
-        val recoveryRoot = File(context.filesDir, RECOVERY_ROOT_DIR)
-        val pendingRecoveryDir = File(recoveryRoot, PENDING_RECOVERY_DIR)
+        val recoveryRoot = RecoveryLedgerGate.recoveryRoot(context)
+        val pendingRecoveryDir = RecoveryLedgerGate.pendingDirectory(context)
         if (pendingRecoveryDir.exists()) throw recoveryNeededException()
         if (!recoveryRoot.mkdirs() && !recoveryRoot.isDirectory) {
             throw WalletBackupException(WalletBackupErrorReason.IO_FAILURE, "Không thể tạo vùng phục hồi an toàn.")
@@ -259,191 +261,200 @@ internal class AndroidWalletBackupManager(
                 )
             }
 
+            var recoveryBarrierStarted = false
             try {
-                if (!snapshotDir.mkdirs()) throw IOException("Could not create recovery snapshot directory")
-                restoreOperations.run(WalletRestoreStep.SNAPSHOT) {
-                    withContext(ioDispatcher) {
-                        val writableDb = appDatabase.openHelper.writableDatabase
-                        writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-                        if (!rollbackReceiptsDir.mkdirs() && !rollbackReceiptsDir.isDirectory) {
-                            throw IOException("Could not create recovery receipt directory")
+                try {
+                    if (!snapshotDir.mkdirs()) throw IOException("Could not create recovery snapshot directory")
+                    appDatabase.beginLedgerRecoveryBarrier()
+                    recoveryBarrierStarted = true
+                    restoreOperations.run(WalletRestoreStep.SNAPSHOT) {
+                        withContext(ioDispatcher) {
+                            val writableDb = appDatabase.openHelper.writableDatabase
+                            writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+                            if (!rollbackReceiptsDir.mkdirs() && !rollbackReceiptsDir.isDirectory) {
+                                throw IOException("Could not create recovery receipt directory")
+                            }
+                            val liveDbFile = context.getDatabasePath(DATABASE_NAME)
+                            if (!liveDbFile.isFile) {
+                                throw WalletBackupException(
+                                    WalletBackupErrorReason.IO_FAILURE,
+                                    "Không thể tạo bản phục hồi trước khi khôi phục.",
+                                )
+                            }
+                            copyCleanDatabaseSnapshot(liveDbFile, rollbackDbFile)
+                            if (targetReceiptsDir.isDirectory) {
+                                copyDirectoryContents(targetReceiptsDir, rollbackReceiptsDir)
+                            }
+                            writeSettingsSnapshot(settingsFile, previousSettings)
+                            val rawRecurringState = recurring.captureLocalState()
+                            validateRecurringLocalState(rawRecurringState)
+                            snapshot.recurringSnapshot.writeBytes(rawRecurringState.toByteArray(Charsets.UTF_8))
+                            val verifiedRecurringState = snapshot.recurringSnapshot.readText(Charsets.UTF_8)
+                            if (verifiedRecurringState != rawRecurringState) {
+                                throw IOException("Recurring local state snapshot verification failed")
+                            }
+                            snapshot.updateOutcome(WalletRecoveryOutcome.PENDING)
+                            File(snapshotDir, WalletRecoveryCopy.SNAPSHOT_V2_COMPLETE_MARKER).writeText("complete")
                         }
-                        val liveDbFile = context.getDatabasePath(DATABASE_NAME)
-                        if (!liveDbFile.isFile) {
-                            throw WalletBackupException(
-                                WalletBackupErrorReason.IO_FAILURE,
-                                "Không thể tạo bản phục hồi trước khi khôi phục.",
-                            )
-                        }
-                        copyCleanDatabaseSnapshot(liveDbFile, rollbackDbFile)
-                        if (targetReceiptsDir.isDirectory) {
-                            copyDirectoryContents(targetReceiptsDir, rollbackReceiptsDir)
-                        }
-                        writeSettingsSnapshot(settingsFile, previousSettings)
-                        val rawRecurringState = recurring.captureLocalState()
-                        validateRecurringLocalState(rawRecurringState)
-                        snapshot.recurringSnapshot.writeBytes(rawRecurringState.toByteArray(Charsets.UTF_8))
-                        val verifiedRecurringState = snapshot.recurringSnapshot.readText(Charsets.UTF_8)
-                        if (verifiedRecurringState != rawRecurringState) {
-                            throw IOException("Recurring local state snapshot verification failed")
-                        }
-                        snapshot.updateOutcome(WalletRecoveryOutcome.PENDING)
-                        File(snapshotDir, WalletRecoveryCopy.SNAPSHOT_V2_COMPLETE_MARKER).writeText("complete")
                     }
-                }
-                if (!snapshot.snapshotComplete) {
-                    throw WalletBackupException(
-                        WalletBackupErrorReason.IO_FAILURE,
-                        "Không thể tạo bản phục hồi trước khi khôi phục.",
-                    )
-                }
-                if (!snapshotDir.renameTo(pendingRecoveryDir)) {
-                    throw WalletBackupException(
-                        WalletBackupErrorReason.IO_FAILURE,
-                        "Không thể giữ bản phục hồi trước khi khôi phục.",
-                    )
-                }
-            } catch (error: Throwable) {
-                snapshotDir.deleteRecursively()
-                withContext(NonCancellable) {
-                    runCatching { recurring.resumeWorker() }
-                        .onFailure { resumeError -> error.addSuppressed(resumeError) }
-                }
-                if (error is CancellationException) throw error
-                if (error is WalletBackupException) throw error
-                throw WalletBackupException(
-                    WalletBackupErrorReason.IO_FAILURE,
-                    "Không thể tạo bản phục hồi. Ví chưa được thay đổi.",
-                    error,
-                )
-            }
-
-            val recoveryCopy = WalletRecoveryCopy(pendingRecoveryDir)
-            val pendingDbFile = recoveryCopy.databaseSnapshot
-            val pendingReceiptsDir = recoveryCopy.receiptsSnapshot
-            try {
-                restoreOperations.run(WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS) {
-                    withContext(ioDispatcher) {
-                        val writableDb = appDatabase.openHelper.writableDatabase
-                        replaceDatabaseFromFile(writableDb, session.extracted.dbFile)
-                        restoreReceiptFilesAndPaths(
-                            writableDb = writableDb,
-                            stagedReceiptsDir = session.extracted.receiptsDir,
-                            targetReceiptsDir = targetReceiptsDir,
-                            receiptMap = session.extracted.receiptEntryByOriginalPath,
+                    if (!snapshot.snapshotComplete) {
+                        throw WalletBackupException(
+                            WalletBackupErrorReason.IO_FAILURE,
+                            "Không thể tạo bản phục hồi trước khi khôi phục.",
                         )
                     }
-                }
-
-                settingsRepository.setThemeMode(session.extracted.settings.themeMode)
-                settingsRepository.setCurrency(session.extracted.settings.currency)
-                settingsRepository.setDynamicColor(session.extracted.settings.dynamicColor)
-                settingsRepository.setLanguage(session.extracted.settings.language)
-                if (decodedSchedules != null) {
-                    val expenseCategoryIds = withContext(ioDispatcher) {
-                        appDatabase.openHelper.readableDatabase
-                            .query("SELECT id FROM categories WHERE type = 'EXPENSE'")
-                            .use { cursor ->
-                                buildSet {
-                                    while (cursor.moveToNext()) add(cursor.getLong(0))
-                                }
-                            }
+                    if (!snapshotDir.renameTo(pendingRecoveryDir)) {
+                        throw WalletBackupException(
+                            WalletBackupErrorReason.IO_FAILURE,
+                            "Không thể giữ bản phục hồi trước khi khôi phục.",
+                        )
                     }
-                    val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decodedSchedules, expenseCategoryIds)
-                    restoreOperations.run(WalletRestoreStep.APPLY_SCHEDULES) {
-                        recurring.replaceFromSnapshot(plan.validSchedules)
+                } catch (error: Throwable) {
+                    snapshotDir.deleteRecursively()
+                    withContext(NonCancellable) {
+                        runCatching { recurring.resumeWorker() }
+                            .onFailure { resumeError -> error.addSuppressed(resumeError) }
                     }
-                }
-                recurring.resumeWorker()
-                appDatabase.invalidationTracker.refreshAsync()
-                WalletWidgetUpdater.refreshAll(context)
-                recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
-                cleanupCompletedRecoveryCopy(recoveryCopy)
-
-                RestoreSummary(
-                    transactionCount = session.preview.transactionCount,
-                    categoryCount = session.preview.categoryCount,
-                    receiptCount = session.preview.receiptCount,
-                )
-            } catch (restoreError: Throwable) {
-                if (recoveryCopy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
-                    if (restoreError is CancellationException) throw restoreError
+                    if (error is CancellationException) throw error
+                    if (error is WalletBackupException) throw error
                     throw WalletBackupException(
                         WalletBackupErrorReason.IO_FAILURE,
-                        "Ví đã được khôi phục. Có thể thử lại thao tác dọn bản phục hồi.",
-                        restoreError,
+                        "Không thể tạo bản phục hồi. Ví chưa được thay đổi.",
+                        error,
                     )
                 }
-                val rollbackFailures = mutableListOf<Throwable>()
-                withContext(NonCancellable) {
-                    runCatching {
-                        restoreOperations.run(WalletRestoreStep.ROLLBACK_DATABASE) {
-                            withContext(ioDispatcher) {
-                                replaceDatabaseFromFile(appDatabase.openHelper.writableDatabase, pendingDbFile)
-                            }
+
+                val recoveryCopy = WalletRecoveryCopy(pendingRecoveryDir)
+                val pendingDbFile = recoveryCopy.databaseSnapshot
+                val pendingReceiptsDir = recoveryCopy.receiptsSnapshot
+                try {
+                    restoreOperations.run(WalletRestoreStep.APPLY_DATABASE_AND_RECEIPTS) {
+                        withContext(ioDispatcher) {
+                            val writableDb = appDatabase.openHelper.writableDatabase
+                            replaceDatabaseFromFile(writableDb, session.extracted.dbFile)
+                            restoreReceiptFilesAndPaths(
+                                writableDb = writableDb,
+                                stagedReceiptsDir = session.extracted.receiptsDir,
+                                targetReceiptsDir = targetReceiptsDir,
+                                receiptMap = session.extracted.receiptEntryByOriginalPath,
+                            )
                         }
-                    }.onFailure(rollbackFailures::add)
-                    runCatching {
-                        restoreOperations.run(WalletRestoreStep.ROLLBACK_RECEIPTS) {
-                            withContext(ioDispatcher) {
-                                if (targetReceiptsDir.exists()) targetReceiptsDir.deleteRecursively()
-                                targetReceiptsDir.mkdirs()
-                                copyDirectoryContents(pendingReceiptsDir, targetReceiptsDir)
-                            }
-                        }
-                    }.onFailure(rollbackFailures::add)
-                    runCatching {
-                        restoreOperations.run(WalletRestoreStep.ROLLBACK_SETTINGS) {
-                            restoreSettingsSnapshot(recoveryCopy.settingsSnapshot)
-                        }
-                    }.onFailure(rollbackFailures::add)
-                    if (recoveryCopy.hasRecurringSnapshot) {
-                        runCatching {
-                            restoreOperations.run(WalletRestoreStep.ROLLBACK_SCHEDULES) {
-                                val rawState = withContext(ioDispatcher) {
-                                    recoveryCopy.recurringSnapshot.readText(Charsets.UTF_8)
+                    }
+
+                    settingsRepository.setThemeMode(session.extracted.settings.themeMode)
+                    settingsRepository.setCurrency(session.extracted.settings.currency)
+                    settingsRepository.setDynamicColor(session.extracted.settings.dynamicColor)
+                    settingsRepository.setLanguage(session.extracted.settings.language)
+                    if (decodedSchedules != null) {
+                        val expenseCategoryIds = withContext(ioDispatcher) {
+                            appDatabase.openHelper.readableDatabase
+                                .query("SELECT id FROM categories WHERE type = 'EXPENSE'")
+                                .use { cursor ->
+                                    buildSet {
+                                        while (cursor.moveToNext()) add(cursor.getLong(0))
+                                    }
                                 }
-                                validateRecurringLocalState(rawState)
-                                recurring.restoreLocalState(rawState)
+                        }
+                        val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decodedSchedules, expenseCategoryIds)
+                        restoreOperations.run(WalletRestoreStep.APPLY_SCHEDULES) {
+                            recurring.replaceFromSnapshot(plan.validSchedules)
+                        }
+                    }
+                    recurring.resumeWorker()
+                    appDatabase.invalidationTracker.refreshAsync()
+                    WalletWidgetUpdater.refreshAll(context)
+                    recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
+                    cleanupCompletedRecoveryCopy(recoveryCopy)
+
+                    RestoreSummary(
+                        transactionCount = session.preview.transactionCount,
+                        categoryCount = session.preview.categoryCount,
+                        receiptCount = session.preview.receiptCount,
+                    )
+                } catch (restoreError: Throwable) {
+                    if (recoveryCopy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
+                        if (restoreError is CancellationException) throw restoreError
+                        throw WalletBackupException(
+                            WalletBackupErrorReason.IO_FAILURE,
+                            "Ví đã được khôi phục. Có thể thử lại thao tác dọn bản phục hồi.",
+                            restoreError,
+                        )
+                    }
+                    val rollbackFailures = mutableListOf<Throwable>()
+                    withContext(NonCancellable) {
+                        runCatching {
+                            restoreOperations.run(WalletRestoreStep.ROLLBACK_DATABASE) {
+                                withContext(ioDispatcher) {
+                                    replaceDatabaseFromFile(appDatabase.openHelper.writableDatabase, pendingDbFile)
+                                }
                             }
                         }.onFailure(rollbackFailures::add)
-                    }
-                    if (rollbackFailures.isEmpty()) {
                         runCatching {
-                            recurring.resumeWorker()
+                            restoreOperations.run(WalletRestoreStep.ROLLBACK_RECEIPTS) {
+                                withContext(ioDispatcher) {
+                                    if (targetReceiptsDir.exists()) targetReceiptsDir.deleteRecursively()
+                                    targetReceiptsDir.mkdirs()
+                                    copyDirectoryContents(pendingReceiptsDir, targetReceiptsDir)
+                                }
+                            }
                         }.onFailure(rollbackFailures::add)
+                        runCatching {
+                            restoreOperations.run(WalletRestoreStep.ROLLBACK_SETTINGS) {
+                                restoreSettingsSnapshot(recoveryCopy.settingsSnapshot)
+                            }
+                        }.onFailure(rollbackFailures::add)
+                        if (recoveryCopy.hasRecurringSnapshot) {
+                            runCatching {
+                                restoreOperations.run(WalletRestoreStep.ROLLBACK_SCHEDULES) {
+                                    val rawState = withContext(ioDispatcher) {
+                                        recoveryCopy.recurringSnapshot.readText(Charsets.UTF_8)
+                                    }
+                                    validateRecurringLocalState(rawState)
+                                    recurring.restoreLocalState(rawState)
+                                }
+                            }.onFailure(rollbackFailures::add)
+                        }
+                        if (rollbackFailures.isEmpty()) {
+                            runCatching {
+                                recurring.resumeWorker()
+                            }.onFailure(rollbackFailures::add)
+                        }
                     }
-                }
-                appDatabase.invalidationTracker.refreshAsync()
-                if (rollbackFailures.isEmpty()) {
-                    try {
-                        recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
-                    } catch (error: Throwable) {
-                        rollbackFailures += error
-                    }
+                    appDatabase.invalidationTracker.refreshAsync()
                     if (rollbackFailures.isEmpty()) {
                         try {
-                            cleanupRecoveryCopy(recoveryCopy)
+                            recoveryCopy.updateOutcome(WalletRecoveryOutcome.COMPLETE)
                         } catch (error: Throwable) {
                             rollbackFailures += error
                         }
+                        if (rollbackFailures.isEmpty()) {
+                            try {
+                                cleanupRecoveryCopy(recoveryCopy)
+                            } catch (error: Throwable) {
+                                rollbackFailures += error
+                            }
+                        }
                     }
-                }
-                if (rollbackFailures.isEmpty()) {
+                    if (rollbackFailures.isEmpty()) {
+                        if (restoreError is CancellationException) throw restoreError
+                        if (restoreError is WalletBackupException) throw restoreError
+                        throw WalletBackupException(
+                            WalletBackupErrorReason.IO_FAILURE,
+                            "Khôi phục thất bại. Dữ liệu trước đó đã được khôi phục.",
+                            restoreError,
+                        )
+                    }
                     if (restoreError is CancellationException) throw restoreError
-                    if (restoreError is WalletBackupException) throw restoreError
                     throw WalletBackupException(
-                        WalletBackupErrorReason.IO_FAILURE,
-                        "Khôi phục thất bại. Dữ liệu trước đó đã được khôi phục.",
-                        restoreError,
+                        WalletBackupErrorReason.RECOVERY_NEEDED,
+                        "Khôi phục chưa hoàn tất. Bản phục hồi được giữ trong ứng dụng; thử khôi phục lại.",
+                        rollbackFailures.first(),
                     )
                 }
-                if (restoreError is CancellationException) throw restoreError
-                throw WalletBackupException(
-                    WalletBackupErrorReason.RECOVERY_NEEDED,
-                    "Khôi phục chưa hoàn tất. Bản phục hồi được giữ trong ứng dụng; thử khôi phục lại.",
-                    rollbackFailures.first(),
-                )
+            } finally {
+                if (recoveryBarrierStarted) {
+                    appDatabase.endLedgerRecoveryBarrier()
+                }
             }
         }
     }
@@ -455,8 +466,10 @@ internal class AndroidWalletBackupManager(
         }
     }
 
-    override suspend fun hasPendingRecovery(): Boolean = withContext(ioDispatcher) {
-        val pending = File(context.filesDir, "$RECOVERY_ROOT_DIR/$PENDING_RECOVERY_DIR")
+    override suspend fun hasPendingRecovery(): Boolean = restoreMutex.withLock { hasPendingRecoveryLocked() }
+
+    private suspend fun hasPendingRecoveryLocked(): Boolean = withContext(ioDispatcher) {
+        val pending = RecoveryLedgerGate.pendingDirectory(context)
         if (!pending.exists()) return@withContext false
         val copy = WalletRecoveryCopy(pending)
         if (copy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
@@ -468,16 +481,20 @@ internal class AndroidWalletBackupManager(
     override suspend fun retryPendingRecovery() {
         restoreMutex.withLock {
             recurringBackupPort.withRestoreLock { recurring ->
-                val pending = File(context.filesDir, "$RECOVERY_ROOT_DIR/$PENDING_RECOVERY_DIR")
+                val pending = RecoveryLedgerGate.pendingDirectory(context)
                 val copy = WalletRecoveryCopy(pending)
-                if (!pending.isDirectory || !copy.snapshotComplete) throw recoveryNeededException()
+                if (!pending.isDirectory) throw recoveryNeededException()
 
+                var recoveryBarrierStarted = false
                 try {
                     if (copy.recoveryOutcome == WalletRecoveryOutcome.COMPLETE) {
                         cleanupRecoveryCopy(copy)
                         return@withRestoreLock
                     }
+                    if (!copy.snapshotComplete) throw recoveryNeededException()
                     recurring.pauseWorker()
+                    appDatabase.beginLedgerRecoveryBarrier()
+                    recoveryBarrierStarted = true
                     restoreOperations.run(WalletRestoreStep.ROLLBACK_DATABASE) {
                         withContext(ioDispatcher) {
                             replaceDatabaseFromFile(appDatabase.openHelper.writableDatabase, copy.databaseSnapshot)
@@ -515,6 +532,10 @@ internal class AndroidWalletBackupManager(
                         "Khôi phục vẫn chưa hoàn tất. Bản phục hồi được giữ để thử lại.",
                         error,
                     )
+                } finally {
+                    if (recoveryBarrierStarted) {
+                        appDatabase.endLedgerRecoveryBarrier()
+                    }
                 }
             }
         }
@@ -584,31 +605,41 @@ internal class AndroidWalletBackupManager(
     private suspend fun writeEncryptedWalletToStream(passphrase: String, outputStream: OutputStream) {
         val settings = settingsRepository.observeSettings().first()
         withContext(ioDispatcher) {
-            val writableDb = appDatabase.openHelper.writableDatabase
-            writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-
-            val dbFile = context.getDatabasePath(DATABASE_NAME)
-            if (!dbFile.isFile) {
-                throw WalletBackupException(
-                    WalletBackupErrorReason.IO_FAILURE,
-                    "Không tìm thấy tệp cơ sở dữ liệu để sao lưu.",
-                )
-            }
-
-            val txCount = queryTableRowCount(writableDb, TABLE_TRANSACTIONS)
-            val catCount = queryTableRowCount(writableDb, TABLE_CATEGORIES)
-            val receiptEntries = collectReceiptBackupEntries(writableDb)
-
             val tempDir = File(context.cacheDir, "$BACKUP_STAGING_DIR/${UUID.randomUUID()}").apply {
                 mkdirs()
             }
             try {
                 val snapshotDbFile = File(tempDir, DATABASE_NAME)
-                copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
+                // Match restore's lock order so recurring posting cannot span the two reads.
+                val snapshot = restoreMutex.withLock {
+                    recurringBackupPort.withRestoreLock { recurring ->
+                        val writableDb = appDatabase.openHelper.writableDatabase
+                        writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
 
-                val recurringSchedules = recurringBackupPort.exportSnapshot()
-                val recurringJson = if (recurringSchedules.isNotEmpty()) {
-                    RecurringScheduleBackupCodec.encode(recurringSchedules)
+                        val dbFile = context.getDatabasePath(DATABASE_NAME)
+                        if (!dbFile.isFile) {
+                            throw WalletBackupException(
+                                WalletBackupErrorReason.IO_FAILURE,
+                                "Không tìm thấy tệp cơ sở dữ liệu để sao lưu.",
+                            )
+                        }
+
+                        val txCount = queryTableRowCount(writableDb, TABLE_TRANSACTIONS)
+                        val catCount = queryTableRowCount(writableDb, TABLE_CATEGORIES)
+                        val receiptEntries = collectReceiptBackupEntries(writableDb)
+                        copyCleanDatabaseSnapshot(dbFile, snapshotDbFile)
+
+                        BackupSnapshotMetadata(
+                            dbVersion = writableDb.version,
+                            transactionCount = txCount,
+                            categoryCount = catCount,
+                            receiptEntries = receiptEntries,
+                            recurringSchedules = recurring.exportSnapshotLocked(),
+                        )
+                    }
+                }
+                val recurringJson = if (snapshot.recurringSchedules.isNotEmpty()) {
+                    RecurringScheduleBackupCodec.encode(snapshot.recurringSchedules)
                 } else {
                     null
                 }
@@ -616,12 +647,12 @@ internal class AndroidWalletBackupManager(
                 FileOutputStream(tempZipFile).buffered().use { zipOut ->
                     WalletBackupArchive.packToStream(
                         dbFile = snapshotDbFile,
-                        dbVersion = writableDb.version,
+                        dbVersion = snapshot.dbVersion,
                         createdAtEpochMillis = System.currentTimeMillis(),
-                        transactionCount = txCount,
-                        categoryCount = catCount,
+                        transactionCount = snapshot.transactionCount,
+                        categoryCount = snapshot.categoryCount,
                         settings = settings,
-                        receiptEntries = receiptEntries,
+                        receiptEntries = snapshot.receiptEntries,
                         output = zipOut,
                         recurringSchedulesJson = recurringJson,
                     )
@@ -637,6 +668,14 @@ internal class AndroidWalletBackupManager(
             }
         }
     }
+
+    private data class BackupSnapshotMetadata(
+        val dbVersion: Int,
+        val transactionCount: Int,
+        val categoryCount: Int,
+        val receiptEntries: List<ReceiptBackupEntry>,
+        val recurringSchedules: List<RecurringScheduleSnapshot>,
+    )
 
     private fun copyCleanDatabaseSnapshot(liveDbFile: File, targetFile: File) {
         val walFile = File("${liveDbFile.path}-wal")
@@ -1071,8 +1110,6 @@ internal class AndroidWalletBackupManager(
         private const val CACHE_EXPORT_DIR = "exports"
         private const val BACKUP_STAGING_DIR = "backup_staging"
         private const val STAGING_ROOT_DIR = "restore_staging"
-        private const val RECOVERY_ROOT_DIR = "restore_recovery"
-        private const val PENDING_RECOVERY_DIR = "pending"
         private const val WALLET_SIZE_ERROR = "Tệp .wallet vượt quá giới hạn dung lượng cho phép."
         private const val CACHE_TTL_MILLIS = 24L * 60L * 60L * 1000L
     }

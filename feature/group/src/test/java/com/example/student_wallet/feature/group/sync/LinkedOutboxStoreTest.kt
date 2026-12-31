@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,7 +37,7 @@ class LinkedOutboxStoreTest {
 
             reloaded.clearAll()
             assertTrue(reloaded.snapshot().isEmpty())
-            assertEquals("", reloaded.readProofBase64(proofRef))
+            assertNull(reloaded.readProofBase64(proofRef))
         } finally {
             root.deleteRecursively()
         }
@@ -90,7 +91,7 @@ class LinkedOutboxStoreTest {
 
             val kept = store.pruneEntriesNotOwnedBy(userId = 2L, serverUrl = "https://orig.example")
             assertEquals(listOf(entryB), kept)
-            assertEquals("", store.readProofBase64(proofA))
+            assertNull(store.readProofBase64(proofA))
             assertEquals("proof-b", store.readProofBase64(proofB))
         } finally {
             root.deleteRecursively()

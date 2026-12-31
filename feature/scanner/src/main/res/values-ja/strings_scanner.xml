@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">%1$sの収入を記録しました</string>
     <string name="scanner_notice_spent">%1$sの支出を記録しました</string>
     <string name="scanner_pay_source_notice_auto">銀行通知と一致し自動記録</string>
+    <string name="scanner_notice_auto_denied">通知がオフのため自動記録はオンになりません。下のアプリ設定から通知を有効にしてください。</string>
+    <string name="scanner_notice_auto_muted">通知がオフです。一致する取引は通知なしで自動記録される場合があります。自動で記録をオフにするか、下のアプリ設定で通知をオンにしてください。</string>
 </resources>

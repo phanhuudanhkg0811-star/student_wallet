@@ -1,5 +1,6 @@
 package com.example.student_wallet.feature.security.widget
 
+import com.example.student_wallet.core.data.local.LedgerRecoveryPendingException
 import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.PaymentMethod
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -115,8 +117,37 @@ class QuickAddWidgetViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `submit preserves draft and skips success callback when recovery blocks writes`() = runTest(testDispatcher) {
+        val repo = RecordingTransactionRepository(saveError = LedgerRecoveryPendingException())
+        val viewModel = QuickAddWidgetViewModel(repo, FakeSettingsRepository())
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onAddQuickPreset(50_000L)
+        viewModel.onNoteChange("Cơm trưa")
+        advanceUntilIdle()
+
+        var callbackInvoked = false
+        viewModel.submit { _, _ -> callbackInvoked = true }
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(callbackInvoked)
+        assertTrue(repo.addedTransactions.isEmpty())
+        assertEquals("50000", state.amountDigits)
+        assertEquals("Cơm trưa", state.note)
+        assertFalse(state.isSaving)
+        val error = state.errorMessage
+        assertNotNull(error)
+        assertTrue("Expected recovery guidance, got $error", error!!.contains("Cài đặt"))
+        collectJob.cancel()
+    }
+
     private class RecordingTransactionRepository(
         private val saveGate: CompletableDeferred<Unit>? = null,
+        private val saveError: Throwable? = null,
     ) : TransactionRepository {
         val addedTransactions = mutableListOf<Transaction>()
         private val categories = MutableStateFlow(
@@ -129,6 +160,7 @@ class QuickAddWidgetViewModelTest {
         override fun observeTransactions(): Flow<List<Transaction>> = MutableStateFlow(addedTransactions)
         override fun observeCategories(): Flow<List<Category>> = categories
         override suspend fun addTransaction(transaction: Transaction): Long {
+            saveError?.let { throw it }
             addedTransactions += transaction
             saveGate?.await()
             return addedTransactions.size.toLong()

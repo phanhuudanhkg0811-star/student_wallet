@@ -168,16 +168,25 @@ class AskUiTest {
         val banks = listOf(com.example.student_wallet.feature.scanner.qr.pay.PayBanks.find("vcb")!!)
         val chosen = mutableListOf<Pair<String, Boolean>>()
         var auto: Boolean? = null
+        var listenerSettingsOpened = 0
+        var appSettingsOpened = 0
         rule.setContent {
             Phone {
                 androidx.compose.foundation.layout.Column {
                     com.example.student_wallet.feature.scanner.notice.NoticeSteps(
-                        state, allowed, banks, {}, { bank, on -> chosen += bank.app to on }, { auto = it }, {},
+                        state, allowed, banks,
+                        onAllow = { listenerSettingsOpened++ },
+                        onBank = { bank, on -> chosen += bank.app to on },
+                        onAuto = { auto = it },
+                        onPhone = { appSettingsOpened++ },
                     )
                 }
             }
         }
-        rule.onNodeWithText("Mở cài đặt").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Mở cài đặt").performScrollTo().performClick()
+        assertEquals(1, listenerSettingsOpened)
+        assertEquals(0, appSettingsOpened)
+        assertEquals(null, auto)
         allowed = true
         rule.onNodeWithText("Máy chưa đưa thông báo cho Ví", substring = true).performScrollTo().assertIsDisplayed()
         state = state.copy(connected = true)
@@ -186,5 +195,59 @@ class AskUiTest {
         assertEquals(listOf("com.VCB" to true), chosen)
         rule.onNodeWithText("Tự ghi vào Ví").performScrollTo().performClick()
         assertEquals(true, auto)
+    }
+
+    @Test fun deniedPostingShowsSettings() {
+        var auto: Boolean? = null
+        var listenerSettingsOpened = 0
+        var appSettingsOpened = 0
+        rule.setContent {
+            Phone {
+                androidx.compose.foundation.layout.Column {
+                    com.example.student_wallet.feature.scanner.notice.NoticeSteps(
+                        state = PaymentInboxState(connected = true, autoRecord = false),
+                        allowed = true,
+                        banks = emptyList(),
+                        onAllow = { listenerSettingsOpened++ },
+                        onBank = { _, _ -> },
+                        onAuto = { auto = it },
+                        onPhone = { appSettingsOpened++ },
+                        postingAvailable = false,
+                        postingBlocked = true,
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Chưa bật tự ghi vì thông báo đang bị tắt", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Mở cài đặt ứng dụng").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, appSettingsOpened)
+        assertEquals(0, listenerSettingsOpened)
+        assertEquals(null, auto)
+    }
+
+    @Test fun revocationKeepsOffAction() {
+        var auto: Boolean? = null
+        var appSettingsOpened = 0
+        rule.setContent {
+            Phone {
+                androidx.compose.foundation.layout.Column {
+                    com.example.student_wallet.feature.scanner.notice.NoticeSteps(
+                        state = PaymentInboxState(connected = true, autoRecord = true),
+                        allowed = true,
+                        banks = emptyList(),
+                        onAllow = {},
+                        onBank = { _, _ -> },
+                        onAuto = { auto = it },
+                        onPhone = { appSettingsOpened++ },
+                        postingAvailable = false,
+                        postingBlocked = false,
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Giao dịch khớp vẫn có thể tự ghi mà không hiện báo", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Tự ghi vào Ví").performScrollTo().performClick()
+        assertEquals(false, auto)
+        assertEquals(0, appSettingsOpened)
     }
 }

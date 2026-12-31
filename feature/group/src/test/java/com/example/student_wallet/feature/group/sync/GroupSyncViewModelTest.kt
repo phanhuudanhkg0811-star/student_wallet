@@ -7,6 +7,7 @@ import com.example.student_wallet.core.account.LinkedAccountSession
 import com.example.student_wallet.core.account.LinkedAccountUser
 import com.example.student_wallet.core.account.LinkedNotificationInbox
 import com.example.student_wallet.core.account.LinkedNotificationItem
+import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.UserSettings
 import java.io.IOException
 import java.nio.file.Files
@@ -334,9 +335,19 @@ class GroupSyncViewModelTest {
     fun remindDebtor_pushEventRefresh_andGroupSettlementMutations_workEndToEnd() = runTest {
         collectUiState()
         gateway.listGroupsHandler = { listOf(sampleSummary(1L)) }
-        gateway.getGroupDetailHandler = { id -> sampleDetail(id) }
+        val joined = sampleDetail(6L).copy(members = (1L..3L).map { id ->
+            LinkedGroupMember(id, "", "Member $id", "MEMBER", id == 1L, 0L, BankProfile())
+        })
+        val refreshed = joined.copy(
+            members = joined.members.map { it.copy(netBalance = it.userId * 1_000L) },
+            settlements = listOf(
+                sampleSettlement(id = 10L, fromUserId = 2L, toUserId = 1L, canConfirm = true),
+                sampleSettlement(id = 11L, fromUserId = 2L, toUserId = 1L, canConfirm = true),
+            ),
+        )
+        gateway.getGroupDetailHandler = { id -> if (id == 6L) joined else sampleDetail(id) }
         gateway.createGroupHandler = { name -> sampleDetail(5L).copy(group = sampleSummary(5L).copy(name = name)) }
-        gateway.joinGroupHandler = { sampleDetail(6L) }
+        gateway.joinGroupHandler = { joined }
         gateway.remindHandler = { PushNoticeResult(status = "SENT", targetedUsers = 1, deliveredTokens = 1, detail = "OK") }
         gateway.confirmSettlementHandler = { gid -> sampleDetail(gid) }
         gateway.rejectSettlementHandler = { gid -> sampleDetail(gid) }
@@ -361,31 +372,84 @@ class GroupSyncViewModelTest {
         advanceUntilIdle()
         assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
 
-        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        val cappedTransfer = LinkedTransferSuggestion(
+            fromUserId = 2L,
+            fromDisplayName = "Binh",
+            toUserId = 1L,
+            toDisplayName = "Test User 1",
+            amount = 1_200_000_000L,
+            suggestedMemo = "SW CAP",
+            recipientBankProfile = BankProfile(),
+            isCurrentUserDebtor = false,
+            isCurrentUserCreditor = true,
+        )
+        viewModel.remindDebtor(
+            groupId = 6L,
+            toUserId = cappedTransfer.fromUserId,
+            toDisplayName = cappedTransfer.fromDisplayName,
+            amount = cappedTransfer.nextPaymentAmount,
+        )
         advanceUntilIdle()
         assertEquals(1, gateway.remindCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastRemindAmount)
+
+        gateway.submitSettlementHandler = {
+            SettlementSubmitResponse(
+                settlementId = 88L,
+                verificationHash = "h88",
+                pushNotice = null,
+                detail = joined,
+            )
+        }
+        viewModel.submitSettlement(
+            groupId = 6L,
+            toUserId = 2L,
+            amount = cappedTransfer.nextPaymentAmount,
+            transferMemo = cappedTransfer.suggestedMemo,
+            transactionRef = "REF88",
+            note = "",
+            proofImageBase64 = "",
+        )
+        advanceUntilIdle()
+        assertEquals(1, gateway.submitSettlementCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastSubmittedAmount)
 
         // Push event for open group refreshes detail; different group refreshes hub only
+        val membersBeforePush = checkNotNull(viewModel.uiState.value.selectedDetail).members
+        gateway.getGroupDetailHandler = { id -> if (id == 6L) refreshed else sampleDetail(id) }
         AccountPushEventBus.emit(AccountPushEvent(groupId = 6L, eventType = "EXPENSE_ADDED", title = "T", body = "B", pushId = "ev-detail-1"))
         advanceUntilIdle()
         assertEquals(6L, viewModel.uiState.value.selectedDetail?.group?.id)
+        val membersAfterPush = checkNotNull(viewModel.uiState.value.selectedDetail).members
+        assertEquals(joined.members, membersBeforePush)
+        assertEquals(refreshed.members, membersAfterPush)
+        assertFalse(membersBeforePush == membersAfterPush)
+        assertEquals(membersBeforePush.map { it.userId }, membersAfterPush.map { it.userId })
 
         viewModel.confirmSettlement(6L, 10L)
         advanceUntilIdle()
         assertEquals(1, gateway.confirmCallCount)
 
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                settlements = listOf(sampleSettlement(id = 11L, fromUserId = 2L, toUserId = 1L, canConfirm = true)),
+            )
+        }
+        viewModel.openGroupDetail(6L)
+        advanceUntilIdle()
         viewModel.rejectSettlement(6L, 11L, "Not received")
         advanceUntilIdle()
         assertEquals(1, gateway.rejectCallCount)
 
+        val cappedGuestTransfer = cappedTransfer.copy(fromUserId = 3L, fromDisplayName = "Guest", fromIsGuest = true)
         viewModel.confirmOfflineMemberSettlement(
             groupId = 6L,
             groupName = "Trip",
-            fromUserId = 3L,
-            fromName = "Guest",
-            toUserId = 1L,
-            toName = "Me",
-            amount = 20_000L,
+            fromUserId = cappedGuestTransfer.fromUserId,
+            fromName = cappedGuestTransfer.fromDisplayName,
+            toUserId = cappedGuestTransfer.toUserId,
+            toName = cappedGuestTransfer.toDisplayName,
+            amount = cappedGuestTransfer.nextPaymentAmount,
             transferMemo = "SW",
             transactionRef = "REF",
             note = "",
@@ -394,12 +458,214 @@ class GroupSyncViewModelTest {
         )
         advanceUntilIdle()
         assertEquals(1, gateway.offlineConfirmCallCount)
+        assertEquals(AmountPolicy.MAX_AMOUNT, gateway.lastOfflineConfirmAmount)
 
         // Error propagation on remindDebtor
         gateway.remindHandler = { throw GroupSyncApiException(400, "No debt") }
-        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = 50_000L)
+        viewModel.remindDebtor(groupId = 6L, toUserId = 2L, toDisplayName = "Binh", amount = cappedTransfer.nextPaymentAmount)
         advanceUntilIdle()
         assertEquals(GroupSyncMessage.Raw("No debt"), viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun addSharedExpenseRejectsStaleOwnerBeforeUiStateUpdates() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_expense_owner").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            var scheduledCount = 0
+            val vm = GroupSyncViewModel(gateway, outboxStore = store, scheduleOutboxDrain = { scheduledCount++ })
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(
+                    members = listOf(LinkedGroupMember(1L, "", "Member 1", "MEMBER", true, 0L, BankProfile())),
+                )
+            }
+
+            for ((userId, serverUrl) in listOf(1L to "https://other.test", 2L to "https://example.test")) {
+                gateway.signIn()
+                runCurrent()
+                vm.openGroupDetail(7L)
+                runCurrent()
+                val oldState = vm.uiState.value
+                val owner = checkNotNull(LinkedExpenseDraftOwner.from(oldState.session, oldState.selectedDetail?.group?.id))
+                gateway.switchUser(userId, serverUrl, token = "token-1")
+                assertEquals(oldState, vm.uiState.value)
+                assertEquals(userId, gateway.session.value.user?.id)
+                assertEquals(serverUrl, gateway.session.value.serverUrl)
+
+                assertFalse(vm.addSharedExpense(owner, "Draft", 101L, 1L, listOf(1L), ""))
+                runCurrent()
+
+                assertEquals(0, gateway.addExpenseCallCount)
+                assertTrue(store.entries.value.isEmpty())
+                assertEquals(0, scheduledCount)
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun blockedSettlementPairs_blocksOutboxTerminalAndServerPending_untilConfirmedOrRejected() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_blocked_pairs").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.signIn()
+            advanceUntilIdle()
+
+            // Terminal outbox entries for both settlement kinds stay blocked until dismissed/retried.
+            store.update {
+                listOf(
+                    OutboxEntry(
+                        mutationId = "term-submit",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 6L,
+                        kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                        payloadJson = """{"toUserId":2,"amount":999000000}""",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        createdAtMillis = 1L,
+                        lastError = "409 Conflict",
+                    ),
+                    OutboxEntry(
+                        mutationId = "term-offline",
+                        ownerUserId = 1L,
+                        serverUrl = "https://example.test",
+                        groupId = 6L,
+                        kind = OutboxMutationKind.OFFLINE_CONFIRM_SETTLEMENT,
+                        payloadJson = """{"fromUserId":5,"toUserId":1,"amount":999000000}""",
+                        status = OutboxStatus.FAILED_TERMINAL,
+                        createdAtMillis = 2L,
+                        lastError = "409 Conflict",
+                    ),
+                )
+            }
+            advanceUntilIdle()
+
+            val payerKey = LinkedSettlementPairKey(6L, 1L, 2L)
+            val guestKey = LinkedSettlementPairKey(6L, 5L, 1L)
+            assertEquals(setOf(payerKey, guestKey), vm.uiState.value.blockedSettlementPairs)
+
+            // Blocked pairs cannot submit another installment.
+            vm.submitSettlement(6L, 2L, AmountPolicy.MAX_AMOUNT, "SW", "", "", "")
+            vm.confirmOfflineMemberSettlement(6L, "Trip", 5L, "Guest", 1L, "Me", AmountPolicy.MAX_AMOUNT, "SW", "", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.submitSettlementCallCount)
+            assertEquals(0, gateway.offlineConfirmCallCount)
+
+            // Dismissing clears outbox blocks.
+            vm.dismissOutboxEntry("term-submit")
+            vm.dismissOutboxEntry("term-offline")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.blockedSettlementPairs.isEmpty())
+
+            // Server pending confirmation blocks pair until confirmed or rejected.
+            val pendingRow = LinkedSettlement(
+                id = 55L,
+                fromUserId = 1L,
+                fromDisplayName = "Test User 1",
+                toUserId = 2L,
+                toDisplayName = "Binh",
+                amount = AmountPolicy.MAX_AMOUNT,
+                transferMemo = "SW",
+                transactionRef = "REF",
+                note = "",
+                hasProofImage = false,
+                status = LinkedSettlementStatus.PENDING_CONFIRMATION,
+                submittedAt = 1L,
+                confirmedAt = null,
+                rejectedAt = null,
+                rejectReason = "",
+                verificationHash = "h55",
+                notifyEmail = "",
+                canConfirm = false,
+            )
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow))
+            }
+            vm.openGroupDetail(6L)
+            advanceUntilIdle()
+            assertEquals(setOf(payerKey), vm.uiState.value.blockedSettlementPairs)
+            vm.submitSettlement(6L, 2L, 201_000_000L, "SW", "", "", "")
+            runCurrent()
+            assertEquals(0, gateway.submitSettlementCallCount)
+
+            // Confirming unblocks the pair once an authorized pending row is loaded.
+            gateway.getGroupDetailHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow.copy(canConfirm = true)))
+            }
+            vm.openGroupDetail(6L)
+            advanceUntilIdle()
+            gateway.confirmSettlementHandler = { id ->
+                sampleDetail(id).copy(settlements = listOf(pendingRow.copy(status = LinkedSettlementStatus.CONFIRMED)))
+            }
+            gateway.submitSettlementHandler = {
+                SettlementSubmitResponse(56L, "h56", null, sampleDetail(6L))
+            }
+            vm.confirmSettlement(6L, 55L)
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.blockedSettlementPairs.isEmpty())
+            vm.submitSettlement(6L, 2L, 201_000_000L, "SW", "", "", "")
+            advanceUntilIdle()
+            assertEquals(1, gateway.submitSettlementCallCount)
+            assertEquals(201_000_000L, gateway.lastSubmittedAmount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun offlineQueuePersistsNextPaymentAmount_andRequeuesOnlyAfterAckRefreshGap() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_capped_amount").toFile()
+        try {
+            val store = LinkedOutboxStore(tempDir.resolve("outbox.json"), tempDir.resolve("proofs"), testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+            gateway.getGroupDetailHandler = { sampleDetail(1L, listOf(sampleTransfer())) }
+            gateway.signIn()
+            advanceUntilIdle()
+            vm.openGroupDetail(1L)
+            advanceUntilIdle()
+
+            val capped = LinkedTransferSuggestion(
+                fromUserId = 1L,
+                fromDisplayName = "Test User 1",
+                toUserId = 2L,
+                toDisplayName = "Binh",
+                amount = 1_200_000_000L,
+                suggestedMemo = "SW CAP",
+                recipientBankProfile = BankProfile(),
+                isCurrentUserDebtor = true,
+                isCurrentUserCreditor = false,
+            )
+            gateway.submitSettlementHandler = { throw IOException("offline") }
+            vm.submitSettlement(1L, 2L, capped.nextPaymentAmount, capped.suggestedMemo, "", "", "")
+            advanceUntilIdle()
+
+            val entry = store.snapshot().single()
+            assertEquals(OutboxMutationKind.SUBMIT_SETTLEMENT, entry.kind)
+            assertTrue(entry.payloadJson.contains("\"amount\":999000000"))
+            assertEquals(setOf(LinkedSettlementPairKey(1L, 1L, 2L)), vm.uiState.value.blockedSettlementPairs)
+
+            // Gap between ACK removal and refreshed detail keeps group stale & blocks duplicate submit.
+            val reload = CompletableDeferred<LinkedGroupDetail>()
+            gateway.getGroupDetailHandler = { reload.await() }
+            store.update { emptyList() }
+            store.emitAcknowledged(OutboxAckEvent(1L, "https://example.test", 1L))
+            runCurrent()
+            assertTrue(vm.uiState.value.selectedDetailStale)
+            vm.submitSettlement(1L, 2L, 201_000_000L, capped.suggestedMemo, "", "", "")
+            runCurrent()
+            assertEquals(1, gateway.submitSettlementCallCount)
+
+            reload.complete(sampleDetail(1L))
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.selectedDetailStale)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test
@@ -731,6 +997,58 @@ class GroupSyncViewModelTest {
     }
 
     @Test
+    fun retryOutboxEntry_revalidatesMissingSettlementProofAndLogoutCleansUp() = runTest {
+        val tempDir = Files.createTempDirectory("outbox_retry_missing_proof").toFile()
+        try {
+            val outbox = tempDir.resolve("outbox.json")
+            val proofs = tempDir.resolve("proofs")
+            val store = LinkedOutboxStore(outbox, proofs, testDispatcher)
+            val vm = GroupSyncViewModel(gateway = gateway, outboxStore = store, scheduleOutboxDrain = {})
+            gateway.signIn()
+            advanceUntilIdle()
+
+            val missing = queuedEntry("missing", groupId = 1L).copy(
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"missing.b64"}""",
+                status = OutboxStatus.FAILED_TERMINAL,
+                lastError = OUTBOX_ERROR_MISSING_PROOF,
+            )
+            val retainedProof = store.writeProofBase64("retained", "cmVjZWlwdA==")
+            val retained = missing.copy(
+                mutationId = "retained",
+                payloadJson = """{"proofFile":"$retainedProof"}""",
+                status = OutboxStatus.QUEUED,
+                lastError = null,
+            )
+            store.update { listOf(missing, retained) }
+
+            vm.retryOutboxEntry(missing.mutationId)
+            advanceUntilIdle()
+            val retried = store.snapshot().first()
+            assertEquals(missing.mutationId, retried.mutationId)
+            assertEquals(OutboxStatus.QUEUED, retried.status)
+            val dispatched = mutableListOf<String>()
+            drainOutbox(store, missing.ownerUserId, missing.serverUrl, nowProvider = { retried.nextAttemptAtMillis }) { entry, _, _ ->
+                dispatched += entry.mutationId
+            }
+            assertTrue(dispatched.isEmpty())
+            assertEquals(
+                listOf(retried.copy(status = OutboxStatus.FAILED_TERMINAL, lastError = OUTBOX_ERROR_MISSING_PROOF), retained),
+                store.snapshot(),
+            )
+            assertTrue(proofs.resolve(retainedProof).isFile)
+
+            gateway.signOut()
+            advanceUntilIdle()
+            assertTrue(store.snapshot().isEmpty())
+            assertFalse(outbox.exists())
+            assertFalse(proofs.resolve(retainedProof).exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun dismissOutboxEntry_schedulesReadyTailOnce() = runTest {
         val tempDir = Files.createTempDirectory("outbox_dismiss_test").toFile()
         try {
@@ -747,17 +1065,24 @@ class GroupSyncViewModelTest {
             )
             gateway.signIn()
             advanceUntilIdle()
+            val proofRef = store.writeProofBase64("head", "cmVjZWlwdA==")
             val head = OutboxEntry(
                 mutationId = "head",
                 ownerUserId = 1L,
                 serverUrl = "https://example.test",
                 groupId = 10L,
-                kind = OutboxMutationKind.ADD_EXPENSE,
-                payloadJson = "{}",
+                kind = OutboxMutationKind.SUBMIT_SETTLEMENT,
+                payloadJson = """{"proofFile":"$proofRef"}""",
                 status = OutboxStatus.FAILED_TERMINAL,
                 createdAtMillis = 1L,
             )
-            val tail = head.copy(mutationId = "tail", status = OutboxStatus.QUEUED, createdAtMillis = 2L)
+            val tail = head.copy(
+                mutationId = "tail",
+                kind = OutboxMutationKind.ADD_EXPENSE,
+                payloadJson = "{}",
+                status = OutboxStatus.QUEUED,
+                createdAtMillis = 2L,
+            )
             store.update { listOf(head, tail) }
 
             val beforeDismiss = scheduledCount
@@ -766,8 +1091,9 @@ class GroupSyncViewModelTest {
 
             assertEquals(beforeDismiss + 1, scheduledCount)
             assertEquals(listOf(tail), store.snapshot())
+            assertNull(store.readProofBase64(proofRef))
             val dispatched = mutableListOf<String>()
-            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, head.serverUrl) { entry, _ ->
+            assertEquals(DrainResult.Complete, drainOutbox(store, 1L, head.serverUrl) { entry, _, _ ->
                 dispatched += entry.mutationId
             })
             assertEquals(listOf(tail.mutationId), dispatched)
@@ -811,9 +1137,9 @@ class GroupSyncViewModelTest {
             gateway.getGroupDetailHandler = { sampleDetail(1L) }
             gateway.offlineConfirmHandler = { sampleOfflineResponse(it) }
             store.update { listOf(queuedEntry("m-1", groupId = 1L)) }
-            drainOutbox(store, 1L, "https://example.test") { entry, _ ->
+            drainOutbox(store, 1L, "https://example.test") { entry, _, proofBase64 ->
                 gateway.confirmOfflineMemberSettlement(
-                    "https://example.test", "token-123", entry.groupId, 5L, 1L, 50_000L, "", "", "", "", "", entry.mutationId,
+                    "https://example.test", "token-123", entry.groupId, 5L, 1L, 50_000L, "", "", "", proofBase64, "", entry.mutationId,
                 )
             }
             advanceUntilIdle()
@@ -1117,6 +1443,282 @@ class GroupSyncViewModelTest {
         }
     }
 
+    @Test
+    fun olderPendingProofRemainsActionable() = runTest {
+        collectUiState()
+        val olderPending = sampleSettlement(id = 1L, fromUserId = 2L, toUserId = 1L, canConfirm = true)
+        val fiftyNewerConfirmed = (52L downTo 3L).map { id ->
+            sampleSettlement(
+                id = id,
+                fromUserId = 3L,
+                toUserId = 1L,
+                status = LinkedSettlementStatus.CONFIRMED,
+                canConfirm = false,
+                amount = 10_000L,
+            )
+        }
+        val transferWithServerPending = sampleTransfer().copy(
+            fromUserId = 2L,
+            toUserId = 1L,
+            hasPendingSettlement = true,
+            fromIsGuest = false,
+        )
+        val paging = LinkedHistoryPaging(
+            revision = "rev-1",
+            pageSize = 50,
+            expensesNextCursor = "exp-c1",
+            settlementsNextCursor = "st-c1",
+            pendingForMeNextCursor = "pfm-c1",
+        )
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id, listOf(transferWithServerPending)).copy(
+                group = sampleSummary(id).copy(
+                    expenseCount = 120,
+                    confirmedSettlementTotal = 5_000_000L,
+                    pendingConfirmationsForMe = 2,
+                ),
+                settlements = fiftyNewerConfirmed,
+                pendingSettlementsForMe = listOf(olderPending),
+                historyPaging = paging,
+            )
+        }
+        gateway.getSettlementProofHandler = { sampleProof(it) }
+        gateway.confirmSettlementHandler = { id ->
+            sampleDetail(id).copy(
+                group = sampleSummary(id).copy(
+                    expenseCount = 120,
+                    confirmedSettlementTotal = 5_050_000L,
+                    pendingConfirmationsForMe = 1,
+                ),
+                settlements = fiftyNewerConfirmed,
+                pendingSettlementsForMe = emptyList(),
+                historyPaging = paging.copy(revision = "rev-2", pendingForMeNextCursor = null),
+            )
+        }
+
+        gateway.signIn()
+        advanceUntilIdle()
+        viewModel.openGroupDetail(10L)
+        advanceUntilIdle()
+
+        val detail = viewModel.uiState.value.selectedDetail!!
+        assertEquals(120, detail.effectiveExpenseCount)
+        assertEquals(5_000_000L, detail.effectiveConfirmedSettlementTotal)
+        assertEquals(2, detail.effectivePendingCountForMe)
+        assertEquals(olderPending, detail.findSettlementById(1L))
+        assertTrue(LinkedSettlementPairKey(10L, 2L, 1L) in viewModel.uiState.value.blockedSettlementPairs)
+
+        // Loading and confirming the older pending proof (absent from page 1 of settlements) works.
+        viewModel.loadSettlementProof(10L, 1L)
+        advanceUntilIdle()
+        assertEquals(1L, viewModel.uiState.value.activeProof?.id)
+
+        viewModel.confirmSettlement(10L, 1L)
+        advanceUntilIdle()
+        assertEquals(1, gateway.confirmCallCount)
+        assertNull(viewModel.uiState.value.activeProof)
+        assertEquals(5_050_000L, viewModel.uiState.value.selectedDetail?.effectiveConfirmedSettlementTotal)
+    }
+
+    @Test
+    fun latePageCannotReplaceNewGroup() = runTest {
+        collectUiState()
+        val pagingA = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null)
+        val pagingB = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null)
+        gateway.getGroupDetailHandler = { id ->
+            when (id) {
+                1L -> sampleDetail(1L).copy(expenses = listOf(sampleExpense(101L, "A1")), historyPaging = pagingA)
+                2L -> sampleDetail(2L).copy(expenses = listOf(sampleExpense(201L, "B1")), historyPaging = pagingB)
+                else -> sampleDetail(id).copy(expenses = listOf(sampleExpense(901L, "ServerB")), historyPaging = pagingA)
+            }
+        }
+        gateway.signIn(serverUrl = "https://server-a.test")
+        advanceUntilIdle()
+        viewModel.openGroupDetail(1L)
+        advanceUntilIdle()
+
+        // (a) Switch to group 2 while group 1's page request is in flight.
+        val latePageA = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> latePageA.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+        assertTrue(LinkedHistoryCollection.EXPENSES in viewModel.uiState.value.loadingHistoryCollections)
+
+        viewModel.openGroupDetail(2L)
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.uiState.value.selectedDetail?.group?.id)
+        assertTrue(viewModel.uiState.value.loadingHistoryCollections.isEmpty())
+
+        latePageA.complete(
+            sampleDetail(1L).copy(
+                expenses = listOf(sampleExpense(102L, "A2")),
+                historyPaging = pagingA.copy(expensesNextCursor = null),
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(201L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c1", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // (b) Server switch with equal user ID (1L), group ID (2L), revision ("rev-1"), cursor ("exp-c1").
+        val lateServerAPage = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> lateServerAPage.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(expenses = listOf(sampleExpense(501L, "ServerB-Exp")), historyPaging = pagingB)
+        }
+        gateway.signIn(serverUrl = "https://server-b.test")
+        advanceUntilIdle()
+        viewModel.openGroupDetail(2L)
+        advanceUntilIdle()
+
+        lateServerAPage.complete(
+            sampleDetail(2L).copy(
+                expenses = listOf(sampleExpense(999L, "ServerA-Leak")),
+                historyPaging = pagingB.copy(expensesNextCursor = null),
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(501L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c1", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // (c) Sign-out discards in-flight page load.
+        val preLogoutPage = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailPageHandler = { _, _, _ -> preLogoutPage.await() }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        runCurrent()
+        gateway.signOut()
+        runCurrent()
+        preLogoutPage.complete(
+            sampleDetail(2L).copy(expenses = listOf(sampleExpense(888L, "PostLogout")), historyPaging = pagingB),
+        )
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedDetail)
+        assertTrue(viewModel.uiState.value.loadingHistoryCollections.isEmpty())
+    }
+
+    @Test
+    fun refreshInvalidatesOldConfirmation() = runTest {
+        collectUiState()
+        val pendingRow = sampleSettlement(id = 10L, fromUserId = 2L, toUserId = 1L, canConfirm = true)
+        val confirmedRow = pendingRow.copy(status = LinkedSettlementStatus.CONFIRMED, canConfirm = false)
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                settlements = listOf(pendingRow),
+                pendingSettlementsForMe = listOf(pendingRow),
+                historyPaging = LinkedHistoryPaging("rev-1", 50, "exp-c1", null, null),
+            )
+        }
+        gateway.getSettlementProofHandler = { sampleProof(it) }
+        gateway.signIn()
+        advanceUntilIdle()
+        viewModel.openGroupDetail(1L)
+        advanceUntilIdle()
+
+        viewModel.loadSettlementProof(1L, 10L)
+        advanceUntilIdle()
+        assertEquals(10L, viewModel.uiState.value.activeProof?.id)
+
+        // Refresh invalidates active proof and updated status blocks confirm/reject.
+        val refreshDeferred = CompletableDeferred<LinkedGroupDetail>()
+        gateway.getGroupDetailHandler = { refreshDeferred.await() }
+        viewModel.refreshCurrentDetail()
+        runCurrent()
+        assertNull(viewModel.uiState.value.activeProof)
+
+        refreshDeferred.complete(
+            sampleDetail(1L).copy(
+                settlements = listOf(confirmedRow),
+                pendingSettlementsForMe = emptyList(),
+                historyPaging = LinkedHistoryPaging("rev-2", 50, "exp-c1", null, null),
+            ),
+        )
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.activeProof)
+
+        viewModel.confirmSettlement(1L, 10L)
+        viewModel.rejectSettlement(1L, 10L, "stale")
+        advanceUntilIdle()
+        assertEquals(0, gateway.confirmCallCount)
+        assertEquals(0, gateway.rejectCallCount)
+
+        // Failed page load exposes explicit retry, then merges by stable ID without duplicates.
+        gateway.getGroupDetailPageHandler = { _, _, _ -> throw IOException("network blip") }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.failedHistoryCollections[LinkedHistoryCollection.EXPENSES])
+
+        gateway.getGroupDetailPageHandler = { _, _, _ ->
+            sampleDetail(1L).copy(
+                expenses = listOf(sampleExpense(1L, "E1"), sampleExpense(1L, "E1-dup"), sampleExpense(2L, "E2")),
+                historyPaging = LinkedHistoryPaging("rev-2", 50, "exp-c2", null, null),
+            )
+        }
+        viewModel.retryHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.failedHistoryCollections[LinkedHistoryCollection.EXPENSES])
+        assertEquals(listOf(1L, 2L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+        assertEquals("exp-c2", viewModel.uiState.value.selectedDetail?.historyPaging?.expensesNextCursor)
+
+        // HTTP 409 HISTORY_REVISION_CHANGED resets cleanly from page 1 instead of merging stale pages.
+        val callsBefore409 = gateway.getGroupDetailCallCount
+        gateway.getGroupDetailPageHandler = { _, _, _ ->
+            throw GroupSyncApiException(409, "History changed", code = GroupSyncApiException.HISTORY_REVISION_CHANGED_CODE)
+        }
+        gateway.getGroupDetailHandler = { id ->
+            sampleDetail(id).copy(
+                expenses = listOf(sampleExpense(99L, "Fresh")),
+                historyPaging = LinkedHistoryPaging("rev-3", 50, null, null, null),
+            )
+        }
+        viewModel.loadNextHistoryPage(LinkedHistoryCollection.EXPENSES)
+        advanceUntilIdle()
+        assertEquals(callsBefore409 + 1, gateway.getGroupDetailCallCount)
+        assertEquals("rev-3", viewModel.uiState.value.selectedDetail?.historyPaging?.revision)
+        assertEquals(listOf(99L), viewModel.uiState.value.selectedDetail?.expenses?.map { it.id })
+    }
+
+    private fun sampleExpense(id: Long, title: String) = LinkedExpense(
+        id = id,
+        title = title,
+        payerUserId = 1L,
+        payerName = "Test User 1",
+        totalAmount = 50_000L,
+        splitMode = "EQUAL",
+        note = "",
+        createdAt = 1000L + id,
+        splits = emptyList(),
+    )
+
+    private fun sampleSettlement(
+        id: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        status: LinkedSettlementStatus = LinkedSettlementStatus.PENDING_CONFIRMATION,
+        canConfirm: Boolean = true,
+        amount: Long = 50_000L,
+    ) = LinkedSettlement(
+        id = id,
+        fromUserId = fromUserId,
+        fromDisplayName = "User $fromUserId",
+        toUserId = toUserId,
+        toDisplayName = "User $toUserId",
+        amount = amount,
+        transferMemo = "MEMO$id",
+        transactionRef = "REF$id",
+        note = "",
+        hasProofImage = true,
+        status = status,
+        submittedAt = 1000L + id,
+        confirmedAt = if (status == LinkedSettlementStatus.CONFIRMED) 2000L + id else null,
+        rejectedAt = null,
+        rejectReason = "",
+        verificationHash = "hash$id",
+        notifyEmail = "",
+        canConfirm = canConfirm,
+    )
+
     private fun sampleTransfer(): LinkedTransferSuggestion = LinkedTransferSuggestion(
         fromUserId = 5L,
         fromDisplayName = "Guest",
@@ -1199,6 +1801,7 @@ class GroupSyncViewModelTest {
 
         var listGroupsHandler: suspend () -> List<LinkedGroupSummary> = { emptyList() }
         var getGroupDetailHandler: suspend (Long) -> LinkedGroupDetail = { error("Unused") }
+        var getGroupDetailPageHandler: suspend (Long, LinkedHistoryCollection, String) -> LinkedGroupDetail = { _, _, _ -> error("Unused") }
         var getSettlementProofHandler: suspend (Long) -> LinkedSettlementProof = { error("Unused") }
         var submitSettlementHandler: suspend () -> SettlementSubmitResponse = { error("Unused") }
         var createGroupHandler: suspend (String) -> LinkedGroupDetail = { error("Unused") }
@@ -1212,11 +1815,16 @@ class GroupSyncViewModelTest {
         var lastMarkedNotificationIds: List<Long>? = emptyList()
         var listGroupsCallCount = 0
         var getGroupDetailCallCount = 0
+        var addExpenseCallCount = 0
+        var getGroupDetailPageCallCount = 0
         var submitSettlementCallCount = 0
         var remindCallCount = 0
         var confirmCallCount = 0
         var rejectCallCount = 0
         var offlineConfirmCallCount = 0
+        var lastRemindAmount: Long? = null
+        var lastSubmittedAmount: Long? = null
+        var lastOfflineConfirmAmount: Long? = null
 
         fun signIn(serverUrl: String = "https://example.test") {
             switchUser(1L, serverUrl = serverUrl)
@@ -1284,6 +1892,18 @@ class GroupSyncViewModelTest {
             return getGroupDetailHandler(groupId)
         }
 
+        override suspend fun getGroupDetailPage(
+            serverUrl: String,
+            token: String,
+            groupId: Long,
+            collection: LinkedHistoryCollection,
+            cursor: String,
+            revision: String,
+        ): LinkedGroupDetail {
+            getGroupDetailPageCallCount++
+            return getGroupDetailPageHandler(groupId, collection, cursor)
+        }
+
         override suspend fun addExpense(
             serverUrl: String,
             token: String,
@@ -1294,7 +1914,10 @@ class GroupSyncViewModelTest {
             participantUserIds: List<Long>,
             note: String,
             clientMutationId: String?,
-        ): LinkedGroupDetail = error("Unused")
+        ): LinkedGroupDetail {
+            addExpenseCallCount++
+            throw java.io.IOException("Fixture has no network")
+        }
 
         override suspend fun sendPaymentReminder(
             serverUrl: String,
@@ -1305,6 +1928,7 @@ class GroupSyncViewModelTest {
             message: String,
         ): PushNoticeResult {
             remindCallCount++
+            lastRemindAmount = amount
             return remindHandler()
         }
 
@@ -1321,6 +1945,7 @@ class GroupSyncViewModelTest {
             clientMutationId: String?,
         ): SettlementSubmitResponse {
             submitSettlementCallCount++
+            lastSubmittedAmount = amount
             return submitSettlementHandler()
         }
 
@@ -1339,6 +1964,7 @@ class GroupSyncViewModelTest {
             clientMutationId: String?,
         ): OfflineConfirmSettlementResponse {
             offlineConfirmCallCount++
+            lastOfflineConfirmAmount = amount
             return offlineConfirmHandler(groupId)
         }
 

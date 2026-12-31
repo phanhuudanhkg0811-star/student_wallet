@@ -86,6 +86,11 @@ internal fun WalletRecoveryNotice(
             text = error ?: stringResource(R.string.security_recovery_required_message),
             style = MaterialTheme.typography.bodyMedium,
         )
+        Text(
+            text = stringResource(R.string.security_recovery_ledger_restricted),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Button(
             onClick = onRetry,
             enabled = !isBusy,

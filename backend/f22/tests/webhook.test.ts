@@ -162,6 +162,67 @@ describe("duplicates", () => {
     await deliver();
     expect(await status()).toMatchObject({ status: "REVIEW", transactionCount: 1, receivedVnd: 120_000 });
   });
+
+  it.each([
+    ["amount", { transferAmount: 500_000 }, { transferAmount: 600_000 }],
+    ["content without a code", { content: "KHAC" }, { content: "KHAC", transferAmount: 500_000 }],
+  ])("keeps late review after older conflict:", async (_, laterChange, olderChange) => {
+    await deliver();
+    clock.now = START + 8 * MINUTE;
+    expect((await client("POST", `/v1/requests/${REQUEST_ID}/close`)).status).toBe(200);
+    clock.now = START + 9 * MINUTE;
+    expect((await deliver(laterChange)).status).toBe(200);
+    const afterLate = await status();
+    expect(afterLate).toMatchObject({ status: "CLOSED", needsReview: true, transactionCount: 1, receivedVnd: 120_000 });
+
+    clock.now = START + 7 * MINUTE;
+    expect((await deliver(olderChange)).status).toBe(200);
+    expect(await status()).toMatchObject({
+      status: "CLOSED",
+      needsReview: true,
+      version: afterLate.version,
+      transactionCount: 1,
+      receivedVnd: 120_000,
+    });
+
+    clock.now = START + 9 * MINUTE;
+    expect((await deliver(olderChange)).status).toBe(200);
+    expect(await status()).toEqual(afterLate);
+
+    clock.now = START + 10 * MINUTE;
+    expect((await deliver()).status).toBe(200);
+    expect(await status()).toEqual(afterLate);
+  });
+
+  it.each([
+    ["amount", { transferAmount: 500_000 }, { transferAmount: 600_000 }],
+    ["content without a code", { content: "KHAC" }, { content: "KHAC", transferAmount: 500_000 }],
+  ])("advances conflict time from pre-close to post-close:", async (_, olderChange, laterChange) => {
+    await deliver();
+    clock.now = START + 8 * MINUTE;
+    expect((await client("POST", `/v1/requests/${REQUEST_ID}/close`)).status).toBe(200);
+    const closed = await status();
+    expect(closed).toMatchObject({ status: "CLOSED", needsReview: false, transactionCount: 1, receivedVnd: 120_000 });
+
+    clock.now = START + 7 * MINUTE;
+    expect((await deliver(olderChange)).status).toBe(200);
+    const before = await status();
+    expect(before).toMatchObject({ status: "CLOSED", needsReview: false, transactionCount: 1, receivedVnd: 120_000 });
+    expect(closed.version < before.version).toBe(true);
+
+    expect((await deliver(laterChange)).status).toBe(200);
+    expect(await status()).toEqual(before);
+
+    clock.now = START + 9 * MINUTE;
+    expect((await deliver(laterChange)).status).toBe(200);
+    const after = await status();
+    expect(after).toMatchObject({ status: "CLOSED", needsReview: true, transactionCount: 1, receivedVnd: 120_000 });
+    expect(before.version < after.version).toBe(true);
+
+    clock.now = START + 10 * MINUTE;
+    expect((await deliver()).status).toBe(200);
+    expect(await status()).toEqual(after);
+  });
 });
 
 describe("storage failure", () => {

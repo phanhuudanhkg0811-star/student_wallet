@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Restore</string>
     <string name="security_recovery_required_title">Wallet recovery required</string>
     <string name="security_recovery_required_message">The previous restore didn\'t finish. Your old wallet data is still safely stored on this device.</string>
+    <string name="security_recovery_ledger_restricted">Transactions stay readable, but adding, editing, or deleting is temporarily blocked until recovery finishes.</string>
     <string name="security_recovery_retry">Recover previous wallet</string>
     <string name="security_setting_theme">theme</string>
     <string name="security_setting_currency">currency</string>

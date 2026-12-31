@@ -4,6 +4,8 @@ import com.example.student_wallet.core.domain.payment.PaymentNoticeInbox
 import com.example.student_wallet.core.data.local.entity.BankImportEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
@@ -36,6 +38,9 @@ internal fun RepaymentRequest.income(at: Long, categoryId: Long, emoji: String) 
 internal fun RepaymentRequest.matchesIncome(row: Transaction): Boolean =
     walletTransactionId == row.id && paidAtEpochMillis != null &&
         row == income(paidAtEpochMillis, row.categoryId, row.categoryEmoji).copy(id = row.id)
+
+internal fun DebtData.replace(id: String, by: List<RepaymentRequest>) =
+    copy(requests = requests.flatMap { if (it.id == id) by else listOf(it) })
 
 internal interface DebtWallet {
     fun observe(id: Long): Flow<Transaction?>
@@ -77,6 +82,8 @@ internal class RoomDebtWallet(private val db: AppDatabase) : DebtWallet {
 
 internal class AlreadyPosted : Exception()
 internal class IncomeChanged : Exception()
+internal class CashEditCompensationFailed(cause: Throwable) : Exception(cause)
+private class StaleCashEdit : Exception()
 
 /** Serializes the latest-state check and posting across all open Scanner screens. */
 internal class DebtPayments(
@@ -88,6 +95,74 @@ internal class DebtPayments(
     private val mutex = Mutex()
 
     fun observe(id: Long) = wallet.observe(id)
+
+    suspend fun editForCash(
+        original: RepaymentRequest,
+        remainder: RepaymentRequest?,
+        cash: RepaymentRequest,
+        at: Long,
+    ): Boolean = mutex.withLock {
+        if (original.isPaid || original !in store.data.first().requests) return false
+
+        val paid = cash.copy(paidAtEpochMillis = at, notificationId = null, serverVersion = null)
+        val replacements = listOfNotNull(remainder, paid)
+        val ids = replacements.mapTo(mutableSetOf()) { it.id }
+        val codes = replacements.mapNotNullTo(mutableSetOf()) { it.paymentCode }
+        suspend fun save(transactionId: Long?): List<RepaymentRequest> {
+            val saved = listOfNotNull(remainder, paid.copy(walletTransactionId = transactionId))
+            store.update { data ->
+                if (data.requests.firstOrNull { it.id == original.id } != original ||
+                    data.requests.any { it.id in ids || it.paymentCode in codes } ||
+                    ids.size != replacements.size || codes.size != replacements.size
+                ) throw StaleCashEdit()
+                data.replace(original.id, saved)
+            }
+            return saved
+        }
+
+        currentCoroutineContext().ensureActive()
+        val committed = try {
+            withContext(NonCancellable) {
+                if (cash.recordInWallet && cash.amount in 1..TransactionDrafts.MAX_AMOUNT) {
+                    var linked: List<RepaymentRequest>? = null
+                    try {
+                        wallet.post(cash.copy(notificationId = null), at) { linked = save(it) }
+                    } catch (error: Throwable) {
+                        val saved = linked ?: throw error
+                        try {
+                            // Room rolled back after the link was saved. Only replace our exact rows.
+                            store.update { data ->
+                                check(data.requests.filter { it.id in ids } == saved &&
+                                    data.requests.none { it.id == original.id ||
+                                        original.paymentCode != null && it.paymentCode == original.paymentCode }
+                                ) { "Cash edit rows changed before rollback" }
+                                val restored = data.replace(saved.first().id, listOf(original))
+                                restored.copy(requests = restored.requests.filterNot { it.id in ids })
+                            }
+                        } catch (restore: Exception) {
+                            if (error is CancellationException) {
+                                error.addSuppressed(restore)
+                                throw error
+                            }
+                            if (restore is CancellationException) {
+                                restore.addSuppressed(error)
+                                throw restore
+                            }
+                            throw CashEditCompensationFailed(error).apply { addSuppressed(restore) }
+                        }
+                        throw error
+                    }
+                } else {
+                    save(null)
+                }
+            }
+            true
+        } catch (_: StaleCashEdit) {
+            false
+        }
+        currentCoroutineContext().ensureActive()
+        committed
+    }
 
     suspend fun setPaid(intent: DebtIntent.SetPaid, at: Long): Boolean {
         val server = if (intent.paid && intent.seenServer != null) latestServer(intent) else null

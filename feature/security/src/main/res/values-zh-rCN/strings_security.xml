@@ -11,6 +11,7 @@
     <string name="security_backup_restore">恢复</string>
     <string name="security_recovery_required_title">需要恢复钱包</string>
     <string name="security_recovery_required_message">上次恢复未完成。原有钱包数据仍安全保留在设备中。</string>
+    <string name="security_recovery_ledger_restricted">交易仍可查看，但在恢复完成前，新增、编辑或删除会暂时停用。</string>
     <string name="security_recovery_retry">恢复原钱包</string>
     <string name="security_setting_theme">主题</string>
     <string name="security_setting_currency">货币</string>

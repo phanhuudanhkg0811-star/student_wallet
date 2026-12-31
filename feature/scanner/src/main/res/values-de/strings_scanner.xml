@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Einnahme von %1$s verbucht</string>
     <string name="scanner_notice_spent">Ausgabe von %1$s verbucht</string>
     <string name="scanner_pay_source_notice_auto">Bankmeldung passte, automatisch verbucht</string>
+    <string name="scanner_notice_auto_denied">Automatische Buchung bleibt aus, weil Benachrichtigungen deaktiviert sind. Öffnen Sie unten die App-Einstellungen, um sie einzuschalten.</string>
+    <string name="scanner_notice_auto_muted">Benachrichtigungen sind deaktiviert. Passende Buchungen können weiterhin ohne Hinweis erfasst werden. Schalten Sie Automatisch verbuchen aus oder aktivieren Sie Benachrichtigungen unten erneut.</string>
 </resources>

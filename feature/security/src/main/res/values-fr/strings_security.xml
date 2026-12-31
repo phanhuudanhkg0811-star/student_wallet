@@ -11,6 +11,7 @@
     <string name="security_backup_restore">Restaurer</string>
     <string name="security_recovery_required_title">Restauration requise</string>
     <string name="security_recovery_required_message">La restauration précédente n\'a pas pu se terminer. Les données de ton ancien portefeuille restent en sécurité sur l\'appareil.</string>
+    <string name="security_recovery_ledger_restricted">Les transactions restent consultables, mais l\'ajout, la modification ou la suppression sont temporairement bloqués jusqu\'à la fin de la restauration.</string>
     <string name="security_recovery_retry">Récupérer l\'ancien portefeuille</string>
     <string name="security_setting_theme">thème</string>
     <string name="security_setting_currency">devise</string>

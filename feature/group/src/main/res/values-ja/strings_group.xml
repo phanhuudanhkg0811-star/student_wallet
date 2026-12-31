@@ -301,6 +301,8 @@
     <string name="group_sync_enable_short">有効化</string>
     <string name="group_sync_push_auto_hint">%1$sの端末にリモートプッシュ通知が送信され、領収書を確認できます。</string>
     <string name="group_sync_push_channel_name">連携グループ・精算通知</string>
+    <string name="group_sync_push_activity_title">Student Wallet</string>
+    <string name="group_sync_push_activity_body">グループに新しいアクティビティがあります。</string>
     <string name="group_sync_push_channel_desc">共有支出、領収書の確認依頼、精算完了のリモートプッシュ通知。</string>
     <string name="group_sync_add_guest_short">オフライン参加</string>
     <string name="group_sync_add_guest_title">オフラインメンバーを追加</string>
@@ -470,9 +472,24 @@
     <string name="group_sync_outbox_queued">オフラインのため待機列に保存しました。接続後に自動同期します。</string>
     <string name="group_sync_outbox_retry">再試行</string>
     <string name="group_sync_outbox_dismiss">破棄</string>
+    <string name="group_sync_outbox_missing_proof">添付した領収書を利用できません。精算を作り直す前に、グループ内で精算の状況を確認してください。</string>
     <string name="group_sync_inbox_title">グループ通知</string>
     <string name="group_sync_inbox_open_cd">通知を開く</string>
     <string name="group_sync_inbox_mark_all_read">すべて既読にする</string>
     <string name="group_sync_inbox_empty_title">通知はまだありません</string>
     <string name="group_sync_inbox_empty_body">支払いリマインダーや領収確認リクエストがここに表示されます。</string>
+    <string name="group_sync_installment_notice">分割払い（1回あたり上限 %1$s）</string>
+    <string name="group_sync_installment_full_balance">未払い合計: %1$s</string>
+    <string name="group_sync_installment_next_payment">今回の支払い: %1$s</string>
+    <string name="group_sync_installment_remaining_after">確認後の残額: %1$s</string>
+    <string name="group_sync_installment_pending_blocked">このペアの前回の支払いが確認または同期されるのを待っています。</string>
+    <string name="group_sync_pay_vietqr_installment_btn">VietQRで支払う · %1$s</string>
+    <string name="group_sync_offline_settle_installment_btn">QRを表示 · %1$s</string>
+    <string name="group_sync_remind_installment_btn">支払いをリマインド · %1$s</string>
+    <string name="group_sync_load_more_expenses">以前の支出を読み込む</string>
+    <string name="group_sync_load_more_settlements">以前の精算を読み込む</string>
+    <string name="group_sync_load_more_pending">承認待ちをさらに読み込む</string>
+    <string name="group_sync_loading_more">読み込み中…</string>
+    <string name="group_sync_retry_load_more">再読み込み</string>
+    <string name="group_sync_load_more_failed">追加の項目を読み込めませんでした。</string>
 </resources>

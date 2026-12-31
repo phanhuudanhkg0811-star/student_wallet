@@ -573,4 +573,6 @@
     <string name="scanner_notice_got">Đã ghi thu %1$s</string>
     <string name="scanner_notice_spent">Đã ghi chi %1$s</string>
     <string name="scanner_pay_source_notice_auto">Thông báo ngân hàng khớp, Ví tự ghi</string>
+    <string name="scanner_notice_auto_denied">Chưa bật tự ghi vì thông báo đang bị tắt. Mở cài đặt ứng dụng bên dưới để bật thông báo.</string>
+    <string name="scanner_notice_auto_muted">Thông báo đang bị tắt. Giao dịch khớp vẫn có thể tự ghi mà không hiện báo. Tắt Tự ghi vào Ví hoặc bật lại thông báo bên dưới.</string>
 </resources>

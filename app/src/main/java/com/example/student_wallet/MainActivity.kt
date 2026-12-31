@@ -20,8 +20,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +45,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +66,7 @@ import androidx.navigation.navArgument
 import com.example.student_wallet.core.account.AccountPushManager
 import com.example.student_wallet.core.data.locale.AppLocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import com.example.student_wallet.core.domain.model.ThemeMode
 import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -83,6 +83,7 @@ import com.example.student_wallet.feature.scanner.scannerGraph
 import com.example.student_wallet.feature.security.SecurityScreen
 import com.example.student_wallet.feature.security.audit.AuditJournalScreen
 import com.example.student_wallet.feature.security.lock.AppLockManager
+import com.example.student_wallet.feature.security.lock.AppLockState
 import com.example.student_wallet.feature.security.ui.AppLockOverlayRoute
 import com.example.student_wallet.feature.transaction.TransactionScreen
 import com.example.student_wallet.ui.home.HomeScreen
@@ -193,62 +194,59 @@ class MainActivity : FragmentActivity() {
                     darkTheme = darkTheme,
                     dynamicColor = settings.dynamicColor,
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (lockState.isInitialized) {
-                            AnimatedContent(
-                                targetState = welcomeCompleted,
-                                transitionSpec = {
-                                    (fadeIn(tween(300, delayMillis = 90)) + scaleIn(initialScale = 0.985f))
-                                        .togetherWith(fadeOut(tween(190)))
-                                },
-                                label = "welcomeToWallet",
-                            ) { completed ->
-                                if (completed) {
-                                    StudentWalletMainScreen(
-                                        settings = settings,
-                                        isAppLocked = lockState.isLocked,
-                                        isFirstWalletVisit = isFirstWalletVisit,
-                                        pushGroupTarget = pushTarget,
-                                        onConsumePushGroupTarget = { pendingPushGroupTarget.value = null },
-                                    )
-                                } else {
-                                    WelcomeScreen(
-                                        onContinue = {
-                                            onboarding.edit().putBoolean("welcome_completed", true).apply()
-                                            welcomeCompleted = true
-                                        },
-                                    )
-                                }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background),
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = lockState.isInitialized && lockState.isLocked,
-                            enter = fadeIn(tween(220)) + scaleIn(initialScale = 1.03f, animationSpec = tween(220)),
-                            exit = fadeOut(tween(240)) + scaleOut(targetScale = 0.96f, animationSpec = tween(240)),
-                        ) {
-                            // Intercept touch events so the underlying NavHost cannot be tapped while locked.
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = {},
-                                    ),
-                            ) {
-                                AppLockOverlayRoute(appLockManager = appLockManager)
+                    AppLockContent(
+                        state = lockState,
+                        lock = { AppLockOverlayRoute(appLockManager = appLockManager) },
+                    ) {
+                        AnimatedContent(
+                            targetState = welcomeCompleted,
+                            transitionSpec = {
+                                (fadeIn(tween(300, delayMillis = 90)) + scaleIn(initialScale = 0.985f))
+                                    .togetherWith(fadeOut(tween(190)))
+                            },
+                            label = "welcomeToWallet",
+                        ) { completed ->
+                            if (completed) {
+                                StudentWalletMainScreen(
+                                    settings = settings,
+                                    isAppLocked = lockState.isLocked,
+                                    isFirstWalletVisit = isFirstWalletVisit,
+                                    pushGroupTarget = pushTarget,
+                                    onConsumePushGroupTarget = { pendingPushGroupTarget.value = null },
+                                )
+                            } else {
+                                WelcomeScreen(
+                                    onContinue = {
+                                        onboarding.edit().putBoolean("welcome_completed", true).apply()
+                                        welcomeCompleted = true
+                                    },
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun AppLockContent(
+    state: AppLockState,
+    lock: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val unlockedState = rememberSaveableStateHolder()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        when {
+            !state.isInitialized -> Unit
+            state.isLocked -> lock()
+            // Dispose platform windows immediately while keeping navigation and drafts saveable.
+            else -> unlockedState.SaveableStateProvider("unlockedWallet", content)
         }
     }
 }
@@ -290,9 +288,11 @@ private fun StudentWalletMainScreen(
 
     LaunchedEffect(pushGroupTarget?.nonce, isAppLocked) {
         if (pushGroupTarget != null && !isAppLocked) {
+            val activeEntry = navController.currentBackStackEntry
+                ?: navController.currentBackStackEntryFlow.first()
             pendingLinkedGroupId = pushGroupTarget.groupId
             pendingLinkedGroupNonce = pushGroupTarget.nonce
-            if (currentRoute != AppRoutes.GROUP) {
+            if (activeEntry.destination.route != AppRoutes.GROUP) {
                 navigateToTab(AppRoutes.GROUP)
             }
             onConsumePushGroupTarget()

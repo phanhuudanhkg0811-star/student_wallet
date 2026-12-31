@@ -1,12 +1,15 @@
 package com.example.student_wallet.core.data.local
 
+import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.student_wallet.core.data.local.dao.BudgetDao
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.GroupDao
+import com.example.student_wallet.core.data.local.dao.RecoveryAwareTransactionDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.data.local.entity.*
 
@@ -35,9 +38,33 @@ import com.example.student_wallet.core.data.local.entity.*
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
-    abstract fun transactionDao(): TransactionDao
+    protected abstract fun roomTransactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
     abstract fun groupDao(): GroupDao
+
+    private val recoveryLedgerGate = RecoveryLedgerGate()
+    private val guardedTransactionDao by lazy {
+        RecoveryAwareTransactionDao(this, roomTransactionDao(), recoveryLedgerGate)
+    }
+
+    fun transactionDao(): TransactionDao = guardedTransactionDao
+
+    fun bindLedgerRecovery(context: Context): AppDatabase = apply {
+        recoveryLedgerGate.pendingDirectory = RecoveryLedgerGate.pendingDirectory(context)
+    }
+
+    suspend fun beginLedgerRecoveryBarrier() {
+        try {
+            withTransaction { recoveryLedgerGate.beginRecovery() }
+        } catch (error: Throwable) {
+            recoveryLedgerGate.endRecovery()
+            throw error
+        }
+    }
+
+    fun endLedgerRecoveryBarrier() {
+        recoveryLedgerGate.endRecovery()
+    }
 }
 
 class DatabaseSeedCallback : RoomDatabase.Callback() {

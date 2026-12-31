@@ -9,6 +9,9 @@ internal class RecurringBackupAdapter(
 ) : RecurringBackupPort {
 
     private val lockedSession: RecurringRestoreSession = object : RecurringRestoreSession {
+        override suspend fun exportSnapshotLocked(): List<RecurringScheduleSnapshot> =
+            store.exportAllLocked().toSnapshots()
+
         override suspend fun captureLocalState(): String =
             RecurringLocalStateCodec.encode(store.readRawLocked())
 
@@ -30,7 +33,10 @@ internal class RecurringBackupAdapter(
     }
 
     override suspend fun exportSnapshot(): List<RecurringScheduleSnapshot> =
-        store.exportAll().map { schedule ->
+        store.exportAll().toSnapshots()
+
+    private fun List<ExpenseSchedule>.toSnapshots(): List<RecurringScheduleSnapshot> =
+        map { schedule ->
             RecurringScheduleSnapshot(
                 id = schedule.id,
                 name = schedule.expense.name,

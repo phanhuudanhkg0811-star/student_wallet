@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +89,9 @@ internal fun LinkedGroupDetailContent(
     currency: CurrencyOption,
     isLoading: Boolean,
     isStale: Boolean = false,
+    blockedSettlementPairs: Set<LinkedSettlementPairKey> = emptySet(),
+    loadingHistoryCollections: Set<LinkedHistoryCollection> = emptySet(),
+    failedHistoryCollections: Map<LinkedHistoryCollection, GroupSyncMessage> = emptyMap(),
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onShowInviteQr: () -> Unit,
@@ -96,6 +101,8 @@ internal fun LinkedGroupDetailContent(
     onSettleOfflineTransfer: (LinkedTransferSuggestion) -> Unit,
     onRemindTransfer: (LinkedTransferSuggestion) -> Unit,
     onInspectSettlement: (LinkedSettlement) -> Unit,
+    onLoadMoreHistory: (LinkedHistoryCollection) -> Unit = {},
+    onRetryHistory: (LinkedHistoryCollection) -> Unit = {},
 ) {
     var tab by rememberSaveable(detail.group.id) { mutableIntStateOf(0) }
     val finColors = MaterialTheme.financeColors
@@ -104,12 +111,21 @@ internal fun LinkedGroupDetailContent(
     val remainingDebt = remember(detail.suggestedTransfers) {
         detail.suggestedTransfers.sumOf { it.amount }
     }
-    val confirmedTotal = remember(detail.settlements) {
-        detail.settlements.filter { it.status == LinkedSettlementStatus.CONFIRMED }.sumOf { it.amount }
+    val confirmedTotal = remember(detail) {
+        detail.effectiveConfirmedSettlementTotal
     }
-    val completionRatio = remember(remainingDebt, confirmedTotal, detail.expenses.size) {
+    val totalExpenseCount = remember(detail) {
+        detail.effectiveExpenseCount
+    }
+    val pendingForMe = remember(detail) {
+        detail.effectivePendingSettlementsForMe
+    }
+    val pendingCountForMe = remember(detail) {
+        detail.effectivePendingCountForMe
+    }
+    val completionRatio = remember(remainingDebt, confirmedTotal, totalExpenseCount) {
         when {
-            detail.expenses.isEmpty() -> 1f
+            totalExpenseCount == 0 -> 1f
             remainingDebt <= 0L -> 1f
             confirmedTotal <= 0L -> 0f
             else -> (confirmedTotal.toFloat() / (confirmedTotal + remainingDebt).toFloat()).coerceIn(0f, 0.99f)
@@ -176,7 +192,7 @@ internal fun LinkedGroupDetailContent(
             }
         }
 
-        val hasPendingToConfirm = detail.settlements.any { it.canConfirm }
+        val hasPendingToConfirm = pendingCountForMe > 0 || pendingForMe.isNotEmpty()
         val hasUnsettled = detail.suggestedTransfers.isNotEmpty() || hasPendingToConfirm
         SlidingSegmentedPill(
             items = listOf(0, 1, 2),
@@ -276,7 +292,7 @@ internal fun LinkedGroupDetailContent(
                                                     stringResource(
                                                         R.string.group_overview_settled_summary,
                                                         formatNonBreakingMoney(0L, currency),
-                                                        detail.expenses.size,
+                                                        totalExpenseCount,
                                                     )
                                                 },
                                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -423,7 +439,7 @@ internal fun LinkedGroupDetailContent(
                             }
                         }
 
-                        if (detail.expenses.isEmpty()) {
+                        if (detail.expenses.isEmpty() && totalExpenseCount == 0) {
                             item(key = "detail_expenses_empty") {
                                 GroupEmptyState(
                                     title = stringResource(R.string.group_overview_empty_title),
@@ -433,7 +449,7 @@ internal fun LinkedGroupDetailContent(
                                     onAction = onAddExpense,
                                 )
                             }
-                        } else {
+                        } else if (detail.expenses.isNotEmpty()) {
                             item(key = "detail_expenses_header") {
                                 Text(
                                     text = stringResource(R.string.group_overview_recent_expenses_title),
@@ -489,10 +505,20 @@ internal fun LinkedGroupDetailContent(
                                 }
                             }
                         }
+                        if (detail.historyPaging?.expensesNextCursor != null) {
+                            item(key = "expenses_load_more") {
+                                HistoryPageFooter(
+                                    label = stringResource(R.string.group_sync_load_more_expenses),
+                                    isLoading = LinkedHistoryCollection.EXPENSES in loadingHistoryCollections,
+                                    error = failedHistoryCollections[LinkedHistoryCollection.EXPENSES],
+                                    onLoadMore = { onLoadMoreHistory(LinkedHistoryCollection.EXPENSES) },
+                                    onRetry = { onRetryHistory(LinkedHistoryCollection.EXPENSES) },
+                                )
+                            }
+                        }
                     }
 
                     1 -> {
-                        val pendingForMe = detail.settlements.filter { it.canConfirm }
                         if (pendingForMe.isNotEmpty()) {
                             items(pendingForMe, key = { "pending_${it.id}" }) { st ->
                                 val senderAvatar = remember(st.fromUserId, st.fromDisplayName) {
@@ -547,6 +573,17 @@ internal fun LinkedGroupDetailContent(
                                 }
                             }
                         }
+                        if (detail.historyPaging?.pendingForMeNextCursor != null) {
+                            item(key = "pending_load_more") {
+                                HistoryPageFooter(
+                                    label = stringResource(R.string.group_sync_load_more_pending),
+                                    isLoading = LinkedHistoryCollection.PENDING_FOR_ME in loadingHistoryCollections,
+                                    error = failedHistoryCollections[LinkedHistoryCollection.PENDING_FOR_ME],
+                                    onLoadMore = { onLoadMoreHistory(LinkedHistoryCollection.PENDING_FOR_ME) },
+                                    onRetry = { onRetryHistory(LinkedHistoryCollection.PENDING_FOR_ME) },
+                                )
+                            }
+                        }
 
                         if (detail.suggestedTransfers.isEmpty()) {
                             item(key = "settle_all_done") {
@@ -593,6 +630,9 @@ internal fun LinkedGroupDetailContent(
                                         isCurrentUser = transfer.isCurrentUserCreditor,
                                     )
                                 }
+                                val isBlocked = transfer.pairKey(detail.group.id) in blockedSettlementPairs
+                                val paymentAmount = transfer.nextPaymentAmount
+                                val canAct = paymentAmount > 0L && !isStale && !isBlocked
                                 FinoraCard(
                                     cornerRadius = 22.dp,
                                     contentPadding = PaddingValues(16.dp),
@@ -604,6 +644,29 @@ internal fun LinkedGroupDetailContent(
                                             amount = transfer.amount,
                                             currency = currency,
                                         )
+
+                                        if (transfer.isCappedInstallment) {
+                                            InstallmentBreakdownCard(
+                                                transfer = transfer,
+                                                currency = currency,
+                                            )
+                                        }
+
+                                        if (isBlocked) {
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = finColors.budgetWarn.copy(alpha = 0.12f),
+                                                border = BorderStroke(1.dp, finColors.budgetWarn.copy(alpha = 0.4f)),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.group_sync_installment_pending_blocked),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
 
                                         if (transfer.recipientBankProfile.isConfigured) {
                                             Surface(
@@ -638,7 +701,7 @@ internal fun LinkedGroupDetailContent(
                                             canCurrentUserConfirmOfflineTransfer(transfer, isCurrentUserAdmin) -> {
                                                 Button(
                                                     onClick = { onSettleOfflineTransfer(transfer) },
-                                                    enabled = !isStale,
+                                                    enabled = canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -646,14 +709,23 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_offline_settle_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_offline_settle_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_offline_settle_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 
                                             transfer.isCurrentUserDebtor -> {
                                                 Button(
                                                     onClick = { onPayTransfer(transfer) },
-                                                    enabled = !isStale,
+                                                    enabled = canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -661,14 +733,23 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_pay_vietqr_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_pay_vietqr_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_pay_vietqr_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 
                                             transfer.isCurrentUserCreditor -> {
                                                 OutlinedButton(
                                                     onClick = { onRemindTransfer(transfer) },
-                                                    enabled = !isLoading && !isStale,
+                                                    enabled = !isLoading && canAct,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .heightIn(min = 48.dp),
@@ -676,7 +757,16 @@ internal fun LinkedGroupDetailContent(
                                                 ) {
                                                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(R.string.group_sync_remind_payment_btn))
+                                                    Text(
+                                                        if (transfer.isCappedInstallment) {
+                                                            stringResource(
+                                                                R.string.group_sync_remind_installment_btn,
+                                                                formatNonBreakingMoney(paymentAmount, currency),
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.group_sync_remind_payment_btn)
+                                                        },
+                                                    )
                                                 }
                                             }
 
@@ -804,6 +894,17 @@ internal fun LinkedGroupDetailContent(
                                         )
                                     }
                                 }
+                            }
+                        }
+                        if (detail.historyPaging?.settlementsNextCursor != null) {
+                            item(key = "settlements_load_more") {
+                                HistoryPageFooter(
+                                    label = stringResource(R.string.group_sync_load_more_settlements),
+                                    isLoading = LinkedHistoryCollection.SETTLEMENTS in loadingHistoryCollections,
+                                    error = failedHistoryCollections[LinkedHistoryCollection.SETTLEMENTS],
+                                    onLoadMore = { onLoadMoreHistory(LinkedHistoryCollection.SETTLEMENTS) },
+                                    onRetry = { onRetryHistory(LinkedHistoryCollection.SETTLEMENTS) },
+                                )
                             }
                         }
 
@@ -1005,6 +1106,63 @@ private fun LinkedMemberBalanceRow(
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+    }
+}
+
+@Composable
+private fun HistoryPageFooter(
+    label: String,
+    isLoading: Boolean,
+    error: GroupSyncMessage?,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val resources = LocalResources.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (error != null) {
+            Text(
+                text = error.resolve(resources),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+            OutlinedButton(
+                onClick = onRetry,
+                enabled = !isLoading,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.group_sync_retry_load_more))
+            }
+        } else {
+            OutlinedButton(
+                onClick = onLoadMore,
+                enabled = !isLoading,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.group_sync_loading_more))
+                } else {
+                    Text(label)
+                }
+            }
         }
     }
 }
