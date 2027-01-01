@@ -13,6 +13,8 @@ import com.example.student_wallet.core.data.local.entity.*
 @Database(
     entities = [
         TransactionEntity::class,
+        StatementBatch::class,
+        LedgerPreset::class,
         WalletEntity::class,
         WalletMovementEntity::class,
         CategoryEntity::class,
@@ -31,13 +33,15 @@ import com.example.student_wallet.core.data.local.entity.*
         GroupSettlementEntity::class,
         GroupActivityEventEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun walletDao(): com.example.student_wallet.core.data.local.dao.WalletDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun presetDao(): com.example.student_wallet.core.data.local.dao.PresetDao
+    abstract fun statementBatchDao(): com.example.student_wallet.core.data.local.dao.StatementBatchDao
     abstract fun transactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
     abstract fun groupDao(): GroupDao
