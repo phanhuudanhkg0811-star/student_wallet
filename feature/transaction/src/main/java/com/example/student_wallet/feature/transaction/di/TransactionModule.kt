@@ -33,5 +33,6 @@ val transactionModule = module {
             store = RoomStatementImportStore(get(), get(), androidContext().getSharedPreferences("statement_columns", 0)),
         )
     }
+    viewModel { com.example.student_wallet.feature.transaction.trends.PlanningViewModel(get(), get(), get()) }
     viewModel { MonthlyTrendsViewModel(repository = get(), settings = get()) }
 }
