@@ -35,7 +35,7 @@ internal fun RepaymentRequest.income(at: Long, categoryId: Long, emoji: String) 
 
 internal fun RepaymentRequest.matchesIncome(row: Transaction): Boolean =
     walletTransactionId == row.id && paidAtEpochMillis != null &&
-        row == income(paidAtEpochMillis, row.categoryId, row.categoryEmoji).copy(id = row.id)
+        row == income(paidAtEpochMillis, row.categoryId, row.categoryEmoji).copy(id = row.id, walletId = row.walletId)
 
 internal interface DebtWallet {
     fun observe(id: Long): Flow<Transaction?>
@@ -61,7 +61,7 @@ internal class RoomDebtWallet(private val db: AppDatabase) : DebtWallet {
             }
             val row = request.income(at, category.id, category.emoji)
             // Persist Room's generated ID before commit. A failed DataStore write rolls back the insert.
-            link(transactions.insert(row.toEntity()))
+            link(transactions.insert(row.toEntity().copy(walletId = db.walletDao().defaultId() ?: 1L)))
         }
     }
 

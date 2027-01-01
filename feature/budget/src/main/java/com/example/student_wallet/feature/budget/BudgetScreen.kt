@@ -86,6 +86,7 @@ fun BudgetScreen(
     fun money(value: Long) = MoneyFormatter.format(value, currency)
     val state by model.state.collectAsStateWithLifecycle()
     val repository: TransactionRepository = koinInject()
+    val balanceOffset by remember(repository) { repository.observeBalanceOffset() }.collectAsStateWithLifecycle(0L)
     val transactions by remember(repository) { repository.observeTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by remember(repository) { repository.observeCategories() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
@@ -325,7 +326,7 @@ fun BudgetScreen(
                         )
                     }
                     1 -> {
-                        val available = transactions.filter {
+                        val available = balanceOffset + transactions.filter {
                             !it.isDeleted && it.timestampEpochMillis <= System.currentTimeMillis()
                         }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount } -
                             workspace.goals.sumOf { it.saved }
