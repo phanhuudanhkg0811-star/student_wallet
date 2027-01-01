@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,6 +55,7 @@ import com.example.student_wallet.feature.transaction.search.filterSummary
 import com.example.student_wallet.feature.transaction.statement.ImportSheet
 import com.example.student_wallet.feature.transaction.trends.MonthlyTrendsScreen
 import com.example.student_wallet.feature.transaction.ui.LedgerColors
+import com.example.student_wallet.feature.transaction.ui.LocalWallets
 import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
 import com.example.student_wallet.feature.transaction.ui.LedgerSnackbar
@@ -77,7 +79,27 @@ fun TransactionScreen(
     pendingTransactionDetailId: Long? = null,
     onConsumeTransactionDetail: () -> Unit = {},
     viewModel: TransactionViewModel = koinViewModel(),
+    onWallets: () -> Unit = {},
     assistant: @Composable () -> Unit = {},
+) {
+    val wallets = org.koin.compose.koinInject<com.example.student_wallet.core.data.repository.WalletRepository>()
+    val accounts by wallets.wallets.collectAsStateWithLifecycle(emptyList())
+    CompositionLocalProvider(LocalWallets provides accounts) {
+        LedgerScreen(modifier, openEntryRequest, isAppLocked, pendingTransactionDetailId, onConsumeTransactionDetail,
+            viewModel, onWallets, assistant)
+    }
+}
+
+@Composable
+private fun LedgerScreen(
+    modifier: Modifier,
+    openEntryRequest: Int,
+    isAppLocked: Boolean,
+    pendingTransactionDetailId: Long?,
+    onConsumeTransactionDetail: () -> Unit,
+    viewModel: TransactionViewModel,
+    onWallets: () -> Unit,
+    assistant: @Composable () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
@@ -145,7 +167,7 @@ fun TransactionScreen(
                 TransactionContent(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
-                    onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
+                    onWallets = onWallets, onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
                     onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
                 )
             }
@@ -245,6 +267,7 @@ internal fun TransactionContent(
     onRecurring: () -> Unit = {},
     onImport: () -> Unit = {},
     onSearchFocus: () -> Unit = {},
+    onWallets: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
@@ -271,6 +294,9 @@ internal fun TransactionContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.transaction_heading), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold)
+                }
+                FilledTonalIconButton(onClick = onWallets) {
+                    Icon(Icons.Outlined.AccountBalanceWallet, stringResource(R.string.transaction_wallets))
                 }
                 if (largeText) {
                     FilledTonalIconButton(onClick = onTrends) {

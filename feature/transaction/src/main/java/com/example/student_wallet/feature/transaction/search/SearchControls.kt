@@ -31,6 +31,8 @@ import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
 import com.example.student_wallet.feature.transaction.ui.CategoryOptionIcon
 import com.example.student_wallet.feature.transaction.ui.LedgerPicker
+import com.example.student_wallet.feature.transaction.ui.LocalWallets
+import com.example.student_wallet.feature.transaction.ui.WalletFilter
 import com.example.student_wallet.feature.transaction.ui.OptionEmoji
 import com.example.student_wallet.feature.transaction.ui.SheetHeading
 import com.example.student_wallet.feature.transaction.ui.emoji
@@ -96,6 +98,7 @@ private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 @Composable
 internal fun LedgerSearch.filterSummary(currency: CurrencyOption, categories: List<Category> = emptyList()): String {
     val parts = mutableListOf<String>()
+    LocalWallets.current.find { it.id == walletId }?.let { parts += it.label() }
     categories.find { it.id == categoryId }?.let { parts += localizedCategoryName(it.name) }
     if (from != null && from == through) {
         parts += from.format(dateFormat)
@@ -119,6 +122,7 @@ internal fun SearchFilterSheet(
     onDismiss: () -> Unit,
     onApply: (LedgerSearch) -> Unit,
 ) {
+    var walletId by rememberSaveable { mutableStateOf(query.walletId) }
     var categoryId by rememberSaveable { mutableStateOf(query.categoryId) }
     var from by rememberSaveable { mutableStateOf(query.from) }
     var through by rememberSaveable { mutableStateOf(query.through) }
@@ -146,6 +150,7 @@ internal fun SearchFilterSheet(
             SheetHeading(stringResource(R.string.transaction_filters), onBack = onDismiss)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WalletFilter(walletId) { walletId = it }
                 val all = stringResource(R.string.transaction_all)
                 LedgerPicker(
                     label = stringResource(R.string.transaction_category),
@@ -243,7 +248,7 @@ internal fun SearchFilterSheet(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !invalidDates && !invalidAmounts,
                 onClick = {
-                    onApply(query.copy(categoryId = categoryId, from = from, through = through,
+                    onApply(query.copy(walletId = walletId, categoryId = categoryId, from = from, through = through,
                         minimum = min, maximum = max, payments = payments.toSet()))
                 },
             ) { Text(stringResource(R.string.transaction_apply)) }

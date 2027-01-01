@@ -62,6 +62,7 @@ import com.example.student_wallet.feature.transaction.ui.LedgerColors
 import com.example.student_wallet.feature.transaction.ui.LedgerHero
 import com.example.student_wallet.feature.transaction.ui.LedgerPanel
 import com.example.student_wallet.feature.transaction.ui.SheetHeading
+import com.example.student_wallet.feature.transaction.ui.WalletFilter
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.YearMonth
@@ -75,6 +76,7 @@ fun MonthlyTrendsScreen(
     viewModel: MonthlyTrendsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val walletId by viewModel.walletId.collectAsStateWithLifecycle()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
@@ -83,6 +85,7 @@ fun MonthlyTrendsScreen(
         item {
             SheetHeading(stringResource(R.string.transaction_trends_title), onBack = onBack)
         }
+        item { WalletFilter(walletId) { viewModel.walletId.value = it } }
         when {
             state.isLoading -> item { CircularProgressIndicator() }
             state.loadFailed -> item {

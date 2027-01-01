@@ -162,6 +162,7 @@ internal fun TransactionEntrySheet(
                             focusedContainerColor = MaterialTheme.colorScheme.surface,
                         ),
                     )
+                    WalletPicker(draft.walletId, enabled = editable) { id -> onChange { it.copy(walletId = id) } }
                     if (suggestion != null && suggestion.id != draft.categoryId) {
                         AssistChip(enabled = editable, onClick = { onChange { it.copy(categoryId = suggestion.id) } },
                             label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, localizedCategoryName(suggestion.name))) })
