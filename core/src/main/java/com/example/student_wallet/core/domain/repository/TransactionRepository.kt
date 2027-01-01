@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 interface TransactionRepository {
+    /** Opening balances and signed reconciliations, excluded from income and expenses. */
+    fun observeBalanceOffset(): Flow<Long> = kotlinx.coroutines.flow.flowOf(0L)
     fun observeTransactions(): Flow<List<Transaction>>
     fun observeCategories(): Flow<List<Category>>
     suspend fun addTransaction(transaction: Transaction): Long

@@ -17,7 +17,8 @@ internal fun observeWidgetSummary(
     settings.observeSettings(),
     budgets.observeCurrentMonthlyBudget(),
     savings.observeTotalSavedAmount(),
-) { rows, preferences, budget, saved ->
+    transactions.observeBalanceOffset(),
+) { rows, preferences, budget, saved, offset ->
     WidgetSummaryCalculator.compute(
         transactions = rows,
         settings = preferences,
@@ -25,5 +26,6 @@ internal fun observeWidgetSummary(
         today = budget.day.date,
         zoneId = budget.day.zone,
         totalSaved = saved,
+        balanceOffset = offset,
     )
 }

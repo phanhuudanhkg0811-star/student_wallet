@@ -34,6 +34,10 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: ImportViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val default = LocalWallets.current.firstOrNull { it.isDefault }
+    LaunchedEffect(default, state.walletId) {
+        if (default != null && state.walletId == 0L) vm.selectWallet(default.id)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
     val isBusy by rememberUpdatedState(state.busy)
     val close = { if (!state.busy) { vm.reset(); onDismiss() } }
@@ -46,7 +50,7 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
         ImportContent(state, currency, close, {
             picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory)
+        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory, vm::selectWallet)
     }
 }
 
@@ -55,6 +59,7 @@ internal fun ImportContent(
     state: ImportState, currency: CurrencyOption, close: () -> Unit, pick: () -> Unit,
     change: (Mapping) -> Unit, save: () -> Unit, toggle: (Int) -> Unit = {},
     chooseCategory: (Int, Long) -> Unit = { _, _ -> },
+    selectWallet: (Long) -> Unit = {},
 ) {
     val rows = state.rows
     val valid = remember(rows, state.overrides) {
@@ -100,6 +105,7 @@ internal fun ImportContent(
         }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
             state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
+            item { WalletPicker(state.walletId, enabled = !state.busy, onPick = selectWallet) }
             item {
                 if (file != null && map?.valid == true && !mismatch) {
                     ImportTotals(rows, state.overrides, currency, !state.busy, pick)

@@ -129,6 +129,26 @@ class ImportViewModelTest {
         assertEquals(mapOf(2 to 3L), vm.state.value.categoryOverrides)
     }
 
+    @Test fun changingWalletRechecksDuplicatesAndSavesToSelectedWallet() = runTest(dispatcher) {
+        val store = FakeStore()
+        val vm = viewModel(store)
+        vm.selectWallet(1)
+        vm.openFrom { statementStream() }
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 1L), store.saved.map { it.walletId })
+        vm.openFrom { statementStream() }
+        advanceUntilIdle()
+        assertTrue(vm.state.value.rows.all { it.issue == Issue.DUPLICATE })
+        vm.selectWallet(2)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.rows.all { it.issue == null })
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 1L, 2L, 2L), store.saved.map { it.walletId })
+    }
+
     @Test fun cancellationDoesNotBecomeImportFailure() = runTest(dispatcher) {
         val vm = viewModel()
 

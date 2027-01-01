@@ -41,7 +41,7 @@ internal class RoomExpenseWriter(private val db: AppDatabase) : ExpenseWriter {
         db.withTransaction {
             recorded(sessionId)?.let { return@withTransaction WriteResult.Saved(it) }
             if ((claims + "qrpay:$sessionId").any { !claim(it) }) throw AlreadyClaimed()
-            val id = db.transactionDao().insert(expense.toEntity())
+            val id = db.transactionDao().insert(expense.toEntity().copy(walletId = db.walletDao().defaultId() ?: 1L))
             check(claim("${linkPrefix(sessionId)}$id:${source.name}"))
             WriteResult.Saved(Recorded(id, source))
         }

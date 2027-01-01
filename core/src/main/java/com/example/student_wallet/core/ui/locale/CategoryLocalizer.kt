@@ -14,6 +14,7 @@ object CategoryLocalizer {
 
     @StringRes
     fun stringResFor(rawName: String): Int? = when (rawName.trim()) {
+        "Phí chuyển tiền" -> R.string.core_transfer_fee
         "Ăn uống" -> R.string.core_category_food
         "Tiền trọ & điện nước" -> R.string.core_category_housing
         "Di chuyển" -> R.string.core_category_transport

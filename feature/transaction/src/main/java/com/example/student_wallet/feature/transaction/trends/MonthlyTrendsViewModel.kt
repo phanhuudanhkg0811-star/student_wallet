@@ -71,7 +71,10 @@ class MonthlyTrendsViewModel(
         }
     }
 
-    private val data = repository.observeTransactions().flatMapLatest(::calendar).flowOn(dispatcher)
+    val walletId = MutableStateFlow<Long?>(null)
+    private val data = combine(repository.observeTransactions(), walletId) { rows, id ->
+        if (id == null) rows else rows.filter { it.walletId == id }
+    }.flatMapLatest(::calendar).flowOn(dispatcher)
 
     val uiState = reload.flatMapLatest {
         combine(data, settings.observeSettings()) { (index, clock), preferences ->

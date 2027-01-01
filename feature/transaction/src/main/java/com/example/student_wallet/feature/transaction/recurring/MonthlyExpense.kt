@@ -25,6 +25,7 @@ internal data class MonthlyExpense(
     val day: Int,
     val categoryId: Long,
     val payment: PaymentMethod,
+    val walletId: Long = 1L,
 ) {
     init {
         require(name.isNotBlank() && name.length <= 40)
@@ -61,7 +62,7 @@ internal data class ExpenseSchedule(
         return Transaction(
             amount = expense.amount, type = TransactionType.EXPENSE, categoryId = category.id,
             categoryName = category.name, categoryEmoji = category.emoji, note = expense.name,
-            paymentMethod = expense.payment, timestampEpochMillis = due(zone).toInstant().toEpochMilli(),
+            walletId = expense.walletId, paymentMethod = expense.payment, timestampEpochMillis = due(zone).toInstant().toEpochMilli(),
         )
     }
 }

@@ -3,7 +3,7 @@
 Chứa giao diện & logic xử lý cho cụm **Quản lý giao dịch & Xu hướng chi tiêu**:
 
 - **Feature 01:** Custom Financial Numeric Keypad
-- **Feature 02:** `[TBD - Phan Van Viet tự chọn (không ràng buộc module; có thể làm cuối)]`
+- **Feature 02:** [Quản lý đa ví, chuyển tiền và đối soát](#f02)
 - **Feature 03:** Recurring Expense Management (`WorkManager`)
 - **Feature 04:** Full-text Search FTS4 & Multi-dimensional Filtering
 - **Feature 17:** Bulk Data Import (`.csv`, `.xlsx`)
@@ -74,7 +74,24 @@ Khi một giao dịch đang chờ hoàn tác, nút nhập sẽ tạm khóa. Nế
 
 ## Lưu ý tích hợp
 
-- Lịch định kỳ nằm trong DataStore riêng. Bản sao lưu cá nhân hiện chưa kèm lịch và tháng xử lý tiếp theo. Khi phục hồi ví, cần kiểm tra lịch trước khi tạo lại. Đề xuất đồng bộ lịch và tạm dừng worker trong suốt quá trình thay thế dữ liệu.
+- Lịch định kỳ nằm trong DataStore riêng. Bản sao lưu .wallet v2 lưu cả mã ví và tháng đến hạn. Khi khôi phục lịch cũ thiếu mã ví, dùng ví số 1.
 - Màn sửa kiểm tra tệp ảnh hóa đơn trước khi hiện trạng thái đính kèm. Việc dọn đường dẫn ảnh đã xóa cần phối hợp với thư viện ảnh vì nhiều giao dịch có thể dùng chung tệp.
 
-Tính năng 02 chưa được triển khai.
+## F02
+
+Mở **Trang chủ → Ví của tôi** hoặc biểu tượng ví trong **Giao dịch**. Dữ liệu chỉ được ghi trên máy. Mỗi ví dùng đơn vị tiền chung của ứng dụng, không có chuyển khoản thật hoặc quy đổi ngoại tệ.
+
+- Khi nâng cấp lên Room v6, ví số 1 nhận toàn bộ giao dịch cũ với số dư ban đầu bằng 0. Có thể đổi tên ví hoặc đối soát để khớp thực tế.
+- Mở một ví để đổi tên, loại, màu, thứ tự hoặc đặt làm mặc định. Lưu trữ giữ nguyên lịch sử và tài sản. Hãy chuyển số dư về ví khác nếu muốn đóng ví. Đổi ví mặc định và xóa lịch định kỳ liên quan trước khi lưu trữ.
+- Số dư từng ví bằng số dư đầu kỳ cộng thu trừ chi, cộng tiền chuyển vào trừ tiền chuyển đi và cộng chênh lệch đối soát. Phí được ghi một lần dưới dạng khoản chi. Chỉ số dư khả dụng chung mới trừ tiền dành cho hũ tiết kiệm.
+- Số dư ban đầu là mốc chung cho toàn bộ lịch sử. Đồ thị 7 ngày tính ngược từ tổng số dư, loại giao dịch tương lai. Các lệnh chuyển nội bộ không tác động tổng tài sản ngoài phí. Đối soát có lý do riêng và không tính vào thu chi.
+- Chọn ví khi ghi sổ, thêm lịch định kỳ hoặc nhập sao kê. Đổi ví khi nhập sẽ đặt lại các lựa chọn từng dòng và tính lại trùng lặp trong ví được chọn. Các luồng không chọn ví dùng ví mặc định.
+- Bộ lọc sổ và xu hướng tháng có thể chọn cả ví đã lưu trữ. Mỗi bộ lọc hoạt động độc lập.
+
+### Kiểm thử thủ công
+
+1. Trên dữ liệu thử, tạo hai ví A và B với 3.000.000 và 200.000 đồng. Đặt A làm mặc định, tạo giao dịch thử, kiểm tra vị trí, xóa và hoàn tác. Xóa lại và để hết thời gian hoàn tác trước bước 2.
+2. Trên hai ví có đúng số dư ban đầu, chuyển 300.000 từ A sang B, phí 2.000. Kiểm tra A còn 2.698.000, B có 500.000. Chi tiêu tăng đúng 2.000.
+3. Hoàn tác từ lịch sử và kiểm tra phí được gỡ. Thử lặp lại sau khi đã tiêu tiền ở ví nhận, bảo đảm không thể hoàn tác nếu ví nhận thiếu tiền.
+4. Đối soát ví A xuống 2.950.000 với lý do. So sánh tổng tài sản, số dư khả dụng, báo cáo tháng và các bộ lọc theo ví.
+5. Thử chuyển khi thiếu tiền, khóa ứng dụng trong lúc nhập, đổi cỡ chữ, xoay màn hình, lưu trữ và khôi phục ví. Kiểm tra sao lưu và phục hồi trên dữ liệu thử cả trước và sau v6.

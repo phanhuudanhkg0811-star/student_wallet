@@ -27,6 +27,7 @@ internal data class ImportState(
     val failure: StatementImportFailure? = null,
     val saved: Int? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val walletId: Long = 0,
 )
 
 internal enum class StatementImportFailureKind { FILE_ACCESS, INVALID_FILE, SAVE, UNEXPECTED }
@@ -49,7 +50,19 @@ internal class ImportViewModel(
 
     fun open(uri: Uri) = openFrom { documentReader.open(uri) }
 
-    internal fun openFrom(openInputStream: () -> InputStream?) = run(ImportState()) { initial ->
+    fun selectWallet(id: Long) {
+        val current = state.value
+        if (current.busy || id == current.walletId) return
+        val file = current.statement
+        if (file == null) {
+            mutable.value = current.copy(walletId = id)
+        } else run(current) {
+            val keys = LedgerKeys(store.transactions().filter { it.walletId == id }, it.zone, file.reportCurrency != null)
+            it.copy(walletId = id, keys = keys).mapped(requireNotNull(it.mapping))
+        }
+    }
+
+    internal fun openFrom(openInputStream: () -> InputStream?) = run(ImportState(walletId = state.value.walletId)) { initial ->
         val stream = try {
             openInputStream() ?: throw DocumentAccessException()
         } catch (error: Exception) {
@@ -72,7 +85,7 @@ internal class ImportViewModel(
         }
         val deleted = store.deletedTransactionIds()
         val categories = store.categories()
-        val keys = LedgerKeys(store.transactions(), initial.zone, file.reportCurrency != null)
+        val keys = LedgerKeys(store.transactions().filter { initial.walletId == 0L || it.walletId == initial.walletId }, initial.zone, file.reportCurrency != null)
         initial.copy(statement = file, categories = categories, deletedAtOpen = deleted, keys = keys).mapped(file.mapping(categories))
     }
 
@@ -115,7 +128,8 @@ internal class ImportViewModel(
         val count = store.atomic {
             if (!current.deletedAtOpen.containsAll(deletedTransactionIds())) return@atomic null
             val latestCategories = categories()
-            val freshRows = file.preview(map, latestCategories, transactions(), current.zone, current.categoryOverrides)
+            val freshRows = file.preview(map, latestCategories,
+                transactions().filter { current.walletId == 0L || it.walletId == current.walletId }, current.zone, current.categoryOverrides)
             val freshByNumber = freshRows.associateBy { it.number }
             if (current.categoryOverrides.keys.any { number ->
                     freshByNumber[number]?.issue == Issue.CATEGORY
@@ -128,10 +142,10 @@ internal class ImportViewModel(
                     original != null && row.transaction == original.transaction &&
                         (row.issue == null || (row.issue == Issue.DUPLICATE && row.number in current.overrides))
                 }
-            addTransactions(rows.map { requireNotNull(it.transaction) })
+            addTransactions(rows.map { requireNotNull(it.transaction).copy(walletId = current.walletId) })
             rows.size
         }
-        if (count == null) current.copy(waitingForUndo = true) else ImportState(saved = count)
+        if (count == null) current.copy(waitingForUndo = true) else ImportState(saved = count, walletId = current.walletId)
     }
 
     private fun run(

@@ -75,6 +75,7 @@ fun BalanceCard(
     currency: CurrencyOption = CurrencyOption.VND,
     initialHidden: Boolean = false,
     trendLabel: String? = null,
+    onHiddenChange: (Boolean) -> Unit = {},
 ) {
     val finance = MaterialTheme.financeColors
     var isHidden by rememberSaveable { mutableStateOf(initialHidden) }
@@ -229,7 +230,7 @@ fun BalanceCard(
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.16f))
-                        .pressScaleClickable(pressedScale = 0.88f) { isHidden = !isHidden },
+                        .pressScaleClickable(pressedScale = 0.88f) { isHidden = !isHidden; onHiddenChange(isHidden) },
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(

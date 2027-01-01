@@ -85,6 +85,10 @@ internal fun TransactionDetails(
             }
             AnimatedEntrance(index = 1) {
                 LedgerPanel {
+                    LocalWallets.current.find { it.id == transaction.walletId }?.let {
+                        DetailRow(Icons.Outlined.AccountBalanceWallet, stringResource(R.string.transaction_wallet), it.label())
+                        HorizontalDivider()
+                    }
                     DetailRow(Icons.Outlined.ShoppingBag, stringResource(R.string.transaction_category), categoryDisplay)
                     HorizontalDivider()
                     val date = Instant.ofEpochMilli(transaction.timestampEpochMillis).atZone(ZoneId.systemDefault())
@@ -98,6 +102,10 @@ internal fun TransactionDetails(
                         Text(stringResource(R.string.transaction_receipt_attached), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+            if (transaction.isWalletFee) {
+                Text(stringResource(R.string.transaction_wallet_fee_help))
+                return@Column
             }
             Button(onClick = onEdit, enabled = !busy, shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {

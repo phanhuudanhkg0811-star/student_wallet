@@ -457,6 +457,7 @@ class OfflineGroupRepository(
                         database.transactionDao().insert(
                             TransactionEntity(
                                 amount = tx.amount,
+                                walletId = database.walletDao().defaultId() ?: 1L,
                                 type = tx.type.name,
                                 categoryId = tx.categoryId,
                                 categoryName = tx.categoryName,

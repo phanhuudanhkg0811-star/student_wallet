@@ -1,7 +1,7 @@
 # Tổng hợp tính năng StudentWallet
 
 Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều **6 tính năng / thành viên** (xem bảng phân công chi tiết tại [TEAM_ALLOCATION.md](TEAM_ALLOCATION.md)).
-*(Các tính năng **02, 06, 08** tạm đánh dấu **`[TBD]`** — mỗi người phụ trách có thể đề xuất ý tưởng thuộc bất kỳ module nào và làm vào giai đoạn cuối).*
+*(Các tính năng **06, 08** tạm đánh dấu **`[TBD]`** — mỗi người phụ trách có thể đề xuất ý tưởng thuộc bất kỳ module nào và làm vào giai đoạn cuối).*
 
 ---
 
@@ -10,7 +10,7 @@ Tổng hợp từ đề cương **CSC13009 — StudentWallet** và chia đều *
 | ID | Tính năng | Mô tả ngắn & Công nghệ |
 | :-: | :--- | :--- |
 | **01** | Custom Financial Numeric Keypad | Phím số tài chính (`+`, `-`, `×`, `÷`), Haptic feedback, format VND, validate `0 < số tiền <= 999 triệu`. |
-| **02** | `[TBD - Viet tự chọn]` | *Tự do đề xuất ý tưởng (không bắt buộc thuộc transaction; có thể làm cuối).* |
+| **02** | Quản lý đa ví, chuyển tiền nội bộ và đối soát | Chọn ví cho từng giao dịch, lịch định kỳ và sao kê. Room v6 ghi chuyển tiền và phí trong một thao tác nguyên tử. Hỗ trợ hoàn tác, điều chỉnh theo số dư thực tế và xem biến động tài sản 7 ngày. |
 | **03** | Recurring Expense Management | `WorkManager` (`PeriodicWorkRequest`) tự tạo giao dịch cố định hàng tháng lúc `00:01` & thông báo xác nhận. |
 | **04** | Full-text Search FTS4 & Multi-filter | Room FTS4 tìm kiếm `< 16ms` có highlight từ khóa; lọc theo Date Range, Range Slider, phương thức thanh toán. |
 | **17** | Bulk Data Import (CSV / Excel) | Đọc sao kê `.csv`, `.xlsx`, bảng Preview, map cột, import trên Coroutine IO, lọc trùng lặp. |
@@ -75,7 +75,7 @@ Ba ý cũ của mục **02, 06, 08** tuy quá nhỏ để tính thành một tí
 ## Tech Stack hiện tại
 
 - **UI:** Jetpack Compose, Material Design 3, Lottie Compose, Compose Canvas, Coil
-- **Local Storage:** Room (`AppDatabase` v5, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
+- **Local Storage:** Room (`AppDatabase` v6, 1-N & N-N Relations; chỉ mục FTS4 trong bộ nhớ ở `:feature:transaction`) + Preferences DataStore
 - **Background & OS:** WorkManager, Glance AppWidget, Android Canvas PDF Generator
 - **Computer Vision:** CameraX + Google ML Kit Text Recognition v2 + ML Kit Barcode Scanning
 - **AI Assistant:** Rule-based trên máy + Gemini qua Firebase AI Logic (tùy chọn, `:feature:assistant`)

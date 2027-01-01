@@ -38,8 +38,9 @@ object WidgetSummaryCalculator {
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         totalSaved: Long = 0,
+        balanceOffset: Long = 0,
     ): WidgetSummary {
-        val totals = walletTotals(transactions, totalSaved, today, zoneId)
+        val totals = walletTotals(transactions, totalSaved, today, zoneId, balanceOffset = balanceOffset)
 
         val (effectiveLimit, isReference) = when {
             monthlyBudgetOverride != null && monthlyBudgetOverride > 0L -> monthlyBudgetOverride to false

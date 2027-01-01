@@ -20,6 +20,8 @@ import com.example.student_wallet.core.data.local.DatabaseSeedCallback
 import com.example.student_wallet.core.data.local.MIGRATION_2_3
 import com.example.student_wallet.core.data.local.MIGRATION_3_4
 import com.example.student_wallet.core.data.local.MIGRATION_4_5
+import com.example.student_wallet.core.data.local.MIGRATION_5_6
+import com.example.student_wallet.core.data.repository.WalletRepository
 import com.example.student_wallet.core.data.repository.OfflineGroupRepository
 import com.example.student_wallet.core.data.repository.OfflineTransactionRepository
 import com.example.student_wallet.core.domain.export.ReportExporter
@@ -41,11 +43,12 @@ val coreModule = module {
             AppDatabase::class.java,
             "student_wallet.db",
         )
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .addCallback(DatabaseSeedCallback())
             .build()
     }
 
+    single { WalletRepository(get()) }
     single { RoomBudgetRepository(get()) }
     single<BankTransactionWriter> { RoomBankTransactionWriter(get(), get()) }
     single<NewBudgetWriter> { get<RoomBudgetRepository>() }
@@ -57,6 +60,7 @@ val coreModule = module {
         val db = get<AppDatabase>()
         OfflineTransactionRepository(
             transactionDao = db.transactionDao(),
+            database = db,
             categoryDao = db.categoryDao(),
         )
     }

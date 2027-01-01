@@ -107,11 +107,12 @@ internal class PayViewModel(
                 .collect { (data, check, evidence) -> show(data, check ?: PayCheck(), evidence) }
         }
         viewModelScope.launch {
-            combine(transactions.observeTransactions(), savings.observeTotalSavedAmount(), payments.data) { rows, saved, data ->
+            combine(transactions.observeTransactions(), savings.observeTotalSavedAmount(), payments.data,
+                transactions.observeBalanceOffset()) { rows, saved, data, offset ->
                 val id = data.find(sessionId)?.transactionId
                 val zone = ZoneId.systemDefault()
                 val time = Instant.ofEpochMilli(now())
-                rows.firstOrNull { it.id == id } to walletTotals(rows, saved, time.atZone(zone).toLocalDate(), zone, time).available
+                rows.firstOrNull { it.id == id } to walletTotals(rows, saved, time.atZone(zone).toLocalDate(), zone, time, offset).available
             }.catch { if (it !is IOException) throw it }.collect { (row, balance) ->
                 _uiState.update { it.copy(transaction = row, balance = balance) }
             }

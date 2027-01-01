@@ -16,12 +16,13 @@ data class TransactionDraft(
     val timestamp: Long,
     val note: String = "",
     private val initialTimestamp: Long = timestamp,
+    val walletId: Long = original?.walletId ?: 0L,
 ) {
     val hasUnsavedChanges: Boolean
         get() = expression != (original?.amount?.toString().orEmpty()) ||
             note != original?.note.orEmpty() ||
             type != (original?.type ?: TransactionType.EXPENSE) ||
-            categoryId != original?.categoryId ||
+            categoryId != original?.categoryId || walletId != (original?.walletId ?: 0L) ||
             paymentMethod != (original?.paymentMethod ?: PaymentMethod.CASH) ||
             timestamp != (original?.timestampEpochMillis ?: initialTimestamp)
 
@@ -31,6 +32,7 @@ data class TransactionDraft(
             ?: throw MissingCategoryException()
         return Transaction(
             id = original?.id ?: 0,
+            walletId = walletId,
             amount = amount,
             type = type,
             categoryId = category.id,

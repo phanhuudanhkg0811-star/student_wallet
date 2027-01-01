@@ -121,6 +121,7 @@ internal fun RecurringContent(
                             CategoryBadge(category?.emoji ?: "–", colorHex = category?.colorHex)
                             Column(Modifier.weight(1f)) {
                                 Text(plan.expense.name, fontWeight = FontWeight.Bold)
+                                LocalWallets.current.find { it.id == plan.expense.walletId }?.let { Text(it.label()) }
                                 Text(stringResource(R.string.transaction_recurring_date, plan.expense.day),
                                     style = MaterialTheme.typography.bodySmall)
                             }
@@ -176,6 +177,8 @@ private fun ScheduleForm(
     var day by rememberSaveable { mutableIntStateOf(1) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var payment by rememberSaveable { mutableStateOf(PaymentMethod.CASH) }
+    var walletId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val source = walletId ?: LocalWallets.current.firstOrNull { it.isDefault }?.id ?: 1L
     val category = categories.find { it.id == categoryId }
     val amount = digits.toLongOrNull() ?: 0
     val valid = amount in 1..FinancialCalculator.MAX_AMOUNT
@@ -209,8 +212,9 @@ private fun ScheduleForm(
         AnimatedVisibility(day >= 29) {
             Text(stringResource(R.string.transaction_recurring_short_month), style = MaterialTheme.typography.bodySmall)
         }
+        WalletPicker(source, enabled = !busy) { walletId = it }
         val expense = if (valid && name.isNotBlank() && category != null)
-            MonthlyExpense(name.trim(), amount, day, category.id, payment) else null
+            MonthlyExpense(name.trim(), amount, day, category.id, payment, source) else null
         if (expense != null) {
             Text(stringResource(R.string.transaction_recurring_next, expense.firstDate(ZonedDateTime.now()).format(dateFormat)),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

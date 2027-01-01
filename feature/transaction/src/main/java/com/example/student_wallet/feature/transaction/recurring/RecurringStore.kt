@@ -61,6 +61,7 @@ internal class RecurringStore(
                         json.getInt("day"),
                         json.getLong("category"),
                         PaymentMethod.valueOf(json.getString("payment")),
+                        json.optLong("walletId", 1L),
                     ),
                     YearMonth.parse(json.getString("month")),
                     pending,
@@ -71,7 +72,7 @@ internal class RecurringStore(
     private suspend fun save(plan: ExpenseSchedule) {
         val json = with(plan.expense) {
             JSONObject().put("name", name).put("amount", amount).put("day", day)
-                .put("category", categoryId).put("payment", payment.name)
+                .put("category", categoryId).put("payment", payment.name).put("walletId", walletId)
                 .put("month", plan.month.toString()).put("pending", plan.pendingId)
         }
         data.edit { it[stringPreferencesKey(plan.id)] = json.toString() }
@@ -81,6 +82,8 @@ internal class RecurringStore(
         require(repository.observeCategories().first().any {
             it.id == expense.categoryId && it.type == TransactionType.EXPENSE
         })
+        val wallets = ledger.walletDao().wallets()
+        require(wallets.isEmpty() || wallets.any { it.id == expense.walletId && !it.archived })
         scheduler.ensure(now)
         save(expense.start(now))
     }
@@ -92,7 +95,7 @@ internal class RecurringStore(
 
     suspend fun postDue(now: ZonedDateTime): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val plans = schedules.first()
+            val plans = data.data.first().toSchedules()
             if (plans.isEmpty()) {
                 scheduler.cancel()
                 return@withLock 0
@@ -137,7 +140,7 @@ internal class RecurringStore(
     }
 
     suspend fun exportAll(): List<ExpenseSchedule> = mutex.withLock {
-        schedules.first()
+        data.data.first().toSchedules()
     }
 
     suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock { replaceAllLocked(next) }
@@ -188,7 +191,7 @@ internal class RecurringStore(
             for (plan in next) {
                 val json = with(plan.expense) {
                     JSONObject().put("name", name).put("amount", amount).put("day", day)
-                        .put("category", categoryId).put("payment", payment.name)
+                        .put("category", categoryId).put("payment", payment.name).put("walletId", walletId)
                         .put("month", plan.month.toString())
                 }
                 prefs[stringPreferencesKey(plan.id)] = json.toString()

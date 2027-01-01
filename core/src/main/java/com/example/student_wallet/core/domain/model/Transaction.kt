@@ -20,4 +20,7 @@ data class Transaction(
     val timestampEpochMillis: Long,
     val receiptImagePath: String? = null,
     val isDeleted: Boolean = false,
+    // Zero denotes a new entry for the current default wallet. Stored rows always have a concrete ID.
+    val walletId: Long = 0L,
+    val isWalletFee: Boolean = false,
 )

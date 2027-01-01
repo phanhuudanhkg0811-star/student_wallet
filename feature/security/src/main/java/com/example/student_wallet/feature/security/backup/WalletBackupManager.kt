@@ -759,6 +759,16 @@ internal class AndroidWalletBackupManager(
                         }
                     }
 
+                    if ("wallets" !in backupTables) {
+                        com.example.student_wallet.core.data.local.seedPrimaryWallet(writableDb)
+                    }
+                    writableDb.query("SELECT COUNT(*) FROM wallets WHERE isDefault = 1 AND archived = 0").use {
+                        check(it.moveToFirst() && it.getInt(0) == 1)
+                    }
+                    writableDb.query("SELECT 1 FROM transactions t LEFT JOIN wallets w ON t.walletId = w.id WHERE w.id IS NULL LIMIT 1").use {
+                        check(!it.moveToFirst())
+                    }
+
                     if (hasTable(writableDb, "sqlite_sequence") &&
                         hasSqliteTable(backupDb, "sqlite_sequence")
                     ) {

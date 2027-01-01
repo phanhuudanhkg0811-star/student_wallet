@@ -71,6 +71,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     currency: CurrencyOption = CurrencyOption.VND,
     onOpenSecurity: () -> Unit = {},
+    onWallets: () -> Unit = {},
     onOpenTransactionDetail: (Long) -> Unit = { onOpenTransaction() },
 ) {
     val transactionRepository: TransactionRepository = koinInject()
@@ -86,7 +87,11 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryColors = remember(categories) { categories.associate { it.id to it.colorHex } }
 
+    val balanceOffset by remember(transactionRepository) { transactionRepository.observeBalanceOffset() }
+        .collectAsStateWithLifecycle(0L)
     HomeScreenContent(
+        onWallets = onWallets,
+        balanceOffset = balanceOffset,
         transactions = transactions,
         monthlyBudget = monthlyBudget,
         goals = goals,
@@ -118,6 +123,8 @@ private fun HomeScreenContent(
     categoryColors: Map<Long, Long> = emptyMap(),
     monthlyBudget: MonthlyBudget = MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null),
     goals: List<WalletSavingGoal> = emptyList(),
+    balanceOffset: Long = 0,
+    onWallets: (() -> Unit)? = null,
 ) {
     val colors = homeColors()
     val (today, zone) = monthlyBudget.day
@@ -133,6 +140,7 @@ private fun HomeScreenContent(
                 today = today,
                 zoneId = zone,
                 totalSaved = totalSaved,
+                balanceOffset = balanceOffset,
             ),
             spending = emptyList(),
             recentItems = emptyList(),
@@ -141,6 +149,7 @@ private fun HomeScreenContent(
         currency,
         monthlyBudget,
         totalSaved,
+        balanceOffset,
         categoryColors,
         today,
         zone,
@@ -155,6 +164,7 @@ private fun HomeScreenContent(
                 today = today,
                 zoneId = zone,
                 totalSaved = totalSaved,
+                balanceOffset = balanceOffset,
             )
             val spending = monthlyHomeSpending(transactions, today, zone, uncategorizedLabel, otherCategoriesLabel)
             val recentItems = recentHomeTransactions(transactions, today, zone)
@@ -178,6 +188,7 @@ private fun HomeScreenContent(
             HomeComputedState(summary, spending, recentItems)
         }
     }
+    val hidden = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val summary = computed.summary
     val spending = computed.spending
     val recentItems = computed.recentItems
@@ -192,11 +203,16 @@ private fun HomeScreenContent(
         item {
             BalanceCard(
                 balance = summary.currentBalance,
+                initialHidden = hidden.value,
+                onHiddenChange = { hidden.value = it },
                 monthlyIncome = summary.monthIncome,
                 monthlyExpense = summary.monthExpense,
                 periodLabel = stringResource(R.string.home_balance_period, today.monthValue),
                 currency = currency,
             )
+        }
+        if (onWallets != null) item {
+            com.example.student_wallet.feature.transaction.wallet.HomeWallets(currency, hidden.value, onWallets)
         }
         item {
             HomeShortcuts(colors, onOpenScanner, onOpenQrScanner, onOpenGroup, onOpenBudget)

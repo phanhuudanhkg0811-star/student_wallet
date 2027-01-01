@@ -50,10 +50,11 @@ fun walletTotals(
     today: LocalDate,
     zone: ZoneId,
     now: Instant = Instant.now(),
+    balanceOffset: Long = 0,
 ): WalletTotals {
     val cutoff = minOf(now.toEpochMilli(), today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1)
     val month = YearMonth.from(today)
-    var balance = -totalSaved
+    var balance = balanceOffset - totalSaved
     var monthlyIncome = 0L
     var monthlyExpense = 0L
     var todayExpense = 0L
