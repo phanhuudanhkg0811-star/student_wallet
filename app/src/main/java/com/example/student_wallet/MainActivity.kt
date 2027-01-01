@@ -94,6 +94,7 @@ import org.koin.compose.koinInject
 private object AppRoutes {
     const val HOME = "home"
     const val TRANSACTION = "transaction"
+    const val WALLETS = "wallets"
     const val BUDGET = "budget"
     const val GROUP = "group"
     const val SECURITY = "security"
@@ -273,6 +274,7 @@ private fun StudentWalletMainScreen(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val selectedTab = when {
+        currentRoute == AppRoutes.WALLETS -> AppRoutes.TRANSACTION
         currentRoute == AppRoutes.AUDIT_JOURNAL -> AppRoutes.SECURITY
         currentRoute?.substringBefore('/') == ScannerRoutes.HUB -> AppRoutes.HOME
         else -> currentRoute ?: AppRoutes.HOME
@@ -449,6 +451,7 @@ private fun StudentWalletMainScreen(
                     onOpenGroup = { navigateToTab(AppRoutes.GROUP) },
                     onOpenBudget = { navigateToTab(AppRoutes.BUDGET) },
                     onOpenTransaction = { navigateToTab(AppRoutes.TRANSACTION) },
+                    onWallets = { navController.navigate(AppRoutes.WALLETS) { launchSingleTop = true } },
                     onOpenTransactionDetail = { transactionId ->
                         pendingTransactionDetailId = transactionId
                         navigateToTab(AppRoutes.TRANSACTION)
@@ -457,8 +460,14 @@ private fun StudentWalletMainScreen(
                     currency = settings.currency,
                 )
             }
+            composable(AppRoutes.WALLETS) {
+                com.example.student_wallet.feature.transaction.wallet.WalletScreen(settings.currency, isAppLocked) {
+                    navController.popBackStack()
+                }
+            }
             composable(AppRoutes.TRANSACTION) {
                 TransactionScreen(
+                    onWallets = { navController.navigate(AppRoutes.WALLETS) { launchSingleTop = true } },
                     openEntryRequest = transactionEntryRequest,
                     isAppLocked = isAppLocked,
                     assistant = assistant,

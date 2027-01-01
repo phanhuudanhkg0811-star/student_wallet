@@ -19,6 +19,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val transactionModule = module {
+    viewModel { com.example.student_wallet.feature.transaction.wallet.WalletViewModel(get(), get(), get()) }
     viewModel {
         TransactionViewModel(repository = get(), editor = get(), settings = get(), index = RoomLedgerIndex(androidContext()))
     }
