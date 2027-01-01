@@ -76,6 +76,9 @@ interface TransactionDao {
 
     @Query("""
         SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0)
+          + (SELECT COALESCE(SUM(opening),0) FROM wallets)
+          + (SELECT COALESCE(SUM(amount),0) FROM wallet_movements
+             WHERE target IS NULL AND reversedAt IS NULL AND timestamp < :endExclusive)
         FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis < :endExclusive
     """)
     suspend fun balanceBefore(endExclusive: Long): Long
@@ -83,12 +86,14 @@ interface TransactionDao {
     @Query("""
         UPDATE transactions SET amount = :amount, type = :type,
             categoryId = :categoryId, categoryName = :categoryName, categoryEmoji = :categoryEmoji,
-            note = :note, paymentMethod = :paymentMethod, timestampEpochMillis = :timestamp
-        WHERE id = :id AND isDeleted = 0
+            note = :note, paymentMethod = :paymentMethod, timestampEpochMillis = :timestamp,
+            walletId = CASE WHEN :walletId = 0 THEN walletId ELSE :walletId END
+        WHERE id = :id AND isDeleted = 0 AND isWalletFee = 0
+          AND (:walletId = 0 OR walletId = :walletId OR EXISTS(SELECT 1 FROM wallets WHERE id = :walletId AND archived = 0))
     """)
     suspend fun updateActive(
         id: Long, amount: Long, type: String, categoryId: Long, categoryName: String,
-        categoryEmoji: String, note: String, paymentMethod: String, timestamp: Long,
+        categoryEmoji: String, note: String, paymentMethod: String, timestamp: Long, walletId: Long,
     ): Int
 
     @Query("SELECT id FROM transactions WHERE receiptImagePath = :path")
@@ -107,7 +112,7 @@ interface TransactionDao {
     @Query("UPDATE transactions SET receiptImagePath = :path WHERE id IN (:ids) AND receiptImagePath IS NULL")
     suspend fun restoreReceipt(path: String, ids: List<Long>)
 
-    @Query("UPDATE transactions SET isDeleted = 1 WHERE id = :id AND isDeleted = 0")
+    @Query("UPDATE transactions SET isDeleted = 1 WHERE id = :id AND isDeleted = 0 AND isWalletFee = 0")
     suspend fun softDelete(id: Long): Int
 
     @Query("UPDATE transactions SET isDeleted = 0 WHERE id = :id AND isDeleted = 1")

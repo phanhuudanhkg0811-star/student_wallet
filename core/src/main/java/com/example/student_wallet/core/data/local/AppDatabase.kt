@@ -13,6 +13,8 @@ import com.example.student_wallet.core.data.local.entity.*
 @Database(
     entities = [
         TransactionEntity::class,
+        WalletEntity::class,
+        WalletMovementEntity::class,
         CategoryEntity::class,
         BudgetPlanEntity::class,
         BudgetEntity::class,
@@ -29,11 +31,12 @@ import com.example.student_wallet.core.data.local.entity.*
         GroupSettlementEntity::class,
         GroupActivityEventEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun walletDao(): com.example.student_wallet.core.data.local.dao.WalletDao
     abstract fun budgetDao(): BudgetDao
     abstract fun transactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
@@ -43,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
 class DatabaseSeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         super.onCreate(db)
+        seedPrimaryWallet(db)
         val defaults: List<Array<Any>> = listOf(
             arrayOf("Ăn uống", "🍜", "EXPENSE", 0xFF006C51L),
             arrayOf("Tiền trọ & điện nước", "🏠", "EXPENSE", 0xFF406376L),

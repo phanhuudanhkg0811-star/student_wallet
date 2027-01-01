@@ -1,6 +1,9 @@
 package com.example.student_wallet.core.data.repository
 
 import android.database.SQLException
+import androidx.room.withTransaction
+import com.example.student_wallet.core.data.local.AppDatabase
+import com.example.student_wallet.core.data.local.entity.TransactionEntity
 import com.example.student_wallet.core.data.local.dao.CategoryDao
 import com.example.student_wallet.core.data.local.dao.TransactionDao
 import com.example.student_wallet.core.data.local.entity.CategoryEntity
@@ -20,11 +23,29 @@ import kotlinx.coroutines.flow.map
 class OfflineTransactionRepository(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
+    private val database: AppDatabase? = null,
 ) : TransactionRepository, CategoryRepository, TransactionEditor, ReceiptLinks, LedgerOperations {
+
+    override fun observeBalanceOffset() = database?.walletDao()?.observeOffset() ?: super.observeBalanceOffset()
+
+    private suspend fun <T> write(rows: List<Transaction>, insert: suspend (List<TransactionEntity>) -> T): T {
+        require(rows.none { it.isWalletFee })
+        val db = database ?: return insert(rows.map { it.toEntity() })
+        return db.withTransaction {
+            val wallets = db.walletDao().wallets().filterNot { it.archived }
+            val default = wallets.single { it.isDefault }.id
+            val active = wallets.map { it.id }.toSet()
+            insert(rows.map {
+                val id = if (it.walletId == 0L) default else it.walletId
+                require(id in active)
+                it.toEntity().copy(walletId = id)
+            })
+        }
+    }
 
     override suspend fun addTransactions(rows: List<Transaction>): List<Long> {
         require(rows.isNotEmpty() && rows.all { it.id == 0L && it.categoryId > 0 && it.amount > 0 && !it.isDeleted })
-        return transactionDao.insertAll(rows.map { it.toEntity() })
+        return write(rows, transactionDao::insertAll)
     }
 
     override suspend fun categoryTotals(start: Long, endExclusive: Long) =
@@ -111,7 +132,7 @@ class OfflineTransactionRepository(
         }
 
     override suspend fun addTransaction(transaction: Transaction): Long =
-        transactionDao.insert(transaction.toEntity())
+        write(listOf(transaction)) { transactionDao.insert(it.single()) }
 
     override suspend fun update(transaction: Transaction): Boolean {
         require(transaction.id > 0 && transaction.amount > 0 && !transaction.isDeleted)
@@ -125,6 +146,7 @@ class OfflineTransactionRepository(
             note = transaction.note,
             paymentMethod = transaction.paymentMethod.name,
             timestamp = transaction.timestampEpochMillis,
+            walletId = transaction.walletId,
         ) == 1
     }
 

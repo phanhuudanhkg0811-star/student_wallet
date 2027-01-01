@@ -180,10 +180,29 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-/**
- * Non-destructive schema migration from Room v4 to v5 adding nullable `linkedTransactionId`
- * soft-link column and index on `group_settlements` (ADR-001).
- */
+// The empty primary name is localized at display time.
+fun seedPrimaryWallet(db: SupportSQLiteDatabase) {
+    db.execSQL("INSERT OR IGNORE INTO wallets (id, name, kind, color, opening, position, isDefault, archived) VALUES (1, '', 'CASH', 0, 0, 0, 1, 0)")
+}
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE wallets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
+            color INTEGER NOT NULL, opening INTEGER NOT NULL, position INTEGER NOT NULL,
+            isDefault INTEGER NOT NULL, archived INTEGER NOT NULL)""")
+        seedPrimaryWallet(db)
+        db.execSQL("ALTER TABLE transactions ADD COLUMN walletId INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN isWalletFee INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE INDEX index_transactions_walletId ON transactions(walletId)")
+        db.execSQL("""CREATE TABLE wallet_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, source INTEGER NOT NULL, target INTEGER,
+            amount INTEGER NOT NULL, fee INTEGER NOT NULL, feeTransactionId INTEGER, note TEXT NOT NULL,
+            timestamp INTEGER NOT NULL, previous INTEGER NOT NULL, reversedAt INTEGER)""")
+    }
+}
+
+/** Add the optional group settlement ledger link (ADR-001). */
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `group_settlements` ADD COLUMN `linkedTransactionId` INTEGER DEFAULT NULL")

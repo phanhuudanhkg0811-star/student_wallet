@@ -62,7 +62,7 @@ interface BudgetDao {
     suspend fun totalSaved(): Long
     @Query("SELECT * FROM saving_goals WHERE id = :id")
     suspend fun goal(id: Long): SavingGoalEntity?
-    @Query("SELECT COALESCE(SUM(CASE type WHEN 'INCOME' THEN amount WHEN 'EXPENSE' THEN -amount ELSE 0 END), 0) FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis <= :now")
+    @Query("SELECT " + WALLET_OFFSET + " + COALESCE(SUM(CASE type WHEN 'INCOME' THEN amount WHEN 'EXPENSE' THEN -amount ELSE 0 END), 0) FROM transactions WHERE isDeleted = 0 AND timestampEpochMillis <= :now")
     suspend fun walletBalance(now: Long): Long
     @Upsert suspend fun save(goal: SavingGoalEntity)
     @Insert suspend fun insert(entry: SavingContributionEntity)

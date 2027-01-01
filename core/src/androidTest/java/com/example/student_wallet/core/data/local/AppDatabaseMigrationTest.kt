@@ -204,7 +204,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateAll_1To5_validatesFullUpgradeChain() = runBlocking {
+    fun migrateAll_1To6_validatesFullUpgradeChain() = runBlocking {
         helper.createDatabase(databaseName, 1).apply {
             execSQL(
                 "INSERT INTO `categories` (`id`, `name`, `emoji`, `type`, `colorHex`) " +
@@ -218,11 +218,11 @@ class AppDatabaseMigrationTest {
             close()
         }
 
-        helper.runMigrationsAndValidate(databaseName, 5, true, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(databaseName, 6, true, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).close()
 
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         roomDb = db
@@ -231,5 +231,8 @@ class AppDatabaseMigrationTest {
         assertEquals(1, rows.size)
         assertEquals("Cơm trưa", rows.first().note)
         assertEquals(45_000L, rows.first().amount)
+        assertEquals(1L, rows.first().walletId)
+        assertEquals(1L, db.walletDao().defaultId())
+        assertEquals(-45_000L, db.walletDao().balances(Long.MAX_VALUE).single().domain().balance)
     }
 }

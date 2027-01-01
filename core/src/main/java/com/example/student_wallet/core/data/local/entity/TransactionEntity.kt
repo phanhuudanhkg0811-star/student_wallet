@@ -1,5 +1,6 @@
 package com.example.student_wallet.core.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -10,6 +11,7 @@ import com.example.student_wallet.core.domain.model.TransactionType
 @Entity(
     tableName = "transactions",
     indices = [
+        Index(value = ["walletId"]),
         Index(
             value = ["isDeleted", "timestampEpochMillis"],
             name = "index_transactions_isDeleted_timestampEpochMillis",
@@ -37,6 +39,8 @@ data class TransactionEntity(
     val timestampEpochMillis: Long,
     val receiptImagePath: String? = null,
     val isDeleted: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val walletId: Long = 1L,
+    @ColumnInfo(defaultValue = "0") val isWalletFee: Boolean = false,
 )
 
 fun TransactionEntity.toDomain(): Transaction = Transaction(
@@ -51,6 +55,8 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     timestampEpochMillis = timestampEpochMillis,
     receiptImagePath = receiptImagePath,
     isDeleted = isDeleted,
+    walletId = walletId,
+    isWalletFee = isWalletFee,
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -65,4 +71,6 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     timestampEpochMillis = timestampEpochMillis,
     receiptImagePath = receiptImagePath,
     isDeleted = isDeleted,
+    walletId = walletId,
+    isWalletFee = isWalletFee,
 )

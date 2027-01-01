@@ -295,6 +295,7 @@ class OfflineTransactionRepositoryTest {
             note: String,
             paymentMethod: String,
             timestamp: Long,
+            walletId: Long,
         ): Int = updateActiveResult
 
         override suspend fun receiptIds(path: String): List<Long> =

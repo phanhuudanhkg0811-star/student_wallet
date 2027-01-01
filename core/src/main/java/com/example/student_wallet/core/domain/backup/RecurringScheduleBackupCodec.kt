@@ -14,6 +14,7 @@ data class RecurringScheduleSnapshot(
     val categoryId: Long,
     val paymentMethod: PaymentMethod,
     val nextDueMonth: YearMonth,
+    val walletId: Long = 1L,
 )
 
 data class RecurringRestorePlan(
@@ -46,6 +47,7 @@ object RecurringScheduleBackupCodec {
                     .put("dayOfMonth", schedule.dayOfMonth)
                     .put("categoryId", schedule.categoryId)
                     .put("paymentMethod", schedule.paymentMethod.name)
+                    .put("walletId", schedule.walletId)
                     .put("nextDueMonth", schedule.nextDueMonth.toString()),
             )
         }
@@ -89,6 +91,7 @@ object RecurringScheduleBackupCodec {
                     categoryId = categoryId,
                     paymentMethod = paymentMethod,
                     nextDueMonth = nextDueMonth,
+                    walletId = item.optLong("walletId", 1L).also { require(it > 0) },
                 ),
             )
         }
