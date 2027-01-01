@@ -113,7 +113,7 @@ class GroupDatabaseMigrationTest {
 
         // 2. Open through Room AppDatabase v5 with AutoMigration(1, 2) + MIGRATION_2_3 + MIGRATION_3_4 + MIGRATION_4_5 applied.
         val db = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, com.example.student_wallet.core.data.local.MIGRATION_5_6)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, com.example.student_wallet.core.data.local.MIGRATION_5_6, com.example.student_wallet.core.data.local.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         migratedDb = db

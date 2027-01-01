@@ -23,4 +23,5 @@ data class Transaction(
     // Zero denotes a new entry for the current default wallet. Stored rows always have a concrete ID.
     val walletId: Long = 0L,
     val isWalletFee: Boolean = false,
+    val scheduleId: String? = null,
 )

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.*
@@ -105,6 +106,7 @@ private fun LedgerScreen(
     val query by viewModel.search.collectAsStateWithLifecycle()
     var recurring by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    var tools by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var showTrends by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -168,7 +170,7 @@ private fun LedgerScreen(
                     state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     onWallets = onWallets, onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
-                    onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
+                    onTools = { tools = true }, onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
                 )
             }
         }
@@ -179,7 +181,11 @@ private fun LedgerScreen(
         ImportSheet(state.currency, onDismiss = { importing = false })
     }
     if (recurring && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
-        RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false })
+        RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false }, entries = state.transactions)
+    }
+    if (tools && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
+        com.example.student_wallet.feature.transaction.ui.LedgerTools(state, query, { tools = false },
+            { viewModel.search(it); tools = false }, { viewModel.createSimilar(it); tools = false })
     }
     if (filtering && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
         SearchFilterSheet(
@@ -267,6 +273,7 @@ internal fun TransactionContent(
     onRecurring: () -> Unit = {},
     onImport: () -> Unit = {},
     onSearchFocus: () -> Unit = {},
+    onTools: () -> Unit = {},
     onWallets: () -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
@@ -334,6 +341,9 @@ internal fun TransactionContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onTools, enabled = !pending && !state.isMutating) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Bookmarks, stringResource(R.string.plan_tools))
+                    }
                     if (query.active) {
                         TextButton(onClick = { onSearch(LedgerSearch()) }) {
                             Text(stringResource(R.string.transaction_reset_search))

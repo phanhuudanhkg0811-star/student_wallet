@@ -9,6 +9,10 @@ Chứa giao diện & logic xử lý cho cụm **Quản lý giao dịch & Xu hư�
 - **Feature 17:** Bulk Data Import (`.csv`, `.xlsx`)
 - **Feature 26:** Periodic Spending Trend Comparison Analysis (MoM & Savings Rate)
 
+## Công cụ sổ giao dịch
+
+Nhấn biểu tượng dấu trang ở cạnh số lượng kết quả trong **Giao dịch**. Mục **Mẫu** cho lưu nội dung giao dịch làm mẫu và mở bản nháp với ngày giờ mới. **Bộ lọc** lưu điều kiện tìm hiện tại, gồm từ khóa, loại, mốc ngày cố định, ví, danh mục, khoảng tiền và phương thức. Có thể gỡ từng mục đã lưu. **Sửa nhiều** cho chọn các dòng cùng loại thu hoặc chi từ kết quả hiện tại và đổi danh mục sau khi xác nhận. Nếu dữ liệu đã đổi trong lúc chọn, toàn bộ lần sửa bị hủy. Phí chuyển ví được quản lý trong lịch sử chuyển ví.
+
 ## Luồng giao dịch cơ bản
 
 Đã thay màn hình placeholder bằng danh sách Room theo ngày, tổng thu/chi và bộ lọc loại giao dịch. Nút thêm ở app mở form nhập; chạm một dòng để xem, sửa hoặc xóa.
@@ -18,7 +22,7 @@ Chứa giao diện & logic xử lý cho cụm **Quản lý giao dịch & Xu hư�
 - Sửa giữ nguyên ID và ảnh hóa đơn. Contract `TransactionEditor` trong `core` cung cấp các cập nhật có điều kiện, không chèn lại giao dịch đã bị xóa.
 - Khi app khóa, các cửa sổ form/chi tiết được ẩn; bản nháp vẫn nằm trong ViewModel để tiếp tục sau khi mở khóa.
 - Xóa mềm loại giao dịch khỏi các Flow tính số dư ngay. Có Undo 5 giây tính bằng đồng hồ đơn điệu; sau đó xóa hàng đang bị đánh dấu. Nếu process/ViewModel bị hủy trước khi dọn hàng, tombstone vẫn được giữ ẩn, không tự xuất hiện lại. Ảnh hóa đơn không bị xóa cùng giao dịch.
-- `TransactionModule` được đăng ký ở app; các feature khác tiếp tục sử dụng `TransactionRepository` như cũ. Không đổi schema Room, không import chéo feature.
+- `TransactionModule` được đăng ký ở app; các feature khác tiếp tục sử dụng `TransactionRepository` như cũ. Mẫu và bộ lọc dùng bảng `ledger_presets` của Room v7.
 
 Unit test bao phủ số học, validation, gợi ý danh mục, đổi ngày, lưu lặp, lỗi lưu, sửa và thời hạn Undo. `TransactionEditorDatabaseTest` trong `core/src/androidTest` kiểm tra các truy vấn trên SQLite thật.
 
@@ -44,17 +48,23 @@ Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao 
 
 Chạy `:feature:transaction:connectedDebugAndroidTest` trên thiết bị để kiểm tra Room thật. `RoomLedgerIndexTest` ghi p50/p95 vào Logcat với tag `LedgerSearch` cho 100 lượt tìm và lọc trên 10.000 dòng sau khi làm nóng. Đối chiếu với mục tiêu dưới 16 ms trên thiết bị demo. Phép đo không gồm tạo chỉ mục ban đầu hoặc vẽ giao diện.
 
-## Khoản chi định kỳ (03)
+## So sánh và dự báo trong Xu hướng (26)
 
-Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Nhập tên, số tiền, danh mục chi, phương thức thanh toán và ngày hằng tháng. Kiểm tra kỳ đầu tiên trước khi lưu. Xóa lịch chỉ dừng các kỳ sau. Thông báo xác nhận là tùy chọn và chỉ hiển thị số lượng giao dịch.
+- **So sánh kỳ** đặt A từ đầu tuần, tháng, quý hoặc năm đến hôm nay, B là cả kỳ trước. Có thể tự đặt bốn mốc ngày. Số liệu chỉ gồm giao dịch đã ghi nhận tới thời điểm hiện tại. A − B so sánh chênh lệch thu trừ chi. Danh sách bên dưới hiển thị tối đa 5 khoản chi lớn nhất của A.
+- **Dự báo** dùng số dư hiện tại theo ví hoặc tất cả ví, cộng thu và trừ chi đã lên lịch đến cuối tháng (gồm giao dịch tương lai đã nhập). Chi ước tính bằng tổng chi ngoài lịch trong 30 ngày trọn vẹn trước hôm nay chia 30 và nhân số ngày còn lại sau hôm nay. Bỏ qua phí chuyển ví và khoản có mã lịch. Ngày cảnh báo là ngày đầu tiên có số dư cuối ngày dự kiến âm.
+- Kết quả là ước tính. Lịch sử trước v7 chưa có mã lịch nên có thể nằm trong chi ước tính. Nếu vừa tạo lịch vừa nhập thủ công một giao dịch tương lai cho cùng một khoản, cả hai sẽ được tính. Số dư tổng gồm tiền tiết kiệm và ví lưu trữ.
 
-- Mốc ghi sổ là 00:01 theo giờ địa phương. Nếu đã qua mốc của tháng này, lịch bắt đầu từ tháng sau. Ngày 29–31 được giới hạn ở ngày cuối tháng khi cần.
-- Một tác vụ WorkManager hằng ngày kiểm tra tất cả lịch. Android có thể trì hoãn tác vụ. Khi chạy lại, tác vụ ghi bù từng kỳ đã đến hạn theo mốc ban đầu. Lịch mất danh mục chi sẽ được bỏ qua và đánh dấu trên giao diện.
-- DataStore riêng của module lưu lịch, tháng tiếp theo và ID tạm do Room tạo trong lúc ghi. Nếu bị ngắt trước khi cập nhật tháng, tác vụ đối chiếu ID và thời gian trong sổ trước khi thử lại. Giao dịch được ghi qua `TransactionRepository`. Schema Room dùng chung giữ nguyên.
+## Thu chi định kỳ (03)
+
+Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Chọn loại thu hoặc chi, ví, danh mục, số tiền, chu kỳ và khoảng lặp 1–365 đơn vị. Ngày đầu chỉ định phải từ ngày mai. Nếu để trống, lịch tháng dùng ngày đã chọn gần nhất chưa qua mốc 00:01, các đơn vị khác bắt đầu ngày mai. Ngày cuối bao gồm cả ngày được chọn. Ngày 29–31 được giới hạn ở cuối tháng ngắn, sau đó trở lại mốc gốc.
+
+Mở lịch 30 ngày để xem các kỳ sắp tới. Từng lịch có thể sửa, tạm dừng, tiếp tục, bỏ qua kỳ kế tiếp hoặc xóa. Kỳ đã qua trong lúc tạm dừng không được ghi bù. Các giao dịch đã ghi vẫn được giữ. Lịch sử hiển thị tối đa 12 giao dịch gần nhất được gắn mã lịch từ v7. Cảnh báo trên thẻ so sánh số tiền một kỳ với số dư ví hiện tại.
+
+WorkManager kiểm tra hằng ngày theo giờ thiết bị, có thể chạy trễ và ghi bù. Nhắc trước 1, 3 hoặc 7 ngày, chọn 0 để tắt. Thông báo cần quyền hệ thống. Nếu máy không chạy tác vụ vào ngày nhắc, thông báo trước hạn có thể bị bỏ lỡ.
 
 ## Nhập sao kê (17)
 
-Mở **Giao dịch → Nhập sao kê** khi chưa lọc sổ. Chọn CSV UTF-8 (dấu phẩy, chấm phẩy hoặc tab) hoặc XLSX (sheet1.xml, hệ ngày 1900). Tệp cần dòng tiêu đề, tối đa 5 MiB, 5.000 giao dịch và 64 cột. Với Excel, dùng giá trị có sẵn trong tệp, không tính lại công thức.
+Mở **Giao dịch → Nhập sao kê** khi chưa lọc sổ. Chọn CSV UTF-8 (dấu phẩy, chấm phẩy hoặc tab) hoặc XLSX (sheet1.xml, hệ ngày 1900). Tự dò tiêu đề trong 40 dòng có dữ liệu đầu tiên. Tệp có tối đa 5 MiB, 5.000 giao dịch và 64 cột. Với Excel, dùng giá trị có sẵn trong tệp, không tính lại công thức.
 
 Ví dụ CSV
 
@@ -64,7 +74,7 @@ Date,Amount,Description
 2026-12-15,1500000,Trợ cấp
 ```
 
-Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Trong bước xem trước, có thể đổi danh mục cho từng dòng miễn là cùng loại thu/chi; lựa chọn được kiểm tra lại trong cùng giao dịch Room khi lưu và toàn bộ lần nhập sẽ hủy nếu danh mục đã chọn không còn khả dụng. Chế độ theo dấu coi số âm là chi và số dương là thu. Với sao kê tách hai cột ghi nợ và ghi có, nhập lần lượt từng cột và chọn loại tương ứng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng giữ giờ địa phương nếu có (HH:mm hoặc HH:mm:ss) và đặt phương thức chuyển khoản cho sao kê thường. Giới hạn ghi chú là 500 ký tự. Dòng vượt giới hạn được báo lỗi để người dùng tự chỉnh.
+Chọn cột ngày, số tiền và ghi chú (tùy chọn), sau đó kiểm tra danh mục chi và thu. Trong bước xem trước, có thể đổi danh mục cho từng dòng miễn là cùng loại thu/chi; lựa chọn được kiểm tra lại trong cùng giao dịch Room khi lưu và toàn bộ lần nhập sẽ hủy nếu danh mục đã chọn không còn khả dụng. Chế độ theo dấu coi số âm là chi và số dương là thu. Nếu có hai cột ghi nợ và ghi có, có thể đọc cùng lúc. Dòng có cả hai số tiền khác 0 sẽ báo lỗi. Ánh xạ được nhớ trên máy sau khi nhập thành công. Có thể bật phân loại theo từ khóa và kiểm tra lại từng dòng. Số tiền là số nguyên theo đơn vị tiền hiện tại, không quy đổi ngoại tệ. Ứng dụng giữ giờ địa phương nếu có (HH:mm hoặc HH:mm:ss) và đặt phương thức chuyển khoản cho sao kê thường. Giới hạn ghi chú là 500 ký tự. Dòng vượt giới hạn được báo lỗi để người dùng tự chỉnh.
 
 Có thể nhập báo cáo cá nhân do Student Wallet xuất ra nếu đơn vị tiền trùng với ví. Ứng dụng nhận diện tiêu đề, bỏ phần tổng kết, đối chiếu danh mục theo tên, giữ phương thức và thời gian đến phút. Báo cáo dùng dấu gạch ngang cho ghi chú trống nên một ghi chú chỉ chứa dấu gạch ngang cũng được hiểu là trống. Báo cáo không chứa ảnh hay lịch định kỳ.
 
@@ -72,9 +82,17 @@ Khi xem trước, ứng dụng đối chiếu ngày, loại, số tiền và ghi
 
 Khi một giao dịch đang chờ hoàn tác, nút nhập sẽ tạm khóa. Nếu phát hiện giao dịch mới bị xóa mềm trong lúc xem trước, hãy hoàn tác hoặc chờ xóa xong rồi bấm xác nhận lại. Khi xác nhận, ứng dụng đối chiếu dữ liệu hiện tại trong một giao dịch Room trên luồng IO. Chỉ ghi các dòng khớp với nội dung đã duyệt.
 
+### Kiểm thử nhập sao kê
+
+1. Dùng [CSV giả lập](../../docs/samples/statement-demo.csv) trong một ví thử trống. Kiểm tra ba dòng hợp lệ, thu 500.000, chi 150.000 và chênh lệch đối chiếu 0. Đầu kỳ và cuối kỳ trên file chỉ phục vụ đối chiếu, không tự điều chỉnh số dư ví.
+2. Thử nhập lại cùng ví. Các khoản trùng và khoản nghi trùng với chuyển nội bộ cùng ngày, cùng chiều và số tiền sẽ chờ người dùng duyệt.
+3. Mở **Nhập sao kê → Lịch sử nhập sao kê** theo ví để hoàn tác toàn bộ đợt. Sửa hoặc xóa một dòng trước khi thử lại để kiểm tra cơ chế chặn hoàn tác. Bộ lọc và mẫu được lưu trong Room cùng sổ giao dịch.
+
+Nhận diện tên trong phần đầu file cho Vietcombank, MB Bank, Techcombank, BIDV, VietinBank, ACB, TPBank, VPBank, Agribank và Sacombank. Đây là nhận diện nhãn dựa trên dữ liệu giả lập. Chưa xác minh định dạng sao kê chính thức của từng ngân hàng. Hãy kiểm tra cột, chiều thu chi và số tiền trước khi lưu. Không hỗ trợ XLS cũ hoặc PDF.
+
 ## Lưu ý tích hợp
 
-- Lịch định kỳ nằm trong DataStore riêng. Bản sao lưu .wallet v2 lưu cả mã ví và tháng đến hạn. Khi khôi phục lịch cũ thiếu mã ví, dùng ví số 1.
+- Lịch định kỳ nằm trong DataStore riêng. Bản sao lưu .wallet v2 lưu cả mã ví, quy tắc lặp và ngày đến hạn. Khi khôi phục lịch cũ thiếu mã ví, dùng ví số 1.
 - Màn sửa kiểm tra tệp ảnh hóa đơn trước khi hiện trạng thái đính kèm. Việc dọn đường dẫn ảnh đã xóa cần phối hợp với thư viện ảnh vì nhiều giao dịch có thể dùng chung tệp.
 
 ## F02

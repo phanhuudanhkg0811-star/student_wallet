@@ -9,7 +9,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
 import com.example.student_wallet.core.domain.model.PaymentMethod
-import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.model.readRecurrence
+import com.example.student_wallet.core.domain.model.toJson
+import java.time.LocalDate
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import java.time.YearMonth
 import java.time.ZonedDateTime
@@ -25,9 +27,12 @@ import org.json.JSONObject
 
 internal val Context.expenseSchedules by preferencesDataStore("monthly_expenses")
 
+internal enum class PlanAction { EDIT, PAUSE, SKIP }
+
 internal interface RecurringScheduleStore {
     val schedules: Flow<List<ExpenseSchedule>>
     suspend fun add(expense: MonthlyExpense, now: ZonedDateTime = ZonedDateTime.now())
+    suspend fun change(plan: ExpenseSchedule, action: PlanAction, updated: MonthlyExpense?): Unit = error("Unsupported")
     suspend fun remove(id: String)
 }
 
@@ -61,31 +66,52 @@ internal class RecurringStore(
                         json.getInt("day"),
                         json.getLong("category"),
                         PaymentMethod.valueOf(json.getString("payment")),
-                        json.optLong("walletId", 1L),
+                        json.optLong("walletId", 1L), json.readRecurrence(),
                     ),
                     YearMonth.parse(json.getString("month")),
-                    pending,
+                    pending, if (json.isNull("next")) null else LocalDate.parse(json.getString("next")),
                 )
             }.getOrNull()
         }.sortedBy { it.date }
 
-    private suspend fun save(plan: ExpenseSchedule) {
-        val json = with(plan.expense) {
-            JSONObject().put("name", name).put("amount", amount).put("day", day)
-                .put("category", categoryId).put("payment", payment.name).put("walletId", walletId)
-                .put("month", plan.month.toString()).put("pending", plan.pendingId)
-        }
-        data.edit { it[stringPreferencesKey(plan.id)] = json.toString() }
+    private fun ExpenseSchedule.encode(): String = with(expense) {
+        JSONObject().put("name", name).put("amount", amount).put("day", day)
+            .put("category", categoryId).put("payment", payment.name).put("walletId", walletId)
+            .put("month", month.toString()).put("pending", pendingId)
+            .put("next", next?.toString()).put("rule", rule.toJson()).toString()
     }
 
-    override suspend fun add(expense: MonthlyExpense, now: ZonedDateTime) = mutex.withLock {
+    private suspend fun save(plan: ExpenseSchedule) {
+        data.edit { it[stringPreferencesKey(plan.id)] = plan.encode() }
+    }
+
+    private suspend fun validate(expense: MonthlyExpense) {
         require(repository.observeCategories().first().any {
-            it.id == expense.categoryId && it.type == TransactionType.EXPENSE
+            it.id == expense.categoryId && it.type == expense.rule.type
         })
         val wallets = ledger.walletDao().wallets()
         require(wallets.isEmpty() || wallets.any { it.id == expense.walletId && !it.archived })
+    }
+
+    override suspend fun add(expense: MonthlyExpense, now: ZonedDateTime) = mutex.withLock {
+        validate(expense)
         scheduler.ensure(now)
         save(expense.start(now))
+    }
+
+    override suspend fun change(plan: ExpenseSchedule, action: PlanAction, updated: MonthlyExpense?) = mutex.withLock {
+        val now = ZonedDateTime.now()
+        require(plan.pendingId == null && plan in data.data.first().toSchedules())
+        val result = when (action) {
+            PlanAction.PAUSE -> plan.togglePause(now)
+            PlanAction.SKIP -> { require(plan.active); plan.advance() }
+            PlanAction.EDIT -> {
+                validate(requireNotNull(updated))
+                updated.start(now).copy(id = plan.id)
+            }
+        }
+        scheduler.ensure(now)
+        save(result)
     }
 
     override suspend fun remove(id: String) = mutex.withLock {
@@ -101,13 +127,13 @@ internal class RecurringStore(
                 return@withLock 0
             }
             val categories = repository.observeCategories().first()
-                .filter { it.type == TransactionType.EXPENSE }.associateBy { it.id }
+                .associateBy { it.id }
             var count = 0
             for (initial in plans) {
                 var plan = initial
-                while (plan.due(now.zone) <= now) {
+                while (plan.active && plan.due(now.zone) <= now) {
                     val category = categories[plan.expense.categoryId]
-                    if (category == null) {
+                    if (category == null || category.type != plan.expense.rule.type) {
                         // Missing categories make this occurrence non-actionable. Persist each
                         // advance so a later category recreation cannot backfill skipped months.
                         plan = plan.advance().copy(pendingId = null)
@@ -189,12 +215,7 @@ internal class RecurringStore(
         data.edit { prefs ->
             prefs.clear()
             for (plan in next) {
-                val json = with(plan.expense) {
-                    JSONObject().put("name", name).put("amount", amount).put("day", day)
-                        .put("category", categoryId).put("payment", payment.name).put("walletId", walletId)
-                        .put("month", plan.month.toString())
-                }
-                prefs[stringPreferencesKey(plan.id)] = json.toString()
+                prefs[stringPreferencesKey(plan.id)] = plan.encode()
             }
         }
     }

@@ -76,6 +76,7 @@ fun MonthlyTrendsScreen(
     viewModel: MonthlyTrendsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val walletId by viewModel.walletId.collectAsStateWithLifecycle()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -86,7 +87,12 @@ fun MonthlyTrendsScreen(
             SheetHeading(stringResource(R.string.transaction_trends_title), onBack = onBack)
         }
         item { WalletFilter(walletId) { viewModel.walletId.value = it } }
-        when {
+        item {
+            com.example.student_wallet.feature.transaction.ui.LedgerSegments(listOf(stringResource(R.string.plan_month),
+                stringResource(R.string.plan_compare), stringResource(R.string.plan_future)), tab) { tab = it }
+        }
+        if (tab != 0) item { PlanningPanel(walletId, state.currency, tab) }
+        else when {
             state.isLoading -> item { CircularProgressIndicator() }
             state.loadFailed -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

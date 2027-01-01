@@ -1,0 +1,8 @@
+MB Bank
+Dữ liệu giả lập để kiểm thử StudentWallet
+Số dư đầu kỳ;1000000
+Ngày giao dịch;Ghi nợ;Ghi có;Nội dung
+02/01/2027;50000;;Cà phê
+03/01/2027;;500000;Học bổng
+04/01/2027;100000;;Mua sách
+Số dư cuối kỳ;1350000

@@ -21,6 +21,9 @@ internal class RecurringViewModel(private val store: RecurringScheduleStore) : V
 
     fun add(expense: MonthlyExpense) = change(adding = true) { store.add(expense) }
 
+    fun changePlan(plan: ExpenseSchedule, action: PlanAction, updated: MonthlyExpense?) =
+        change(adding = action == PlanAction.EDIT) { store.change(plan, action, updated) }
+
     fun remove(id: String) = change(adding = false) { store.remove(id) }
 
     private fun change(adding: Boolean, block: suspend () -> Unit) {

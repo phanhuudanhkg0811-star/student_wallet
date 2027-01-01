@@ -2,6 +2,11 @@ package com.example.student_wallet.core.domain.backup
 
 import com.example.student_wallet.core.domain.model.AmountPolicy
 import com.example.student_wallet.core.domain.model.PaymentMethod
+import com.example.student_wallet.core.domain.model.Recurrence
+import com.example.student_wallet.core.domain.model.TransactionType
+import com.example.student_wallet.core.domain.model.toJson
+import com.example.student_wallet.core.domain.model.readRecurrence
+import java.time.LocalDate
 import java.time.YearMonth
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,6 +20,8 @@ data class RecurringScheduleSnapshot(
     val paymentMethod: PaymentMethod,
     val nextDueMonth: YearMonth,
     val walletId: Long = 1L,
+    val rule: Recurrence = Recurrence(),
+    val next: LocalDate? = null,
 )
 
 data class RecurringRestorePlan(
@@ -48,6 +55,8 @@ object RecurringScheduleBackupCodec {
                     .put("categoryId", schedule.categoryId)
                     .put("paymentMethod", schedule.paymentMethod.name)
                     .put("walletId", schedule.walletId)
+                    .put("rule", schedule.rule.toJson())
+                    .put("next", schedule.next?.toString())
                     .put("nextDueMonth", schedule.nextDueMonth.toString()),
             )
         }
@@ -91,6 +100,10 @@ object RecurringScheduleBackupCodec {
                     categoryId = categoryId,
                     paymentMethod = paymentMethod,
                     nextDueMonth = nextDueMonth,
+                    rule = item.readRecurrence(),
+                    next = if (item.isNull("next")) null else LocalDate.parse(item.getString("next")).also {
+                        require(YearMonth.from(it) == nextDueMonth && it.year in 1900..9999)
+                    },
                     walletId = item.optLong("walletId", 1L).also { require(it > 0) },
                 ),
             )
@@ -101,8 +114,11 @@ object RecurringScheduleBackupCodec {
     fun reconcileAgainstCategories(
         schedules: List<RecurringScheduleSnapshot>,
         restoredExpenseCategoryIds: Set<Long>,
+        restoredIncomeCategoryIds: Set<Long> = emptySet(),
     ): RecurringRestorePlan {
-        val (valid, skipped) = schedules.partition { it.categoryId in restoredExpenseCategoryIds }
+        val (valid, skipped) = schedules.partition {
+            it.categoryId in (if (it.rule.type == TransactionType.INCOME) restoredIncomeCategoryIds else restoredExpenseCategoryIds)
+        }
         return RecurringRestorePlan(validSchedules = valid, skippedCount = skipped.size)
     }
 }

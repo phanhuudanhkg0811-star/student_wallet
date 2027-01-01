@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.transaction.statement
 
 import android.net.Uri
+import com.example.student_wallet.core.data.local.entity.StatementBatch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.student_wallet.core.domain.model.Category
@@ -46,6 +47,16 @@ internal class ImportViewModel(
     private val mutable = MutableStateFlow(ImportState())
     val state = mutable.asStateFlow()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val batches = state.map { it.walletId }.distinctUntilChanged().flatMapLatest { store.batches(it) }
+        .catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun undo(batch: StatementBatch) = run(state.value) {
+        require(it.statement == null && it.walletId == batch.walletId)
+        store.undo(batch)
+        it.copy(saved = null)
+    }
+
     fun reset() { if (!state.value.busy) mutable.value = ImportState() }
 
     fun open(uri: Uri) = openFrom { documentReader.open(uri) }
@@ -57,7 +68,7 @@ internal class ImportViewModel(
         if (file == null) {
             mutable.value = current.copy(walletId = id)
         } else run(current) {
-            val keys = LedgerKeys(store.transactions().filter { it.walletId == id }, it.zone, file.reportCurrency != null)
+            val keys = LedgerKeys(store.transactions().filter { it.walletId == id }, it.zone, file.reportCurrency != null, store.transfers(id, it.zone))
             it.copy(walletId = id, keys = keys).mapped(requireNotNull(it.mapping))
         }
     }
@@ -85,8 +96,8 @@ internal class ImportViewModel(
         }
         val deleted = store.deletedTransactionIds()
         val categories = store.categories()
-        val keys = LedgerKeys(store.transactions().filter { initial.walletId == 0L || it.walletId == initial.walletId }, initial.zone, file.reportCurrency != null)
-        initial.copy(statement = file, categories = categories, deletedAtOpen = deleted, keys = keys).mapped(file.mapping(categories))
+        val keys = LedgerKeys(store.transactions().filter { initial.walletId == 0L || it.walletId == initial.walletId }, initial.zone, file.reportCurrency != null, store.transfers(initial.walletId, initial.zone))
+        initial.copy(statement = file, categories = categories, deletedAtOpen = deleted, keys = keys).mapped(store.loadMapping(file, file.mapping(categories)))
     }
 
     private fun ImportState.mapped(map: Mapping) = copy(
@@ -129,7 +140,8 @@ internal class ImportViewModel(
             if (!current.deletedAtOpen.containsAll(deletedTransactionIds())) return@atomic null
             val latestCategories = categories()
             val freshRows = file.preview(map, latestCategories,
-                transactions().filter { current.walletId == 0L || it.walletId == current.walletId }, current.zone, current.categoryOverrides)
+                LedgerKeys(transactions().filter { current.walletId == 0L || it.walletId == current.walletId }, current.zone,
+                    file.reportCurrency != null, transfers(current.walletId, current.zone)), current.zone, current.categoryOverrides)
             val freshByNumber = freshRows.associateBy { it.number }
             if (current.categoryOverrides.keys.any { number ->
                     freshByNumber[number]?.issue == Issue.CATEGORY
@@ -142,8 +154,13 @@ internal class ImportViewModel(
                     original != null && row.transaction == original.transaction &&
                         (row.issue == null || (row.issue == Issue.DUPLICATE && row.number in current.overrides))
                 }
-            addTransactions(rows.map { requireNotNull(it.transaction).copy(walletId = current.walletId) })
+            record(rows.map { requireNotNull(it.transaction).copy(walletId = current.walletId) }, file.bank)
             rows.size
+        }
+        // A preferences failure must not mark a committed batch as retryable.
+        if (count != null && count > 0) {
+            try { store.rememberMapping(file, map) } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Column hints are optional. */ }
         }
         if (count == null) current.copy(waitingForUndo = true) else ImportState(saved = count, walletId = current.walletId)
     }

@@ -211,3 +211,12 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         )
     }
 }
+
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS ledger_presets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL)")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN importId INTEGER")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN scheduleId TEXT")
+        db.execSQL("CREATE TABLE IF NOT EXISTS statement_batches (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, walletId INTEGER NOT NULL, created INTEGER NOT NULL, bank TEXT, size INTEGER NOT NULL, undone INTEGER NOT NULL)")
+    }
+}

@@ -1,12 +1,42 @@
 package com.example.student_wallet.core.data.local.dao
 
 import androidx.room.Dao
+import com.example.student_wallet.core.data.local.entity.StatementBatch
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.student_wallet.core.data.local.entity.TransactionEntity
 import com.example.student_wallet.core.domain.repository.CategoryTotal
 import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface StatementBatchDao {
+    @Insert suspend fun createBatch(batch: StatementBatch): Long
+
+    @Query("UPDATE transactions SET importId = :batch WHERE id IN (:ids) AND importId IS NULL AND isWalletFee = 0")
+    suspend fun tagBatch(batch: Long, ids: List<Long>): Int
+
+    @Query("SELECT * FROM statement_batches WHERE walletId = :walletId ORDER BY id DESC")
+    fun batches(walletId: Long): Flow<List<StatementBatch>>
+
+    @Query("SELECT * FROM statement_batches WHERE id = :id AND undone = 0")
+    suspend fun activeBatch(id: Long): StatementBatch?
+
+    @Query("DELETE FROM transactions WHERE importId = :id AND isDeleted = 0 AND isWalletFee = 0 AND receiptImagePath IS NULL")
+    suspend fun removeBatchRows(id: Long): Int
+
+    @Query("UPDATE statement_batches SET undone = 1 WHERE id = :id AND undone = 0")
+    suspend fun markUndone(id: Long): Int
+
+    // Roll back the whole operation when any original row changed or disappeared.
+    @androidx.room.Transaction
+    suspend fun undoBatch(expected: StatementBatch) {
+        require(activeBatch(expected.id) == expected && expected.size > 0)
+        check(removeBatchRows(expected.id) == expected.size)
+        check(markUndone(expected.id) == 1)
+    }
+
+}
 
 @Dao
 interface TransactionDao {
@@ -84,7 +114,7 @@ interface TransactionDao {
     suspend fun balanceBefore(endExclusive: Long): Long
 
     @Query("""
-        UPDATE transactions SET amount = :amount, type = :type,
+        UPDATE transactions SET importId = NULL, amount = :amount, type = :type,
             categoryId = :categoryId, categoryName = :categoryName, categoryEmoji = :categoryEmoji,
             note = :note, paymentMethod = :paymentMethod, timestampEpochMillis = :timestamp,
             walletId = CASE WHEN :walletId = 0 THEN walletId ELSE :walletId END

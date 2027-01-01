@@ -40,6 +40,8 @@ data class TransactionEntity(
     val receiptImagePath: String? = null,
     val isDeleted: Boolean = false,
     @ColumnInfo(defaultValue = "1") val walletId: Long = 1L,
+    val importId: Long? = null,
+    val scheduleId: String? = null,
     @ColumnInfo(defaultValue = "0") val isWalletFee: Boolean = false,
 )
 
@@ -57,6 +59,7 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     isDeleted = isDeleted,
     walletId = walletId,
     isWalletFee = isWalletFee,
+    scheduleId = scheduleId,
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -73,4 +76,5 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     isDeleted = isDeleted,
     walletId = walletId,
     isWalletFee = isWalletFee,
+    scheduleId = scheduleId,
 )

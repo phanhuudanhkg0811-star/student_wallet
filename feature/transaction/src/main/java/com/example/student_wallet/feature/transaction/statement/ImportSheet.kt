@@ -24,6 +24,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.student_wallet.core.domain.model.CurrencyOption
+import com.example.student_wallet.core.domain.format.MoneyFormatter
+import com.example.student_wallet.core.data.local.entity.StatementBatch
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.ui.locale.localizedCategoryName
 import com.example.student_wallet.feature.transaction.R
@@ -34,8 +38,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: ImportViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val batches by vm.batches.collectAsStateWithLifecycle()
     val default = LocalWallets.current.firstOrNull { it.isDefault }
-    LaunchedEffect(default, state.walletId) {
+    LaunchedEffect(default, state.walletId, state.busy) {
         if (default != null && state.walletId == 0L) vm.selectWallet(default.id)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
@@ -50,7 +55,7 @@ internal fun ImportSheet(currency: CurrencyOption, onDismiss: () -> Unit, vm: Im
         ImportContent(state, currency, close, {
             picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
-        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory, vm::selectWallet)
+        }, vm::change, vm::save, vm::toggleDuplicate, vm::overrideCategory, vm::selectWallet, batches, vm::undo)
     }
 }
 
@@ -60,7 +65,17 @@ internal fun ImportContent(
     change: (Mapping) -> Unit, save: () -> Unit, toggle: (Int) -> Unit = {},
     chooseCategory: (Int, Long) -> Unit = { _, _ -> },
     selectWallet: (Long) -> Unit = {},
+    batches: List<StatementBatch> = emptyList(),
+    undo: (StatementBatch) -> Unit = {},
 ) {
+    var pending by remember(state.walletId) { mutableStateOf<StatementBatch?>(null) }
+    pending?.let { batch ->
+        AlertDialog(onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.plan_batches)) },
+            text = { Text(stringResource(R.string.plan_undo_batch, batch.size)) },
+            confirmButton = { TextButton(onClick = { pending = null; undo(batch) }) { Text(stringResource(R.string.transaction_undo)) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.transaction_cancel)) } })
+    }
     val rows = state.rows
     val valid = remember(rows, state.overrides) {
         rows.count { it.issue == null || (it.issue == Issue.DUPLICATE && it.number in state.overrides) }
@@ -97,7 +112,7 @@ internal fun ImportContent(
                     StatementImportFailureKind.FILE_ACCESS -> R.string.transaction_import_access_failure
                     StatementImportFailureKind.INVALID_FILE -> R.string.transaction_import_invalid_failure
                     StatementImportFailureKind.SAVE -> R.string.transaction_storage_failure
-                    StatementImportFailureKind.UNEXPECTED -> R.string.transaction_import_unexpected_failure
+                    StatementImportFailureKind.UNEXPECTED -> if (file == null && batches.isNotEmpty()) R.string.plan_changed else R.string.transaction_import_unexpected_failure
                 }),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -115,7 +130,7 @@ internal fun ImportContent(
                         fontWeight = FontWeight.Bold)
                     Text(if (state.saved != null) pluralStringResource(R.plurals.transaction_import_done, state.saved, state.saved)
                         else stringResource(when {
-                            file == null -> R.string.transaction_import_hint
+                            file == null -> R.string.plan_hint
                             mismatch -> R.string.transaction_import_currency
                             file.reportCurrency != null -> R.string.transaction_import_report
                             else -> R.string.transaction_import_rules
@@ -125,11 +140,32 @@ internal fun ImportContent(
                     }
                 }
             }
+            if (file == null && batches.any { it.walletId == state.walletId }) {
+                item { Text(stringResource(R.string.plan_batches), style = MaterialTheme.typography.titleMedium) }
+                items(batches.filter { it.walletId == state.walletId }, key = { "batch-${it.id}" }) { batch ->
+                    LedgerPanel {
+                        val date = Instant.ofEpochMilli(batch.created).atZone(state.zone).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                        Text(listOfNotNull(batch.bank, date).joinToString(" · "))
+                        Text(pluralStringResource(R.plurals.transaction_import_done, batch.size, batch.size))
+                        if (batch.undone) Text(stringResource(R.string.plan_undone))
+                        else TextButton(enabled = !state.busy, onClick = { pending = batch }) { Text(stringResource(R.string.transaction_undo)) }
+                    }
+                }
+            }
             if (file != null && map != null && !mismatch) {
                 item {
                     if (file.reportCurrency != null) {
                         Text(stringResource(R.string.transaction_import_report), style = MaterialTheme.typography.bodySmall)
                     } else {
+                        file.bank?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                        if (file.opening != null || file.closing != null) {
+                            val delta = remember(file, rows) { file.balanceDelta(rows) }
+                            Text(stringResource(R.string.plan_balances,
+                                file.opening?.let { MoneyFormatter.format(it, currency) } ?: "—",
+                                file.closing?.let { MoneyFormatter.format(it, currency) } ?: "—",
+                                delta?.let { MoneyFormatter.format(it, currency) } ?: "—"),
+                                color = if (delta != null && delta != 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        }
                         FilledTonalButton(onClick = { settings = !settings }, enabled = map.valid && !state.busy,
                             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
                             Text(
@@ -205,23 +241,30 @@ private fun ImportMapping(file: Statement, map: Mapping, state: ImportState, cha
         LedgerPicker(stringResource(R.string.transaction_import_date), label(map.date),
             columns, { label(it) }, selected = map.date,
             optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(date = it)) }
-        LedgerPicker(stringResource(R.string.transaction_amount), label(map.amount),
+        LedgerPicker(stringResource(if (map.credit >= 0) R.string.plan_debit else R.string.transaction_amount), label(map.amount),
             columns, { label(it) }, selected = map.amount,
             optionIcon = columnIcon, enabled = !state.busy) { change(map.copy(amount = it, direction = file.directionFor(it))) }
         val skip = stringResource(R.string.transaction_import_skip)
+        LedgerPicker(stringResource(R.string.plan_credit), if (map.credit < 0) skip else label(map.credit),
+            listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.credit,
+            enabled = !state.busy) { change(map.copy(credit = it, direction = if (it >= 0) Direction.SIGNED else file.directionFor(map.amount))) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(R.string.plan_suggest), Modifier.weight(1f))
+            Switch(map.suggest, { change(map.copy(suggest = it)) }, enabled = !state.busy)
+        }
         LedgerPicker(stringResource(R.string.transaction_note), if (map.note < 0) skip else label(map.note),
             listOf(-1) + columns, { if (it < 0) skip else label(it) }, selected = map.note,
             optionIcon = columnIcon, enabled = !state.busy) {
             change(map.copy(note = it))
         }
-        LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
+        if (map.credit < 0) LedgerSegments(listOf(stringResource(R.string.transaction_import_signed),
             stringResource(R.string.transaction_expense), stringResource(R.string.transaction_income)),
             map.direction.ordinal, !state.busy) { change(map.copy(direction = Direction.entries[it])) }
-        if (map.direction == Direction.SIGNED) Text(stringResource(R.string.transaction_import_sign),
+        if (map.credit < 0 && map.direction == Direction.SIGNED) Text(stringResource(R.string.transaction_import_sign),
             style = MaterialTheme.typography.bodySmall)
         for (type in TransactionType.entries) {
             val expense = type == TransactionType.EXPENSE
-            if (map.direction != Direction.SIGNED && expense != (map.direction == Direction.EXPENSE)) continue
+            if (map.credit < 0 && map.direction != Direction.SIGNED && expense != (map.direction == Direction.EXPENSE)) continue
             val options = state.categories.filter { it.type == type }
             val id = if (expense) map.expenseId else map.incomeId
             val category = options.find { it.id == id }

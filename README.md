@@ -27,10 +27,10 @@ The project targets **30 feature slots** across five functional domains (see [do
 1. **Transactions & Entry (`:feature:transaction`)**
    - Multiple wallets, internal transfers with optional fees, reversal history and balance reconciliation (F02).
    - Custom financial numeric keypad (`+`, `-`, `×`, `÷`, haptic feedback, VND formatting, range validation `0 < amount <= 999M`).
-   - Recurring monthly expenses scheduled automatically with `WorkManager` (`PeriodicWorkRequest`).
+   - Recurring income and expenses with custom intervals, reminders, pause, skip and end dates via WorkManager.
    - Full-text search powered by an in-memory Room `FTS4` index with keyword highlighting and multi-dimensional filters (`< 16ms` is a device-measured target, not a hard guarantee).
-   - Bulk bank statement import from `.csv` and `.xlsx` with column mapping, per-row category overrides, and duplicate detection.
-   - Month-over-month spending trend comparison with Savings Rate and automatic commentary.
+   - Bulk bank statement import from `.csv` and `.xlsx` with saved mappings, debit and credit columns, transfer and duplicate checks, and batch undo.
+   - Monthly trends, custom period comparisons, and month-end balance projections. The ledger also supports templates, saved filters, and bulk category edits.
 2. **Computer Vision & Receipt Scanning (`:feature:scanner`)**
    - Automatic receipt capture with `CameraX` + Laplacian variance sharpness detection.
    - On-device receipt OCR using Google `ML Kit Text Recognition v2`, verification assistant, and WebP storage.
@@ -71,7 +71,7 @@ The project targets **30 feature slots** across five functional domains (see [do
 | **Language & UI** | 100% Kotlin (`2.2.10`), Jetpack Compose (`BOM 2026.02.01`), Material Design 3, `Lottie Compose`, `Coil` |
 | **Build Toolchain** | Android Gradle Plugin `9.4.1` (Built-in Kotlin), Gradle `9.6.0`, JDK `25` Daemon Toolchain, Version Catalog (`libs.versions.toml`) |
 | **Android SDK Targets** | `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, Java `11` bytecode compatibility |
-| **Local Persistence** | Room Persistence Library (`AppDatabase` v6, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
+| **Local Persistence** | Room Persistence Library (`AppDatabase` v7, `1-N` / `N-N` relations; in-memory `FTS4` search index in `:feature:transaction`) + Preferences `DataStore` |
 | **Background & Widgets** | `WorkManager` (`PeriodicWorkRequest`), `androidx.glance` AppWidget |
 | **Computer Vision** | `CameraX`, Google `ML Kit Text Recognition v2` (On-device OCR), `ML Kit Barcode Scanning` |
 | **AI Assistant** | On-device rule parser + optional Gemini via Firebase AI Logic (`:feature:assistant`) |
@@ -106,7 +106,7 @@ student_wallet/
 ├── app/                            # Application entry point & root 5-tab navigation shell
 ├── core/                           # Single shared module across all features
 │   └── src/main/java/com/example/student_wallet/core/
-│       ├── data/                   # Room DB v6, DAOs, repositories, DataStore, export writers
+│       ├── data/                   # Room DB v7, DAOs, repositories, DataStore, export writers
 │       ├── domain/                 # Shared domain models, repository interfaces, QR/export logic
 │       └── ui/                     # Material 3 theme, colors, typography & shared UI
 ├── feature/                        # 6 isolated feature modules

@@ -18,7 +18,8 @@ internal class RecurringCommitmentAdapter(
 internal fun mapSchedulesToCommitments(schedules: List<ExpenseSchedule>): List<RecurringCommitment> =
     schedules.mapNotNull { schedule ->
         val expense = schedule.expense
-        if (expense.amount <= 0L || expense.day !in 1..31 || expense.categoryId <= 0L) {
+        if (!schedule.active || expense.rule.type != com.example.student_wallet.core.domain.model.TransactionType.EXPENSE ||
+            expense.amount <= 0L || expense.day !in 1..31 || expense.categoryId <= 0L) {
             null
         } else {
             RecurringCommitment(
@@ -27,7 +28,7 @@ internal fun mapSchedulesToCommitments(schedules: List<ExpenseSchedule>): List<R
                 amount = expense.amount,
                 dayOfMonth = expense.day,
                 categoryId = expense.categoryId,
-                nextDueMonth = schedule.month,
+                nextDueMonth = schedule.month, rule = expense.rule, nextDate = schedule.next,
             )
         }
     }

@@ -19,6 +19,41 @@ class StatementTest {
     private fun Statement.check(existing: List<Transaction> = emptyList()) =
         preview(mapping(categories), categories, existing, zone)
 
+    @Test fun syntheticPreamblesAndTwoMoneyColumns() {
+        for (bank in listOf("Vietcombank", "MB Bank", "Techcombank", "BIDV", "VietinBank",
+            "ACB", "TPBank", "VPBank", "Agribank", "Sacombank")) {
+            val file = parse("$bank\nSố dư đầu kỳ;200000\nNgày GD;Ghi nợ;Ghi có;Diễn giải\n" +
+                "02/01/2027;50000;;Mua sách\n03/01/2027;0;70000;Lương\nSố dư cuối kỳ;220000")
+            assertEquals(bank, file.bank)
+            val rows = file.check()
+            assertEquals(listOf(4, 5), rows.map { it.number })
+            assertEquals(listOf(TransactionType.EXPENSE, TransactionType.INCOME), rows.map { it.transaction?.type })
+            assertEquals(0L, file.balanceDelta(rows))
+            assertEquals(-500L, file.copy(closing = 220500).balanceDelta(rows))
+        }
+    }
+
+    @Test fun separatorComesFromHeaderEvenWithCommasInAmounts() {
+        val file = parse("VCB\nDate;Amount;Memo\n2027-01-01;1,000,000;one,two,three")
+        assertEquals(1000000L, file.check().single().transaction?.amount)
+    }
+
+    @Test fun ambiguousAmountsDoNotBecomeTransfers() {
+        val file = parse("Date,Debit,Credit,Description\n2027-01-01,4,2,BIDV\n2027-01-02,,0,MB Bank\n2027-01-03,x,3,ACB")
+        assertNull(file.bank)
+        assertTrue(file.check().all { it.issue == Issue.AMOUNT })
+    }
+
+    @Test fun transferAndCategoryHintsRemainReviewable() {
+        val file = parse("Ngày,Số tiền,Nội dung\n2027-01-01,-25000,Cà phê")
+        val available = categories + Category(3, "Ăn uống", "A", TransactionType.EXPENSE, 0)
+        val keys = LedgerKeys(emptyList(), zone, false, setOf(TransferKey(LocalDate.of(2027,1,1), 25000, TransactionType.EXPENSE)))
+        val row = file.preview(file.mapping(available).copy(suggest = true), available, keys, zone).single()
+        assertTrue(row.transfer)
+        assertEquals(Issue.DUPLICATE, row.issue)
+        assertEquals(3L, row.transaction?.categoryId)
+    }
+
     @Test fun csvHandlesBomQuotedSeparatorsAndNewlines() {
         val file = parse("\uFEFFNgày,Số tiền,Mô tả\r\n29/02/2024,\"-72,000\",\"Sách, \"\"A\"\"\nB\"\r\n")
         val tx = file.check().single().transaction!!

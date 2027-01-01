@@ -30,8 +30,10 @@ val transactionModule = module {
     viewModel {
         ImportViewModel(
             documentReader = ContentResolverStatementReader(androidContext().contentResolver),
-            store = RoomStatementImportStore(get(), get()),
+            store = RoomStatementImportStore(get(), get(), androidContext().getSharedPreferences("statement_columns", 0)),
         )
     }
+    viewModel { com.example.student_wallet.feature.transaction.ui.LedgerToolsViewModel(get(), get()) }
+    viewModel { com.example.student_wallet.feature.transaction.trends.PlanningViewModel(get(), get(), get()) }
     viewModel { MonthlyTrendsViewModel(repository = get(), settings = get()) }
 }
