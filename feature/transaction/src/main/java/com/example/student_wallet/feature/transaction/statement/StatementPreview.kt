@@ -232,7 +232,7 @@ internal fun StatementRow(
                         Issue.DATE -> R.string.transaction_import_bad_date
                         Issue.AMOUNT -> R.string.transaction_amount_out_of_range
                         Issue.CATEGORY -> R.string.transaction_category_required
-                        Issue.DUPLICATE -> R.string.transaction_import_duplicate
+                        Issue.DUPLICATE -> if (row.transfer) R.string.plan_possible_transfer else R.string.transaction_import_duplicate
                     }), Modifier.weight(1f), color = tint, style = MaterialTheme.typography.labelLarge)
                 }
                 if (duplicate) {

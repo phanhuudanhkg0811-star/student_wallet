@@ -12,7 +12,8 @@ internal const val MAX_ROWS = 5001 // includes header
 private const val MAX_COLUMNS = 64
 private const val MB = 1024 * 1024
 
-internal data class Statement(val headers: List<String>, val rows: List<List<String>>, val excel: Boolean, val reportCurrency: String? = null)
+internal data class Statement(val headers: List<String>, val rows: List<List<String>>, val excel: Boolean, val reportCurrency: String? = null,
+    val bank: String? = null, val headerIndex: Int = 0, val opening: Long? = null, val closing: Long? = null)
 
 internal fun readStatement(input: InputStream): Statement {
     val bytes = input.bounded(5 * MB)
@@ -32,10 +33,7 @@ internal fun readStatement(input: InputStream): Statement {
         require(rows.size in 1 until MAX_ROWS && rows.all { it.size == headers.size })
         return Statement(headers, rows, excel, currency)
     }
-    require(table.size in 2..MAX_ROWS && table.first().size >= 2)
-    val headers = table.first()
-    require(table.all { it.size <= headers.size })
-    return Statement(headers, table.drop(1), excel)
+    return bankStatement(table, excel)
 }
 
 private fun InputStream.bounded(limit: Int): ByteArray {
@@ -50,8 +48,13 @@ private fun InputStream.bounded(limit: Int): ByteArray {
 }
 
 private fun csv(text: String): List<List<String>> {
-    val header = text.lineSequence().firstOrNull { it.isNotBlank() } ?: throw IllegalArgumentException("Empty CSV")
-    val separator = listOf(',', ';', '\t').maxBy { delimiter -> header.count { it == delimiter } }
+    val lines = text.lineSequence().filter { it.isNotBlank() }.take(40).toList()
+    val delimiters = listOf(',', ';', '\t')
+    val separator = lines.firstNotNullOfOrNull { line ->
+        if (line.length > 8192) null else delimiters.firstOrNull { delimiter ->
+            delimiter in line && line.split(delimiter).map { it.trim().trim('"') }.isBankHeader()
+        }
+    } ?: delimiters.maxBy { delimiter -> lines.firstOrNull()?.count { it == delimiter } ?: 0 }
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val field = StringBuilder()
@@ -71,7 +74,7 @@ private fun csv(text: String): List<List<String>> {
                 closed = false
                 if (c != separator) {
                     if (row.any { it.isNotEmpty() }) rows.add(row)
-                    require(rows.size <= MAX_ROWS + 6)
+                    require(rows.size <= MAX_ROWS + 48)
                     row = mutableListOf()
                 }
             }
@@ -195,7 +198,7 @@ private class SheetHandler : DefaultHandler() {
             }
             "row" -> {
                 if (row.any { it.isNotEmpty() }) rows.add(row)
-                require(rows.size <= MAX_ROWS + 6)
+                require(rows.size <= MAX_ROWS + 48)
             }
         }
     }

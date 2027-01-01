@@ -19,30 +19,15 @@ internal data class Mapping(
     val direction: Direction,
     val expenseId: Long?,
     val incomeId: Long?,
+    val credit: Int = -1,
+    val suggest: Boolean = false,
 ) {
-    val valid get() = date >= 0 && amount >= 0 && setOf(date, amount, note).size == 3
-}
-
-internal fun Statement.directionFor(index: Int) = when (headers.getOrNull(index)?.lowercase()) {
-    "debit", "ghi nợ" -> Direction.EXPENSE
-    "credit", "ghi có" -> Direction.INCOME
-    else -> Direction.SIGNED
-}
-
-internal fun Statement.mapping(categories: List<Category>): Mapping {
-    fun find(vararg labels: String) = headers.indexOfFirst { it.lowercase() in labels }
-    val amount = find("amount", "value", "số tiền", "debit", "credit", "ghi nợ", "ghi có")
-    return Mapping(
-        find("thời gian", "ngày", "ngày giao dịch", "date", "transaction date"), amount,
-        find("description", "note", "memo", "nội dung", "mô tả", "ghi chú", "nội dung giao dịch"),
-        directionFor(amount),
-        categories.firstOrNull { it.type == TransactionType.EXPENSE }?.id,
-        categories.firstOrNull { it.type == TransactionType.INCOME }?.id,
-    )
+    val valid get() = date >= 0 && amount >= 0 && setOf(date, amount, note).size == 3 &&
+        (credit < 0 || credit !in setOf(date, amount, note))
 }
 
 internal enum class Issue { DATE, AMOUNT, CATEGORY, NOTE, DUPLICATE }
-internal data class PreviewRow(val number: Int, val transaction: Transaction? = null, val issue: Issue? = null)
+internal data class PreviewRow(val number: Int, val transaction: Transaction? = null, val issue: Issue? = null, val transfer: Boolean = false)
 
 private val dayFirst = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT)
 private val grouped = Regex("""[+-]?\d{1,3}([., ])\d{3}(?:\1\d{3})*""")
@@ -52,7 +37,7 @@ private val groupedDecimal = Regex("""[+-]?\d{1,3}(?:\.\d{3})+,00?|[+-]?\d{1,3}(
 private val reportWholeAmount = Regex("""\d+|\d{1,3}(?:,\d{3})+""")
 private val clock = DateTimeFormatter.ofPattern("H:mm[:ss]").withResolverStyle(ResolverStyle.STRICT)
 
-private fun parseAmount(value: String, currency: String?): Long? {
+internal fun parseAmount(value: String, currency: String?): Long? {
     val normalized = value.replace('−', '-').removeSuffix("₫").removeSuffix("đ").removeSuffix("VND").trim()
     val text = when (currency) {
         "USD" -> normalized.replaceFirst("$", "")
@@ -84,7 +69,16 @@ private fun parseDate(value: String, excel: Boolean): LocalDateTime? {
 private data class EntryKey(val day: LocalDate, val amount: Long, val type: TransactionType, val note: String)
 
 // Date-only sources cannot distinguish two times. Personal reports have minute precision.
-internal class LedgerKeys(existing: List<Transaction>, zone: ZoneId, private val minutePrecision: Boolean) {
+internal data class TransferKey(val day: LocalDate, val amount: Long, val type: TransactionType)
+
+internal fun WalletMovement.transferKey(id: Long, zone: ZoneId): TransferKey? {
+    if (reversedAt != null || target == null || (source != id && target != id)) return null
+    return TransferKey(Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate(), amount,
+        if (source == id) TransactionType.EXPENSE else TransactionType.INCOME)
+}
+
+internal class LedgerKeys(existing: List<Transaction>, zone: ZoneId, private val minutePrecision: Boolean,
+    val transfers: Set<TransferKey> = emptySet()) {
     private val times = hashMapOf<EntryKey, MutableSet<Int>>()
 
     init {
@@ -137,7 +131,7 @@ internal fun Statement.preview(
     var lastAmount: String? = null
     var parsedAmount: Long? = null
     return rows.mapIndexed { i, row ->
-        val number = i + if (report) 5 else 2
+        val number = i + if (report) 5 else 2 + headerIndex
         fun cell(index: Int) = row.getOrNull(index).orEmpty()
         val rawDate = cell(map.date)
         if (rawDate != lastDate) {
@@ -154,12 +148,22 @@ internal fun Statement.preview(
             ) rawAmount.drop(1) else rawAmount
             parsedAmount = parseAmount(amount, reportCurrency)
         }
-        val signed = parsedAmount
+        val signed = if (map.credit < 0) parsedAmount else {
+            fun side(raw: String) = if (raw.isBlank() || raw == "-") 0L else parseAmount(raw, null)
+            val debit = side(rawAmount)
+            val credit = side(cell(map.credit))
+            when {
+                debit == null || credit == null -> null
+                debit == 0L && credit > 0L -> credit
+                credit == 0L && debit != 0L -> -kotlin.math.abs(debit)
+                else -> null
+            }
+        }
         val max = FinancialCalculator.MAX_AMOUNT
         if (signed == null || signed == 0L || signed !in -max..max) {
             return@mapIndexed PreviewRow(number, issue = Issue.AMOUNT)
         }
-        val expense = map.direction == Direction.EXPENSE || (map.direction == Direction.SIGNED && signed < 0)
+        val expense = if (map.credit >= 0) signed < 0 else map.direction == Direction.EXPENSE || (map.direction == Direction.SIGNED && signed < 0)
         val type = if (expense) TransactionType.EXPENSE else TransactionType.INCOME
         val id = if (expense) map.expenseId else map.incomeId
         val category = categories.find { it.type == type && if (report) it.name == cell(2) else it.id == id }
@@ -179,14 +183,20 @@ internal fun Statement.preview(
             timestampEpochMillis = zonedDate.toInstant().toEpochMilli(),
         )
         val overrideId = categoryOverrides[number]
-        val effectiveCategory = if (overrideId == null) category else categories.find { it.id == overrideId && it.type == type }
-            ?: return@mapIndexed PreviewRow(number, mappedTransaction, Issue.CATEGORY)
+        val effectiveCategory = when {
+            overrideId != null -> categories.find { it.id == overrideId && it.type == type }
+                ?: return@mapIndexed PreviewRow(number, mappedTransaction, Issue.CATEGORY)
+            map.suggest && !report -> com.example.student_wallet.feature.transaction.entry.CategorySuggester
+                .suggest(note, type, categories) ?: category
+            else -> category
+        }
         val tx = if (effectiveCategory == category) mappedTransaction else mappedTransaction.copy(
             categoryId = effectiveCategory.id,
             categoryName = effectiveCategory.name,
             categoryEmoji = effectiveCategory.emoji,
         )
         val timed = ':' in rawDate || (excel && date.toLocalTime() != LocalTime.MIDNIGHT)
-        PreviewRow(number, tx, if (duplicate(zonedDate.toLocalDateTime(), tx, timed)) Issue.DUPLICATE else null)
+        val transfer = TransferKey(zonedDate.toLocalDate(), tx.amount, tx.type) in keys.transfers
+        PreviewRow(number, tx, if (duplicate(zonedDate.toLocalDateTime(), tx, timed) || transfer) Issue.DUPLICATE else null, transfer)
     }
 }
