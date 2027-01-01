@@ -59,19 +59,28 @@ internal fun canPostRecurringNotification(
 
 class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params), KoinComponent {
     override suspend fun doWork(): Result {
-        val count = try {
-            get<RecurringStore>().postDue(ZonedDateTime.now())
+        val now = ZonedDateTime.now()
+        val store = get<RecurringStore>()
+        val (count, upcoming) = try {
+            val posted = store.postDue(now)
+            val today = now.toLocalDate()
+            posted to store.exportAll().count { plan ->
+                val days = plan.expense.rule.remind
+                val target = today.plusDays(days.toLong())
+                plan.active && days > 0 && plan.dates(target).any { it == target }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Log.w("RecurringWorker", "Monthly posting failed", error)
+            Log.w("RecurringWorker", "Recurring posting failed", error)
             return Result.retry()
         }
         if (count > 0) confirm(count)
+        if (upcoming > 0) confirm(upcoming, true)
         return Result.success()
     }
 
-    private fun confirm(count: Int) {
+    private fun confirm(count: Int, reminder: Boolean = false) {
         val context = applicationContext
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -86,14 +95,15 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.transaction_repeat)
                 .setContentTitle(title)
-                .setContentText(localizedContext.resources.getQuantityString(R.plurals.transaction_recurring_posted, count, count))
+                .setContentText(if (reminder) localizedContext.getString(R.string.plan_due, count)
+                    else localizedContext.getString(R.string.plan_posted, count))
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setContentIntent(context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { intent ->
                     PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
                 })
                 .setAutoCancel(true)
                 .build()
-            manager.notify(channel, 1, notification)
+            manager.notify(channel, if (reminder) 2 else 1, notification)
         } catch (_: SecurityException) {
             // Permission may be revoked while posting. The ledger is already committed.
         }

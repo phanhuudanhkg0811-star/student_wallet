@@ -39,7 +39,7 @@ internal class RecurringBackupAdapter(
                 categoryId = schedule.expense.categoryId,
                 paymentMethod = schedule.expense.payment,
                 nextDueMonth = schedule.month,
-                walletId = schedule.expense.walletId,
+                walletId = schedule.expense.walletId, rule = schedule.expense.rule, next = schedule.next,
             )
         }
 
@@ -68,10 +68,10 @@ internal class RecurringBackupAdapter(
                     day = snapshot.dayOfMonth,
                     categoryId = snapshot.categoryId,
                     payment = snapshot.paymentMethod,
-                    walletId = snapshot.walletId,
+                    walletId = snapshot.walletId, rule = snapshot.rule,
                 ),
                 month = snapshot.nextDueMonth,
-                pendingId = null,
+                pendingId = null, next = snapshot.next,
             )
         }
 }

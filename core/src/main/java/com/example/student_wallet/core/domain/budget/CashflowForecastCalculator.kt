@@ -1,5 +1,6 @@
 package com.example.student_wallet.core.domain.budget
 
+import com.example.student_wallet.core.domain.model.Recurrence
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -17,6 +18,8 @@ data class RecurringCommitment(
     val dayOfMonth: Int,
     val categoryId: Long,
     val nextDueMonth: YearMonth,
+    val rule: Recurrence = Recurrence(),
+    val nextDate: LocalDate? = null,
 ) {
     init {
         require(amount > 0L) { "Commitment amount must be positive" }
@@ -119,13 +122,11 @@ object CashflowForecastCalculator {
         periodEnd: LocalDate,
         commitments: List<RecurringCommitment>,
     ): List<ScheduledOccurrence> {
-        val endMonth = YearMonth.from(periodEnd)
         val occurrences = mutableListOf<ScheduledOccurrence>()
 
         for (commitment in commitments) {
-            var month = commitment.nextDueMonth
-            while (!month.isAfter(endMonth)) {
-                val dueDate = commitment.dateIn(month)
+            val first = commitment.nextDate ?: commitment.dateIn(commitment.nextDueMonth)
+            for (dueDate in commitment.rule.dates(first, commitment.dayOfMonth, periodEnd)) {
                 if (!dueDate.isBefore(periodStart) && !dueDate.isAfter(periodEnd)) {
                     occurrences += ScheduledOccurrence(
                         commitmentId = commitment.id,
@@ -135,7 +136,6 @@ object CashflowForecastCalculator {
                         dueDate = dueDate,
                     )
                 }
-                month = month.plusMonths(1)
             }
         }
 

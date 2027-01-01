@@ -349,7 +349,11 @@ internal class AndroidWalletBackupManager(
                                 }
                             }
                     }
-                    val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decodedSchedules, expenseCategoryIds)
+                    val incomeCategoryIds = withContext(ioDispatcher) {
+                        appDatabase.openHelper.readableDatabase.query("SELECT id FROM categories WHERE type = 'INCOME'")
+                            .use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+                    }
+                    val plan = RecurringScheduleBackupCodec.reconcileAgainstCategories(decodedSchedules, expenseCategoryIds, incomeCategoryIds)
                     restoreOperations.run(WalletRestoreStep.APPLY_SCHEDULES) {
                         recurring.replaceFromSnapshot(plan.validSchedules)
                     }

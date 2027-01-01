@@ -179,7 +179,7 @@ private fun LedgerScreen(
         ImportSheet(state.currency, onDismiss = { importing = false })
     }
     if (recurring && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
-        RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false })
+        RecurringSheet(state.categories, state.currency, onDismiss = { recurring = false }, entries = state.transactions)
     }
     if (filtering && !showTrends && !isAppLocked && state.draft == null && state.selected == null) {
         SearchFilterSheet(

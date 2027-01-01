@@ -8,6 +8,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecurringScheduleBackupCodecTest {
+    @Test fun restoresPausedIncomeAndExactDueDate() {
+        val rule = com.example.student_wallet.core.domain.model.Recurrence(
+            com.example.student_wallet.core.domain.model.PeriodUnit.WEEK, 2,
+            com.example.student_wallet.core.domain.model.TransactionType.INCOME,
+            java.time.LocalDate.of(2028, 4, 5), 3, true)
+        val pay = RecurringScheduleSnapshot("salary", "Salary", 1000, 5, 8, PaymentMethod.CASH,
+            YearMonth.of(2028, 1), 2, rule, java.time.LocalDate.of(2028, 1, 19))
+        val restored = RecurringScheduleBackupCodec.decode(RecurringScheduleBackupCodec.encode(listOf(pay))).getOrThrow()
+        assertEquals(listOf(pay), restored)
+        assertEquals(restored, RecurringScheduleBackupCodec.reconcileAgainstCategories(restored, emptySet(), setOf(8L)).validSchedules)
+        assertEquals(1, RecurringScheduleBackupCodec.reconcileAgainstCategories(restored, setOf(8L)).skippedCount)
+    }
+
 
     @Test
     fun `round-trip preserves Unicode names and all payment methods`() {
