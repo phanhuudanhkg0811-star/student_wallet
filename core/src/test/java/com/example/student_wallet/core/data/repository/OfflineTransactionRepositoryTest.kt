@@ -228,6 +228,7 @@ class OfflineTransactionRepositoryTest {
     )
 
     private class FakeTransactionDao : TransactionDao {
+        override suspend fun linkSchedule(id: Long, scheduleId: String): Int = error("unused")
         val items = MutableStateFlow<List<TransactionEntity>>(emptyList())
         val restoreReceiptCalls = mutableListOf<Pair<String, List<Long>>>()
         var nextId = 1L

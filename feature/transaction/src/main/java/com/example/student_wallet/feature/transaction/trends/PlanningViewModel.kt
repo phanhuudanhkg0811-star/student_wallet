@@ -6,6 +6,7 @@ import com.example.student_wallet.core.domain.model.Transaction
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
 import com.example.student_wallet.feature.transaction.recurring.ExpenseSchedule
+import com.example.student_wallet.feature.transaction.recurring.matchesEntry
 import com.example.student_wallet.feature.transaction.recurring.RecurringStore
 import java.time.*
 import kotlinx.coroutines.*
@@ -40,7 +41,8 @@ internal data class PeriodStats(val income: Long, val expense: Long, val fixed: 
 
 internal data class Projection(
     val balance: Long, val income: Long, val upcoming: Long, val estimated: Long,
-    val shortage: LocalDate?,
+    val shortage: LocalDate?, val dailyBalances: List<Long> = emptyList(),
+    val startDate: LocalDate = LocalDate.now(),
 ) {
     val closing get() = balance + income - upcoming - estimated
 }
@@ -69,30 +71,48 @@ internal fun analyze(
     }
 
     val actual = mutableListOf<Pair<LocalDate, Transaction>>()
+    val earliest = schedules.filter { it.active }.minOfOrNull { it.date }
+    val candidates = mutableMapOf<LocalDate, MutableList<Transaction>>()
+    val matched = mutableSetOf<Long>()
     val from = today.minusDays(30)
     for (tx in rows) {
         if (tx.isDeleted) continue
         val date = Instant.ofEpochMilli(tx.timestampEpochMillis).atZone(now.zone).toLocalDate()
+        if (earliest != null && date in earliest..end && !tx.isWalletFee) {
+            candidates.getOrPut(date) { mutableListOf() }.add(tx)
+        }
         if (tx.timestampEpochMillis > cutoff) {
             if (date <= end) planned(date, tx.amount, tx.type)
             continue
         }
         actual.add(date to tx)
-        // Sample the previous 30 completed days. Recurrences are projected separately.
-        if (date >= from && date < today && tx.type == TransactionType.EXPENSE && tx.scheduleId == null &&
-            !tx.isWalletFee) variable += tx.amount
     }
     for (plan in schedules) {
-        if (plan.pendingId != null && rows.any { it.id == plan.pendingId }) {
-            plan.advance().dates(end).forEach { planned(it, plan.expense.amount, plan.expense.rule.type) }
-        } else plan.dates(end).forEach { planned(it, plan.expense.amount, plan.expense.rule.type) }
+        val current = if (plan.pendingId != null && rows.any(plan::ownsPending)) plan.advance() else plan
+        for (date in current.dates(end)) {
+            val day = candidates[date]
+            val match = day?.firstOrNull { it.scheduleId == current.id }
+                ?: day?.firstOrNull { current.expense.matchesEntry(it) }
+            if (match == null) planned(date, current.expense.amount, current.expense.rule.type)
+            else {
+                day?.remove(match)
+                matched.add(match.id)
+            }
+        }
+    }
+    // Never include a matched bill in the sample used for discretionary expenses.
+    for ((date, tx) in actual) {
+        if (date >= from && date < today && tx.type == TransactionType.EXPENSE && tx.scheduleId == null &&
+            !tx.isWalletFee && tx.id !in matched) variable += tx.amount
     }
     var shortage: LocalDate? = null
+    val series = mutableListOf(balance)
     var running = balance
     var estimated = 0L
     for (day in today.dayOfMonth..end.dayOfMonth) {
         running += daily[day]
         estimated = variable * (day - today.dayOfMonth) / 30
+        series.add(running - estimated)
         if (shortage == null && running < estimated) shortage = today.withDayOfMonth(day)
     }
 
@@ -100,10 +120,10 @@ internal fun analyze(
         val matches = actual.filter { it.first in span.start..span.end }.map { it.second }
         val expense = matches.filter { it.type == TransactionType.EXPENSE }
         return PeriodStats(matches.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-            expense.sumOf { it.amount }, expense.filter { it.scheduleId != null }.sumOf { it.amount },
+            expense.sumOf { it.amount }, expense.filter { it.scheduleId != null || it.id in matched }.sumOf { it.amount },
             expense.sortedByDescending { it.amount }.take(5))
     }
-    return Analysis(stats(periods.first), stats(periods.second), Projection(balance, income, costs, estimated, shortage))
+    return Analysis(stats(periods.first), stats(periods.second), Projection(balance, income, costs, estimated, shortage, series, today))
 }
 
 internal class PlanningViewModel(
