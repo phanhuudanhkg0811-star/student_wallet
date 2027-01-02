@@ -9,6 +9,14 @@ Chứa giao diện & logic xử lý cho cụm **Quản lý giao dịch & Xu hư�
 - **Feature 17:** Bulk Data Import (`.csv`, `.xlsx`)
 - **Feature 26:** Periodic Spending Trend Comparison Analysis (MoM & Savings Rate)
 
+[Kịch bản demo, file mẫu và kết quả kiểm thử](../../docs/transaction-verification.md)
+
+## Sổ giao dịch và số dư hiện tại
+
+Dòng tiêu đề ngày hiển thị thu trừ chi của các dòng đang xem. Vuốt sang phải để sửa, sang trái để mở xác nhận xóa. Chạm vào dòng vẫn mở chi tiết với các nút tương ứng. Phí chuyển ví chỉ thay đổi qua lịch sử ví. Khi tạo giao dịch mới, hàng **Hay dùng** gợi ý tối đa bốn danh mục đã dùng ít nhất hai lần trong 500 giao dịch gần nhất cùng ví và loại. Thuật toán bỏ qua phí chuyển, dòng đã xóa và giao dịch chưa đến giờ. Việc chọn danh mục luôn do người dùng quyết định.
+
+Trang chủ, tiện ích màn hình chính, Ngân sách và trình xuất báo cáo chỉ tính các khoản đến thời điểm hiện tại. Mỗi lần dữ liệu thay đổi, ứng dụng đọc lại đồng hồ và tính lại khi khoản kế tiếp đến giờ. Sổ đầy đủ và sao lưu vẫn giữ giao dịch tương lai. Tổng tài sản gồm số dư mở ví, dòng thu chi và điều chỉnh đối soát. Chuyển nội bộ chỉ làm giảm tổng tài sản bằng phí chuyển. Số dư khả dụng trừ thêm số đã góp vào các hũ.
+
 ## Công cụ sổ giao dịch
 
 Nhấn biểu tượng dấu trang ở cạnh số lượng kết quả trong **Giao dịch**. Mục **Mẫu** cho lưu nội dung giao dịch làm mẫu và mở bản nháp với ngày giờ mới. **Bộ lọc** lưu điều kiện tìm hiện tại, gồm từ khóa, loại, mốc ngày cố định, ví, danh mục, khoảng tiền và phương thức. Có thể gỡ từng mục đã lưu. **Sửa nhiều** cho chọn các dòng cùng loại thu hoặc chi từ kết quả hiện tại và đổi danh mục sau khi xác nhận. Nếu dữ liệu đã đổi trong lúc chọn, toàn bộ lần sửa bị hủy. Phí chuyển ví được quản lý trong lịch sử chuyển ví.
@@ -41,6 +49,7 @@ Unit test kiểm tra công thức, số lớn, mẫu số 0, năm nhuận, giao 
 
 ## Feature 04 — Tìm kiếm và lọc giao dịch
 
+- Khi nhấn phím tìm kiếm hoặc mở một kết quả, ứng dụng ghi nhớ tối đa sáu từ khóa trong bộ nhớ của màn hình. Chạm ô tìm kiếm trống để dùng lại hoặc chọn **Xóa lịch sử**. Lịch sử gần đây được xóa khi màn hình nhận trạng thái khóa. Bộ lọc đã lưu vẫn nằm trong Room.
 - Tìm theo đầu từ trong ghi chú và danh mục, không phân biệt hoa thường hoặc dấu tiếng Việt. Ví dụ `com tr` khớp “Cơm trưa”. Tất cả từ khóa phải khớp, có thể nằm ở hai trường khác nhau. Kết quả tô sáng cả từ trong văn bản gốc.
 - Lọc thu/chi kết hợp khoảng ngày theo giờ địa phương (bao gồm hai ngày biên), khoảng tiền (thanh kéo hoặc nhập chính xác) và một hoặc nhiều phương thức thanh toán. Để trống một đầu để bỏ giới hạn đó. “Đặt lại” xóa mọi điều kiện.
 - Số lượng và tổng thu/chi trên sổ tính theo kết quả. Tab Xu hướng vẫn dùng toàn bộ giao dịch đang hoạt động.
@@ -52,19 +61,25 @@ Chạy `:feature:transaction:connectedDebugAndroidTest` trên thiết bị để
 
 - **So sánh kỳ** đặt A từ đầu tuần, tháng, quý hoặc năm đến hôm nay, B là cả kỳ trước. Có thể tự đặt bốn mốc ngày. Số liệu chỉ gồm giao dịch đã ghi nhận tới thời điểm hiện tại. A − B so sánh chênh lệch thu trừ chi. Danh sách bên dưới hiển thị tối đa 5 khoản chi lớn nhất của A.
 - **Dự báo** dùng số dư hiện tại theo ví hoặc tất cả ví, cộng thu và trừ chi đã lên lịch đến cuối tháng (gồm giao dịch tương lai đã nhập). Chi ước tính bằng tổng chi ngoài lịch trong 30 ngày trọn vẹn trước hôm nay chia 30 và nhân số ngày còn lại sau hôm nay. Bỏ qua phí chuyển ví và khoản có mã lịch. Ngày cảnh báo là ngày đầu tiên có số dư cuối ngày dự kiến âm.
-- Kết quả là ước tính. Lịch sử trước v7 chưa có mã lịch nên có thể nằm trong chi ước tính. Nếu vừa tạo lịch vừa nhập thủ công một giao dịch tương lai cho cùng một khoản, cả hai sẽ được tính. Số dư tổng gồm tiền tiết kiệm và ví lưu trữ.
+- Kết quả là ước tính. Lịch sử trước v7 chưa có mã lịch nên có thể nằm trong chi ước tính. Chạm hoặc kéo ngang trên biểu đồ để xem ngày và số dư tại mốc đã chọn. Biểu đồ bắt đầu ở số dư hiện tại và hiển thị số dư dự kiến cuối từng ngày. Dự báo dùng cùng quy tắc ghép lịch với sổ giao dịch như bên dưới. Số dư tổng gồm tiền tiết kiệm và ví lưu trữ.
 
 ## Thu chi định kỳ (03)
 
 Mở **Giao dịch → Định kỳ** khi chưa lọc sổ. Chọn loại thu hoặc chi, ví, danh mục, số tiền, chu kỳ và khoảng lặp 1–365 đơn vị. Ngày đầu chỉ định phải từ ngày mai. Nếu để trống, lịch tháng dùng ngày đã chọn gần nhất chưa qua mốc 00:01, các đơn vị khác bắt đầu ngày mai. Ngày cuối bao gồm cả ngày được chọn. Ngày 29–31 được giới hạn ở cuối tháng ngắn, sau đó trở lại mốc gốc.
 
-Mở lịch 30 ngày để xem các kỳ sắp tới. Từng lịch có thể sửa, tạm dừng, tiếp tục, bỏ qua kỳ kế tiếp hoặc xóa. Kỳ đã qua trong lúc tạm dừng không được ghi bù. Các giao dịch đã ghi vẫn được giữ. Lịch sử hiển thị tối đa 12 giao dịch gần nhất được gắn mã lịch từ v7. Cảnh báo trên thẻ so sánh số tiền một kỳ với số dư ví hiện tại.
+Khi đến hạn, ứng dụng tìm một giao dịch chưa gắn lịch, còn hiệu lực và không phải phí chuyển ví. Ngày địa phương, ví, loại thu/chi, số tiền, danh mục, phương thức và ghi chú phải khớp. Ghi chú bỏ khoảng trắng ở hai đầu và phân biệt hoa thường khi so với tên lịch. Nếu có nhiều dòng khớp, lịch nhận một dòng, giữ nguyên ID và giờ ghi. Mỗi dòng chỉ gắn một lịch. Hãy đặt ghi chú khác nếu đây là hai khoản riêng. Nếu dòng được gắn lịch đến từ sao kê, ứng dụng chặn hoàn tác toàn bộ đợt nhập đó để bảo toàn lịch sử đã ghi.
+
+Bảng tổng quan hiển thị thu chi 30 ngày và khoản chi kế tiếp. Dùng các nút lọc để xem riêng lịch đang hoạt động, tạm dừng hoặc đã kết thúc. Mở lịch 30 ngày để xem các kỳ sắp tới. Từng lịch có thể sửa, tạm dừng, tiếp tục, bỏ qua kỳ kế tiếp hoặc xóa. Kỳ đã qua trong lúc tạm dừng không được ghi bù. Các giao dịch đã ghi vẫn được giữ. Lịch sử hiển thị tối đa 12 giao dịch gần nhất được gắn mã lịch từ v7. Cảnh báo trên thẻ so sánh số tiền một kỳ với số dư ví hiện tại.
 
 WorkManager kiểm tra hằng ngày theo giờ thiết bị, có thể chạy trễ và ghi bù. Nhắc trước 1, 3 hoặc 7 ngày, chọn 0 để tắt. Thông báo cần quyền hệ thống. Nếu máy không chạy tác vụ vào ngày nhắc, thông báo trước hạn có thể bị bỏ lỡ.
 
 ## Nhập sao kê (17)
 
 Mở **Giao dịch → Nhập sao kê** khi chưa lọc sổ. Chọn CSV UTF-8 (dấu phẩy, chấm phẩy hoặc tab) hoặc XLSX (sheet1.xml, hệ ngày 1900). Tự dò tiêu đề trong 40 dòng có dữ liệu đầu tiên. Tệp có tối đa 5 MiB, 5.000 giao dịch và 64 cột. Với Excel, dùng giá trị có sẵn trong tệp, không tính lại công thức.
+
+Thanh tiến trình gồm chọn tệp, nhận diện cột, kiểm tra giao dịch và hoàn tất. Khi nhận diện được đầy đủ cột, ứng dụng mở thẳng phần kiểm tra. Mở **Cột dữ liệu và danh mục** để sửa ánh xạ, sau đó chọn **Kiểm tra giao dịch** trước khi xác nhận. Nếu số dư lệch, kiểm tra lại dữ liệu hoặc chọn **Vẫn nhập**.
+
+Ứng dụng đọc thêm ngày dạng `dd.MM.yyyy`, `yyyy/MM/dd`, số âm trong ngoặc và khoảng trắng phân nhóm hàng nghìn. Nếu đọc đủ số dư và số tiền từng dòng, ứng dụng đối chiếu toàn bộ sao kê trước khi loại dòng trùng. Thiếu dữ liệu đối chiếu thì không thể kết luận file cân đối.
 
 Ví dụ CSV
 
