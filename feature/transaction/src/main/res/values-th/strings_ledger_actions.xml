@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">การค้นหาล่าสุด</string>
+    <string name="transaction_clear_queries">ล้างประวัติ</string>
+    <string name="transaction_frequent_categories">ใช้บ่อย</string>
+    <string name="transaction_delete_question">ลบรายการนี้ไหม</string>
+    <string name="transaction_day_change">การเปลี่ยนแปลงรายวัน</string>
+    <string name="transaction_running_plans">ใช้งานอยู่</string>
+    <string name="transaction_next_payment">การชำระถัดไป</string>
+    <string name="transaction_empty_calendar">ไม่มีรายการใน 30 วันข้างหน้า</string>
+    <string name="transaction_recognize">ตรวจหาคอลัมน์</string>
+    <string name="transaction_check_rows">ตรวจสอบรายการ</string>
+    <string name="transaction_import_complete">เสร็จสิ้น</string>
+    <string name="transaction_daily_projection">ยอดคาดการณ์รายวัน</string>
+    <string name="transaction_no_period_rows">ไม่มีรายการในช่วงนี้</string>
+</resources>

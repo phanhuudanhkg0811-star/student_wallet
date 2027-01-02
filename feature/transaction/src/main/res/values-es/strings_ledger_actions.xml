@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">Búsquedas recientes</string>
+    <string name="transaction_clear_queries">Borrar historial</string>
+    <string name="transaction_frequent_categories">Frecuentes</string>
+    <string name="transaction_delete_question">¿Eliminar este movimiento?</string>
+    <string name="transaction_day_change">Cambio del día</string>
+    <string name="transaction_running_plans">Activos</string>
+    <string name="transaction_next_payment">Próximo pago</string>
+    <string name="transaction_empty_calendar">Sin vencimientos en los próximos 30 días</string>
+    <string name="transaction_recognize">Detectar columnas</string>
+    <string name="transaction_check_rows">Revisar movimientos</string>
+    <string name="transaction_import_complete">Listo</string>
+    <string name="transaction_daily_projection">Previsión diaria</string>
+    <string name="transaction_no_period_rows">Sin movimientos en este período</string>
+</resources>

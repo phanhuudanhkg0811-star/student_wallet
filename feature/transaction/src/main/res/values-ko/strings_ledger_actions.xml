@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">최근 검색</string>
+    <string name="transaction_clear_queries">기록 삭제</string>
+    <string name="transaction_frequent_categories">자주 사용</string>
+    <string name="transaction_delete_question">이 거래를 삭제할까요?</string>
+    <string name="transaction_day_change">하루 변동</string>
+    <string name="transaction_running_plans">진행 중</string>
+    <string name="transaction_next_payment">다음 결제</string>
+    <string name="transaction_empty_calendar">향후 30일 내 예정된 거래 없음</string>
+    <string name="transaction_recognize">열 확인</string>
+    <string name="transaction_check_rows">거래 검토</string>
+    <string name="transaction_import_complete">완료</string>
+    <string name="transaction_daily_projection">일별 예상 잔액</string>
+    <string name="transaction_no_period_rows">이 기간의 거래 없음</string>
+</resources>

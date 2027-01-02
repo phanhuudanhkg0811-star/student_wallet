@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">最近搜索</string>
+    <string name="transaction_clear_queries">清除历史</string>
+    <string name="transaction_frequent_categories">常用分类</string>
+    <string name="transaction_delete_question">删除此交易？</string>
+    <string name="transaction_day_change">当日变动</string>
+    <string name="transaction_running_plans">进行中</string>
+    <string name="transaction_next_payment">下次付款</string>
+    <string name="transaction_empty_calendar">未来30天内没有到期项</string>
+    <string name="transaction_recognize">识别列</string>
+    <string name="transaction_check_rows">核对交易</string>
+    <string name="transaction_import_complete">完成</string>
+    <string name="transaction_daily_projection">每日余额预测</string>
+    <string name="transaction_no_period_rows">此期间暂无交易</string>
+</resources>

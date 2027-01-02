@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">Saldoänderung · A − B</string>
+    <string name="transaction_minimum_balance">Niedrigster Saldo</string>
+    <string name="transaction_edit_wallet">Wallet bearbeiten</string>
+    <string name="transaction_undo_archived">Beide Wallets zuerst wiederherstellen.</string>
+    <string name="transaction_balance_warning">Der Endsaldo stimmt nicht. Bitte die Spalten prüfen.</string>
+    <string name="transaction_import_anyway">Trotzdem importieren</string>
+    <string name="transaction_save_filter_hint">Zuerst suchen oder filtern.</string>
+    <string name="transaction_bulk_hint">Einträge desselben Typs auswählen.</string>
+    <string name="transaction_matched_rule">Identische Buchungen werden dem Plan zugeordnet.</string>
+    <string name="transaction_wallet_warning">Wallet archivieren und Verlauf behalten?</string>
+    <string name="transaction_opening">Anfangssaldo</string>
+    <string name="transaction_closing">Endsaldo</string>
+</resources>

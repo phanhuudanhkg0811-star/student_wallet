@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">Variação líquida · A − B</string>
+    <string name="transaction_minimum_balance">Saldo mínimo</string>
+    <string name="transaction_edit_wallet">Editar carteira</string>
+    <string name="transaction_undo_archived">Restaure as duas carteiras antes de desfazer.</string>
+    <string name="transaction_balance_warning">O saldo final não confere. Verifique as colunas.</string>
+    <string name="transaction_import_anyway">Importar mesmo assim</string>
+    <string name="transaction_save_filter_hint">Pesquise ou filtre para salvar aqui.</string>
+    <string name="transaction_bulk_hint">Escolha transações do mesmo tipo.</string>
+    <string name="transaction_matched_rule">Registros idênticos são associados ao plano.</string>
+    <string name="transaction_wallet_warning">Arquivar a carteira e manter o histórico?</string>
+    <string name="transaction_opening">Saldo inicial</string>
+    <string name="transaction_closing">Saldo final</string>
+</resources>

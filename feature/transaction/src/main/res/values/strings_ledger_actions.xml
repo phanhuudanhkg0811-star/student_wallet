@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">Tìm kiếm gần đây</string>
+    <string name="transaction_clear_queries">Xóa lịch sử</string>
+    <string name="transaction_frequent_categories">Hay dùng</string>
+    <string name="transaction_delete_question">Xóa giao dịch này?</string>
+    <string name="transaction_day_change">Thay đổi trong ngày</string>
+    <string name="transaction_running_plans">Đang hoạt động</string>
+    <string name="transaction_next_payment">Khoản chi kế tiếp</string>
+    <string name="transaction_empty_calendar">Không có kỳ nào trong 30 ngày tới</string>
+    <string name="transaction_recognize">Nhận diện cột</string>
+    <string name="transaction_check_rows">Kiểm tra giao dịch</string>
+    <string name="transaction_import_complete">Hoàn tất</string>
+    <string name="transaction_daily_projection">Số dư dự kiến theo ngày</string>
+    <string name="transaction_no_period_rows">Chưa có giao dịch trong kỳ này</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">収支の差 · A − B</string>
+    <string name="transaction_minimum_balance">最低残高</string>
+    <string name="transaction_edit_wallet">財布を編集</string>
+    <string name="transaction_undo_archived">両方の財布を復元してください。</string>
+    <string name="transaction_balance_warning">期末残高が一致しません。列を確認してください。</string>
+    <string name="transaction_import_anyway">このまま取り込む</string>
+    <string name="transaction_save_filter_hint">検索または絞り込み後に保存できます。</string>
+    <string name="transaction_bulk_hint">同じ種類の取引を選択してください。</string>
+    <string name="transaction_matched_rule">すべて一致する取引は予定に関連付けられます。</string>
+    <string name="transaction_wallet_warning">取引履歴を残して財布を保管しますか？</string>
+    <string name="transaction_opening">期首残高</string>
+    <string name="transaction_closing">期末残高</string>
+</resources>
