@@ -55,6 +55,7 @@ import com.example.student_wallet.core.domain.model.Category
 import com.example.student_wallet.core.domain.model.CurrencyOption
 import com.example.student_wallet.core.domain.model.TransactionType
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.budget.observePostedTransactions
 import com.example.student_wallet.core.domain.repository.BudgetLimit
 import com.example.student_wallet.core.ui.components.BudgetProgressBar
 import com.example.student_wallet.core.ui.components.ThousandsGroupingVisualTransformation
@@ -87,7 +88,7 @@ fun BudgetScreen(
     val state by model.state.collectAsStateWithLifecycle()
     val repository: TransactionRepository = koinInject()
     val balanceOffset by remember(repository) { repository.observeBalanceOffset() }.collectAsStateWithLifecycle(0L)
-    val transactions by remember(repository) { repository.observeTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val transactions by remember(repository) { repository.observePostedTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by remember(repository) { repository.observeCategories() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
     val expenses = remember(transactions) { transactions.filter { !it.isDeleted && it.type == TransactionType.EXPENSE }.map {
@@ -326,10 +327,10 @@ fun BudgetScreen(
                         )
                     }
                     1 -> {
-                        val available = balanceOffset + transactions.filter {
-                            !it.isDeleted && it.timestampEpochMillis <= System.currentTimeMillis()
-                        }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount } -
-                            workspace.goals.sumOf { it.saved }
+                        val net = remember(transactions) {
+                            transactions.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+                        }
+                        val available = balanceOffset + net - workspace.goals.sumOf { it.saved }
                         BudgetHero(
                             stringResource(R.string.budget_available_balance),
                             money(available),
