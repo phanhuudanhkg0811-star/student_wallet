@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +49,8 @@ import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.AnimatedEntrance
 import com.example.student_wallet.core.ui.theme.Student_walletTheme
 import com.example.student_wallet.feature.transaction.recurring.RecurringSheet
+import com.example.student_wallet.feature.transaction.search.DayMarker
+import com.example.student_wallet.feature.transaction.search.SwipeActions
 import com.example.student_wallet.feature.transaction.search.LedgerRow
 import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchBar
@@ -61,6 +64,8 @@ import com.example.student_wallet.feature.transaction.ui.LedgerNotice
 import com.example.student_wallet.feature.transaction.ui.LedgerSegments
 import com.example.student_wallet.feature.transaction.ui.LedgerSnackbar
 import com.example.student_wallet.feature.transaction.ui.LedgerTotals
+import com.example.student_wallet.feature.transaction.ui.EmptyLedgerNote
+import com.example.student_wallet.feature.transaction.ui.LedgerFailure
 import com.example.student_wallet.feature.transaction.ui.LoadingRows
 import com.example.student_wallet.feature.transaction.ui.TransactionDetails
 import com.example.student_wallet.feature.transaction.ui.TransactionEntrySheet
@@ -104,6 +109,26 @@ private fun LedgerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.search.collectAsStateWithLifecycle()
+    val history by viewModel.recentQueries.collectAsStateWithLifecycle()
+    var deletion by remember { mutableStateOf<Transaction?>(null) }
+    LaunchedEffect(isAppLocked) {
+        if (isAppLocked) {
+            viewModel.forgetQueries()
+            deletion = null
+        }
+    }
+    if (!isAppLocked) deletion?.let { row ->
+        AlertDialog(onDismissRequest = { deletion = null },
+            title = { Text(stringResource(R.string.transaction_delete_question)) },
+            text = { Text(row.note.ifBlank { row.categoryName } + " · " + MoneyFormatter.format(row.amount, state.currency)) },
+            confirmButton = {
+                TextButton(enabled = !state.isMutating && row in state.transactions, onClick = {
+                    deletion = null
+                    viewModel.delete(row)
+                }) { Text(stringResource(R.string.transaction_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deletion = null }) { Text(stringResource(R.string.transaction_cancel)) } })
+    }
     var recurring by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
     var tools by rememberSaveable { mutableStateOf(false) }
@@ -167,7 +192,10 @@ private fun LedgerScreen(
                 MonthlyTrendsScreen(onBack = { showTrends = false })
             } else {
                 TransactionContent(
-                    state = state, onCreate = viewModel::create, onSelect = viewModel::showDetails,
+                    state = state, onCreate = viewModel::create,
+                    onSelect = { viewModel.rememberQuery(query.text); viewModel.showDetails(it) },
+                    history = history, submitQuery = viewModel::rememberQuery, clearHistory = viewModel::forgetQueries,
+                    onEdit = viewModel::edit, requestDelete = { deletion = it },
                     query = query, onSearch = viewModel::search, onFilters = { filtering = true }, onRetry = viewModel::retry,
                     onWallets = onWallets, onTrends = { showTrends = true }, listState = ledgerList, onRecurring = { recurring = true },
                     onTools = { tools = true }, onImport = { importing = true }, onSearchFocus = viewModel::prepareSearch,
@@ -275,6 +303,11 @@ internal fun TransactionContent(
     onSearchFocus: () -> Unit = {},
     onTools: () -> Unit = {},
     onWallets: () -> Unit = {},
+    history: List<String> = emptyList(),
+    submitQuery: (String) -> Unit = {},
+    clearHistory: () -> Unit = {},
+    onEdit: (Transaction) -> Unit = {},
+    requestDelete: (Transaction) -> Unit = {},
 ) {
     val pending = state.appliedSearch != query && !state.isLoading && !state.loadFailed
     val rows = if (pending) emptyList() else state.visibleTransactions
@@ -285,6 +318,7 @@ internal fun TransactionContent(
         ?: remember(rows, zone) { LedgerSummary(rows, zone) }
     val groups = summary.groups
     val largeText = LocalDensity.current.fontScale > 1.2f
+    val compactHeader = largeText || LocalWindowInfo.current.containerSize.width < with(LocalDensity.current) { 360.dp.roundToPx() }
     val appLocale = LocalAppLocale.current
     val dateHeaderFormatter = remember(appLocale) {
         DateTimeFormatter.ofPattern("EEEE, dd/MM/yyyy", appLocale)
@@ -305,7 +339,7 @@ internal fun TransactionContent(
                 FilledTonalIconButton(onClick = onWallets) {
                     Icon(Icons.Outlined.AccountBalanceWallet, stringResource(R.string.transaction_wallets))
                 }
-                if (largeText) {
+                if (compactHeader) {
                     FilledTonalIconButton(onClick = onTrends) {
                         Icon(Icons.AutoMirrored.Outlined.TrendingUp, stringResource(R.string.transaction_trends_tab))
                     }
@@ -325,7 +359,7 @@ internal fun TransactionContent(
                 Modifier.padding(top = if (largeText) 8.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(if (largeText) 6.dp else 10.dp),
             ) {
-                SearchBar(query, onSearch, onFilters, onSearchFocus)
+                SearchBar(query, onSearch, onFilters, onSearchFocus, history, submitQuery, clearHistory)
                 LedgerSegments(
                     listOf(stringResource(R.string.transaction_all), stringResource(R.string.transaction_expense),
                         stringResource(R.string.transaction_income)),
@@ -391,37 +425,36 @@ internal fun TransactionContent(
                 LoadingRows()
             }
             state.loadFailed || state.searchFailed -> item(key = "error") {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(if (state.searchFailed) R.string.transaction_search_failed else R.string.transaction_load_failed))
-                        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.transaction_retry)) }
-                    }
-                }
+                LedgerFailure(onRetry, if (state.searchFailed) R.string.transaction_search_failed else R.string.transaction_load_failed)
             }
             rows.isEmpty() -> item(key = "empty") {
                 if (query.active) {
-                    Text(stringResource(R.string.transaction_no_results), modifier = Modifier.padding(vertical = 20.dp))
+                    EmptyLedgerNote(R.string.transaction_no_results)
                 } else AnimatedEntrance { EmptyTransactions(onCreate) }
             }
             else -> {
                 groups.forEach { (date, transactions) ->
                     item(key = "date:$date") {
-                        Text(when (date) {
+                        DayMarker(when (date) {
                             today -> stringResource(R.string.transaction_today)
                             today.minusDays(1) -> stringResource(R.string.transaction_yesterday)
                             else -> date.format(dateHeaderFormatter)
-                        }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+                        }, transactions, state.currency)
                     }
                     itemsIndexed(transactions, key = { _, row -> row.id }) { index, transaction ->
-                        LedgerRow(
-                            transaction, state.currency, state.highlights, first = index == 0, last = index == transactions.lastIndex,
-                            categoryColorHex = categoryColors[transaction.categoryId],
+                        SwipeActions(
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(260, delayMillis = index.coerceAtMost(4) * 35),
                                 placementSpec = tween(300), fadeOutSpec = tween(180),
                             ),
-                        ) { onSelect(transaction.id) }
+                            enabled = !transaction.isWalletFee && !state.isMutating,
+                            edit = { onEdit(transaction) }, requestDelete = { requestDelete(transaction) },
+                        ) {
+                            LedgerRow(transaction, state.currency, state.highlights,
+                                first = index == 0, last = index == transactions.lastIndex,
+                                categoryColorHex = categoryColors[transaction.categoryId],
+                            ) { onSelect(transaction.id) }
+                        }
                     }
                 }
             }

@@ -39,6 +39,7 @@ import com.example.student_wallet.feature.transaction.entry.CategorySuggester
 import com.example.student_wallet.feature.transaction.entry.EntryDates
 import com.example.student_wallet.feature.transaction.entry.FinancialCalculator
 import com.example.student_wallet.feature.transaction.entry.TransactionDraft
+import com.example.student_wallet.feature.transaction.entry.frequentCategories
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -99,6 +100,10 @@ internal fun TransactionEntrySheet(
         )
     }
     val categories = state.categories.filter { it.type == draft.type }
+    val wallet = draft.walletId.takeIf { it > 0 } ?: LocalWallets.current.find { it.isDefault }?.id ?: 1L
+    val frequent = remember(state.transactions, state.categories, draft.type, wallet) {
+        frequentCategories(state.transactions, state.categories, draft.type, wallet, System.currentTimeMillis())
+    }
     val suggestion = CategorySuggester.suggest(draft.note, draft.type, categories)
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -163,6 +168,20 @@ internal fun TransactionEntrySheet(
                         ),
                     )
                     WalletPicker(draft.walletId, enabled = editable) { id -> onChange { it.copy(walletId = id) } }
+                    if (draft.original == null && frequent.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.transaction_frequent_categories),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            frequent.forEach { category ->
+                                FilterChip(selected = category.id == draft.categoryId, enabled = editable,
+                                    onClick = { onChange { it.copy(categoryId = category.id) } },
+                                    label = { Text(localizedCategoryName(category.name)) },
+                                    modifier = Modifier.heightIn(min = 48.dp))
+                            }
+                        }
+                    }
                     if (suggestion != null && suggestion.id != draft.categoryId) {
                         AssistChip(enabled = editable, onClick = { onChange { it.copy(categoryId = suggestion.id) } },
                             label = { Text(stringResource(R.string.transaction_suggestion, suggestion.emoji, localizedCategoryName(suggestion.name))) })

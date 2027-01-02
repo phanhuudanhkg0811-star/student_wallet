@@ -15,6 +15,7 @@ import com.example.student_wallet.feature.transaction.entry.TransactionDraft
 import com.example.student_wallet.feature.transaction.search.LedgerIndex
 import com.example.student_wallet.feature.transaction.search.LedgerSearch
 import com.example.student_wallet.feature.transaction.search.SearchWords
+import com.example.student_wallet.feature.transaction.search.withQuery
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,6 +149,12 @@ class TransactionViewModel internal constructor(
             }
         }
     }
+    // Query text may include sensitive notes. Keep only submitted terms, in memory.
+    private val recent = MutableStateFlow<List<String>>(emptyList())
+    val recentQueries = recent.asStateFlow()
+    fun rememberQuery(text: String) { recent.update { it.withQuery(text) } }
+    fun forgetQueries() { recent.value = emptyList() }
+
     fun search(value: LedgerSearch) { criteria.value = value }
     fun showDetails(id: Long) { local.update { it.copy(selectedId = id) } }
     fun closeDetails() { local.update { it.copy(selectedId = null) } }

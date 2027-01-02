@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -132,6 +134,13 @@ internal fun LedgerTools(state: TransactionUiState, query: LedgerSearch, close: 
                 }
             }
             LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(vertical = 12.dp)) {
+                if (tab == 2 || (tab == 1 && !query.active)) item {
+                    Text(stringResource(if (tab == 2) R.string.transaction_bulk_hint else R.string.transaction_save_filter_hint),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (tab != 1 && rows.isEmpty()) item {
+                    Text(stringResource(R.string.transaction_empty_body), Modifier.padding(vertical = 16.dp))
+                }
                 if (tab == 1) {
                     item {
                         Button(enabled = !vm.busy && query.active && query.preset().payload !in saved,
@@ -171,20 +180,27 @@ internal fun LedgerTools(state: TransactionUiState, query: LedgerSearch, close: 
                     item { HorizontalDivider() }
                     items(rows, key = { it.id }) { row ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            CategoryBadge(row.categoryEmoji)
+                            Column(Modifier.weight(1f).padding(8.dp)) {
                                 Text(row.note.ifBlank { localizedCategoryName(row.categoryName) }, maxLines = 2)
-                                Text(Instant.ofEpochMilli(row.timestampEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate().toString() +
-                                    " · " + MoneyFormatter.formatSigned(row.amount, row.type == TransactionType.INCOME, currency),
+                                Text(Instant.ofEpochMilli(row.timestampEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate().toString(),
                                     style = MaterialTheme.typography.bodySmall)
+                                MoneyText(MoneyFormatter.formatSigned(row.amount, row.type == TransactionType.INCOME, currency),
+                                    style = MaterialTheme.typography.labelLarge)
                             }
                             if (tab == 0) TextButton(onClick = { vm.save(row.template()) },
                                 enabled = !vm.busy && row.template().payload !in saved) {
                                 Text(stringResource(R.string.plan_pin))
-                            } else Checkbox(checked = row.id in selected, enabled = !vm.busy && (type == null || type == row.type),
-                                onCheckedChange = {
-                                    selected = if (it) selected + (row.id to row) else selected - row.id
-                                    if (selected.isEmpty()) category = null
-                                })
+                            } else {
+                                val label = row.note.ifBlank { localizedCategoryName(row.categoryName) } + " · " +
+                                    MoneyFormatter.formatSigned(row.amount, row.type == TransactionType.INCOME, currency)
+                                Checkbox(checked = row.id in selected, enabled = !vm.busy && (type == null || type == row.type),
+                                    modifier = Modifier.semantics { contentDescription = label },
+                                    onCheckedChange = {
+                                        selected = if (it) selected + (row.id to row) else selected - row.id
+                                        if (selected.isEmpty()) category = null
+                                    })
+                            }
                         }
                     }
                 }
@@ -193,7 +209,11 @@ internal fun LedgerTools(state: TransactionUiState, query: LedgerSearch, close: 
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.transaction_save_changes)) },
-        text = { Text(selected.size.toString() + " → " + localizedCategoryName(requireNotNull(category).name)) },
+        text = { Column {
+            Text(localizedCategoryName(requireNotNull(category).name), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.transaction_trends_record_count, selected.size))
+            MoneyText(MoneyFormatter.format(selected.values.sumOf { it.amount }, currency))
+        } },
         confirmButton = { TextButton(onClick = {
             confirm = false
             vm.recategorize(selected.values.toList(), requireNotNull(category))
