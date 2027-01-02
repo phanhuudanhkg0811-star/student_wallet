@@ -68,7 +68,7 @@ internal fun RecurringSheet(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         RecurringContent(schedules, categories, currency, action, onDismiss, viewModel::add, viewModel::remove,
-            viewModel::changePlan, entries, balances.associate { it.wallet.id to it.balance })
+            viewModel::changePlan, entries, balances.associate { it.wallet.id to it.balance }, viewModel::retry)
     }
 }
 
@@ -84,7 +84,9 @@ internal fun RecurringContent(
     change: (ExpenseSchedule, PlanAction, MonthlyExpense?) -> Unit = { _, _, _ -> },
     entries: List<Transaction> = emptyList(),
     balances: Map<Long, Long> = emptyMap(),
+    onRetry: () -> Unit = {},
 ) {
+    var status by rememberSaveable { mutableIntStateOf(0) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var calendar by rememberSaveable { mutableStateOf(false) }
     var skipping by remember { mutableStateOf<ExpenseSchedule?>(null) }
@@ -95,6 +97,7 @@ internal fun RecurringContent(
     LaunchedEffect(action.added) {
         if (lastAdded != action.added) {
             editing = null
+            status = 0
             lastAdded = action.added
             list.animateScrollToItem(0)
         }
@@ -103,20 +106,23 @@ internal fun RecurringContent(
         Box(Modifier.padding(horizontal = 8.dp)) {
             SheetHeading(stringResource(R.string.transaction_recurring_title), onBack = onDismiss)
         }
-        if (action.failed) Text(
-            stringResource(if (schedules == null) R.string.transaction_load_failed else R.string.transaction_storage_failure),
-            modifier = Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error,
-        )
         if (schedules == null) {
-            if (!action.failed) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (action.failed) LedgerFailure(onRetry) else LedgerLoading()
             return@Column
         }
+        if (action.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (action.failed) Text(stringResource(R.string.transaction_storage_failure),
+            Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error)
         val upcoming = remember(schedules, today) {
             schedules.flatMap { plan -> plan.dates(today.plusDays(29)).filter { it >= today }
                 .map { it to plan }.toList() }.sortedBy { it.first }
         }
         val historyByPlan = remember(entries) { entries.filter { !it.isDeleted && it.scheduleId != null }.groupBy { it.scheduleId } }
         val costs = upcoming.filter { it.second.expense.rule.type == TransactionType.EXPENSE }
+        val groups = remember(schedules) {
+            listOf(schedules, schedules.filter { it.active }, schedules.filter { !it.ended && !it.active },
+                schedules.filter { it.ended })
+        }
         val selected = schedules.find { it.id == editing }
         LazyColumn(
             state = list, contentPadding = PaddingValues(16.dp),
@@ -129,11 +135,16 @@ internal fun RecurringContent(
                         Text(stringResource(R.string.plan_next30), style = MaterialTheme.typography.titleSmall)
                     }
                     AnimatedContent(costs.sumOf { it.second.expense.amount }, label = "monthlyTotal") { amount ->
-                        Text(MoneyFormatter.format(amount, currency), style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold)
+                        MoneyText(MoneyFormatter.format(amount, currency), style = MaterialTheme.typography.headlineMedium)
                     }
-                    Text(stringResource(R.string.transaction_income) + " · " + MoneyFormatter.format(
+                    AmountLine(stringResource(R.string.transaction_income), MoneyFormatter.format(
                         upcoming.filter { it.second.expense.rule.type == TransactionType.INCOME }.sumOf { it.second.expense.amount }, currency))
+                    costs.firstOrNull()?.let { (date, plan) ->
+                        HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
+                        Text(stringResource(R.string.transaction_next_payment) + " · " + date.format(dateFormat),
+                            style = MaterialTheme.typography.labelLarge)
+                        AmountLine(plan.expense.name, MoneyFormatter.format(plan.expense.amount, currency))
+                    }
                     Text(stringResource(if (schedules.isEmpty()) R.string.transaction_recurring_empty
                         else R.string.transaction_recurring_timing), style = MaterialTheme.typography.bodySmall)
                 }
@@ -142,16 +153,28 @@ internal fun RecurringContent(
                 ScheduleForm(categories, currency, action.busy, { change(selected, PlanAction.EDIT, it) }, selected)
                 TextButton(onClick = { editing = null }) { Text(stringResource(R.string.transaction_cancel)) }
             }
-            if (upcoming.isNotEmpty()) item {
+            if (schedules.isNotEmpty()) item {
                 OutlinedButton(onClick = { calendar = !calendar }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.plan_calendar))
                 }
             }
+            if (calendar && schedules.isNotEmpty() && upcoming.isEmpty()) item { EmptyLedgerNote(R.string.transaction_empty_calendar) }
             if (calendar) items(upcoming) { (date, plan) ->
-                Text(date.format(dateFormat) + " · " + plan.expense.name + " · " +
+                AmountLine(date.format(dateFormat) + " · " + plan.expense.name,
                     MoneyFormatter.formatSigned(plan.expense.amount, plan.expense.rule.type == TransactionType.INCOME, currency))
             }
-            items(schedules, key = { it.id }) { plan ->
+            if (schedules.isNotEmpty()) item(key = "status") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.transaction_all, R.string.transaction_running_plans,
+                        R.string.plan_paused, R.string.plan_ended).forEachIndexed { i, label ->
+                        FilterChip(selected = status == i, enabled = !action.busy,
+                            onClick = { status = i; editing = null },
+                            label = { Text(stringResource(label) + " (" + groups[i].size + ")") })
+                    }
+                }
+                if (groups[status].isEmpty()) EmptyLedgerNote(R.string.transaction_no_results)
+            }
+            items(groups[status], key = { it.id }) { plan ->
                 val category = categories.find { it.id == plan.expense.categoryId }
                 Box(Modifier.animateItem()) {
                     LedgerPanel {
@@ -168,8 +191,8 @@ internal fun RecurringContent(
                                     stringResource(R.string.transaction_recurring_remove_name, plan.expense.name))
                             }
                         }
-                        Text(MoneyFormatter.formatSigned(plan.expense.amount, plan.expense.rule.type == TransactionType.INCOME, currency), color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        MoneyText(MoneyFormatter.formatSigned(plan.expense.amount, plan.expense.rule.type == TransactionType.INCOME, currency),
+                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
                         if (category == null) {
                             Text(stringResource(R.string.transaction_recurring_missing), color = MaterialTheme.colorScheme.error)
                         } else {
@@ -326,6 +349,8 @@ private fun ScheduleForm(
             Text(stringResource(R.string.transaction_recurring_next, expense.firstDate(ZonedDateTime.now()).format(dateFormat)),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
+        Text(stringResource(R.string.transaction_matched_rule), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(
             onClick = { expense?.let(onAdd) }, enabled = expense != null && !busy, modifier = Modifier.fillMaxWidth(),
         ) {

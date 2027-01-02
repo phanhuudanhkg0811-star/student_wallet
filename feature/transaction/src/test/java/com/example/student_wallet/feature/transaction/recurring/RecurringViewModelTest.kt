@@ -131,7 +131,11 @@ class RecurringViewModelTest {
         job.cancel()
 
         val failingStore = object : RecurringScheduleStore {
-            override val schedules: Flow<List<ExpenseSchedule>> = flow { throw IOException("Corrupt prefs") }
+            var fail = true
+            override val schedules: Flow<List<ExpenseSchedule>> = flow {
+                if (fail) throw IOException("Corrupt prefs")
+                emit(emptyList())
+            }
             override suspend fun add(expense: MonthlyExpense, now: ZonedDateTime) = Unit
             override suspend fun remove(id: String) = Unit
         }
@@ -139,6 +143,11 @@ class RecurringViewModelTest {
         val failJob = launch { failingVm.schedules.collect {} }
         advanceUntilIdle()
         assertTrue(failingVm.action.value.failed)
+        failingStore.fail = false
+        failingVm.retry()
+        advanceUntilIdle()
+        assertFalse(failingVm.action.value.failed)
+        assertEquals(emptyList<ExpenseSchedule>(), failingVm.schedules.value)
         failJob.cancel()
     }
 

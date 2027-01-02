@@ -66,6 +66,7 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
     var form by rememberSaveable { mutableStateOf<WalletForm?>(null) }
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var hidden by rememberSaveable { mutableStateOf(false) }
+    var archiveId by rememberSaveable { mutableStateOf<Long?>(null) }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     val active = state.rows.filterNot { it.wallet.archived }
     val archived = state.rows.filter { it.wallet.archived }
@@ -87,6 +88,15 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
         }
     }
     if (locked) return
+    wallets[archiveId]?.takeUnless { it.archived || it.isDefault }?.let { wallet ->
+        AlertDialog(onDismissRequest = { archiveId = null },
+            title = { Text(wallet.label()) },
+            text = { Text(stringResource(R.string.transaction_wallet_warning)) },
+            confirmButton = { TextButton(enabled = !busy, onClick = { archiveId = null; model.setArchived(wallet) }) {
+                Text(stringResource(R.string.transaction_wallet_archive))
+            } },
+            dismissButton = { TextButton(onClick = { archiveId = null }) { Text(stringResource(R.string.transaction_cancel)) } })
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SheetHeading(stringResource(R.string.transaction_wallets), !busy, onBack) }
@@ -97,10 +107,9 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (form == null) WalletError(error)
         if (state.failed) {
-            Text(stringResource(R.string.transaction_load_failed))
-            Button(onClick = model::retry) { Text(stringResource(R.string.transaction_retry)) }
+            LedgerFailure(model::retry)
         } else if (!state.loaded) {
-            CircularProgressIndicator()
+            LedgerLoading()
         } else LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
@@ -115,8 +124,7 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
                                     else com.example.student_wallet.core.R.string.core_balance_hide))
                         }
                     }
-                    Text(money(state.rows.sumOf { it.balance }), style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold)
+                    MoneyText(money(state.rows.sumOf { it.balance }), style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(R.string.transaction_wallet_total_hint), style = MaterialTheme.typography.bodySmall)
                     if (!hidden && state.trend.isNotEmpty()) {
                         AssetTrend(state.trend, money)
@@ -168,7 +176,7 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
                                 val percent = if (!hidden && positive > 0 && row.balance > 0)
                                     " · " + (100.0 * row.balance / positive).roundToInt() + "%" else ""
                                 Text(wallet.label() + percent, style = MaterialTheme.typography.titleMedium)
-                                Text(money(row.balance), fontWeight = FontWeight.Bold)
+                                MoneyText(money(row.balance))
                                 if (wallet.isDefault) Text(stringResource(R.string.transaction_wallet_default),
                                     color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                             }
@@ -178,11 +186,11 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
                     if (isExpanded) {
                         HorizontalDivider()
                         Text(wallet.kind.label() + " · " + stringResource(R.string.transaction_wallet_opening) + " " + money(wallet.opening))
-                        Text(stringResource(R.string.transaction_income) + "  " + money(row.income))
-                        Text(stringResource(R.string.transaction_expense) + "  " + money(row.expense))
+                        AmountLine(stringResource(R.string.transaction_income), money(row.income))
+                        AmountLine(stringResource(R.string.transaction_expense), money(row.expense))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!wallet.archived) {
-                                TextButton({ open(WalletForm.EDIT, wallet.id) }) { Text(stringResource(R.string.transaction_edit)) }
+                                TextButton({ open(WalletForm.EDIT, wallet.id) }) { Text(stringResource(R.string.transaction_edit_wallet)) }
                                 TextButton({ open(WalletForm.ADJUST, wallet.id) }) { Text(stringResource(R.string.transaction_wallet_adjust)) }
                                 if (!wallet.isDefault) TextButton({ model.setDefault(wallet.id) }, enabled = !busy) {
                                     Text(stringResource(R.string.transaction_wallet_set_default))
@@ -194,7 +202,9 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
                                     Icon(Icons.Filled.ArrowDownward, stringResource(R.string.transaction_wallet_down))
                                 }
                             }
-                            if (!wallet.isDefault) TextButton({ model.setArchived(wallet) }, enabled = !busy) {
+                            if (!wallet.isDefault) TextButton({
+                                if (wallet.archived) model.setArchived(wallet) else archiveId = wallet.id
+                            }, enabled = !busy) {
                                 Text(stringResource(if (wallet.archived) R.string.transaction_wallet_restore else R.string.transaction_wallet_archive))
                             }
                         }
@@ -203,7 +213,7 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
             }
             item {
                 Text(stringResource(R.string.transaction_wallet_history), style = MaterialTheme.typography.titleMedium)
-                if (state.history.isEmpty()) Text(stringResource(R.string.transaction_wallet_empty))
+                if (state.history.isEmpty()) EmptyLedgerNote(R.string.transaction_wallet_empty)
             }
             items(state.history, key = { "event-" + it.id }) { event ->
                 LedgerPanel {
@@ -218,7 +228,9 @@ fun WalletScreen(currency: CurrencyOption, locked: Boolean, onBack: () -> Unit) 
                     if (event.target == null) Text(money(event.previous) + " → " + money(event.previous + event.amount))
                     if (event.note.isNotBlank()) Text(event.note)
                     if (event.reversedAt != null) Text(stringResource(R.string.transaction_wallet_undone))
-                    else if (event.target != null) TextButton({ open(WalletForm.UNDO, event.id) }, enabled = !busy) {
+                    else if (event.target != null && (wallets[event.source]?.archived == true || wallets[event.target]?.archived == true)) {
+                        Text(stringResource(R.string.transaction_undo_archived), style = MaterialTheme.typography.bodySmall)
+                    } else if (event.target != null) TextButton({ open(WalletForm.UNDO, event.id) }, enabled = !busy) {
                         Icon(Icons.Outlined.History, null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.transaction_undo))

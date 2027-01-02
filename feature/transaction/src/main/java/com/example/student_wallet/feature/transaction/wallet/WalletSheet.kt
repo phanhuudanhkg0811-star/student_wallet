@@ -69,6 +69,10 @@ internal fun WalletSheet(
     val to = state.rows.find { it.wallet.id == target }
     val event = state.history.find { it.id == selected }
     val previous = from?.balance ?: 0
+    val receiver = event?.let { e -> state.rows.find { it.wallet.id == e.target } }
+    val sender = event?.let { e -> state.rows.find { it.wallet.id == e.source } }
+    val canReverse = receiver != null && sender != null && !receiver.wallet.archived && !sender.wallet.archived &&
+        event != null && event.reversedAt == null && receiver.balance >= event.amount
     val validTransfer = from != null && to != null && source != target && amount in 1..AmountPolicy.MAX_AMOUNT &&
         fee <= AmountPolicy.MAX_AMOUNT && previous >= amount + fee
     val ready = when (page) {
@@ -76,12 +80,12 @@ internal fun WalletSheet(
         WalletForm.EDIT -> initial.id != 0L && name.isNotBlank()
         WalletForm.ADJUST -> from != null && note.isNotBlank() && digits.isNotEmpty() && amount != previous
         WalletForm.TRANSFER -> validTransfer
-        WalletForm.UNDO -> event != null && event.reversedAt == null
+        WalletForm.UNDO -> canReverse
     }
     fun money(value: Long) = MoneyFormatter.format(value, currency)
     val title = when (page) {
         WalletForm.ADD -> R.string.transaction_wallet_add
-        WalletForm.EDIT -> R.string.transaction_edit
+        WalletForm.EDIT -> R.string.transaction_edit_wallet
         WalletForm.TRANSFER -> R.string.transaction_wallet_transfer
         WalletForm.ADJUST -> R.string.transaction_wallet_adjust
         WalletForm.UNDO -> R.string.transaction_undo
@@ -141,8 +145,8 @@ internal fun WalletSheet(
                         else if (amount > 0 && previous < amount + fee) WalletError(WalletProblem.INSUFFICIENT)
                         if (validTransfer) LedgerPanel {
                             Text(stringResource(R.string.transaction_wallet_after))
-                            Text(from.wallet.label() + "  " + money(previous - amount - fee))
-                            Text(to.wallet.label() + "  " + money(to.balance + amount))
+                            AmountLine(from.wallet.label(), money(previous - amount - fee))
+                            AmountLine(to.wallet.label(), money(to.balance + amount))
                         }
                     } else if (digits.isNotEmpty()) {
                         Text(stringResource(R.string.transaction_wallet_delta) + "  " + money(amount - previous))
@@ -151,7 +155,12 @@ internal fun WalletSheet(
                 WalletForm.UNDO -> event?.let { item ->
                     val byId = state.rows.associateBy { it.wallet.id }
                     Text(byId[item.target]?.wallet?.label().orEmpty() + " → " + byId[item.source]?.wallet?.label().orEmpty())
-                    Text(money(item.amount), style = MaterialTheme.typography.headlineSmall)
+                    MoneyText(money(item.amount), style = MaterialTheme.typography.headlineSmall)
+                    if (canReverse) LedgerPanel {
+                        Text(stringResource(R.string.transaction_wallet_after))
+                        AmountLine(receiver.wallet.label(), money(receiver.balance - item.amount))
+                        AmountLine(sender.wallet.label(), money(sender.balance + item.amount + item.fee))
+                    } else WalletError(if (receiver != null && receiver.balance < item.amount) WalletProblem.INSUFFICIENT else WalletProblem.CHANGED)
                     if (item.fee > 0) Text(stringResource(R.string.transaction_wallet_fee) + "  +" + money(item.fee))
                     Text(stringResource(R.string.transaction_wallet_local))
                 }
