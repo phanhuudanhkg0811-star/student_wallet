@@ -38,7 +38,13 @@ private val reportWholeAmount = Regex("""\d+|\d{1,3}(?:,\d{3})+""")
 private val clock = DateTimeFormatter.ofPattern("H:mm[:ss]").withResolverStyle(ResolverStyle.STRICT)
 
 internal fun parseAmount(value: String, currency: String?): Long? {
-    val normalized = value.replace('−', '-').removeSuffix("₫").removeSuffix("đ").removeSuffix("VND").trim()
+    val raw = value.trim().replace('−', '-').replace('\u00a0', ' ').replace('\u202f', ' ')
+    val unsigned = raw.removeSuffix("₫").removeSuffix("đ").removeSuffix("VND").trim()
+    val normalized = if (unsigned.startsWith('(') && unsigned.endsWith(')')) {
+        val digits = unsigned.drop(1).dropLast(1).trim()
+        if (digits.firstOrNull()?.isDigit() != true) return null
+        "-$digits"
+    } else unsigned
     val text = when (currency) {
         "USD" -> normalized.replaceFirst("$", "")
         "EUR" -> normalized.replaceFirst("€", "")
@@ -60,8 +66,13 @@ private fun parseDate(value: String, excel: Boolean): LocalDateTime? {
     }
     val day = value.substringBefore(' ').substringBefore('T')
     return try {
-        val date = if (day.getOrNull(4) == '-') LocalDate.parse(day)
-            else LocalDate.parse(day.replace('-', '/'), dayFirst)
+        val date = when {
+            day.getOrNull(4) == '/' && '-' !in day -> LocalDate.parse(day.replace('/', '-'))
+            day.getOrNull(4) == '-' -> LocalDate.parse(day)
+            '.' in day && '/' !in day && '-' !in day -> LocalDate.parse(day.replace('.', '/'), dayFirst)
+            '-' in day && '/' !in day -> LocalDate.parse(day.replace('-', '/'), dayFirst)
+            else -> LocalDate.parse(day, dayFirst)
+        }
         if (day == value) date.atStartOfDay() else date.atTime(LocalTime.parse(value.drop(day.length + 1).trim(), clock))
     } catch (_: java.time.DateTimeException) { null }
 }

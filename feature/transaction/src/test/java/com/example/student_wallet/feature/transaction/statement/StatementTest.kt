@@ -33,6 +33,54 @@ class StatementTest {
         }
     }
 
+    @Test fun syntheticLayoutsHandleReorderedColumnsAndBankAliases() {
+        val examples = listOf(
+            "VCB\nNội dung;Ghi có;Ngày GD;Ghi nợ\nSách;;02.01.2027;25 000",
+            "MB Bank\nDate,Description,Amount\n2027-01-02,Sách,\"-25,000.00\"",
+            "TCB\nTransaction date\tMemo\tDebit\tCredit\n2027/01/02\tSách\t25000\t-",
+            "BIDV\nNgày hạch toán;Số tiền;Diễn giải\n02/01/2027;(25.000) VND;Sách",
+            "Vietin Bank\nSố tiền ghi nợ;Số tiền ghi có;Ngày GD;Ghi chú\n25000;0;02-01-2027;Sách",
+            "ACB\nPosting Date;Withdrawal;Deposit;Remark\n02/01/2027;25000;;Sách",
+            "TP Bank\nNgày giao dịch;Tiền vào;Tiền ra;Nội dung\n02/01/2027;;25.000;Sách",
+            "VP Bank\nDate;Amount;Description\n2027-01-02T08:30;−25000;Sách",
+            "Agribank\nNgày;Phát sinh nợ;Phát sinh có;Mô tả\n02/01/2027;25.000,00;;Sách",
+            "Sacombank\nDetails;Transaction Amount;Txn Date\nSách;-25000;2027-01-02",
+        )
+        examples.forEach { csv ->
+            val file = parse(csv)
+            assertNotNull(csv, file.bank)
+            val tx = file.check().single().transaction
+            assertEquals(csv, 25000L, tx?.amount)
+            assertEquals(csv, TransactionType.EXPENSE, tx?.type)
+            assertEquals(csv, "Sách", tx?.note)
+            assertEquals(csv, Issue.DUPLICATE, file.check(listOf(requireNotNull(tx))).single().issue)
+        }
+    }
+
+    @Test fun balanceAndFeeColumnsAreNotTheTransactionAmount() {
+        val file = parse("Ngày;Số tiền dư;Amount fee;Số tiền giao dịch\n02/01/2027;800000;2000;-50000")
+        assertEquals(3, file.mapping(categories).amount)
+        assertEquals(50000L, file.check().single().transaction?.amount)
+    }
+
+    @Test fun bilingualSplitColumnsIgnoreEmptyPaddingAndAccountNumber() {
+        val file = parse("123456;Số dư đầu kỳ;200.000\nNgày GD;Số tiền ghi nợ / Debit;Số tiền ghi có / Credit;Diễn giải\n" +
+            "02.01.2027 08:30;25\u00a0000 VND;;Sách;;\n2027/01/03;;50.000,00;Học bổng;\nSố dư cuối kỳ: 225.000")
+        val rows = file.check()
+        assertEquals(200000L, file.opening)
+        assertEquals(listOf(25000L, 50000L), rows.map { it.transaction?.amount })
+        assertEquals(0L, file.balanceDelta(rows))
+        assertThrows(IllegalArgumentException::class.java) { parse("Date;Amount\n2027/01/03;50000;extra") }
+    }
+
+    @Test fun accountingNegativesRequireOneUnambiguousSign() {
+        val file = parse("Date;Amount\n02.01.2027;(25.000) VND\n02.01.2027;(-25.000)\n02.01.2027;(25.50)\n02.01/2027;25000")
+        val rows = file.check()
+        assertEquals(TransactionType.EXPENSE, rows.first().transaction?.type)
+        assertEquals(25000L, rows.first().transaction?.amount)
+        assertEquals(listOf(null, Issue.AMOUNT, Issue.AMOUNT, Issue.DATE), rows.map { it.issue })
+    }
+
     @Test fun separatorComesFromHeaderEvenWithCommasInAmounts() {
         val file = parse("VCB\nDate;Amount;Memo\n2027-01-01;1,000,000;one,two,three")
         assertEquals(1000000L, file.check().single().transaction?.amount)
@@ -123,6 +171,24 @@ class StatementTest {
             zip.write("<sst><si><t>Amount</t></si><si><t>Ăn sáng</t></si></sst>".toByteArray())
         }
         return readStatement(buffer.toByteArray().inputStream())
+    }
+
+    @Test fun xlsxDetectsSplitColumnsWithSparseValuesAndBalances() {
+        val file = workbook("""
+            <worksheet><sheetData>
+            <row><c r="A1" t="inlineStr"><is><t>VCB</t></is></c></row>
+            <row><c r="A2" t="inlineStr"><is><t>Opening balance</t></is></c><c r="B2"><v>200000</v></c></row>
+            <row><c r="A3" t="inlineStr"><is><t>Date</t></is></c><c r="B3" t="inlineStr"><is><t>Credit</t></is></c>
+            <c r="C3" t="inlineStr"><is><t>Debit</t></is></c><c r="D3" t="inlineStr"><is><t>Note</t></is></c></row>
+            <row><c r="A4"><v>45292</v></c><c r="C4"><v>25000</v></c><c r="D4" t="s"><v>1</v></c></row>
+            <row><c r="A5"><v>45293</v></c><c r="B5"><v>70000</v></c></row>
+            <row><c r="A6" t="inlineStr"><is><t>Closing balance</t></is></c><c r="B6"><v>245000</v></c></row>
+            </sheetData></worksheet>
+        """.trimIndent())
+        assertEquals("Vietcombank", file.bank)
+        val rows = file.check()
+        assertEquals(listOf(TransactionType.EXPENSE, TransactionType.INCOME), rows.map { it.transaction?.type })
+        assertEquals(0L, file.balanceDelta(rows))
     }
 
     @Test fun xlsxPreservesSparseColumnsAndExcelDates() {

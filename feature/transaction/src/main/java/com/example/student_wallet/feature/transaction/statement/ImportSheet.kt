@@ -11,6 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -86,6 +88,21 @@ internal fun ImportContent(
     val map = state.mapping
     val file = state.statement
     val mismatch = file?.reportCurrency?.let { it != currency.name } == true
+    val delta = remember(file, rows) { file?.balanceDelta(rows) }
+    val unbalanced = delta != null && delta != 0L
+    var warning by remember(file, rows, state.walletId) { mutableStateOf(false) }
+    if (warning && unbalanced) AlertDialog(
+        onDismissRequest = { warning = false },
+        icon = { Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.transaction_wallet_delta) + " · " + MoneyFormatter.format(delta, currency)) },
+        text = { Text(stringResource(R.string.transaction_balance_warning)) },
+        confirmButton = { TextButton(enabled = !state.busy, onClick = { warning = false; save() }) {
+            Text(stringResource(R.string.transaction_import_anyway))
+        } },
+        dismissButton = { TextButton(onClick = { warning = false }) {
+            Text(stringResource(R.string.transaction_cancel))
+        } },
+    )
     val list = remember(file) { LazyListState() }
     var settings by remember(file) { mutableStateOf(map?.valid == false) }
     var filter by remember(file, map) { mutableStateOf(PreviewFilter.ALL) }
@@ -120,12 +137,20 @@ internal fun ImportContent(
         }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp),
             state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
-            item { WalletPicker(state.walletId, enabled = !state.busy, onPick = selectWallet) }
+            item {
+                ImportProgress(when {
+                    state.saved != null -> 4
+                    file == null && !state.busy -> 1
+                    map?.valid != true || mismatch || settings -> 2
+                    else -> 3
+                })
+                WalletPicker(state.walletId, enabled = !state.busy, onPick = selectWallet)
+            }
             item {
                 if (file != null && map?.valid == true && !mismatch) {
                     ImportTotals(rows, state.overrides, currency, !state.busy, pick)
                 } else LedgerHero {
-                    Icon(Icons.Outlined.UploadFile, null, Modifier.size(34.dp))
+                    Icon(if (state.saved != null) Icons.Outlined.CheckCircle else Icons.Outlined.UploadFile, null, Modifier.size(34.dp))
                     Text(stringResource(R.string.transaction_import_title), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                     Text(if (state.saved != null) pluralStringResource(R.plurals.transaction_import_done, state.saved, state.saved)
@@ -157,14 +182,26 @@ internal fun ImportContent(
                     if (file.reportCurrency != null) {
                         Text(stringResource(R.string.transaction_import_report), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        file.bank?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                        file.bank?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        if (map.valid && !settings) {
+                            val columns = listOf(map.date, map.amount, map.credit, map.note)
+                                .mapNotNull { file.headers.getOrNull(it) }.filter { it.isNotBlank() }
+                            Text(stringResource(R.string.transaction_recognize) + " · " + columns.joinToString(" / "),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
                         if (file.opening != null || file.closing != null) {
-                            val delta = remember(file, rows) { file.balanceDelta(rows) }
-                            Text(stringResource(R.string.plan_balances,
-                                file.opening?.let { MoneyFormatter.format(it, currency) } ?: "—",
-                                file.closing?.let { MoneyFormatter.format(it, currency) } ?: "—",
-                                delta?.let { MoneyFormatter.format(it, currency) } ?: "—"),
-                                color = if (delta != null && delta != 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            LedgerPanel {
+                                AmountLine(stringResource(R.string.transaction_opening),
+                                    file.opening?.let { MoneyFormatter.format(it, currency) } ?: "—")
+                                AmountLine(stringResource(R.string.transaction_closing),
+                                    file.closing?.let { MoneyFormatter.format(it, currency) } ?: "—")
+                                HorizontalDivider()
+                                AmountLine(stringResource(R.string.transaction_wallet_delta),
+                                    delta?.let { MoneyFormatter.format(it, currency) } ?: "—",
+                                    if (unbalanced) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                if (unbalanced) Text(stringResource(R.string.transaction_balance_warning),
+                                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         FilledTonalButton(onClick = { settings = !settings }, enabled = map.valid && !state.busy,
                             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
@@ -179,7 +216,7 @@ internal fun ImportContent(
                         if (settings || !map.valid) ImportMapping(file, map, state, change)
                     }
                 }
-                if (map.valid) {
+                if (map.valid && !settings) {
                     item(key = "previewFilters") {
                         LedgerSegments(PreviewFilter.entries.map { stringResource(it.title) }, filter.ordinal) {
                             filter = PreviewFilter.entries[it]
@@ -198,12 +235,17 @@ internal fun ImportContent(
                 }
             }
         }
-        if (map?.valid == true && !mismatch) {
+        if (map?.valid == true && !mismatch && settings && file?.reportCurrency == null) {
+            Button(onClick = { settings = false; list.requestScrollToItem(0) }, enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.transaction_check_rows))
+            }
+        } else if (map?.valid == true && !mismatch) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (pages > 1) PreviewPager(page, pages) {
                 page = it
-                // The file summary and mapping are the two items above the preview.
-                list.requestScrollToItem(2)
+                // The preview follows wallet, totals and the collapsed mapping card.
+                list.requestScrollToItem(3)
             }
             AnimatedContent(
                 targetState = listOf(valid, duplicates, rows.size - valid - duplicates),
@@ -213,12 +255,27 @@ internal fun ImportContent(
                 Text(stringResource(R.string.transaction_import_summary, it[0], it[1], it[2]),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
-            Button(onClick = save, enabled = valid > 0 && !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { if (unbalanced) warning = true else save() }, enabled = valid > 0 && !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.failure?.recoveryAction == StatementImportRecoveryAction.RETRY_SAVE) {
                     stringResource(R.string.transaction_import_retry_save, valid)
                 } else stringResource(R.string.transaction_import_save, valid))
             }
         }
+    }
+}
+
+@Composable
+internal fun ImportProgress(stage: Int) {
+    val label = when (stage) {
+        1 -> R.string.transaction_import_pick
+        2 -> R.string.transaction_recognize
+        3 -> R.string.transaction_check_rows
+        else -> R.string.transaction_import_complete
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$stage / 4   ·   " + stringResource(label), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+        LinearProgressIndicator(progress = { stage / 4f }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
     }
 }
 
