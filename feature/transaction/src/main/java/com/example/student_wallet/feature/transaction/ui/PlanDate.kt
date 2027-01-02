@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanDate(title: Int, value: LocalDate?, enabled: Boolean = true, change: (LocalDate?) -> Unit) {
+internal fun PlanDate(title: Int, value: LocalDate?, enabled: Boolean = true, clearable: Boolean = true, change: (LocalDate?) -> Unit) {
     var show by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { show = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(title) + " · " + (value?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "—"))
@@ -25,6 +25,8 @@ internal fun PlanDate(title: Int, value: LocalDate?, enabled: Boolean = true, ch
                 show = false
             }) { Text(stringResource(R.string.transaction_confirm)) }
         }, dismissButton = {
-            TextButton(onClick = { change(null); show = false }) { Text(stringResource(R.string.transaction_clear_date)) }
+            TextButton(onClick = { if (clearable) change(null); show = false }) {
+                Text(stringResource(if (clearable) R.string.transaction_clear_date else R.string.transaction_cancel))
+            }
         }) { DatePicker(state) }
 }
