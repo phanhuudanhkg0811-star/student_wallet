@@ -2,6 +2,7 @@ package com.example.student_wallet.feature.transaction.search
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,13 +50,17 @@ internal fun SearchBar(
     onChange: (LedgerSearch) -> Unit,
     onFilters: () -> Unit,
     onFocus: () -> Unit = {},
+    history: List<String> = emptyList(),
+    submit: (String) -> Unit = {},
+    clear: () -> Unit = {},
 ) {
+    var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = query.text,
             onValueChange = { onChange(query.copy(text = it.take(120))) },
-            modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) onFocus() },
+            modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused; if (focused) onFocus() },
             singleLine = true,
             placeholder = { Text(stringResource(R.string.transaction_search), maxLines = 1) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -65,7 +70,7 @@ internal fun SearchBar(
                 }
             }),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            keyboardActions = KeyboardActions(onSearch = { submit(query.text); focus.clearFocus() }),
             shape = MaterialTheme.shapes.small,
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -86,6 +91,23 @@ internal fun SearchBar(
             },
         ) {
             Icon(Icons.Default.Tune, stringResource(R.string.transaction_filters))
+        }
+    }
+    if (focused && query.text.isBlank() && history.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.transaction_recent_queries), Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = clear) { Text(stringResource(R.string.transaction_clear_queries)) }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            history.forEach { term ->
+                AssistChip(onClick = {
+                    onChange(query.copy(text = term))
+                    submit(term)
+                    focus.clearFocus()
+                }, label = { Text(term, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    modifier = Modifier.widthIn(max = 200.dp))
+            }
         }
     }
 }

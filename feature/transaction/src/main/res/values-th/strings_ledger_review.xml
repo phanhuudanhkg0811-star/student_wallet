@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">ผลต่างรายรับสุทธิ · A − B</string>
+    <string name="transaction_minimum_balance">ยอดต่ำสุด</string>
+    <string name="transaction_edit_wallet">แก้ไขกระเป๋า</string>
+    <string name="transaction_undo_archived">กู้คืนทั้งสองกระเป๋าก่อน</string>
+    <string name="transaction_balance_warning">ยอดปลายงวดไม่ตรงกัน โปรดตรวจสอบคอลัมน์</string>
+    <string name="transaction_import_anyway">นำเข้าต่อ</string>
+    <string name="transaction_save_filter_hint">ค้นหาหรือใช้ตัวกรองก่อนบันทึก</string>
+    <string name="transaction_bulk_hint">เลือกรายการประเภทเดียวกัน</string>
+    <string name="transaction_matched_rule">รายการที่ตรงกันทุกช่องจะถูกผูกกับกำหนดการ</string>
+    <string name="transaction_wallet_warning">เก็บกระเป๋าพร้อมประวัติรายการหรือไม่</string>
+    <string name="transaction_opening">ยอดต้นงวด</string>
+    <string name="transaction_closing">ยอดปลายงวด</string>
+</resources>

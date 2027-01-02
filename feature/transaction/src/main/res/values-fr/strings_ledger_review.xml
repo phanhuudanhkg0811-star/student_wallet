@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">Variation du solde · A − B</string>
+    <string name="transaction_minimum_balance">Solde minimal</string>
+    <string name="transaction_edit_wallet">Modifier le portefeuille</string>
+    <string name="transaction_undo_archived">Restaurez les deux portefeuilles avant d’annuler.</string>
+    <string name="transaction_balance_warning">Le solde final ne correspond pas. Vérifiez les colonnes.</string>
+    <string name="transaction_import_anyway">Importer quand même</string>
+    <string name="transaction_save_filter_hint">Recherchez ou filtrez pour enregistrer ici.</string>
+    <string name="transaction_bulk_hint">Sélectionnez des opérations du même type.</string>
+    <string name="transaction_matched_rule">Les opérations identiques sont rattachées au calendrier.</string>
+    <string name="transaction_wallet_warning">Archiver le portefeuille en conservant son historique ?</string>
+    <string name="transaction_opening">Solde initial</string>
+    <string name="transaction_closing">Solde final</string>
+</resources>

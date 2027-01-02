@@ -20,6 +20,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    // Keep the optional Android 13 host benchmarks out of the default JVM/CI suite.
+    if (providers.gradleProperty("ledgerHost").isPresent) {
+        sourceSets { getByName("test").kotlin.directories.add("src/hostTest/java") }
+        testOptions.unitTests.isIncludeAndroidResources = true
+        testOptions.unitTests.all {
+            it.testLogging.showStandardStreams = true
+            it.maxHeapSize = "768m"
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -36,6 +46,10 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    if (providers.gradleProperty("ledgerHost").isPresent) {
+        testImplementation("org.robolectric:robolectric:4.16.1")
+        testImplementation(libs.androidx.compose.ui.test.junit4)
+    }
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

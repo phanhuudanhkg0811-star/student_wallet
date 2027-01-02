@@ -65,6 +65,9 @@ internal data class ExpenseSchedule(
     val active get() = !expense.rule.paused && !ended
     fun dates(through: LocalDate) = expense.rule.dates(date, expense.day, through)
 
+    // Pending IDs may be reused after a rolled-back Room transaction.
+    fun ownsPending(row: Transaction): Boolean = pendingId == row.id && row.scheduleId == id
+
     fun due(zone: ZoneId) = date.atTime(postingTime).atZone(zone)
 
     fun advance(): ExpenseSchedule {
@@ -87,3 +90,7 @@ internal data class ExpenseSchedule(
         )
     }
 }
+
+internal fun MonthlyExpense.matchesEntry(row: Transaction) =
+    !row.isWalletFee && row.scheduleId == null && row.walletId == walletId && row.type == rule.type &&
+        row.categoryId == categoryId && row.amount == amount && row.paymentMethod == payment && row.note.trim() == name

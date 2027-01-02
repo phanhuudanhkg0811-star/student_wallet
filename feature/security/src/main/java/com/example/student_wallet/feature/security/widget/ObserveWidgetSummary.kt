@@ -1,6 +1,7 @@
 package com.example.student_wallet.feature.security.widget
 
 import com.example.student_wallet.core.domain.budget.observeCurrentMonthlyBudget
+import com.example.student_wallet.core.domain.budget.observePostedTransactions
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
@@ -13,7 +14,7 @@ internal fun observeWidgetSummary(
     budgets: BudgetRepository,
     savings: SavingGoalRepository,
 ) = combine(
-    transactions.observeTransactions(),
+    transactions.observePostedTransactions(),
     settings.observeSettings(),
     budgets.observeCurrentMonthlyBudget(),
     savings.observeTotalSavedAmount(),

@@ -31,7 +31,14 @@ private fun String.matchesLabel(labels: List<String>): Boolean =
 
 private fun List<String>.column(labels: List<String>) = indexOfFirst { it.key().matchesLabel(labels) }
 
-internal fun List<String>.isBankHeader() = column(dateLabels) >= 0 && column(moneyLabels + outLabels + inLabels) >= 0
+private val nonPrincipal = Regex("\\b(balance|du|phi|fee)\\b")
+private fun List<String>.amountColumn() = indexOfFirst {
+    val key = it.key()
+    key.matchesLabel(moneyLabels) && !nonPrincipal.containsMatchIn(key)
+}
+
+internal fun List<String>.isBankHeader() = column(dateLabels) >= 0 &&
+    (amountColumn() >= 0 || column(outLabels + inLabels) >= 0)
 
 internal fun Statement.directionFor(index: Int) = when {
     headers.getOrNull(index)?.key()?.matchesLabel(outLabels) == true -> Direction.EXPENSE
@@ -43,7 +50,7 @@ internal fun Statement.mapping(categories: List<Category>): Mapping {
     val outIndex = headers.column(outLabels)
     val inIndex = headers.column(inLabels)
     val split = outIndex >= 0 && inIndex >= 0
-    val amount = if (split) outIndex else headers.column(moneyLabels).takeIf { it >= 0 } ?: maxOf(inIndex, outIndex)
+    val amount = if (split) outIndex else headers.amountColumn().takeIf { it >= 0 } ?: maxOf(inIndex, outIndex)
     return Mapping(headers.column(dateLabels), amount, headers.column(noteLabels),
         if (split) Direction.SIGNED else directionFor(amount),
         categories.firstOrNull { it.type == TransactionType.EXPENSE }?.id,
@@ -68,10 +75,19 @@ internal fun bankStatement(table: List<List<String>>, excel: Boolean): Statement
     }
     fun balance(lines: List<List<String>>, labels: List<String>): Long? {
         val row = lines.firstOrNull { it.any { cell -> cell.substringBefore(':').key() in labels } } ?: return null
-        return row.firstNotNullOfOrNull { parseAmount(it.substringAfter(':').trim(), null) }
+        val label = row.indexOfFirst { it.substringBefore(':').key() in labels }
+        val amount = row[label].substringAfter(':', "").trim().ifEmpty {
+            row.drop(label + 1).firstOrNull { it.isNotBlank() } ?: return null
+        }
+        return parseAmount(amount, null)
     }
-    val rows = data.dropLast(footer.size)
-    require(rows.size in 1 until MAX_ROWS && rows.all { it.size <= header.size })
+    val rows = data.dropLast(footer.size).map { row ->
+        if (row.size <= header.size) row else {
+            require(row.drop(header.size).all { it.isBlank() })
+            row.take(header.size)
+        }
+    }
+    require(rows.size in 1 until MAX_ROWS)
     return Statement(header, rows, excel, bank = bank, headerIndex = start,
         opening = balance(before, listOf("so du dau ky","opening balance")),
         closing = balance(footer, listOf("so du cuoi ky","closing balance")))

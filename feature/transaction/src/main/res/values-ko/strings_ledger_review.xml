@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">순현금흐름 변동 · A − B</string>
+    <string name="transaction_minimum_balance">최저 잔액</string>
+    <string name="transaction_edit_wallet">지갑 수정</string>
+    <string name="transaction_undo_archived">두 지갑을 먼저 복원하세요.</string>
+    <string name="transaction_balance_warning">마감 잔액이 일치하지 않습니다. 열을 확인하세요.</string>
+    <string name="transaction_import_anyway">계속 가져오기</string>
+    <string name="transaction_save_filter_hint">검색하거나 필터를 적용한 후 저장하세요.</string>
+    <string name="transaction_bulk_hint">같은 유형의 거래를 선택하세요.</string>
+    <string name="transaction_matched_rule">완전히 일치하는 거래는 일정에 연결됩니다.</string>
+    <string name="transaction_wallet_warning">거래 내역을 유지하고 지갑을 보관할까요?</string>
+    <string name="transaction_opening">기초 잔액</string>
+    <string name="transaction_closing">기말 잔액</string>
+</resources>

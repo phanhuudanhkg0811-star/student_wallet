@@ -1,0 +1,14 @@
+<resources>
+    <string name="transaction_net_change">Net cash flow change · A − B</string>
+    <string name="transaction_minimum_balance">Lowest balance</string>
+    <string name="transaction_edit_wallet">Edit wallet</string>
+    <string name="transaction_undo_archived">Restore both wallets before undoing.</string>
+    <string name="transaction_balance_warning">Opening balance plus net activity differs from the closing balance. Check the columns before importing.</string>
+    <string name="transaction_import_anyway">Import anyway</string>
+    <string name="transaction_save_filter_hint">Search or apply a filter to save it here.</string>
+    <string name="transaction_bulk_hint">Select entries of the same type to change their category.</string>
+    <string name="transaction_matched_rule">An exact match on date, wallet, type, amount, category, method and note is linked once.</string>
+    <string name="transaction_wallet_warning">Archive this wallet and keep its transaction history?</string>
+    <string name="transaction_opening">Opening balance</string>
+    <string name="transaction_closing">Closing balance</string>
+</resources>

@@ -66,7 +66,7 @@ internal class ImportViewModel(
         if (current.busy || id == current.walletId) return
         val file = current.statement
         if (file == null) {
-            mutable.value = current.copy(walletId = id)
+            mutable.value = current.copy(walletId = id, saved = null)
         } else run(current) {
             val keys = LedgerKeys(store.transactions().filter { it.walletId == id }, it.zone, file.reportCurrency != null, store.transfers(id, it.zone))
             it.copy(walletId = id, keys = keys).mapped(requireNotNull(it.mapping))

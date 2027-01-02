@@ -15,6 +15,7 @@ import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.SettingsRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.budget.postingSnapshots
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import kotlinx.coroutines.flow.flowOf
 import com.example.student_wallet.feature.security.backup.WalletBackupCoordinator
@@ -66,11 +67,12 @@ class SecurityViewModel(
 
     val uiState: StateFlow<SecurityUiState> = combine(
         settingsRepository.observeSettings(),
-        transactionRepository.observeTransactions(),
+        transactionRepository.observeTransactions().postingSnapshots(),
         appLockManager.state,
         localState,
         budgetSnapshotFlow,
-    ) { settings, transactions, lockState, local, (plans, limits, goals) ->
+    ) { settings, snapshot, lockState, local, (plans, limits, goals) ->
+        val transactions = snapshot.posted
         latestTransactions.value = transactions
         latestPlans.value = plans
         latestLimits.value = limits
@@ -89,7 +91,7 @@ class SecurityViewModel(
             selectedFormat = local.selectedFormat,
             periodStats = PersonalReportBuilder.summarize(filtered),
             isExporting = local.isExporting,
-            totalTransactionCount = transactions.count { !it.isDeleted },
+            totalTransactionCount = snapshot.activeCount,
             activeBackupDialog = local.activeBackupDialog,
             backupDialogError = local.backupDialogError,
             isBackupBusy = local.isBackupBusy,

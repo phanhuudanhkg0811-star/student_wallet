@@ -40,6 +40,11 @@ interface StatementBatchDao {
 
 @Dao
 interface TransactionDao {
+    // A linked entry now belongs to a schedule. An import undo must not remove it.
+    @Query("""UPDATE transactions SET scheduleId = :scheduleId, importId = NULL
+        WHERE id = :id AND isDeleted = 0 AND isWalletFee = 0 AND scheduleId IS NULL""")
+    suspend fun linkSchedule(id: Long, scheduleId: String): Int
+
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY timestampEpochMillis DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 

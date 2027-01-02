@@ -41,6 +41,7 @@ import com.example.student_wallet.core.domain.model.UserSettings
 import com.example.student_wallet.core.domain.repository.BudgetRepository
 import com.example.student_wallet.core.domain.repository.SavingGoalRepository
 import com.example.student_wallet.core.domain.repository.TransactionRepository
+import com.example.student_wallet.core.domain.budget.observePostedTransactions
 import com.example.student_wallet.core.domain.repository.WalletSavingGoal
 import com.example.student_wallet.core.ui.components.BalanceCard
 import com.example.student_wallet.core.ui.components.WalletLogo
@@ -81,7 +82,7 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(MonthlyBudget(WalletDay(LocalDate.now(), ZoneId.systemDefault()), null))
     val goals by remember(savingRepository) { savingRepository.observeGoals() }
         .collectAsStateWithLifecycle(emptyList())
-    val transactions by remember(transactionRepository) { transactionRepository.observeTransactions() }
+    val transactions by remember(transactionRepository) { transactionRepository.observePostedTransactions() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val categories by remember(transactionRepository) { transactionRepository.observeCategories() }
         .collectAsStateWithLifecycle(initialValue = emptyList())

@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">Letzte Suchanfragen</string>
+    <string name="transaction_clear_queries">Verlauf löschen</string>
+    <string name="transaction_frequent_categories">Häufig verwendet</string>
+    <string name="transaction_delete_question">Buchung löschen?</string>
+    <string name="transaction_day_change">Tagesänderung</string>
+    <string name="transaction_running_plans">Aktiv</string>
+    <string name="transaction_next_payment">Nächste Zahlung</string>
+    <string name="transaction_empty_calendar">Keine Termine in den nächsten 30 Tagen</string>
+    <string name="transaction_recognize">Spalten erkennen</string>
+    <string name="transaction_check_rows">Buchungen prüfen</string>
+    <string name="transaction_import_complete">Fertig</string>
+    <string name="transaction_daily_projection">Tagesprognose</string>
+    <string name="transaction_no_period_rows">Keine Buchungen in diesem Zeitraum</string>
+</resources>

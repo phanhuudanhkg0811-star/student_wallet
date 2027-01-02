@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">Recent searches</string>
+    <string name="transaction_clear_queries">Clear history</string>
+    <string name="transaction_frequent_categories">Frequent categories</string>
+    <string name="transaction_delete_question">Delete this transaction?</string>
+    <string name="transaction_day_change">Daily change</string>
+    <string name="transaction_running_plans">Active</string>
+    <string name="transaction_next_payment">Next payment</string>
+    <string name="transaction_empty_calendar">Nothing due in the next 30 days</string>
+    <string name="transaction_recognize">Detect columns</string>
+    <string name="transaction_check_rows">Review entries</string>
+    <string name="transaction_import_complete">Complete</string>
+    <string name="transaction_daily_projection">Daily forecast</string>
+    <string name="transaction_no_period_rows">No entries in this period</string>
+</resources>

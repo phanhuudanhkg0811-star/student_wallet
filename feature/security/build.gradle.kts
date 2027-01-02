@@ -19,6 +19,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    if (providers.gradleProperty("ledgerHost").isPresent) {
+        sourceSets { getByName("test").kotlin.directories.add("src/hostTest/java") }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -37,6 +41,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    if (providers.gradleProperty("ledgerHost").isPresent) {
+        testImplementation("org.robolectric:robolectric:4.16.1")
+    }
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

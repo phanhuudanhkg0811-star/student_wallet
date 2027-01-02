@@ -57,6 +57,8 @@ import com.example.student_wallet.core.ui.locale.LocalAppLocale
 import com.example.student_wallet.core.ui.motion.WalletMotion
 import com.example.student_wallet.core.ui.theme.financeColors
 import com.example.student_wallet.feature.transaction.R
+import com.example.student_wallet.feature.transaction.ui.LedgerLoading
+import com.example.student_wallet.feature.transaction.ui.LedgerFailure
 import com.example.student_wallet.feature.transaction.ui.LedgerAmount
 import com.example.student_wallet.feature.transaction.ui.LedgerColors
 import com.example.student_wallet.feature.transaction.ui.LedgerHero
@@ -84,7 +86,11 @@ fun MonthlyTrendsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SheetHeading(stringResource(R.string.transaction_trends_title), onBack = onBack)
+            SheetHeading(stringResource(when (tab) {
+                1 -> R.string.plan_compare
+                2 -> R.string.plan_forecast
+                else -> R.string.transaction_trends_title
+            }), onBack = onBack)
         }
         item { WalletFilter(walletId) { viewModel.walletId.value = it } }
         item {
@@ -93,13 +99,8 @@ fun MonthlyTrendsScreen(
         }
         if (tab != 0) item { PlanningPanel(walletId, state.currency, tab) }
         else when {
-            state.isLoading -> item { CircularProgressIndicator() }
-            state.loadFailed -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.transaction_load_failed))
-                    OutlinedButton(onClick = viewModel::retry) { Text(stringResource(R.string.transaction_retry)) }
-                }
-            }
+            state.isLoading -> item { LedgerLoading() }
+            state.loadFailed -> item { LedgerFailure(viewModel::retry) }
             else -> state.comparison?.let { comparison ->
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

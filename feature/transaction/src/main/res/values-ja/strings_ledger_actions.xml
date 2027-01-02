@@ -1,0 +1,15 @@
+<resources>
+    <string name="transaction_recent_queries">最近の検索</string>
+    <string name="transaction_clear_queries">履歴を消去</string>
+    <string name="transaction_frequent_categories">よく使う項目</string>
+    <string name="transaction_delete_question">この取引を削除しますか？</string>
+    <string name="transaction_day_change">当日の増減</string>
+    <string name="transaction_running_plans">有効</string>
+    <string name="transaction_next_payment">次の支払い</string>
+    <string name="transaction_empty_calendar">今後30日間の予定はありません</string>
+    <string name="transaction_recognize">列の検出</string>
+    <string name="transaction_check_rows">取引の確認</string>
+    <string name="transaction_import_complete">完了</string>
+    <string name="transaction_daily_projection">日別残高予測</string>
+    <string name="transaction_no_period_rows">この期間の取引はありません</string>
+</resources>

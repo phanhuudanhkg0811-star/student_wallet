@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.withTransaction
 import com.example.student_wallet.core.data.local.AppDatabase
+import com.example.student_wallet.core.data.local.entity.toDomain
 import com.example.student_wallet.core.domain.model.PaymentMethod
 import com.example.student_wallet.core.domain.model.readRecurrence
 import com.example.student_wallet.core.domain.model.toJson
@@ -17,7 +18,6 @@ import java.time.YearMonth
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -46,7 +46,6 @@ internal class RecurringStore(
     private val mutex = Mutex()
     override val schedules: Flow<List<ExpenseSchedule>> = data.data
         .map { it.toSchedules() }
-        .catch { emit(emptyList()) }
 
     private fun Preferences.toSchedules(): List<ExpenseSchedule> =
         asMap().mapNotNull { (key, value) ->
@@ -144,14 +143,16 @@ internal class RecurringStore(
                     ledger.withTransaction {
                         // Journal Room's generated ID before commit. If the process dies between
                         // commit and advancing the month, only replay a rolled-back insertion.
-                        val committed = plan.pendingId?.let { id ->
-                            ledger.openHelper.writableDatabase.query(
-                                "SELECT 1 FROM transactions WHERE id = ?",
-                                arrayOf(id),
-                            ).use { it.moveToFirst() }
-                        } == true
-                        if (!committed) {
-                            val id = repository.addTransaction(transaction)
+                        val dao = ledger.transactionDao()
+                        val pending = plan.pendingId?.let { dao.findById(it)?.toDomain() }
+                        if (pending == null || !plan.ownsPending(pending)) {
+                            val start = plan.date.atStartOfDay(now.zone).toInstant().toEpochMilli()
+                            val end = plan.date.plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
+                            val match = dao.between(start, end).firstOrNull { plan.expense.matchesEntry(it.toDomain()) }
+                            val id = if (match == null) repository.addTransaction(transaction) else {
+                                check(dao.linkSchedule(match.id, plan.id) == 1)
+                                match.id
+                            }
                             save(plan.copy(pendingId = id))
                         }
                     }
@@ -166,7 +167,11 @@ internal class RecurringStore(
     }
 
     suspend fun exportAll(): List<ExpenseSchedule> = mutex.withLock {
-        data.data.first().toSchedules()
+        data.data.first().toSchedules().map { plan ->
+            // A backup can begin after a committed posting but before the journal was cleared.
+            val row = plan.pendingId?.let { ledger.transactionDao().findById(it)?.toDomain() }
+            if (row != null && plan.ownsPending(row)) plan.advance() else plan.copy(pendingId = null)
+        }
     }
 
     suspend fun replaceAll(next: List<ExpenseSchedule>) = mutex.withLock { replaceAllLocked(next) }

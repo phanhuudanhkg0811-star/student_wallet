@@ -44,7 +44,25 @@ class PlanningTest {
         assertEquals(90L, result.projection.estimated)
         assertEquals(440L, result.projection.upcoming)
         assertEquals(370L, result.projection.closing)
+        assertEquals(result.projection.closing, result.projection.dailyBalances.last())
         assertEquals(today.plusDays(1), result.projection.shortage)
+    }
+
+    @Test fun scheduledExpenseAndPrepaidRowCountOncePerWalletAndOccurrence() {
+        val plan = rent.start(now)
+        val tx = plan.transaction(Category(1, "Home", "", TransactionType.EXPENSE, 0), now.zone)
+            .copy(id = 10, scheduleId = null)
+        fun forecast(row: Transaction, plans: List<com.example.student_wallet.feature.transaction.recurring.ExpenseSchedule> = listOf(plan)) =
+            analyze(listOf(row), plans, 1000, periods, now).projection.upcoming
+        assertEquals(200L, forecast(tx))
+        assertEquals(400L, forecast(tx.copy(walletId = 2)))
+        assertEquals(400L, forecast(tx.copy(note = "Other")))
+        assertEquals(400L, forecast(tx.copy(paymentMethod = PaymentMethod.OTHER)))
+        assertEquals(400L, forecast(tx, listOf(plan, plan.copy(id = "another"))))
+        assertEquals(200L, forecast(tx.copy(scheduleId = plan.id)))
+        assertFalse(plan.copy(pendingId = 10).ownsPending(tx))
+        assertFalse(plan.copy(pendingId = 10).ownsPending(tx.copy(scheduleId = "another")))
+        assertTrue(plan.copy(pendingId = 10).ownsPending(tx.copy(scheduleId = plan.id)))
     }
 
     @Test fun quarterCrossesYearBoundary() {
